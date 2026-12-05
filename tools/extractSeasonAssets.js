@@ -73,3 +73,4 @@ for (const [name, start, end] of spans) {
   }
 }
 console.log(`season assets ${spans.length} files from ${romPath}`);
+console.log(`GM cut-out ${require('./seasonGMCutout').cutGM(outDir)} tiles`);

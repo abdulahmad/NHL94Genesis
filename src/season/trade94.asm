@@ -1483,10 +1483,11 @@ GMDecisionGfx	;The trade graphics (TradeGfx), the GM decision bitmap, both team 
 GMDecisionScreen	;GM DECISION: rate both sides (TradeValue); a difference of 2 or more shows the ADVANTAGE team and start
 	;executes the trade, else start just leaves; B back to TradePlayers
 	jsr	(CreateScreenGfx).l
+	bsr.w	DrawGMCutout			;the 95 GM at his desk, standing on the 94 background (Abdul)
 	jsr	(printbigz).l
 	String	-(TXPRI+TXMAP1),$B,$2,'GM DECISION'
 	jsr	(printsmallz).l
-	String	CC_SetFont,$1,CC_SetX,$8,CC_SetY,$1A,'B=Modify',CC_SetX,$12,'Start=Continue'
+	String	CC_SetFont,$1,CC_SetX,$1,CC_SetY,$18,'B=Modify',CC_SetX,$1,CC_AddY,$1,'Start=Continue'
 	jsr	(printsmallz).l
 	String	CC_SetFont,$2,CC_SetX,$12,CC_SetY,$8,'FOR',$0
 	move.w	(HomeTeam).w,d1
@@ -1519,20 +1520,10 @@ GMDecisionScreen	;GM DECISION: rate both sides (TradeValue); a difference of 2 o
 	blt.w	.even
 	st	(rosterteam).w
 	move.w	(StatWork+$3C).w,d4
-	bsr.w	StampPalette
 	jsr	(printz).l
-	String	-(TXPAL3+TXMAP1),$0,$B,$0	;the stamp in palette line 3 (95 red, StampPalette)
+	String	-(TXPAL2+TXMAP1),$0,$B,$0	;the stamp in palette line 2 colours 9 and 15 (StampBitmap)
 	movea.l	#TradeAdvantageMap1,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$13,d2
-	moveq	#7,d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
+	bsr.w	StampBitmap
 	clr.w	(printa).w				;the text after the stamp in line 0 again
 	move.w	(HomeTeam).w,d7
 	move.w	(TempWord2).w,d0
@@ -1550,20 +1541,10 @@ GMDecisionScreen	;GM DECISION: rate both sides (TradeValue); a difference of 2 o
 	bra.w	.players
 .even
 	move.w	(StatWork+$3C).w,d4
-	bsr.w	StampPalette
 	jsr	(printz).l
-	String	-(TXPAL3+TXMAP1),$0,$B,$0	;the stamp in palette line 3 (95 red, StampPalette)
+	String	-(TXPAL2+TXMAP1),$0,$B,$0	;the stamp in palette line 2 colours 9 and 15 (StampBitmap)
 	movea.l	#TradeAdvantageMap2,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$13,d2
-	moveq	#7,d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
+	bsr.w	StampBitmap
 	clr.w	(printa).w				;the text after the stamp in line 0 again
 .players
 	jsr	(printsmallz).l
@@ -2591,10 +2572,48 @@ Bitmap95In94	;Draw the 95 bitmap a0 (palette line 0 art) at printx/printy with i
 	move.w	(sp)+,d4
 	rts
 
-StampPalette	;Palette line 3 colours 11 and 15 for the APPROVED / REJECTED stamp (95's dark red and red)
-	move.w	#$006,(palfadenew+$60+2*11).w
-	move.w	#$02A,(palfadenew+$60+2*15).w
+StampBitmap	;Draw the APPROVED / REJECTED stamp a0 (19 x 7) at printx/printy, d4 = first char. Its colours 11 and 15
+	;become line 2 colours 9 and 15, which only the GM's room used (GMCutoutMap leaves them free): 95's dark red, red
+	move.w	#$006,(palfadenew+$40+2*9).w
+	move.w	#$02A,(palfadenew+$40+2*15).w
+	move.w	d4,-(sp)
+	move.l	a0,-(sp)
+	movea.l	a0,a2
+	addq.l	#8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.b	$01,$23,$45,$67,$89,$A9,$CD,$EF	;11 -> 9
+	movea.l	(sp)+,a0
+	move.w	(sp)+,d4
+	movea.l	a0,a1
+	adda.l	(a0),a0
+	adda.l	4(a1),a1
+	movea.l	#ZeroLong,a2
+	clr.w	d0
+	clr.w	d1
+	moveq	#$13,d2
+	moveq	#7,d3
+	moveq	#0,d5
+	jmp	(dobitmap).l
+
+DrawGMCutout	;The GM at his desk (GMCutoutMap, cut out of the 95 Create Player room at build time) on map 1 at its 95
+	;place (14,12), palette lines 2 and 3 from the picture. d4 = first char; StatWork+$3C = next free char
+	jsr	(printz).l
+	String	-TXMAP1,$E,$C,$0
+	movea.l	#GMCutoutMap,a0
+	movea.l	a0,a1
+	movea.l	a0,a2
+	adda.l	(a2)+,a0
+	adda.l	(a2)+,a1
+	clr.w	d0
+	clr.w	d1
+	moveq	#$1A,d2
+	moveq	#$10,d3
+	moveq	#$C,d5					;lines 2 and 3
+	move.w	(StatWork+$3C).w,d4
+	jsr	(dobitmap).l
+	move.w	d4,(StatWork+$3C).w
 	rts
+
 
 GMDecisionMap
 	incbin	..\Extracted\NHL94\Season\GMDecisionMap.map.jim
