@@ -1318,6 +1318,17 @@ UpdateScoutingDisplay				;Text player for ScoutingReport: prints the ScoutingRep
 .24									;team struct chosen
 	move.w	tmgoalie(a1),d1
 .roster								;roster of team a1
+	IF SEASON=1
+	btst	#6,(sflags11).w			;saved rosters (a season, Game With Trades): the saved roster's
+	bne.w	.romroster				;player (after a trade the team data's roster is the old one)
+	movem.l	d0/d7,-(sp)
+	move.w	d1,d0
+	move.w	tmteam(a1),d7
+	jsr	(GetRosterName).l
+	movem.l	(sp)+,d0/d7
+	bra.w	.append
+.romroster
+	ENDIF
 	movea.l	tmdata(a1),a1
 	adda.w	(a1),a1
 	bra.w	.26
