@@ -263,7 +263,7 @@ ControllerSetupScreen	;VRAM, fonts, team blocks, pad tiles, ControllerBgMap and 
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$05,$23,$45,$67,$89,$AB,$CD,$EF
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont3chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
@@ -292,30 +292,19 @@ ControllerSetupScreen	;VRAM, fonts, team blocks, pad tiles, ControllerBgMap and 
 	jsr	(DecompressGraphicsPlain).l
 	move.w	(VisTeam).w,d1
 	jsr	(printz).l
-	String	-(TXPRI+TXMAP1),2,6,0
+	String	-(TXPRI+TXMAP1),2,7,0
 	bsr.w	DrawSetupTeamBlock
 	move.w	(HomeTeam).w,d1
 	jsr	(printz).l
-	String	-(TXPRI+TXMAP1),$1B,6,0
+	String	-(TXPRI+TXMAP1),$1B,7,0
 	bsr.w	DrawSetupTeamBlock
 	moveq	#1,d0					;the 94 look: background, title box, panel
 	moveq	#6,d1
 	moveq	#$26,d2
 	moveq	#$16,d3
 	jsr	(SeasonBackdrop).l
-	jsr	(printz).l
-	String	-TXMAP2,$E,6,0
-	movea.l	#ControllerTitleMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$C,d2
-	moveq	#2,d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
+	jsr	(printsmallz).l			;the 94 look: CPU column name and the help line, small font
+	String	CC_SetAttribute,0,CC_SetMap,1,CC_SetFont,1,CC_SetX,$15,CC_SetY,8,'CPU',CC_SetX,2,CC_SetY,$19,'[ ] Move pad',CC_SetX,$1A,'START Play',CC_SetFont,0
 	jsr	(printbigz).l
 	String	-(TXPRI+TXMAP1),5,2,'Controller SetUp'
 	rts
