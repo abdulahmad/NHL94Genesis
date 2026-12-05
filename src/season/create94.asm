@@ -2584,7 +2584,7 @@ FreeAgentLoop	;SignFreeAgents: input loop
 	move.w	(TempWord1).w,-(sp)
 	jsr	(DeleteCreatedPlayer).l
 	move.w	(sp)+,(TempWord1).w
-	move.w	(TradeData+$C).l,(TempMaxSpd).w
+	move.w	(TradeData+$C).l,(TradeToTeam).w
 	move.w	(TempWord1).w,d0
 	andi.w	#$FF,d0
 	movea.l	#TradeRoster1,a0
@@ -2603,13 +2603,13 @@ FreeAgentLoop	;SignFreeAgents: input loop
 	lsl.w	#8,d1
 	or.w	d1,d0
 	move.w	d0,(TempWord2).w
-	move.w	(TradeData+$C).l,(TempMaxSpd).w
+	move.w	(TradeData+$C).l,(TradeToTeam).w
 	movea.l	#M68K_RAM,a2
 	move.w	(TempWord1).w,-(sp)
 	move.w	(TempWord2).w,-(sp)
-	move.w	(TempMaxSpd).w,-(sp)
+	move.w	(TradeToTeam).w,-(sp)
 	jsr	(InsertTradedPlayer).l
-	move.w	(sp)+,(TempMaxSpd).w
+	move.w	(sp)+,(TradeToTeam).w
 	move.w	(sp)+,(TempWord2).w
 	move.w	(sp)+,(TempWord1).w
 	jsr	(printz).l
@@ -3011,7 +3011,7 @@ ReleaseLoop	;ReleasePlayers: input loop
 	adda.w	d0,a0
 	move.b	1(a0),(TempWord1).w
 	move.b	2(a0),(TempWord1+1).w
-	move.w	(TradeData+$C).l,(TempRawSpd).w
+	move.w	(TradeData+$C).l,(TradeFromTeam).w
 	movea.l	#M68K_RAM,a2
 	jsr	(ExtractTradedPlayer).l
 	move.w	(TradeData+$C).l,(tradeteam1).w
