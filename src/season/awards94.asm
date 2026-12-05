@@ -100,12 +100,12 @@ DrawAwardPicture	;Draw the picture of award AwardIndex at AwardPictureX / AwardP
 	movea.l	a0,a2
 	adda.l	(a2)+,a0
 	adda.l	(a2)+,a1
-	movea.w	#(palfadenew+$40-M68K_RAM),a3	;the picture's colours go in palette line 2, lines 0-1 keep the background
+	movea.w	#(palfadenew+$20-M68K_RAM),a3	;the picture's colours go in palette line 1 (0 = fonts, 2 = presenter, 3 = room)
 	moveq	#$F,d0
 .pal
 	move.w	(a0)+,(a3)+
 	dbf	d0,.pal
-	move.w	#$4000,(printa).w
+	move.w	#$2000,(printa).w
 	moveq	#0,d5
 	clr.w	d0
 	clr.w	d1
@@ -392,11 +392,26 @@ AwardsScreenSetup	;Awards screen setup: vram layout, the small font (two remaps)
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF
 	move.l	#SmallFontMap,(smallfontptr).l
-	moveq	#1,d0					;the 94 look: background, title box, panel
-	moveq	#6,d1
-	moveq	#0,d2					;no panel: text on the blue background (Abdul)
-	moveq	#$16,d3
-	jsr	(SeasonBackdrop).l
+	jsr	(printz).l				;the 95 awards room (Abdul): curtains, screen, podium, audience; its art is
+	String	-TXMAP2,$0,$0,$0		;palette lines 2 and 3, so only those are taken from it
+	movea.l	#AwardsBgMap,a0
+	movea.l	a0,a1
+	movea.l	a0,a2
+	adda.l	(a2)+,a0
+	adda.l	(a2)+,a1
+	clr.w	d0
+	clr.w	d1
+	moveq	#$28,d2
+	moveq	#$1C,d3
+	moveq	#$C,d5					;lines 2 (the presenter panels) and 3 (the room)
+	jsr	(dobitmap).l
+	movea.l	#EASportsBGMap,a0		;line 0 = the 94 font colours (white, yellow) of the other season screens
+	adda.l	(a0),a0
+	movea.l	#palfadenew,a1
+	moveq	#$F,d0
+.pal
+	move.w	(a0)+,(a1)+
+	dbf	d0,.pal
 	move.w	d4,(awardpicchars).w
 	addi.w	#$78,d4
 	move.w	d4,(awardpanelchars).w
