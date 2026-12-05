@@ -171,6 +171,33 @@ GetRosterNameTail	;GetCreatedName / GetRosterName: a1 = the player record of ros
 	movem.l	(sp)+,d0-d1/d5-d7/a0
 	rts
 
+SeasonPictureRef	;DrawPlayerPicture: with saved rosters (sflags11 bit 6 clear) player d0 of team d1 is the saved
+	;roster's player: d1 = his team in the team data, d0 = his slot there (the photo lists are by those).
+	;Z set: a created player (no photo). Without saved rosters d0 / d1 stay, Z clear
+	btst	#6,(sflags11).w
+	bne.w	.keep
+	movem.l	d5-d7/a0,-(sp)
+	move.w	d1,d7
+	mulu.w	#$38,d7
+	add.w	d0,d0
+	ext.l	d0
+	add.l	d7,d0
+	addi.l	#SRRosters,d0
+	moveq	#2,d1
+	movea.l	#SRAMbyte,a0
+	jsr	(ReadSRAM).l
+	move.w	(a0),d0
+	movem.l	(sp)+,d5-d7/a0
+	move.w	d0,d1
+	lsr.w	#8,d1
+	andi.w	#$1F,d1
+	andi.w	#$FF,d0
+	cmpi.w	#$1E,d1
+	rts
+.keep
+	andi	#$FB,ccr
+	rts
+
 ReadTeamRoster	;Read team d7's $38 byte season roster from save RAM SRRosters into a0
 	movem.l	d0-d1,-(sp)
 	move.w	d7,d0

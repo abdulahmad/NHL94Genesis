@@ -2594,6 +2594,13 @@ PrintSaves							;Player card "Saves" / "Save %" (GetCardTeam)
 	rts
 DrawPlayerPicture					;Draw the player picture (NoPicSkater1 ... NoPicGoalie2, Card<player>)
 	movem.l	d0-d7/a1-a6,-(sp)
+	IF SEASON=1
+	jsr	(SeasonPictureRef).l	;(saved rosters: the player's own team and slot)
+	bne.w	.own
+	movea.l	#NoPicSkater1,a0		;a created player
+	bra.w	.x
+.own
+	ENDIF
 	movea.l	#FeaturedPictures,a0	;featured picture lists
 	move.w	d1,d2
 	asl.w	#2,d2
