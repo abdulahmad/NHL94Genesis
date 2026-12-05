@@ -54,7 +54,11 @@ Framer								;frame and fill (uses framer.map graphics and assums tiles are alr
 	movem.w	d0-d1,-(sp)				;(sp) = x size, 2(sp) = rows left; .tbline reads the x size at 4(sp)
 	move.w	(printa).w,d2			;attribute
 	add.w	(framercset).w,d2		;plus the frame chars
+	IF SEASON=1
+	jsr	(SeasonFramerMap).l
+	ELSE
 	movea.l	#FramerMap,a1			;frame map
+	ENDIF
 	adda.l	jimdata(a1),a1
 	addq.w	#4,a1					;skip the size words
 	clr.w	d4						;d4 = offset of the frame map row (6 bytes per row: left, middle, right)

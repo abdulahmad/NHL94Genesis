@@ -11,6 +11,10 @@
 ;printz String first byte, negated: low 2 bits = map, the rest << 9 = printa.
 
 GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
+	IF SEASON=1
+	jmp	(GameSetUpSeason).l
+GameSetUpMenu
+	ENDIF
 									;(setoptions), then runs the menu: up / down move the frame, left / right
 									;change the option (ChangeOption) and redraw (FixModeOptions), start
 									;begins the game (SetupStart), and $5460 frames without a press start a
@@ -43,6 +47,10 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
 .newplay							;OptPlayMode <> 4
 	cmpi.w	#2,(OptPlayMode).w		;check if new playoffs
 	blt.w	.contplay				;league or continue playoffs
+	IF SEASON=1
+	cmpi.w	#4,(OptPlayMode).w
+	bgt.w	.reggame	;season lines are not a playoff tree
+	ENDIF
 	bsr.w	GoNewPlayoffs			;new playoffs: random tree
 .contplay							;playoffs set up
 	cmpi.w	#1,(OptPlayMode).w		;check if cont playoffs
@@ -176,6 +184,10 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
 	move.w	(sp)+,d0				;old Opt1team
 	cmpi.w	#4,(OptPlayMode).w		;shootout?
 	beq.w	.18
+	IF SEASON=1
+	cmpi.w	#5,(OptPlayMode).w
+	beq.w	.18	;Game With Trades uses the menu teams
+	ENDIF
 	tst.w	(OptPlayMode).w			;league?
 	bne.w	.19
 .18									;league or shootout: the menu teams play
@@ -312,6 +324,10 @@ MoveMenuFrame						;Move the menu frame by d0 (+2 / -2 lines). Shows 6 of the 9 
 	blt.w	.5
 	cmpi.w	#4,(OptPlayMode).w		;shootout?
 	beq.w	.5
+	IF SEASON=1
+	cmpi.w	#4,(OptPlayMode).w
+	bgt.w	.5	;only new playoffs skip Team 2
+	ENDIF
 	cmp.w	#6,d7					;line 6?
 	beq.w	.optionup
 .5									;line allowed
@@ -361,6 +377,10 @@ SetFrameRectUnused					;An unused copy of SetFrameRect without its printz that u
 	blt.w	rtsSetup
 	cmpi.w	#4,(OptPlayMode).w		;shootout?
 	beq.w	rtsSetup
+	IF SEASON=1
+	cmpi.w	#4,(OptPlayMode).w
+	bgt.w	rtsSetup
+	ENDIF
 	cmp.w	#4,d3					;line 4?
 	bne.w	rtsSetup
 	moveq	#5,d1
@@ -380,6 +400,10 @@ SetFrameRect						;Frame position for line d3 (row $E + d3 - setupfirstline * 2)
 	blt.w	rtsSetup
 	cmpi.w	#4,(OptPlayMode).w		;shootout?
 	beq.w	rtsSetup
+	IF SEASON=1
+	cmpi.w	#4,(OptPlayMode).w
+	bgt.w	rtsSetup
+	ENDIF
 	cmp.w	#4,d3					;line 4?
 	bne.w	rtsSetup
 	moveq	#5,d1
@@ -422,9 +446,17 @@ FixModeOptions						;Fix the options a mode does not allow, then print them: Sho
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 OptionLimits						;Number of values of each option
+	IF SEASON=1
+	dc.w	12,8,NumTeams,NumTeams,3,2,2,3,3
+	ELSE
 	dc.w	5,8,NumTeams,NumTeams,3,2,2,3,3
+	ENDIF
 OptionLimits4Way					;The same with FourWayPlay (12 player choices)
+	IF SEASON=1
+	dc.w	12,$C,NumTeams,NumTeams,3,2,2,3,3
+	ELSE
 	dc.w	5,$C,NumTeams,NumTeams,3,2,2,3,3
+	ENDIF
 ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in its range
 									;(WrapOption). Entering Shootout saves User Records, Penalties and Line
 									;Changes (TmpOptUserRec ...), leaving restores them; Team 1 in new
@@ -439,7 +471,11 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
 	move.w	(OptPlayMode).w,d0
 	add.w	d2,d0
 	bpl.w	.0
+	IF SEASON=1
+	move.w	#11,d0	;wrap onto Release Players
+	ELSE
 	move.w	#4,d0					;wrap to 4
+	ENDIF
 .0									;mode wrapped
 	cmp.w	#4,d0					;shootout?
 	bne.w	.1
@@ -471,6 +507,10 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
 	blt.w	.4
 	cmpi.w	#4,(OptPlayMode).w		;shootout?
 	beq.w	.4
+	IF SEASON=1
+	cmpi.w	#4,(OptPlayMode).w
+	bgt.w	.4	;season lines keep the full team list
+	ENDIF
 	cmp.w	#4,d7					;line 4?
 	bne.w	.4
 	moveq	#NumPlayoffTeams,d4		;playoff teams, the all-stars excluded
@@ -515,6 +555,10 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
 .10									;limits for the adaptor
 	cmpi.w	#4,(OptPlayMode).w		;shootout?
 	beq.w	.11
+	IF SEASON=1
+	cmpi.w	#4,(OptPlayMode).w
+	bgt.w	.11	;season lines use the exhibition player list
+	ENDIF
 	tst.w	(OptPlayMode).w			;league?
 	bne.w	.loop
 .11									;shootout or league
@@ -546,6 +590,32 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
 	move.w	#$B,d3
 .set								;store the option
 	move.w	d3,0(a2,d7.w)
+	IF SEASON=1
+	tst.w	d7
+	bne.w	.skcp
+	cmpi.w	#9,d3
+	bne.w	.skcp
+	cmpi.w	#$14,(createdcount).l
+	blo.w	.skcp
+	move.w	#10,(OptPlayMode).w
+.skcp
+	tst.w	d7
+	bne.w	.seasondone
+	cmpi.w	#7,(OptPlayMode).w
+	bne.w	.seasondone
+	tst.b	(SeasonLength).w
+	bne.w	.seasondone
+	tst.b	(M68K_RAM+SRSeasonHeader+1).l	;saved header length
+	bne.w	.seasondone
+	tst.w	d2
+	bmi.s	.seasonleft
+	addq.w	#1,(OptPlayMode).w	;no header: skip Continue Season
+	bra.w	rtsSetup
+.seasonleft
+	subq.w	#1,(OptPlayMode).w
+	bra.w	rtsSetup
+.seasondone
+	ENDIF
 	tst.w	d2						;change?
 	beq.w	rtsSetup
 	cmpi.w	#1,(OptPlayMode).w		;continuing playoffs?
@@ -555,13 +625,21 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
 	jsr	(ContinuePlayoffs).l
 	move.w	(gamelevel).w,d0
 	or.w	(bosgames).w,d0
+	IF SEASON=1
+	beq.w	.loop
+	ELSE
 	beq.s	.loop
+	ENDIF
 	rts
 .16									;OptPlayMode <> 1 or d7 <> 0
 	cmpi.w	#2,(OptPlayMode).w		;playoffs?
 	blt.w	rtsSetup
 	cmpi.w	#4,(OptPlayMode).w		;shootout?
 	beq.w	rtsSetup
+	IF SEASON=1
+	cmpi.w	#4,(OptPlayMode).w
+	bgt.w	rtsSetup	;only new playoffs build a tree
+	ENDIF
 	tst.w	d7						;mode line?
 	beq.w	GoNewPlayoffs
 	cmp.w	#4,d7					;line 4?
@@ -711,6 +789,15 @@ PlayModeValues						;Play Mode: OptPlayMode 0-4
 	String	'New Playoffs        '
 	String	'New Playoffs/7 game '
 	String	'Shootout            '
+	IF SEASON=1
+	String	'Game With Trades    '
+	String	'New Season          '
+	String	'Continue Season     '
+	String	'Trade Players       '
+	String	'Create Player       '
+	String	'Sign Free Agents    '
+	String	'Release Players     '
+	ENDIF
 PlayersValues						;Players: OptNOP 0-7, then the FourWayPlay list (+$B0)
 	String	'Demo                '
 	String	'One - Home          '
@@ -1000,6 +1087,61 @@ SetupStart							;Start pressed: Copy Goalies to both teams, set pojoy, seed the
 	bset	#0,(gmode2).w			;shootout flag
 	jsr	(ClearShootout).l
 .1									;shootout set up
+	IF SEASON=1
+	move.w	(TempOptPlayMode).w,d0
+	bclr	#3,(GameFlags).w
+	bclr	#4,(GameFlags).w
+	bclr	#5,(GameFlags).w
+	bclr	#2,(sflags10).w
+	bclr	#4,(sflags10).w
+	bclr	#5,(sflags10).w
+	bclr	#6,(sflags10).w
+	bclr	#6,(sflags11).w
+	cmp.w	#5,d0
+	beq.w	.gtrades
+	blt.w	.teamdata
+	cmp.w	#6,d0
+	beq.w	.newseason
+	cmp.w	#7,d0
+	beq.w	.contseason
+	cmp.w	#8,d0
+	beq.w	.trade
+	cmp.w	#9,d0
+	beq.w	.create
+	cmp.w	#$A,d0
+	beq.w	.sign
+	cmp.w	#$B,d0
+	beq.w	.release
+	bra.w	.backmenu
+.newseason
+	bset	#3,(GameFlags).w
+	bset	#4,(GameFlags).w
+	bra.w	.backmenu
+.contseason
+	bset	#3,(GameFlags).w
+	bra.w	.backmenu
+.trade
+	bset	#2,(sflags10).w
+	jmp	(TradePlayers).l
+.create
+	cmpi.w	#$14,(createdcount).l
+	bge.w	.backmenu
+	bset	#4,(sflags10).w
+	jmp	(CreatePlayer).l
+.sign
+	bset	#5,(sflags10).w
+	jmp	(SignFreeAgents).l
+.release
+	bset	#6,(sflags10).w
+	jmp	(ReleasePlayers).l
+.gtrades
+	clr.w	(OptPlayMode).w
+	jmp	MakeTree
+.backmenu
+	jmp	Opening2
+.teamdata
+	bset	#6,(sflags11).w
+	ENDIF
 	jmp	MakeTree					;build the playoff tree
 CheckNOPUnused						;unreferenced. Tests OptNOP for 0, 5, 6, 9 and $A and returns: no effect
 	tst.w	(OptNOP).w				;0?

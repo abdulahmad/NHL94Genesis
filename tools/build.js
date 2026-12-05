@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // build.js: the whole NHL 94 build, one line per step, on Windows and Linux (wine).
-//   node tools/build.js [retail|dev] [--verbose]       full ROM -> output/nhl94.bin (nhl94-dev.bin)
+//   node tools/build.js [retail|dev|season] [--verbose] full ROM -> output/nhl94.bin (nhl94-dev.bin / nhl94-season.bin)
 //   node tools/build.js --seg <name|--all> [--verbose] full ROM, then compare one segment (a file src/nhl94.asm
 //                                                      includes) or all of them with the same range of nhl94retail.bin
 //   node tools/build.js --segacd [--verbose]           Sega CD fragments, compared with cdbin/
 // --no-color (or NO_COLOR) turns the colors off; they are also off when the output is not a terminal.
 // retail: CHECKSUM=1 and verified against nhl94retail.bin. dev: CHECKSUM=0, not verified.
+// season: SEASON=1 image (season mode; extractSeasonAssets.js needs the NHL 95 ROM, NHL95_ROM), not verified.
 // The checksum environment variable (set checksum=0 on Windows, checksum=0 node ... on Linux) overrides the default.
 const fs = require('fs');
 const path = require('path');
@@ -34,9 +35,10 @@ const paint = (t) => t
     .replace(/not verified \([^)]*\)/, (m) => c.yellow(m));
 const segIdx = args.indexOf('--seg');
 const seg = segIdx >= 0 ? args[segIdx + 1] : null;
-const mode = args.find((a) => a === 'retail' || a === 'dev') || 'retail';
+const mode = args.find((a) => a === 'retail' || a === 'dev' || a === 'season') || 'retail';
 const env = (k) => process.env[k] ?? process.env[k.toUpperCase()] ?? process.env[k.toLowerCase()];
-const checksum = env('checksum') !== undefined ? (env('checksum') === '0' ? 0 : 1) : (mode === 'dev' && !seg ? 0 : 1);
+const checksum = env('checksum') !== undefined ? (env('checksum') === '0' ? 0 : 1) : ((mode === 'dev' || mode === 'season') && !seg ? 0 : 1);
+const season = env('season') !== undefined ? (env('season') === '0' ? 0 : 1) : (mode === 'season' ? 1 : 0);
 
 let steps = 7;
 let n = 0;
@@ -270,7 +272,7 @@ const bin = path.join(BUILD, `${name}.raw.bin`);
 const lst = path.join(BUILD, `${name} .lst`);
 const fixed = path.join(BUILD, `modified_${name}.raw.bin`);
 const logPath = path.join(BUILD, `Build_${name}.log`);
-const final = `nhl94${mode === 'dev' && !seg ? '-dev' : ''}.bin`;
+const final = `nhl94${!seg && mode === 'dev' ? '-dev' : !seg && mode === 'season' ? '-season' : ''}.bin`;
 const mod = path.join(OUT, final);
 
 // output/obj/ is shared by all builds: empty it so this build cannot pick up another build's intermediates.
@@ -286,6 +288,11 @@ fs.mkdirSync(OBJ, { recursive: true });
     try { count = JSON.parse(fs.readFileSync(path.join(ROOT, 'Extracted', '.extract-complete.json'), 'utf8')).files.length; } catch (e) { /* keep ? */ }
     step('prebuild', `ROM OK, ${count} assets extracted`);
     detail(r.out);
+    if (season) {
+        const s2 = await node('extractSeasonAssets.js', []);
+        if (s2.status !== 0) fail('prebuild', 'season assets (extractSeasonAssets.js; set NHL95_ROM)', s2.out);
+        detail(s2.out);
+    }
 }
 
 // 2. z80: asm80 (npm devDependency) assembles src/sound/z80_snd_drv93.asm into output/obj/z80_snd_drv93.bin, which
@@ -362,7 +369,7 @@ fs.mkdirSync(OBJ, { recursive: true });
     const o = `..\\output\\obj\\${name}`;
     const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
         '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
-        '/e', `CHECKSUM=${checksum}`, `${src},${o}.raw.bin,${o},${o}`];
+        '/e', `CHECKSUM=${checksum}`, '/e', `SEASON=${season}`, `${src},${o}.raw.bin,${o},${o}`];
     const exe = path.join(ROOT, 'assembler', 'Assembler.exe');
     const r = await (WIN ? run(exe, asmArgs, { cwd: path.join(ROOT, 'src') })
         : run('wine', [exe, ...asmArgs], { cwd: path.join(ROOT, 'src'), env: { ...process.env, WINEDEBUG: '-all' } }));
@@ -384,7 +391,7 @@ fs.mkdirSync(OBJ, { recursive: true });
             : `${errors} error(s), see ${rel(logPath)}`;
         fail('assemble', headline, detail);
     }
-    step('assemble', `${errors} errors, ${warnings} warnings, ${sum[2]} lines in ${sum[3]}s (CHECKSUM=${checksum}) -> ${rel(bin)}`);
+    step('assemble', `${errors} errors, ${warnings} warnings, ${sum[2]} lines in ${sum[3]}s (CHECKSUM=${checksum}, SEASON=${season}) -> ${rel(bin)}`);
     detail(r.out);
 }
 
@@ -411,8 +418,8 @@ fs.mkdirSync(OBJ, { recursive: true });
 }
 
 // 7. verify against the retail ROM.
-if (!seg && mode === 'dev') {
-    step('verify', `${rel(mod)} not verified (dev build)`);
+if (!seg && (mode === 'dev' || mode === 'season')) {
+    step('verify', `${rel(mod)} not verified (${mode} build)`);
 } else {
     begin('verify');
     const REF = findRom(ROMS.retail).path;

@@ -85,11 +85,23 @@ ScoutingReport						;pregame MATCHUPS screen, called from Opening2. Draws the Ro
 	move.l	#vb2,(VBint).w
 	jsr	(clearTeamStats).l			;clear the game stats
 	move.l	a0,-(sp)
+	IF SEASON=1
+	btst	#3,(GameFlags).w
+	beq.w	.randomhc
+	btst	#6,(sflags11).w
+	bne.w	.randomhc
+	movea.l	(sp)+,a0
+	bra.w	.hclists				;keep the season tables, but build the lists from the lines just loaded
+.randomhc
+	ENDIF
 	movea.l	#tmstruct,a0
 	jsr	(Create_HotCold_Table).l	;new random hot / cold tables (end of the team structs)
 	movea.l	#awtmstruct,a0
 	jsr	(Create_HotCold_Table).l
 	movea.l	(sp)+,a0
+	IF SEASON=1
+.hclists
+	ENDIF
 	jsr	(BuildHotColdLists).l		;again with the new tables
 	bclr	#df32c,(disflags).w		;40 cell mode
 	move.w	#6,(Map1col).w
@@ -496,7 +508,13 @@ PrintMatchupRatings					;Print the matchup ratings. Matchup 0: 'Overall' at y $1
 	bsr.w	CalcAttrib				;d0 = weighted total, d1 = weights
 	mulu.w	#$64,d0
 	divu.w	d1,d0
+	IF SEASON=1
+	move.w	(matchuphome).w,d1
+	move.w	(HomeTeam).w,d7
+	jsr	(SeasonAttribAdjust).l
+	ELSE
 	bsr.w	AttribAdjust
+	ENDIF
 	move.w	#2,d1					;2 digits
 	move.w	d0,(homerating).w
 	jsr	(PushNumberWidth).l
@@ -517,7 +535,13 @@ PrintMatchupRatings					;Print the matchup ratings. Matchup 0: 'Overall' at y $1
 	bsr.w	CalcAttrib				;d0 = weighted total, d1 = weights
 	mulu.w	#$64,d0
 	divu.w	d1,d0
+	IF SEASON=1
+	move.w	(matchupvis).w,d1
+	move.w	(VisTeam).w,d7
+	jsr	(SeasonAttribAdjust).l
+	ELSE
 	bsr.w	AttribAdjust
+	ENDIF
 	move.w	d0,(visrating).w
 	move.w	#2,d1					;2 digits
 	jsr	(PushNumberWidth).l

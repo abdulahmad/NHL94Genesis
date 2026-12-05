@@ -52,3 +52,19 @@
 									;tools/fixrom.js pads the image and sets the header ROM end
 									;(docs/EXPANDING_THE_ROM.md)
 	include	shortcalls.inc			; checks only: the routines the retail code calls with .w stay below $8000
+	IF SEASON=1
+	include	season\schedule94.asm			;season schedule
+	include	season\create94.asm			;create player, sign and release
+	include	season\injury94.asm			;multi-game injuries
+	include	season\highlights94.asm		;game highlights save and screen
+	include	season\trade94.asm				;rosters, trades, sign and release helpers
+	include	season\season94.asm			;season setup and header
+	include	season\controller94.asm		;controller setup before a game
+	include	season\playoff94.asm			;playoff seeding, schedule, and tree
+	include	season\awards94.asm			;end-of-season awards
+	include	season\cup94.asm				;Stanley Cup screen
+	include	season\look94.asm				;the 94 look for the season screens
+		IF $200000<*
+		inform	3,"Season ROM content overlaps backup RAM at $200000"
+		ENDIF
+	ENDIF
