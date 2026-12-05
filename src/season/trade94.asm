@@ -2436,23 +2436,23 @@ SeasonStarterListPtr	;a0 = team struct, a0 = pointer to the 6 starter slots (SRL
 	adda.w	6(a0),a0
 	rts
 
-SeasonAttribRatingHook	;Z to skip AttribAdjust on pause/stats overall when player d0 is out
+SeasonAttribRatingHook	;AttribRating (pause / stats roster pages): Z (and d0 = 0) when the row's player is out, else d0 kept,
+	;Z clear. The player is GetNameandAttrib's saved d0: 4(sp) its .x return, 8(sp) the movem's d0
 	btst	#3,(GameFlags).w
 	beq.w	.notout
 	btst	#6,(sflags11).w
 	bne.w	.notout
 	movem.l	d0/d7,-(sp)
+	move.w	$12(sp),d0
 	move.w	Xvel(a2),d7
 	jsr	(SeasonPlayerOut).l
 	movem.l	(sp)+,d0/d7
 	beq.w	.isout
 .notout
-	moveq	#1,d0
-	cmp.w	#0,d0
+	andi	#$FB,ccr
 	rts
 .isout
 	clr.w	d0
-	tst.w	d0
 	rts
 
 SeasonPlayerOut	;Unless sflags11 bit 6: Z set when player d0 of team d7 is out (roster $1E or SRInjuries games left)
