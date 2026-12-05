@@ -2266,11 +2266,27 @@ CalcAttrib							;The overall rating of player d0: his attributes weighted by
 	asl.w	#4,d1					;mult d1 by 16
 	adda.l	d1,a4					;add d1 to a4
 	adda.l	#$10,a4					;add 16 dec to a4. Move to start of Hot/Cold for player.
+	IF SEASON=1
+	btst	#6,(sflags11).w			;saved rosters: the player's record from them (GetRosterName), not
+	bne.w	.romrec					;the team data's slot
+	movem.l	d0/d7/a1,-(sp)
+	move.w	tmteam(a2),d7
+	jsr	(GetRosterName).l
+	movea.l	a1,a0
+	movem.l	(sp)+,d0/d7/a1
+	adda.w	(a0),a0
+	addq.w	#pldsize,a0				;end of his record, as .skip leaves it
+	bra.w	.recdone
+.romrec
+	ENDIF
 	adda.w	(a0),a0					;add player table offset to Team Data start
 .skip								;skip one player record: name length + fixed part
 	adda.w	(a0),a0					;add Player Name length to a0
 	addq.w	#pldsize,a0				;add 8 (skips attributes)
 	dbf	d0,.skip					;skip until at player
+	IF SEASON=1
+.recdone
+	ENDIF
 	clr.w	d0
 	clr.w	d1
 	moveq	#$F,d2					;move 15 dec into d2 (start at bit 15)

@@ -186,7 +186,7 @@ GameSetUpMenu
 	beq.w	.18
 	IF SEASON=1
 	cmpi.w	#5,(OptPlayMode).w
-	beq.w	.18	;Game With Trades uses the menu teams
+	bge.w	.18	;Game With Trades and the season modes use the menu teams
 	ENDIF
 	tst.w	(OptPlayMode).w			;league?
 	bne.w	.19
