@@ -2473,6 +2473,17 @@ GetJerseyString						;Player d0 of the card's team: his jersey number as a 2 dig
 	beq.w	.0
 	movea.l	#awtmstruct,a0
 .0									;team side chosen
+	IF SEASON=1
+	movem.l	d7/a1,-(sp)				;player d0's record (the saved roster's in a season)
+	move.w	tmteam(a0),d7
+	jsr	(GetRosterName).l
+	movea.l	a1,a0
+	movem.l	(sp)+,d7/a1
+	move.w	(a0),d1
+	ext.l	d1
+	adda.l	d1,a0					;his jersey byte
+	move.w	#$FFFF,d0				;(as the walk leaves it)
+	ELSE
 	movea.l	tmdata(a0),a0
 	move.w	(a0),d1
 	ext.l	d1
@@ -2484,6 +2495,7 @@ GetJerseyString						;Player d0 of the card's team: his jersey number as a 2 dig
 	addq.l	#8,a0
 	dbf	d0,.loop					;until past player d0
 	subq.l	#8,a0					;back to the jersey byte of the player
+	ENDIF
 	move.w	#4,(a1)+				;String of 2 characters
 	move.b	(a0),d0
 	lsr.w	#4,d0					;tens digit (BCD high nibble)
@@ -2728,8 +2740,12 @@ BuildCardPlayerLists				;Build the player card order of both teams: home at home
 	rts
 BuildCardPlayerList					;Player card order of team a0 into a1: the 6 starters (the first line of
 									;LineSets) first, the other roster slots after them
+	IF SEASON=1
+	jsr	(SeasonStarterListPtr).l	;(a season's saved lines)
+	ELSE
 	movea.l	tmdata(a0),a0
 	adda.w	LineSets(a0),a0
+	ENDIF
 	movea.l	a1,a2					;a2 = after the starters
 	addq.w	#6,a2					;the 6 starters go first, the rest after them
 	clr.w	d0
