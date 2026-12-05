@@ -1189,19 +1189,19 @@ TradeGfx	;Trade screen video set up and graphics
 	move.w	d4,(smallfontchars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$44,$67,$89,$AB,$CD,$EF
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$4C,$67,$89,$AB,$CD,$EF
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont3chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$47,$67,$89,$AB,$CD,$EF
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont4chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$BB,$23,$44,$67,$89,$AB,$CD,$EF
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.l	#SmallFontMap,(smallfontptr).l
 	move.w	d4,(BigFontChars).w
 	movea.l	#BigFontMap+8,a2
@@ -1215,19 +1215,11 @@ TradeGfx	;Trade screen video set up and graphics
 	move.w	d4,(framercset).w
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
-	jsr	(printz).l
-	String	-TXMAP2,$0,$0,$0
-	movea.l	#TradeBgMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$28,d2
-	moveq	#$1C,d3
-	moveq	#$F,d5
-	jsr	(dobitmap).l
+	moveq	#1,d0					;the 94 look: background, title box, panel
+	moveq	#6,d1
+	moveq	#$26,d2
+	moveq	#$16,d3
+	jsr	(SeasonBackdrop).l
 	rts
 
 DrawTradeLogo	;Draw the team block of team d1
@@ -1649,13 +1641,13 @@ ReadGMDecisionPads	;Wait for a pad press (pads 3, 4 with FourWayPlay), d1 = butt
 .chkfour
 	tst.w	(FourWayPlay).w
 	beq.w	.next
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.pad4
 	bra.w	.exit
 .pad4
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.next

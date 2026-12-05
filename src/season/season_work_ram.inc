@@ -23,3 +23,7 @@ TXPAL1 equ $10
 TXPAL2 equ $20
 TXPAL3 equ $30
 TXPRI equ $40
+; The 94 look (look94.asm): background chars and the panel of the screen on show
+seasonbgchars equ $FFFFE0B0			;first char of the EA SPORTS background tiles
+seasonpanel equ $FFFFE0B2			;x, y, width, height of the panel behind the text (words); width 0 = none
+seasongap equ $FFFFE0BA				;first and last row left clear in the window plane (word -1: none)

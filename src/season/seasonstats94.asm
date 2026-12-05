@@ -38,52 +38,33 @@ DrawTeamScreen4Body	;DrawTeamScreen4 after the screen setup; DrawTeamScreen4NoSe
 	movem.l	(sp)+,a0-a6
 	jsr	(printz).l
 	String	-(TXPRI+TXMAP3),0,0,0
-	movea.l	(screenarg).w,a1
-	adda.l	4(a1),a1
-	movea.l	#ZeroLong,a2
-	clr.w	d0
-	clr.w	d1
-	move.w	(a1),d2
-	move.w	2(a1),d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
-	jsr	(printz).l
-	String	-TXMAP3,0,0,0
-	movem.l	(sp),d0-d1/a2
-	add.w	d0,(printy).w
-	movea.l	(screenarg).w,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	move.w	d1,d3
-	sub.w	d0,d3
-	move.w	d0,d1
-	clr.w	d0
-	moveq	#$28,d2
-	moveq	#$F,d5
-	jsr	(dobitmap).l
+	movem.l	(sp),d5-d6				;the list rows (d0 and d1 of the caller) stay clear
+	moveq	#1,d0					;the 94 look in the window plane
+	moveq	#6,d1
+	moveq	#$26,d2
+	moveq	#$16,d3
+	jsr	(SeasonBackdropWin).l
 	move.w	d4,(smallfontchars).w
 	move.l	#SmallFontMap,(smallfontptr).l
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$83,$44,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$8B,$83,$44,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(smallfont3chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$83,$4C,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(smallfont4chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$1B,$83,$4C,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(BigFontChars).w
 	movea.l	#BigFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$81,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	jsr	(printz).l
 	String	-TXMAP2,0,0,0
 	moveq	#$40,d0
@@ -126,44 +107,25 @@ DrawTeamScreen5	;DrawTeamScreen4 with three small fonts and palette word $A00
 	movem.l	(sp)+,a0-a6
 	jsr	(printz).l
 	String	-(TXPRI+TXMAP3),0,0,0
-	movea.l	(screenarg).w,a1
-	adda.l	4(a1),a1
-	movea.l	#ZeroLong,a2
-	clr.w	d0
-	clr.w	d1
-	move.w	(a1),d2
-	move.w	2(a1),d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
-	jsr	(printz).l
-	String	-TXMAP3,0,0,0
-	movem.l	(sp),d0-d1/a2
-	add.w	d0,(printy).w
-	movea.l	(screenarg).w,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	move.w	d1,d3
-	sub.w	d0,d3
-	move.w	d0,d1
-	clr.w	d0
-	moveq	#$28,d2
-	moveq	#$F,d5
-	jsr	(dobitmap).l
+	moveq	#-1,d5					;the 94 look in the window plane, no list
+	moveq	#1,d0
+	moveq	#6,d1
+	moveq	#$26,d2
+	moveq	#$16,d3
+	jsr	(SeasonBackdropWin).l
 	move.w	d4,(smallfontchars).w
 	move.l	#SmallFontMap,(smallfontptr).l
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$83,$44,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$83,$4C,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(smallfont3chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$E1,$23,$46,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(BigFontChars).w
 	movea.l	#BigFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
@@ -174,7 +136,6 @@ DrawTeamScreen5	;DrawTeamScreen4 with three small fonts and palette word $A00
 	moveq	#$20,d1
 	move.w	#$7FF,d2
 	jsr	(eraser).l
-	move.w	#$A00,(palfadenew).w
 	move.w	#$18,(palcount).w
 	movem.l	(sp)+,d0-d1/a2
 	rts
@@ -273,19 +234,6 @@ SeasonStatsList	;d7 = team 0-$19 (A/B cycles teams); sflags11 bit 3 = playoff va
 	jsr	(DrawTeamScreen4).l
 
 SeasonStatsListDraw	;Draw the season player stats screen for team d7 (SeasonStatsList continues here)
-	jsr	(printz).l
-	String	-(TXPRI+TXMAP3),$0,$6,$0
-	movea.l	#PlayerStatsTitleMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	move.w	(a1),d2
-	move.w	2(a1),d3
-	moveq	#4,d5
-	jsr	(dobitmap).l
 	clr.w	(DispAttribCtr).w
 	clr.w	(VertLineScrolling).w
 .team
@@ -299,12 +247,12 @@ SeasonStatsListDraw	;Draw the season player stats screen for team d7 (SeasonStat
 	bne.w	.1
 	jsr	(printbigz).l
 	dc.w	$20	;String length
-	dc.b	$BD,$2,$4,'Season',$BD,$F,$4,'Player'
-	dc.b	$BD,$1C,$4,'Stats',$BD,$E,$1,$0
+	dc.b	$BD,$2,$2,'Season',$BD,$F,$2,'Player'
+	dc.b	$BD,$1C,$2,'Stats',$BD,$E,$7,$0
 	bra.w	.2
 .1
 	jsr	(printbigz).l
-	String	-(TXPRI+TXMAP3),$6,$4,'Playoff',-(TXPRI+TXMAP3),$15,$4,'Players',-(TXPRI+TXMAP3),$E,$1,$0
+	String	-(TXPRI+TXMAP3),$6,$2,'Playoff',-(TXPRI+TXMAP3),$15,$2,'Players',-(TXPRI+TXMAP3),$E,$7,$0
 .2
 	clr.w	d0
 	move.w	d7,d0
@@ -415,7 +363,7 @@ SeasonStatsRowDown	;Draw the season stats row at the bottom of the view
 
 DrawSeasonStatsList	;Headers, sort title, sorted player list at Satt, draws 6 rows
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,$4,$3,$4,$9,CC_SetFont,$1,'Player',CC_AddX,$7,$0
+	String	CC_SetMapAndPosition,$4,$3,$4,$B,CC_SetFont,$1,'Player',CC_AddX,$7,$0
 	lea	SeasonStatColumnHeaders(pc),a1
 	moveq	#3,d3
 	tst.w	(DispAttribCtr).w
@@ -424,20 +372,21 @@ DrawSeasonStatsList	;Headers, sort title, sorted player list at Satt, draws 6 ro
 	clr.w	d3
 .loop
 	move.w	#$8000,(printa).w
+	move.w	#2,(printfontset).w		;white, the sort column yellow
 	cmp.w	(DispAttribCtr).w,d3
 	bne.w	.1
-	move.w	#$C000,(printa).w
+	move.w	#4,(printfontset).w
 .1
 	jsr	(printsmall).l
 	addq.w	#1,d3
 	cmp.w	#3,d3
 	blt.s	.loop
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,$4,$3,$9,$7,$0
+	String	CC_SetMapAndPosition,$4,$3,$9,$9,$0
 	jsr	(printsmallz).l
 	String	CC_SetFont,$1
 	jsr	(printz).l
-	String	-(TXPRI+TXMAP3),$A,$7,$0
+	String	-(TXPRI+TXMAP3),$A,$9,$0
 	lea	SeasonStatSortTitles(pc),a1
 	moveq	#1,d0
 	add.w	(DispAttribCtr).w,d0
@@ -730,11 +679,11 @@ SeasonTeamStatsRun	;Season (or playoff, sflags11 bit 3) team stats screen: team 
 	btst	#3,(sflags11).w
 	bne.w	.1
 	jsr	(printbigz).l
-	String	-(TXPRI+TXMAP2),$4,$2,'Season',-(TXPRI+TXMAP2),$11,$2,'Team',-(TXPRI+TXMAP2),$1A,$2,'Stats'
+	String	-(TXPRI+TXMAP3),$4,$2,'Season',-(TXPRI+TXMAP3),$11,$2,'Team',-(TXPRI+TXMAP3),$1A,$2,'Stats'
 	bra.w	.team
 .1
 	jsr	(printbigz).l
-	String	-(TXPRI+TXMAP2),$8,$2,'Playoff',-(TXPRI+TXMAP2),$17,$2,'Teams'
+	String	-(TXPRI+TXMAP3),$8,$2,'Playoff',-(TXPRI+TXMAP3),$17,$2,'Teams'
 .team
 	movea.l	#StatBuf,a0
 	jsr	(ReadSeasonTeamRecord).l
@@ -1187,13 +1136,13 @@ ReadLeadersPad	;League Leaders: wait (frame-synced) until a joypad reports input
 	beq.w	.3
 	bra.w	.exit
 .3
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.4
 	bra.w	.exit
 .4
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.5
@@ -2024,12 +1973,12 @@ orjoy4way	;Pads 1-4: d1 new presses, d3 held buttons
 	beq.w	.o4x
 	move.w	d1,-(sp)
 	move.w	d3,-(sp)
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	or.w	(sp)+,d3
 	or.w	(sp)+,d1
 	move.w	d1,-(sp)
 	move.w	d3,-(sp)
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	or.w	(sp)+,d3
 	or.w	(sp)+,d1
 .o4x

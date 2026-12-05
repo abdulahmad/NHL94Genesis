@@ -298,19 +298,11 @@ ControllerSetupScreen	;VRAM, fonts, team blocks, pad tiles, ControllerBgMap and 
 	jsr	(printz).l
 	String	-(TXPRI+TXMAP1),$1B,6,0
 	bsr.w	DrawSetupTeamBlock
-	jsr	(printz).l
-	String	-TXMAP2,0,0,0
-	movea.l	#ControllerBgMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$28,d2
-	moveq	#$1C,d3
-	moveq	#3,d5
-	jsr	(dobitmap).l
+	moveq	#1,d0					;the 94 look: background, title box, panel
+	moveq	#6,d1
+	moveq	#$26,d2
+	moveq	#$16,d3
+	jsr	(SeasonBackdrop).l
 	jsr	(printz).l
 	String	-TXMAP2,$E,6,0
 	movea.l	#ControllerTitleMap,a0
@@ -376,10 +368,10 @@ ReadAllPads	;Read the 4 pads into TempWord1 ... TempMaxSpd; or them in TempLegSp
 	clr.w	(TempMaxSpd).w			;stay 0, which ReadJoy reads as every button held
 	tst.w	(FourWayPlay).w
 	beq.w	.or
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	jsr	(nodiag).l
 	move.w	d1,(TempRawSpd).w
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	jsr	(nodiag).l
 	move.w	d1,(TempMaxSpd).w
 .or

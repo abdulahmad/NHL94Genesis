@@ -63,6 +63,7 @@
 	include	season\playoff94.asm			;playoff seeding, schedule, and tree
 	include	season\awards94.asm			;end-of-season awards
 	include	season\cup94.asm				;Stanley Cup screen
+	include	season\look94.asm				;the 94 look for the season screens
 		IF $200000<*
 		inform	3,"Season ROM content overlaps backup RAM at $200000"
 		ENDIF

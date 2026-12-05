@@ -341,13 +341,13 @@ AwardsLoop	;Awards frames: finalists for $12C frames, then the winner to $258, t
 .9
 	tst.w	(FourWayPlay).w
 	beq.w	.count
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.10
 	bra.w	.exit
 .10
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.count
@@ -383,21 +383,13 @@ AwardsScreenSetup	;Awards screen setup: vram layout, the small font (two remaps)
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$01,$23,$44,$67,$89,$AB,$CD,$EF
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.l	#SmallFontMap,(smallfontptr).l
-	jsr	(printz).l
-	String	-TXMAP2,$0,$0,$0
-	movea.l	#AwardsBgMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$28,d2
-	moveq	#$1C,d3
-	moveq	#$F,d5
-	jsr	(dobitmap).l
+	moveq	#1,d0					;the 94 look: background, title box, panel
+	moveq	#6,d1
+	moveq	#$26,d2
+	moveq	#$16,d3
+	jsr	(SeasonBackdrop).l
 	move.w	d4,(awardpicchars).w
 	addi.w	#$78,d4
 	move.w	d4,(awardpanelchars).w

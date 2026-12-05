@@ -55,9 +55,9 @@ CupReadPads	;All pads; start leaves StanleyCupScreen
 	or.w	d3,(sp)
 	tst.w	(FourWayPlay).w
 	beq.w	.0
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	or.w	d3,(sp)
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	or.w	d3,(sp)
 .0
 	move.w	(sp)+,d3

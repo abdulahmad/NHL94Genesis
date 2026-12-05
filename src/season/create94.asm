@@ -23,19 +23,19 @@ CreateScreenGfx	;Set up VDP planes and load create-player graphics/palettes
 	move.w	d4,(smallfontchars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$44,$67,$89,$AB,$CD,$EF
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$4C,$67,$89,$AB,$CD,$EF
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont3chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$47,$67,$89,$AB,$CD,$EF
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont4chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$BB,$23,$44,$67,$89,$AB,$CD,$EF
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.l	#SmallFontMap,(smallfontptr).l
 	move.w	d4,(BigFontChars).w
 	movea.l	#BigFontMap+8,a2
@@ -49,19 +49,11 @@ CreateScreenGfx	;Set up VDP planes and load create-player graphics/palettes
 	move.l	#CreateFramerMap,(framermapptr).l
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
-	jsr	(printz).l
-	String	-TXMAP2,0,0,0
-	movea.l	#CreateBgMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$28,d2
-	moveq	#$1C,d3
-	moveq	#$F,d5
-	jsr	(dobitmap).l
+	moveq	#1,d0					;the 94 look: background, title box, panel
+	moveq	#5,d1
+	moveq	#$26,d2
+	moveq	#$17,d3
+	jsr	(SeasonBackdrop).l
 	move.w	d4,(StatWork+$3C).w
 	rts
 
@@ -1068,19 +1060,19 @@ CreateRatingsGfx	;Set up the create player screen: VDP setup, decompress graphic
 	move.w	d4,(smallfontchars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$44,$67,$89,$AB,$CD,$EF
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$4C,$67,$89,$AB,$CD,$EF
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont3chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$47,$67,$89,$AB,$CD,$EF
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont4chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$BB,$23,$44,$67,$89,$AB,$CD,$EF
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.l	#SmallFontMap,(smallfontptr).l
 	jsr	(printz).l
 	String	-TXMAP1,$0,$0,$0
@@ -1089,23 +1081,11 @@ CreateRatingsGfx	;Set up the create player screen: VDP setup, decompress graphic
 	move.w	#$7FF,d2
 	jsr	(eraser).l
 	jsr	(setupIceRinkPal).l
-	jsr	(printz).l
-	String	-TXMAP2,$0,$0,$0
-	movea.l	#ControllerBgMap,a0
-	btst	#1,(BA_PS_flags).w
-	beq.w	.0
-	movea.l	#TradeBgMap,a0
-.0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$28,d2
-	moveq	#$1C,d3
-	moveq	#$F,d5
-	jsr	(dobitmap).l
+	moveq	#1,d0					;the 94 look: background, title box, panel
+	moveq	#5,d1
+	moveq	#$26,d2
+	moveq	#$17,d3
+	jsr	(SeasonBackdrop).l
 	rts
 
 CheckCreateSlots	;Check free create slots: d0/flags = -1 (N set) if 20 created players exist, else 1
@@ -1278,19 +1258,19 @@ ModifyRatings	;Create Player "Modify Ratings" screen: load graphics/text, then j
 	move.w	d4,(smallfontchars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$44,$67,$89,$AB,$CD,$EF
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$4C,$67,$89,$AB,$CD,$EF
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont3chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$23,$47,$67,$89,$AB,$CD,$EF
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont4chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$BB,$23,$44,$67,$89,$AB,$CD,$EF
+	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	jsr	(printz).l
 	String	-TXMAP1,$0,$0,$0
 	moveq	#$28,d0
@@ -1298,19 +1278,11 @@ ModifyRatings	;Create Player "Modify Ratings" screen: load graphics/text, then j
 	move.w	#$7FF,d2
 	jsr	(eraser).l
 	jsr	(setupIceRinkPal).l
-	jsr	(printz).l
-	String	-TXMAP2,$0,$0,$0
-	movea.l	#ControllerBgMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$28,d2
-	moveq	#$1C,d3
-	moveq	#$F,d5
-	jsr	(dobitmap).l
+	moveq	#1,d0					;the 94 look: background, title box, panel
+	moveq	#5,d1
+	moveq	#$26,d2
+	moveq	#$17,d3
+	jsr	(SeasonBackdrop).l
 	move.w	d4,(BigFontChars).w
 	movea.l	#BigFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
@@ -3280,13 +3252,13 @@ ReadReleasePads	;Wait for a joypad press on any of up to 4 pads (4-way play if F
 .2
 	tst.w	(FourWayPlay).w
 	beq.w	.4
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.3
 	bra.w	.exit
 .3
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.4

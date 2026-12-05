@@ -14,15 +14,11 @@ CalendarScreen	;CALENDAR (team schedule): {} change team, [] change month, start
 	jsr	(printbigz).l
 	String	-TXMAP1,$C,$2,'CALENDAR',$0
 	jsr	(printz).l
-	String	-(TXPRI+TXMAP1),$1,$7,$0
+	String	-(TXPRI+TXMAP1),$2,$7,$0
 	jsr	(printsmallz).l
-	dc.w	$38	;String length
-	dc.b	$F9,$1,'[ ]',$FD,$1,$FA,$1,'= Change'
-	dc.b	$FD,$1,$FA,$1,'Month',$FD,$1,$FA
-	dc.b	$2,'{ }',$FD,$1,$FA,$1,'= Change',$FD
-	dc.b	$1,$FA,$1,'Team',$0
+	String	CC_SetFont,$1,'[ ]',CC_SetX,$2,CC_AddY,$1,'Month',CC_SetX,$2,CC_AddY,$2,'{ }',CC_SetX,$2,CC_AddY,$1,'Team'
 	jsr	(printsmallz).l
-	String	CC_SetX,$1,CC_SetY,$15,'START',CC_SetX,$1,CC_AddY,$1,'= Exit',CC_SetFont,$0,$0
+	String	CC_SetX,$2,CC_SetY,$15,'START',CC_SetX,$2,CC_AddY,$1,'Exit',CC_SetFont,$0,$0
 	move.w	#$18,(palcount).w
 	bclr	#2,(disflags).w
 .draw
@@ -95,13 +91,13 @@ ReadCalendarPad	;As ReadAnyPad
 .2
 	tst.w	(FourWayPlay).w
 	beq.w	.4
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.3
 	bra.w	.exit
 .3
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.4
@@ -132,12 +128,12 @@ CalendarGfx	;Calendar screen video set up and graphics
 	move.w	d4,(smallfontchars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$83,$44,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.l	#SmallFontMap,(smallfontptr).l
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$83,$4C,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(BigFontChars).w
 	movea.l	#BigFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
@@ -162,19 +158,11 @@ CalendarGfx	;Calendar screen video set up and graphics
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.b	$01,$21,$23,$45,$67,$89,$AB,$CD	;remap table
 	move.w	d4,(calbgchars).w
-	jsr	(printz).l
-	String	-TXMAP2,$0,$0,$0
-	movea.l	#CalendarBgMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$28,d2
-	moveq	#$1C,d3
-	moveq	#7,d5
-	jsr	(dobitmap).l
+	moveq	#1,d0					;the 94 look: background, title box, panel
+	moveq	#5,d1
+	moveq	#$26,d2
+	moveq	#$17,d3
+	jsr	(SeasonBackdrop).l
 	rts
 
 CountSeasonMonths	;CalMonths = last month of the season
@@ -472,20 +460,7 @@ CalendarFirstDayTbl	;Schedule day of the 1st of each month
 
 CalendarBg	;Draw the calendar background
 	move.w	(calbgchars).w,d4
-	jsr	(printz).l
-	String	-TXMAP2,$0,$0,$0
-	movea.l	#CalendarBgMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	movea.l	#ZeroLong,a2
-	moveq	#$28,d2
-	moveq	#$1C,d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
+	jsr	(SeasonRedraw).l		;the 94 background, title box and panel again
 	rts
 
 StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; start exits
@@ -563,13 +538,13 @@ ReadStandingsPad	;As ReadAnyPad
 .2
 	tst.w	(FourWayPlay).w
 	beq.w	.4
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.3
 	bra.w	.exit
 .3
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.4
@@ -685,11 +660,11 @@ StandingsGfx	;Standings screen video set up and graphics
 	move.w	d4,(smallfontchars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$83,$44,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$83,$4C,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.l	#SmallFontMap,(smallfontptr).l
 	move.w	d4,(BigFontChars).w
 	movea.l	#BigFontMap+8,a2
@@ -697,19 +672,11 @@ StandingsGfx	;Standings screen video set up and graphics
 	move.w	d4,(teamblocksmapptr).w
 	movea.l	#Teamblocksmap+8,a2
 	jsr	(DecompressGraphicsPlain).l
-	jsr	(printz).l
-	String	-TXMAP2,$0,$0,$0
-	movea.l	(screenarg).w,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	moveq	#$28,d2
-	moveq	#$1C,d3
-	moveq	#$B,d5
-	jsr	(dobitmap).l
+	moveq	#1,d0					;the 94 look: background, title box, panel
+	moveq	#6,d1
+	moveq	#$26,d2
+	moveq	#$16,d3
+	jsr	(SeasonBackdrop).l
 	rts
 
 DrawStandings	;Draw the group title and the standings lines

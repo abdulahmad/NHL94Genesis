@@ -262,17 +262,6 @@ HighlightsScreen	;Season NHL HIGHLIGHTS screen
 	bsr.w	GamesTodayGfx
 	jsr	(printz).l
 	String	-TXMAP2,$2,$6,$0
-	movea.l	#HighlightsBgMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	move.w	(a1),d2
-	move.w	2(a1),d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
 	jsr	(PrintHighlightsTitle).l
 	jsr	(HighlightsHelp).l
 	clr.w	(rosterscroll).w
@@ -391,13 +380,13 @@ ReadHighlightsPad	;Poll joypads until d1 != 0
 .2
 	tst.w	(FourWayPlay).w
 	beq.w	.4
-	jsr	(ReadJoy3).l
+	jsr	(SeasonReadJoy3).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.3
 	bra.w	.exit
 .3
-	jsr	(ReadJoy4).l
+	jsr	(SeasonReadJoy4).l
 	jsr	(ProcessInputWithRepeat).l
 	tst.w	d1
 	beq.w	.4
@@ -430,7 +419,7 @@ DrawHighlightPage	;Date, logos, score, highlight line for rosterscroll game
 	String	-TXMAP1,$14,$7,$0
 	movem.l	d0/a0-a1,-(sp)
 	jsr	(MakeDateString).l
-	movea.l	#StatWork,a1
+	movea.l	#DateStringBuf,a1
 	move.w	(a1),d0
 	subq.w	#2,d0
 	lsr.w	#1,d0
