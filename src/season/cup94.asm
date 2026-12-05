@@ -36,7 +36,10 @@ StanleyCupScreen	;Cup picture, winner team block, sprites, then wait for start
 	move.w	(a1),d2
 	move.w	2(a1),d3
 	moveq	#$F,d5
+	move.w	d4,-(sp)				;the picture's first char
 	jsr	(dobitmap).l
+	move.w	(sp)+,d6
+	bsr.w	CupYearTiles
 	bsr.w	CupDrawTeam
 	move.w	#$18,(palcount).w
 	jsr	(stop_current_song).l
@@ -180,6 +183,47 @@ AddSpriteFrame	;Frame d2 of sprite map a0 into list a6 (d6 count, max $40)
 	movem.l	(sp)+,d0-d5/a0
 .exit
 	rts
+
+CupYearTiles	;Write the CupYear94 tiles over the 5 of 1995 (d6 = the picture's first char)
+	movem.l	d0-d7/a0-a1,-(sp)
+	move.w	(disflags).w,-(sp)
+	bset	#2,(disflags).w
+	lea	CupYear94(pc),a1
+	moveq	#5,d7
+.tile
+	move.w	(a1)+,d0
+	add.w	d6,d0
+	lsl.w	#5,d0					;VRAM address of the char
+	andi.l	#$FFFF,d0
+	jsr	(Vmaddr).l				;a0 = Vdata
+	moveq	#7,d1
+.long
+	move.l	(a1)+,(a0)
+	dbf	d1,.long
+	dbf	d7,.tile
+	move.w	(sp)+,(disflags).w
+	movem.l	(sp)+,d0-d7/a0-a1
+	rts
+
+CupYear94	;The 1994 year on the Cup banner: 6 tiles (the 5 of 1995 redrawn as a 4), each after its char offset in StanleyCupImg
+	dc.w	$39
+	dc.l	$11111111,$11111111,$11111111,$9999A111
+	dc.l	$00B99111,$000B9A11,$00009911,$1100991A
+	dc.w	$3A
+	dc.l	$11111111,$11111111,$11111111,$111A9911
+	dc.l	$11A99911,$1A9B9911,$A9B09911,$9B009911
+	dc.w	$45
+	dc.l	$111099A9,$11109999,$11109999,$A1199999
+	dc.l	$999B9900,$000B9910,$000B9B11,$00099111
+	dc.w	$46
+	dc.l	$B0109911,$01109911,$11109911,$99999999
+	dc.l	$00009911,$00009911,$11109911,$11109911
+	dc.w	$4F
+	dc.l	$11A9B111,$999B0111,$00001111,$00001111
+	dc.l	$00011111,$00111111,$11111111,$11111111
+	dc.w	$50
+	dc.l	$11109911,$19999991,$10000000,$10000001
+	dc.l	$10000011,$11000111,$11111111,$11111111
 
 StanleyCupImg
 	incbin	..\Extracted\NHL94\Season\StanleyCupImg.map.jim
