@@ -3272,10 +3272,11 @@ ReleaseMsgText	;Message string list for PrintSmallListItem
 rtsCreate5	;Empty routine
 	rts
 
-SeasonFramerMap	;Use the map a screen stored, or FramerMap when none is stored
-	tst.l	(framermapptr).w
-	beq.s	.def
-	movea.l	(framermapptr).w,a1
+SeasonFramerMap	;CreateFramerMap when a screen stored it, else FramerMap. framermapptr sits in RAM the game (the
+	;replay) reuses, so in a game it holds junk: only that one map is taken from it
+	cmpi.l	#CreateFramerMap,(framermapptr).w
+	bne.s	.def
+	movea.l	#CreateFramerMap,a1
 	rts
 .def	movea.l	#FramerMap,a1
 	rts
