@@ -26,7 +26,7 @@ SeasonAwards	;End of season awards: for each of the 9 awards the finalists, then
 
 PrintAwardTitle	;Print award AwardIndex: name, description and second line (PrintCentered)
 	jsr	(printsmallz).l
-	String	CC_SetFont,$0,CC_SetAttribute,$1,CC_SetMap,$1,CC_SetY,$2
+	String	CC_SetFont,$0,CC_SetAttribute,$0,CC_SetMap,$1,CC_SetY,$2
 	move.w	(AwardIndex).w,d0
 	movea.l	#AwardNames,a1
 	bsr.w	AwardPrintCentered
@@ -100,13 +100,20 @@ DrawAwardPicture	;Draw the picture of award AwardIndex at AwardPictureX / AwardP
 	movea.l	a0,a2
 	adda.l	(a2)+,a0
 	adda.l	(a2)+,a1
-	move.w	#1,d5
+	movea.w	#(palfadenew+$40-M68K_RAM),a3	;the picture's colours go in palette line 2, lines 0-1 keep the background
+	moveq	#$F,d0
+.pal
+	move.w	(a0)+,(a3)+
+	dbf	d0,.pal
+	move.w	#$4000,(printa).w
+	moveq	#0,d5
 	clr.w	d0
 	clr.w	d1
 	move.w	(a1),d2
 	move.w	2(a1),d3
 	move.w	(awardpicchars).w,d4
 	jsr	(dobitmap).l
+	clr.w	(printa).w
 	move.w	#$64,(palcount).w
 	rts
 
@@ -159,7 +166,7 @@ PrintFinalists	;"FINALISTS:" and the 3 finalists (player names, or teams for a t
 	btst	#1,(BA_PS_flags).w
 	bne.w	.print
 	jsr	(printsmallz).l
-	String	CC_SetFont,$0,CC_SetAttribute,$1,CC_SetMap,$1,CC_SetX,$11,CC_SetY,$6,'FINALISTS:'
+	String	CC_SetFont,$0,CC_SetAttribute,$0,CC_SetMap,$1,CC_SetX,$11,CC_SetY,$6,'FINALISTS:'
 	move.w	(AwardFlashTimer).w,d0
 	ext.l	d0
 	divu.w	(AwardCycle).w,d0
@@ -180,7 +187,7 @@ PrintFinalists	;"FINALISTS:" and the 3 finalists (player names, or teams for a t
 	clr.w	(AwardHilite).w
 .print
 	jsr	(printz).l
-	String	-(TXPAL1+TXMAP1),$11,$8,$0
+	String	-TXMAP1,$11,$8,$0
 	clr.w	d1
 	movea.l	#AwardIds,a0
 .item
@@ -261,7 +268,7 @@ PrintFinalists	;"FINALISTS:" and the 3 finalists (player names, or teams for a t
 
 FlashWinnerCaption	;Flash "The Winner !" (AwardFlashTimer: on $1E frames, off to $3C)
 	jsr	(printsmallz).l
-	String	CC_SetFont,$0,CC_SetAttribute,$1,CC_SetMap,$1,CC_SetX,$11,CC_SetY,$6,'          '
+	String	CC_SetFont,$0,CC_SetAttribute,$0,CC_SetMap,$1,CC_SetX,$11,CC_SetY,$6,'          '
 	move.w	#2,(printfontset).w
 	move.w	(AwardFlashTimer).w,d0
 	cmp.w	#$1E,d0
@@ -272,7 +279,7 @@ FlashWinnerCaption	;Flash "The Winner !" (AwardFlashTimer: on $1E frames, off to
 	clr.w	(AwardFlashTimer).w
 .print
 	jsr	(printsmallz).l
-	String	CC_SetAttribute,$1,CC_SetMap,$1,CC_SetX,$12,CC_SetY,$6,'The Winner !'
+	String	CC_SetAttribute,$0,CC_SetMap,$1,CC_SetX,$12,CC_SetY,$6,'The Winner !'
 	rts
 
 AwardsLoop	;Awards frames: finalists for $12C frames, then the winner to $258, then the next award; d1 = a pad button (exit), 0 after the last award or AwardWait frames
@@ -379,11 +386,11 @@ AwardsScreenSetup	;Awards screen setup: vram layout, the small font (two remaps)
 	move.w	d4,(smallfontchars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
+	dc.b	$09,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(smallfont2chars).w
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
+	dc.b	$0A,$23,$45,$67,$89,$AB,$CD,$EF
 	move.l	#SmallFontMap,(smallfontptr).l
 	moveq	#1,d0					;the 94 look: background, title box, panel
 	moveq	#6,d1

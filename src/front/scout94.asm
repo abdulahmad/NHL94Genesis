@@ -91,7 +91,7 @@ ScoutingReport						;pregame MATCHUPS screen, called from Opening2. Draws the Ro
 	btst	#6,(sflags11).w
 	bne.w	.randomhc
 	movea.l	(sp)+,a0
-	bra.w	.skiphcregen
+	bra.w	.hclists				;keep the season tables, but build the lists from the lines just loaded
 .randomhc
 	ENDIF
 	movea.l	#tmstruct,a0
@@ -99,8 +99,10 @@ ScoutingReport						;pregame MATCHUPS screen, called from Opening2. Draws the Ro
 	movea.l	#awtmstruct,a0
 	jsr	(Create_HotCold_Table).l
 	movea.l	(sp)+,a0
+	IF SEASON=1
+.hclists
+	ENDIF
 	jsr	(BuildHotColdLists).l		;again with the new tables
-.skiphcregen
 	bclr	#df32c,(disflags).w		;40 cell mode
 	move.w	#6,(Map1col).w
 	move.w	#6,(Map2col).w

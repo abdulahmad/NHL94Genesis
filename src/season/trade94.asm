@@ -2482,7 +2482,7 @@ SeasonAttribRatingHook	;Z to skip AttribAdjust on pause/stats overall when playe
 SeasonPlayerOut	;Unless sflags11 bit 6: Z set when player d0 of team d7 is out (roster $1E or SRInjuries games left)
 	btst	#6,(sflags11).w
 	bne.w	.exit
-	movem.l	d0/d7-a0,-(sp)
+	movem.l	d0-d7/a0-a2,-(sp)	;all kept (the 95 routine kept d0/d7/a0 and used no more; the injury check does)
 	move.w	d0,d4
 	move.w	d7,d5
 	asl.w	#2,d4
@@ -2506,12 +2506,12 @@ SeasonPlayerOut	;Unless sflags11 bit 6: Z set when player d0 of team d7 is out (
 .out
 	moveq	#0,d0
 	tst.b	d0
-	movem.l	(sp)+,d0/d7-a0
+	movem.l	(sp)+,d0-d7/a0-a2
 	rts
 .in
 	moveq	#1,d0
 	tst.b	d0
-	movem.l	(sp)+,d0/d7-a0
+	movem.l	(sp)+,d0-d7/a0-a2
 .exit
 	rts
 
