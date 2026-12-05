@@ -64,7 +64,7 @@ DrawTeamScreen4Body	;DrawTeamScreen4 after the screen setup; DrawTeamScreen4NoSe
 	move.w	d4,(BigFontChars).w
 	movea.l	#BigFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$71,$23,$45,$67,$89,$AB,$CD,$EF	;remap table: colour 0 -> black: the title sits in the window plane over the title box, so its empty pixels must be black, not the blue backdrop
 	jsr	(printz).l
 	String	-TXMAP2,0,0,0
 	moveq	#$40,d0
@@ -129,7 +129,7 @@ DrawTeamScreen5	;DrawTeamScreen4 with three small fonts and palette word $A00
 	move.w	d4,(BigFontChars).w
 	movea.l	#BigFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
+	dc.b	$71,$23,$45,$67,$89,$AB,$CD,$EF	;remap table: colour 0 -> black: the title sits in the window plane over the title box, so its empty pixels must be black, not the blue backdrop
 	jsr	(printz).l
 	String	-TXMAP2,0,0,0
 	moveq	#$40,d0

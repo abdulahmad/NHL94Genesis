@@ -573,8 +573,12 @@ GetMatchupPlayer					;Return d0 = the roster index of team a0's player for match
 									;line of the team's line sets, slot
 									;MatchupLineSlots[matchup] (matchupslot; 0 goalie, 1 left defense, 2 right
 									;defense, 3 left wing, 4 center, 5 right wing)
+	IF SEASON=1
+	jsr	(SeasonStarterListPtr).l	;(a season's saved lines)
+	ELSE
 	movea.l	tmdata(a0),a0
 	adda.w	LineSets(a0),a0
+	ENDIF
 	move.w	(matchup).w,d0
 	movea.l	#MatchupLineSlots,a1
 	move.b	0(a1,d0.w),d0

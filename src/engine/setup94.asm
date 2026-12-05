@@ -1439,7 +1439,7 @@ TeamIcons							;draw the visitor and home team bitmaps and set colors.
 	beq.w	.opt
 	IF SEASON=1
 	cmpi.w	#5,(OptPlayMode).w
-	beq.w	.opt					;Game With Trades uses the menu teams
+	bge.w	.opt					;Game With Trades and the season modes use the menu teams
 	ENDIF
 	tst.w	(OptPlayMode).w			;regular season?
 	bne.w	.draw
@@ -1732,6 +1732,10 @@ FigureJoy							;Set contteams appropriately: cont1team ... cont4team (3 and 4 f
 	beq.w	.init					;demo ran
 	tst.w	(OptPlayMode).w
 	beq.w	.fjnpo					;regular season
+	IF SEASON=1
+	cmpi.w	#4,(OptPlayMode).w
+	bgt.w	.fjnpo					;season modes are not the playoffs (NHL 95 keeps the menu teams)
+	ENDIF
 	btst	#0,(gmode2).w
 	bne.w	.fjnpo
 	bsr.w	GetShifter				;d1 = last game

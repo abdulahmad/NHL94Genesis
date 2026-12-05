@@ -2266,11 +2266,27 @@ CalcAttrib							;The overall rating of player d0: his attributes weighted by
 	asl.w	#4,d1					;mult d1 by 16
 	adda.l	d1,a4					;add d1 to a4
 	adda.l	#$10,a4					;add 16 dec to a4. Move to start of Hot/Cold for player.
+	IF SEASON=1
+	btst	#6,(sflags11).w			;saved rosters: the player's record from them (GetRosterName), not
+	bne.w	.romrec					;the team data's slot
+	movem.l	d0/d7/a1,-(sp)
+	move.w	tmteam(a2),d7
+	jsr	(GetRosterName).l
+	movea.l	a1,a0
+	movem.l	(sp)+,d0/d7/a1
+	adda.w	(a0),a0
+	addq.w	#pldsize,a0				;end of his record, as .skip leaves it
+	bra.w	.recdone
+.romrec
+	ENDIF
 	adda.w	(a0),a0					;add player table offset to Team Data start
 .skip								;skip one player record: name length + fixed part
 	adda.w	(a0),a0					;add Player Name length to a0
 	addq.w	#pldsize,a0				;add 8 (skips attributes)
 	dbf	d0,.skip					;skip until at player
+	IF SEASON=1
+.recdone
+	ENDIF
 	clr.w	d0
 	clr.w	d1
 	moveq	#$F,d2					;move 15 dec into d2 (start at bit 15)
@@ -2457,6 +2473,17 @@ GetJerseyString						;Player d0 of the card's team: his jersey number as a 2 dig
 	beq.w	.0
 	movea.l	#awtmstruct,a0
 .0									;team side chosen
+	IF SEASON=1
+	movem.l	d7/a1,-(sp)				;player d0's record (the saved roster's in a season)
+	move.w	tmteam(a0),d7
+	jsr	(GetRosterName).l
+	movea.l	a1,a0
+	movem.l	(sp)+,d7/a1
+	move.w	(a0),d1
+	ext.l	d1
+	adda.l	d1,a0					;his jersey byte
+	move.w	#$FFFF,d0				;(as the walk leaves it)
+	ELSE
 	movea.l	tmdata(a0),a0
 	move.w	(a0),d1
 	ext.l	d1
@@ -2468,6 +2495,7 @@ GetJerseyString						;Player d0 of the card's team: his jersey number as a 2 dig
 	addq.l	#8,a0
 	dbf	d0,.loop					;until past player d0
 	subq.l	#8,a0					;back to the jersey byte of the player
+	ENDIF
 	move.w	#4,(a1)+				;String of 2 characters
 	move.b	(a0),d0
 	lsr.w	#4,d0					;tens digit (BCD high nibble)
@@ -2712,8 +2740,12 @@ BuildCardPlayerLists				;Build the player card order of both teams: home at home
 	rts
 BuildCardPlayerList					;Player card order of team a0 into a1: the 6 starters (the first line of
 									;LineSets) first, the other roster slots after them
+	IF SEASON=1
+	jsr	(SeasonStarterListPtr).l	;(a season's saved lines)
+	ELSE
 	movea.l	tmdata(a0),a0
 	adda.w	LineSets(a0),a0
+	ENDIF
 	movea.l	a1,a2					;a2 = after the starters
 	addq.w	#6,a2					;the 6 starters go first, the rest after them
 	clr.w	d0

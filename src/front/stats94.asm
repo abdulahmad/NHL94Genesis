@@ -1561,6 +1561,14 @@ DrawStatsList						;Stats screen: column headers (sort column highlighted), the 
 .4									;sort key ready
 	ext.l	d2						;d2 = stat value
 	asl.l	#8,d2					;key = stat * 256 ...
+	IF SEASON=1
+	movem.l	d7,-(sp)				;player d0's record (the saved roster's in a season), at his
+	move.w	tmteam(a2),d7			;number byte
+	jsr	(GetRosterName).l
+	movem.l	(sp)+,d7
+	adda.w	(a1),a1
+	move.w	#$FFFF,d1				;(as the walk leaves it)
+	ELSE
 	movea.l	tmdata(a2),a1			;walk the player records to record d0
 	adda.w	(a1),a1
 	move.w	d0,d1
@@ -1569,6 +1577,7 @@ DrawStatsList						;Stats screen: column headers (sort column highlighted), the 
 	addq.w	#8,a1					;next player record
 	adda.w	(a1),a1
 	dbf	d1,.skip					;loop
+	ENDIF
 	move.b	#$FF,d2
 	sub.b	(a1),d2					;ties: lower player byte first
 	cmp.l	d4,d2					;... + ($FF - first byte of the player record)
@@ -2093,6 +2102,14 @@ Pausemode_gnum						;Draw the goalie list, row menuitem highlighted, each goalie
 	String	'no goalie'
 	bra.w	.next
 .player								;d0 <> 0
+	IF SEASON=1
+	movem.l	d0/d7,-(sp)				;goalie d0 - 1's record (the saved roster's in a season)
+	subq.w	#1,d0
+	move.w	tmteam(a2),d7
+	jsr	(GetRosterName).l
+	movem.l	(sp)+,d0/d7
+	move.w	#$FFFF,d2				;(as the walk leaves it)
+	ELSE
 	movea.l	tmdata(a2),a1			;goalie row: find the player record
 	adda.w	(a1),a1
 	move.w	d0,d2
@@ -2103,6 +2120,7 @@ Pausemode_gnum						;Draw the goalie list, row menuitem highlighted, each goalie
 	addq.w	#pldsize,a1
 .3									;loop until the goalie is reached
 	dbf	d2,.skip					;repeat d0-1 times
+	ENDIF
 	move.w	#8,(printx).w
 	bsr.w	print					;goalie name at x 8
 	move.b	(a1),d2
