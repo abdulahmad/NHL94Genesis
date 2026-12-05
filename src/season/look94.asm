@@ -91,7 +91,7 @@ SeasonBackdropWin	;SeasonBackdrop for the screens that draw in the window plane 
 	moveq	#$1C,d3
 	moveq	#3,d5
 	jsr	(dobitmap).l
-	clr.w	(palfadenew).w			;black backdrop
+	move.w	#$0A00,(palfadenew).w	;backdrop = the background's main blue: text cells and the list rows blend in
 	bsr.w	SeasonFramesWin
 	movem.l	(sp)+,d0-d3/d5-d6/a0-a3
 	rts

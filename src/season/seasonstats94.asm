@@ -41,7 +41,7 @@ DrawTeamScreen4Body	;DrawTeamScreen4 after the screen setup; DrawTeamScreen4NoSe
 	movem.l	(sp),d5-d6				;the list rows (d0 and d1 of the caller) stay clear
 	moveq	#1,d0					;the 94 look in the window plane
 	moveq	#6,d1
-	moveq	#$26,d2
+	moveq	#0,d2					;no panel: text on the blue background (Abdul)
 	moveq	#$16,d3
 	jsr	(SeasonBackdropWin).l
 	move.w	d4,(smallfontchars).w
@@ -110,7 +110,7 @@ DrawTeamScreen5	;DrawTeamScreen4 with three small fonts and palette word $A00
 	moveq	#-1,d5					;the 94 look in the window plane, no list
 	moveq	#1,d0
 	moveq	#6,d1
-	moveq	#$26,d2
+	moveq	#0,d2					;no panel: text on the blue background (Abdul)
 	moveq	#$16,d3
 	jsr	(SeasonBackdropWin).l
 	move.w	d4,(smallfontchars).w
@@ -474,7 +474,7 @@ DrawSeasonStatsRow	;Draws list row d3 (rank, name, 3 stat columns or goalie save
 	move.w	a4,d0
 	subi.w	#(Satt-1-M68K_RAM),d0
 	moveq	#2,d1
-	move.w	#$E000,(printa).w
+	move.w	#$8000,(printa).w		;rank: white (95 used palette line 3, empty in the 94 look)
 	jsr	(PushNumberWidth).l
 	jsr	(print).l
 	clr.w	d0
@@ -498,9 +498,10 @@ DrawSeasonStatsRow	;Draws list row d3 (rank, name, 3 stat columns or goalie save
 	move.w	#$8000,(printa).w
 	cmp.w	(DispAttribCtr).w,d5
 	bne.w	.1
-	move.w	#$C000,(printa).w
+	move.w	#4,(printfontset).w		;the sort column yellow, like its header (95 used palette line 2)
 .1
 	jsr	(print).l
+	clr.w	(printfontset).w
 	addq.w	#2,(printx).w
 	addq.w	#1,d5
 	cmp.w	#3,d5

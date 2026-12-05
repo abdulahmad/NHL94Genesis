@@ -1217,7 +1217,7 @@ TradeGfx	;Trade screen video set up and graphics
 	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	moveq	#1,d0					;the 94 look: background, title box, panel
 	moveq	#6,d1
-	moveq	#$26,d2
+	moveq	#0,d2					;no panel: text on the blue background (Abdul)
 	moveq	#$16,d3
 	jsr	(SeasonBackdrop).l
 	rts

@@ -157,13 +157,61 @@ CalendarGfx	;Calendar screen video set up and graphics
 	movea.l	#CalResultMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.b	$01,$21,$23,$45,$67,$89,$AB,$CD	;remap table
-	move.w	d4,(calbgchars).w
-	moveq	#1,d0					;the 94 look: background, title box, panel
+	moveq	#1,d0					;the 94 look: background and title box
 	moveq	#5,d1
-	moveq	#$26,d2
+	moveq	#0,d2					;no panel: the 95 calendar grid goes on the blue background (Abdul)
 	moveq	#$17,d3
 	jsr	(SeasonBackdrop).l
+	move.w	d4,(calbgchars).w
+	movea.l	#CalendarBgMap+8,a2		;the grid tiles load with the first piece
+	bsr.w	CalendarGrid
+	lea	CalGridPal(pc),a0		;palette lines 2 and 3: the grid and the day text in 94 colours
+	movea.l	#palfadenew+$40,a1
+	moveq	#$1F,d0
+.pal
+	move.w	(a0)+,(a1)+
+	dbf	d0,.pal
 	rts
+
+CalendarGrid	;The grid of the 95 calendar background (tabs, month bar, days) on map 2 at its 95 place, over the
+	;94 background. a2 = the tiles (CalendarBgMap+8) or ZeroLong when they are loaded already
+	lea	CalGridParts(pc),a3
+.part
+	move.w	(a3)+,d0
+	bmi.w	.x
+	move.w	(a3)+,d1
+	move.w	(a3)+,d2
+	move.w	(a3)+,d3
+	move.w	d0,(printx).w
+	move.w	d1,(printy).w
+	move.w	#4,(printm).w		;map 2
+	clr.w	(printa).w
+	movea.l	#CalendarBgMap,a0
+	movea.l	a0,a1
+	adda.l	(a0),a0
+	adda.l	4(a1),a1
+	move.w	(calbgchars).w,d4
+	moveq	#0,d5
+	movem.l	a3,-(sp)
+	jsr	(dobitmap).l
+	movem.l	(sp)+,a3
+	movea.l	#ZeroLong,a2
+	bra.s	.part
+.x
+	rts
+
+CalGridParts	;x, y, width, height of each piece of the 95 calendar background map
+	dc.w	$9,$5,$6,$2				;left tab
+	dc.w	$19,$5,$5,$2			;right tab
+	dc.w	$9,$7,$16,$13			;month bar and the weeks
+	dc.w	$A,$1B-1,$15,$1			;bottom row
+	dc.w	-1
+
+CalGridPal	;Palette line 2 for the grid: 1 home game fill, 3-9 the result marks, 7 shadow, 12 lines, 14 days, 15 dark edge
+	dc.w	$000,$A42,$22A,$0CE,$08A,$0C0,$080,$000,$88C,$C0C,$24E,$006,$C64,$660,$600,$200
+CalTextPal	;Palette line 3 for the day numbers, opponents and month name (95 drew them in line 0): 1 game day fill,
+	;2 month shading, 5 text
+	dc.w	$000,$A42,$C64,$000,$000,$EEE,$000,$000,$888,$000,$000,$000,$000,$000,$000,$000
 
 CountSeasonMonths	;CalMonths = last month of the season
 	clr.w	d0
@@ -269,7 +317,7 @@ DrawCalendar	;Draw the month of CalTeam: day numbers, opponents, results
 	String	-TXMAP2,$0,$0,$0
 	move.w	(CalX).w,(printx).w
 	move.w	(CalY).w,(printy).w
-	move.w	#$3A,d2
+	move.w	#$403A,d2				;home game: the 95 cell fill in palette line 2 (CalGridPal 1)
 	add.w	(calbgchars).w,d2
 	move.w	#3,d0
 	move.w	#3,d1
@@ -381,10 +429,12 @@ DrawCalendarMonth	;Draw the CalMonth name
 	adda.l	(a0),a0
 	adda.l	4(a1),a1
 	movea.l	#ZeroLong,a2
+	move.w	#$6000,(printa).w		;palette line 3: the 94 colours in CalTextPal
 	move.w	(a1),d2
 	moveq	#2,d3
 	moveq	#0,d5
 	jsr	(dobitmap).l
+	clr.w	(printa).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
@@ -402,10 +452,12 @@ DrawCalendarDay	;Draw day number d6 at CalX / CalY
 	adda.l	(a0),a0
 	adda.l	4(a1),a1
 	movea.l	#ZeroLong,a2
+	move.w	#$6000,(printa).w		;palette line 3: the 94 colours in CalTextPal
 	move.w	(a1),d2
 	moveq	#1,d3
 	moveq	#0,d5
 	jsr	(dobitmap).l
+	clr.w	(printa).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
@@ -422,10 +474,12 @@ DrawCalendarOpponent	;Draw opponent d0
 	adda.l	(a0),a0
 	adda.l	4(a1),a1
 	movea.l	#ZeroLong,a2
+	move.w	#$6000,(printa).w		;palette line 3: the 94 colours in CalTextPal
 	move.w	(a1),d2
 	moveq	#1,d3
 	moveq	#0,d5
 	jsr	(dobitmap).l
+	clr.w	(printa).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
@@ -459,8 +513,9 @@ CalendarFirstDayTbl	;Schedule day of the 1st of each month
 	dc.w	$FFFC,$1B,$39,$58,$77,$93,$B2
 
 CalendarBg	;Draw the calendar background
-	move.w	(calbgchars).w,d4
-	jsr	(SeasonRedraw).l		;the 94 background, title box and panel again
+	jsr	(SeasonRedraw).l		;the 94 background and title box again
+	movea.l	#ZeroLong,a2
+	bsr.w	CalendarGrid			;and the 95 grid
 	rts
 
 StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; start exits
@@ -674,7 +729,7 @@ StandingsGfx	;Standings screen video set up and graphics
 	jsr	(DecompressGraphicsPlain).l
 	moveq	#1,d0					;the 94 look: background, title box, panel
 	moveq	#6,d1
-	moveq	#$26,d2
+	moveq	#0,d2					;no panel: text on the blue background (Abdul)
 	moveq	#$16,d3
 	jsr	(SeasonBackdrop).l
 	rts
