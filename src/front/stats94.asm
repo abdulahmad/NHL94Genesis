@@ -962,6 +962,10 @@ AttribRating						;d0 * 100 / d1, adjusted (AttribAdjust, high ROM); falls into
 									;AttribPrintPct
 	mulu.w	#$64,d0					;mult by 100 dec
 	divu.w	d1,d0					;divide by d1 (usually 100 dec)
+	IF SEASON=1
+	jsr	(SeasonAttribRatingHook).l
+	beq.w	AttribPrintPct
+	ENDIF
 	jsr	(AttribAdjust).l
 AttribPrintPct						;Print d0 4 wide, then 4 blanks
 	moveq	#4,d1					;4 digits
@@ -1861,7 +1865,11 @@ PrintCrowdMeter						;Crowd meter rows: CwdExciteLvl, the average (SumCwdExciteL
 .leaguenum							;(not branched to)
 	jsr	(PushNumberWidth).l
 	jsr	(print).l
+	IF SEASON=1
+	jsr	(printz).l				;season hooks above push printz past bsr.w range
+	ELSE
 	bsr.w	printz
+	ENDIF
 	String	' dB'
 .x									;exit: restore the registers
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -2115,6 +2123,9 @@ Pausemode_gnum						;Draw the goalie list, row menuitem highlighted, each goalie
 	dbf	d1,.row
 	rts
 GetGoalieCount						;d0 = goalies on team a2 (nibbles in a team data word)
+	IF SEASON=1
+	jmp	(GoalieCountHook).l
+	ENDIF
 	movem.l	d1/a0,-(sp)
 	movea.l	tmdata(a2),a0
 .word								;(not branched to)
@@ -2130,6 +2141,9 @@ GetGoalieCount						;d0 = goalies on team a2 (nibbles in a team data word)
 GetDefenseStart						;d0 = goalies + forwards of team a2 (GetGoalieCount + GetForwardCount),
 									;the roster index of the first defenseman (roster order is goalies,
 									;forwards, defense). Called from the high ROM player cards
+	IF SEASON=1
+	jmp	(DefenseStartHook).l
+	ENDIF
 	movem.l	a0,-(sp)
 	bsr.s	GetGoalieCount
 	move.w	d0,-(sp)
@@ -2142,6 +2156,9 @@ GetDefenseStart						;d0 = goalies + forwards of team a2 (GetGoalieCount + GetFo
 	movem.l	(sp)+,a0
 	rts
 GetForwardCount						;d0 = forwards on team a2 (high nibble of team data byte 3 at +8)
+	IF SEASON=1
+	jmp	(ForwardCountHook).l
+	ENDIF
 	movem.l	a0,-(sp)
 	movea.l	tmdata(a2),a0
 	adda.w	ScoutReport(a0),a0
@@ -2151,6 +2168,9 @@ GetForwardCount						;d0 = forwards on team a2 (high nibble of team data byte 3 
 	movem.l	(sp)+,a0
 	rts
 GetPlayerCount						;d0 = players on team a2 (records until a length word of 2)
+	IF SEASON=1
+	jmp	(PlayerCountHook).l
+	ENDIF
 	movem.l	a0,-(sp)
 	movea.l	tmdata(a2),a0
 	adda.w	(a0),a0					;a0 = first player record

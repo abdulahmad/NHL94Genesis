@@ -2169,7 +2169,17 @@ PrintOverallRating					;Player card "Overall Rating" (CalcAttrib, AttribAdjust)
 	bsr.w	CalcAttrib				;d0 = total, d1 = maximum
 	mulu.w	#$64,d0					;scale to a 0-99 rating
 	divu.w	d1,d0
+	IF SEASON=1
+	move.w	(cardplayer).w,d1
+	move.w	(HomeTeam).w,d7
+	tst.w	(cardvis).w
+	beq.w	.overteam
+	move.w	(VisTeam).w,d7
+.overteam
+	jsr	(SeasonAttribAdjust).l
+	ELSE
 	bsr.w	AttribAdjust
+	ENDIF
 	movea.l	#mesarea,a1
 	bsr.w	AppendNumber			;rating as a String
 	movea.l	#mesarea,a1
