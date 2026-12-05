@@ -1422,16 +1422,7 @@ GMDecisionGfx	;The trade graphics (TradeGfx), the GM decision bitmap, both team 
 	jsr	(printz).l
 	String	-TXMAP2,$E,$10,$0
 	movea.l	#GMDecisionMap,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	move.w	(a1),d2
-	move.w	2(a1),d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
+	bsr.w	Bitmap95In94			;the FOR bar in the 94 blues
 	move.w	d4,(TradeToTeam).w
 	jsr	(printz).l
 	String	-(TXPRI+TXPAL2+TXMAP2),$8,$8,$0
@@ -1528,8 +1519,9 @@ GMDecisionScreen	;GM DECISION: rate both sides (TradeValue); a difference of 2 o
 	blt.w	.even
 	st	(rosterteam).w
 	move.w	(StatWork+$3C).w,d4
+	bsr.w	StampPalette
 	jsr	(printz).l
-	String	-TXMAP1,$0,$B,$0
+	String	-(TXPAL3+TXMAP1),$0,$B,$0	;the stamp in palette line 3 (95 red, StampPalette)
 	movea.l	#TradeAdvantageMap1,a0
 	movea.l	a0,a1
 	movea.l	a0,a2
@@ -1541,6 +1533,7 @@ GMDecisionScreen	;GM DECISION: rate both sides (TradeValue); a difference of 2 o
 	moveq	#7,d3
 	moveq	#0,d5
 	jsr	(dobitmap).l
+	clr.w	(printa).w				;the text after the stamp in line 0 again
 	move.w	(HomeTeam).w,d7
 	move.w	(TempWord2).w,d0
 	cmp.w	(TempWord1).w,d0
@@ -1557,8 +1550,9 @@ GMDecisionScreen	;GM DECISION: rate both sides (TradeValue); a difference of 2 o
 	bra.w	.players
 .even
 	move.w	(StatWork+$3C).w,d4
+	bsr.w	StampPalette
 	jsr	(printz).l
-	String	-TXMAP1,$0,$B,$0
+	String	-(TXPAL3+TXMAP1),$0,$B,$0	;the stamp in palette line 3 (95 red, StampPalette)
 	movea.l	#TradeAdvantageMap2,a0
 	movea.l	a0,a1
 	movea.l	a0,a2
@@ -1570,6 +1564,7 @@ GMDecisionScreen	;GM DECISION: rate both sides (TradeValue); a difference of 2 o
 	moveq	#7,d3
 	moveq	#0,d5
 	jsr	(dobitmap).l
+	clr.w	(printa).w				;the text after the stamp in line 0 again
 .players
 	jsr	(printsmallz).l
 	String	CC_SetFont,$0,CC_SetX,$4,CC_SetY,$8
@@ -2570,6 +2565,36 @@ DefaultLineData	;Copy each club's default lines into the save-RAM line block
 
 SeasonZero	;empty tile list for a team block with no picture
 	dc.l	0
+
+Bitmap95In94	;Draw the 95 bitmap a0 (palette line 0 art) at printx/printy with its colours remapped to the 94 background's
+	;line 0: 95 teals and oranges -> 94 blues, 95 greys -> 94 greys. d4 = first char, returns d4 = next free char
+	move.w	d4,-(sp)
+	movea.l	a0,a2
+	addq.l	#8,a2
+	move.l	a0,-(sp)
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.b	$02,$EC,$48,$77,$64,$32,$BB,$CE	;95 index -> 94 index
+	movea.l	(sp)+,a0
+	move.w	(sp)+,d0
+	move.w	d4,-(sp)				;next free char
+	move.w	d0,d4
+	movea.l	a0,a1
+	adda.l	(a0),a0
+	adda.l	4(a1),a1
+	movea.l	#ZeroLong,a2
+	clr.w	d0
+	clr.w	d1
+	move.w	(a1),d2
+	move.w	2(a1),d3
+	moveq	#0,d5
+	jsr	(dobitmap).l
+	move.w	(sp)+,d4
+	rts
+
+StampPalette	;Palette line 3 colours 11 and 15 for the APPROVED / REJECTED stamp (95's dark red and red)
+	move.w	#$006,(palfadenew+$60+2*11).w
+	move.w	#$02A,(palfadenew+$60+2*15).w
+	rts
 
 GMDecisionMap
 	incbin	..\Extracted\NHL94\Season\GMDecisionMap.map.jim

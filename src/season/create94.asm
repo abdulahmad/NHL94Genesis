@@ -2422,29 +2422,11 @@ SignFreeAgents	;Sign Free Agents screen: draw, input loop
 	jsr	(printz).l
 	String	-TXMAP2,$9,$6,$0
 	movea.l	#FreeAgentMap1,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	move.w	(a1),d2
-	move.w	2(a1),d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
+	jsr	(Bitmap95In94).l		;the 95 orange bar in the 94 blues
 	jsr	(printz).l
 	String	-TXMAP2,$9,$15,$0
 	movea.l	#FreeAgentMap2,a0
-	movea.l	a0,a1
-	movea.l	a0,a2
-	adda.l	(a2)+,a0
-	adda.l	(a2)+,a1
-	clr.w	d0
-	clr.w	d1
-	move.w	(a1),d2
-	move.w	2(a1),d3
-	moveq	#0,d5
-	jsr	(dobitmap).l
+	jsr	(Bitmap95In94).l		;the 95 orange bar in the 94 blues
 	jsr	(printbigz).l
 	String	-(TXPRI+TXMAP1),$7,$2,'Sign Free Agent'
 	jsr	(printsmallz).l
@@ -2826,12 +2808,7 @@ FreeAgentsEmpty	;"Free agent list is now empty." message box, wait for a key, th
 	bra.w	.freeAgentMessage
 
 .freeAgentMessage	;Show message box (string list FreeAgentMsgText, index d0), wait for key, exit via FreeAgentExit
-	move.w	d0,-(sp)
-	jsr	(printz).l
-	String	-(TXPRI+TXMAP1),5,$A,0
-	move.w	#$1F,d0
-	move.w	#$E,d1
-	jsr	(Framer).l
+	move.w	d0,-(sp)					;no frame: the message sits on the blue background (Abdul)
 	move.w	(sp)+,d0
 	movea.l	#FreeAgentMsgText,a1
 	jsr	(PrintSmallListItem).l
