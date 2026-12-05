@@ -24,6 +24,10 @@ StanleyCupScreen	;Cup picture, winner team block, sprites, then wait for start
 	adda.l	(a1),a1
 	move.w	d4,(energybarchars).w
 	jsr	(DecompressGraphicsPlain).l
+	movea.l	#StanleyCupSprite,a1	;the 94 cup (the playoff tree's sprite) replaces the 95 drawing
+	lea	jimtilecount(a1),a2
+	move.w	d4,(seasonbgchars).w
+	jsr	(DecompressGraphicsPlain).l
 	jsr	(printz).l
 	String	-TXMAP2,$0,$0,$0
 	movea.l	#StanleyCupImg,a0
@@ -40,6 +44,20 @@ StanleyCupScreen	;Cup picture, winner team block, sprites, then wait for start
 	jsr	(dobitmap).l
 	move.w	(sp)+,d6
 	bsr.w	CupYearTiles
+	jsr	(printz).l				;clear the 95 cup (rows 0-17 right of the banner)
+	String	-TXMAP2,$14,$0,$0
+	moveq	#$14,d0
+	moveq	#$12,d1
+	clr.w	d2
+	jsr	(eraser).l
+	movea.l	#StanleyCupSprite,a1	;the 94 cup's colours 1-15 in palette line 0 (only the 95 cup and the
+	adda.l	(a1),a1					;slot under the team block used it; line 1 keeps the team block colours)
+	addq.w	#2,a1
+	movea.w	#(palfadenew+2-M68K_RAM),a0
+	moveq	#$E,d0
+.cuppal
+	move.w	(a1)+,(a0)+
+	dbf	d0,.cuppal
 	bsr.w	CupDrawTeam
 	move.w	#$18,(palcount).w
 	jsr	(stop_current_song).l
@@ -116,25 +134,16 @@ CupDrawTeam	;Team block of cupwinner
 	movem.l	(sp)+,d0-d7/a0-a3
 	rts
 
-CupBuildSprites	;Animated CupSprites into Satt
+CupBuildSprites	;The 94 cup sprite (StanleyCupSprite frame 1, palette line 0) on the pedestal into Satt
 	movea.w	#(Satt-M68K_RAM),a6
 	moveq	#1,d6
-	movea.l	#CupSprites,a0
-	move.w	(energybarchars).w,d3
-	ori.w	#$8000,d3
-	move.w	#$80,d0
-	move.w	#$80,d1
-	move.w	(cupframe).w,d2
-	addq.w	#1,(cupticks).w
-	cmpi.w	#$A,(cupticks).w
-	blt.w	.add
-	clr.w	(cupticks).w
-	addq.w	#1,(cupframe).w
-	cmpi.w	#$E,(cupframe).w
-	blt.w	.add
-	clr.w	(cupframe).w
-.add
-	jsr	(AddSpriteFrame).l
+	movea.l	#StanleyCupSprite,a0
+	move.w	(seasonbgchars).w,d3
+	ori.w	#$8000,d3				;high priority, palette line 0
+	move.w	#$149,d0
+	move.w	#$85,d1
+	moveq	#1,d2
+	jsr	(SetSframe).l
 	cmpa.w	#(Satt-M68K_RAM),a6
 	bne.w	.1
 	clr.l	(a6)+
