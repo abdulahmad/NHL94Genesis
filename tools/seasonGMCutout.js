@@ -1,18 +1,13 @@
 // GM Decision picture for the season build: the general manager at his desk from the 95 Create Player
 // background (CreateBgMap), cut out of his room so he stands on the 94 EA SPORTS background.
-// Writes GMCutoutMap.map.jim (cols 14-39, rows 12-27 of the 95 screen). Run by extractSeasonAssets.js.
+// Writes GMCutoutMap.map.jim (cols 12-39, rows 12-27 of the 95 screen). Run by extractSeasonAssets.js.
 //
-// The room is palette line 0 (teal slats, black gaps, grey wall) plus line 2 colours 9 and 15 (teal) inside the
-// man's own cells. His suit is black, drawn with colour 0 and the room's black, so a mask decides what is him:
-// his coloured pixels, closed (dilate, erode by 3 px) and with holes filled. Inside the mask the black is kept
-// (as line 0 colour 2, the 94 black) and the room colours go; outside it everything goes.
-// Line 0 colours are remapped to the 94 line 0 (95 greys -> 94 greys). Line 2 colours 9 and 15 end up unused,
-// so the screen may use them (the trade stamp does).
+// Line 0 colours are remapped to the 94 line 0 (95 greys -> 94 greys). His black is drawn with a real black,
+// not colour 0. Line 2 colours 9 and 15 (teal) stay in his suit shading, so the trade stamp must not use them.
 const fs = require('fs');
 const path = require('path');
 
-const X0 = 14, Y0 = 12, CW = 26, CH = 16;			// the cut, in cells
-const R = 3;										// closing radius in pixels
+const X0 = 12, Y0 = 12, CW = 28, CH = 16;			// the cut, in cells
 const MAP95TO94 = [0, 2, 0xE, 0xC, 4, 8, 7, 7, 6, 4, 3, 2, 0xB, 0xB, 0xC, 0xE];	// as Bitmap95In94
 
 function cutGM(dir) {
@@ -31,31 +26,34 @@ function cutGM(dir) {
 			line[i] = l; col[i] = sx & 1 ? b & 15 : b >> 4;
 		}
 	}
-	const isRoom2 = (i) => line[i] === 2 && (col[i] === 9 || col[i] === 15);
-	const isBlack = (i) => col[i] === 0 || (line[i] === 2 && (col[i] === 2 || col[i] === 4));
-	let m = new Uint8Array(W * H);
-	for (let i = 0; i < W * H; i++) m[i] = line[i] !== 0 && !isRoom2(i) && !isBlack(i) ? 1 : 0;
-	const grow = (a, v) => {		// v = 1: dilate, v = 0: erode
-		const o = new Uint8Array(W * H);
-		for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-			let r = 1 - v;
-			for (let dy = -R; dy <= R && r !== v; dy++) for (let dx = -R; dx <= R; dx++) {
-				const yy = (y + dy + H) % H, xx = (x + dx + W) % W;
-				if (a[yy * W + xx] === v) { r = v; break; }
-			}
-			o[y * W + x] = r;
-		}
-		return o;
-	};
-	m = grow(grow(m, 1), 0);
-	const out = new Uint8Array(W * H), q = [];		// fill holes: what the border reaches is outside
-	for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
-		if ((x === 0 || y === 0 || x === W - 1 || y === H - 1) && !m[y * W + x]) { out[y * W + x] = 1; q.push(y * W + x); }
+	// The room: teal (line 0 colours 1-3, line 2 colours 9 and 15), the grey wall on the right, the black gaps
+	// between the slats (black runs of 3 px or less with teal above and below) and his shadow on the wall (black
+	// in line 0 cells, line 2 colour 4). Teal and black are also in his suit, so only what is joined to the room
+	// above him or at the sides goes.
+	const P = (x, y) => y * W + x;
+	const teal = (i) => (line[i] === 0 && col[i] >= 1 && col[i] <= 3) || (line[i] === 2 && (col[i] === 9 || col[i] === 15));
+	const black = (i) => col[i] === 0 || (line[i] === 0 && col[i] === 11) || (line[i] === 2 && (col[i] === 2 || col[i] === 4)) || (line[i] === 3 && col[i] === 10);
+	const wall = (x, y) => { const i = P(x, y); return line[i] === 0 && x >= 296 && y < 208 && col[i] >= 4 && col[i] <= 10; };
+	const T = new Uint8Array(W * H), gap = new Uint8Array(W * H);
+	for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) T[P(x, y)] = teal(P(x, y)) || wall(x, y) ? 1 : 0;
+	for (let x = 0; x < W; x++) for (let y = 0; y < H;) {
+		if (!black(P(x, y))) { y++; continue; }
+		const y0 = y;
+		while (y < H && black(P(x, y))) y++;
+		if (y - y0 <= 3 && y0 > 0 && y < H && T[P(x, y0 - 1)] && T[P(x, y)]) for (let k = y0; k < y; k++) gap[P(x, k)] = 1;
+	}
+	const rem = (i) => T[i] || gap[i] || (black(i) && (line[i] === 0 || (line[i] === 2 && col[i] === 4)));
+	const out = new Uint8Array(W * H), q = [];
+	const seed = (x, y) => { const i = P(x, y); if (rem(i) && !out[i]) { out[i] = 1; q.push(i); } };
+	for (let y = 0; y < Y0 * 8; y++) for (let x = 0; x < W; x++) seed(x, y);
+	for (let y = 0; y < H; y++) { seed(0, y); seed(W - 1, y); }
 	while (q.length) {
 		const i = q.pop(), x = i % W, y = (i / W) | 0;
 		for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-			const xx = x + dx, yy = y + dy, j = yy * W + xx;
-			if (xx >= 0 && yy >= 0 && xx < W && yy < H && !m[j] && !out[j]) { out[j] = 1; q.push(j); }
+			const xx = x + dx, yy = y + dy;
+			if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+			const j = P(xx, yy);
+			if (!out[j] && rem(j)) { out[j] = 1; q.push(j); }
 		}
 	}
 	const tiles = [Buffer.alloc(32)], index = new Map([[tiles[0].toString('hex'), 0]]);
@@ -68,10 +66,9 @@ function cutGM(dir) {
 			const i = ((Y0 + cy) * 8 + y) * W + (X0 + cx) * 8 + x;
 			let c = 0;
 			if (!out[i]) {
-				if (line[i] === 0) c = col[i] >= 1 && col[i] <= 3 ? 0 : MAP95TO94[col[i]] || 2;
-				else if (!isRoom2(i)) c = col[i] === 0 ? -1 : col[i];
+				if (black(i)) c = l === 3 ? 0xA : 2;		// his black: line 0/2 colour 2, line 3 colour 10 (all 000)
+				else c = l === 0 ? MAP95TO94[col[i]] : col[i];
 			}
-			if (c === -1) c = l === 0 ? 2 : (l === 2 ? 2 : 0xA);	// his black: line 0/2 colour 2, line 3 colour 10 (both 000)
 			tile[y * 4 + (x >> 1)] |= x & 1 ? c : c << 4;
 		}
 		const k = tile.toString('hex');

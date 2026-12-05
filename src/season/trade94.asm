@@ -1521,7 +1521,7 @@ GMDecisionScreen	;GM DECISION: rate both sides (TradeValue); a difference of 2 o
 	st	(rosterteam).w
 	move.w	(StatWork+$3C).w,d4
 	jsr	(printz).l
-	String	-(TXPAL2+TXMAP1),$0,$B,$0	;the stamp in palette line 2 colours 9 and 15 (StampBitmap)
+	String	-(TXPAL2+TXMAP1),$0,$B,$0	;the stamp in palette line 2 colours 1 and 15 (StampBitmap)
 	movea.l	#TradeAdvantageMap1,a0
 	bsr.w	StampBitmap
 	clr.w	(printa).w				;the text after the stamp in line 0 again
@@ -1542,7 +1542,7 @@ GMDecisionScreen	;GM DECISION: rate both sides (TradeValue); a difference of 2 o
 .even
 	move.w	(StatWork+$3C).w,d4
 	jsr	(printz).l
-	String	-(TXPAL2+TXMAP1),$0,$B,$0	;the stamp in palette line 2 colours 9 and 15 (StampBitmap)
+	String	-(TXPAL2+TXMAP1),$0,$B,$0	;the stamp in palette line 2 colours 1 and 15 (StampBitmap)
 	movea.l	#TradeAdvantageMap2,a0
 	bsr.w	StampBitmap
 	clr.w	(printa).w				;the text after the stamp in line 0 again
@@ -2573,15 +2573,15 @@ Bitmap95In94	;Draw the 95 bitmap a0 (palette line 0 art) at printx/printy with i
 	rts
 
 StampBitmap	;Draw the APPROVED / REJECTED stamp a0 (19 x 7) at printx/printy, d4 = first char. Its colours 11 and 15
-	;become line 2 colours 9 and 15, which only the GM's room used (GMCutoutMap leaves them free): 95's dark red, red
-	move.w	#$006,(palfadenew+$40+2*9).w
+	;become line 2 colours 1 and 15, which the GM picture (GMCutoutMap) does not use: 95's dark red, red
+	move.w	#$006,(palfadenew+$40+2*1).w
 	move.w	#$02A,(palfadenew+$40+2*15).w
 	move.w	d4,-(sp)
 	move.l	a0,-(sp)
 	movea.l	a0,a2
 	addq.l	#8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$01,$23,$45,$67,$89,$A9,$CD,$EF	;11 -> 9
+	dc.b	$01,$23,$45,$67,$89,$A1,$CD,$EF	;11 -> 1
 	movea.l	(sp)+,a0
 	move.w	(sp)+,d4
 	movea.l	a0,a1
@@ -2596,9 +2596,9 @@ StampBitmap	;Draw the APPROVED / REJECTED stamp a0 (19 x 7) at printx/printy, d4
 	jmp	(dobitmap).l
 
 DrawGMCutout	;The GM at his desk (GMCutoutMap, cut out of the 95 Create Player room at build time) on map 1 at its 95
-	;place (14,12), palette lines 2 and 3 from the picture. d4 = first char; StatWork+$3C = next free char
+	;place (12,12), palette lines 2 and 3 from the picture. d4 = first char; StatWork+$3C = next free char
 	jsr	(printz).l
-	String	-TXMAP1,$E,$C,$0
+	String	-TXMAP1,$C,$C,$0
 	movea.l	#GMCutoutMap,a0
 	movea.l	a0,a1
 	movea.l	a0,a2
@@ -2606,7 +2606,7 @@ DrawGMCutout	;The GM at his desk (GMCutoutMap, cut out of the 95 Create Player r
 	adda.l	(a2)+,a1
 	clr.w	d0
 	clr.w	d1
-	moveq	#$1A,d2
+	moveq	#$1C,d2
 	moveq	#$10,d3
 	moveq	#$C,d5					;lines 2 and 3
 	move.w	(StatWork+$3C).w,d4
