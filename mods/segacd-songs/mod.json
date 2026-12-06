@@ -1,0 +1,5 @@
+{
+  "title": "Sega CD song timing",
+  "about": "Songs start at once as on the Sega CD: the home goal song right away (the cartridge waits 120 frames) and the second-half faceoff song when the faceoff is set up (the cartridge queues it for the puck drop). A few bytes.",
+  "group": "segacd"
+}

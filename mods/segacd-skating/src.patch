@@ -1,0 +1,13 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..2740049 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -7515,7 +7515,7 @@ playeracc							;d2 = direction of acc
+ 	btst	#6,(sflags7).w			;check flag for crowd meter record
+ 	beq.w	.incaglg				;branch if not set
+ .incagl								;crowd meter boost
+-	addq.b	#2,d2					;add 2 to d2 (crowd meter boost)
++	addq.b	#4,d2					;Sega CD: the boost twice (addi.b #2 two times), +4
+ .incaglg							;agility clamped
+ 	tst.w	position(a3)			;test for goalie
+ 	bne.w	.noy2

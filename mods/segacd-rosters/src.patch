@@ -1,0 +1,1104 @@
+diff --git a/src/front/cards94.asm b/src/front/cards94.asm
+index de7b1a8..0264ef2 100644
+--- a/src/front/cards94.asm
++++ b/src/front/cards94.asm
+@@ -405,9 +405,9 @@ FeaturedPictures					;The featured player pictures
+ 	dc.l	Card011
+ 	dc.w	0
+ 	dc.l	Card010
+-	dc.w	17
++	dc.w	16
+ 	dc.l	Card012
+-	dc.w	18
++	dc.w	17
+ 	dc.l	Card009
+ 	dc.w	4
+ 	dc.l	Card008
+@@ -420,45 +420,45 @@ FeaturedPictures					;The featured player pictures
+ 	dc.l	Card013
+ 	dc.w	0
+ 	dc.l	Card016
+-	dc.w	15
++	dc.w	14
+ 	dc.l	Card017
+-	dc.w	16
++	dc.w	15
+ 	dc.l	Card014
+-	dc.w	6
++	dc.w	5
+ 	dc.l	Card018
+ 	dc.w	2
+ 	dc.l	Card015
+-	dc.w	11
++	dc.w	10
+ 	dc.l	0
+ .CHI								;CHI featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+ 	dc.l	Card019
+ 	dc.w	0
+ 	dc.l	Card023
+-	dc.w	18
+-	dc.l	Card022
+ 	dc.w	17
++	dc.l	Card022
++	dc.w	16
+ 	dc.l	Card024
+ 	dc.w	6
+ 	dc.l	Card020
+ 	dc.w	2
+ 	dc.l	Card021
+-	dc.w	11
++	dc.w	10
+ 	dc.l	0
+ .DAL								;DAL featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+ 	dc.l	Card055
+ 	dc.w	0
+ 	dc.l	Card057
+-	dc.w	16
++	dc.w	15
+ 	dc.l	Card058
+-	dc.w	17
++	dc.w	16
+ 	dc.l	Card059
+ 	dc.w	3
+ 	dc.l	Card056
+ 	dc.w	2
+ 	dc.l	Card060
+-	dc.w	10
++	dc.w	9
+ 	dc.l	0
+ .DET								;DET featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+@@ -480,47 +480,47 @@ FeaturedPictures					;The featured player pictures
+ 	dc.l	Card031
+ 	dc.w	0
+ 	dc.l	Card032
+-	dc.w	17
++	dc.w	15
+ 	dc.l	Card033
+-	dc.w	18
++	dc.w	16
+ 	dc.l	Card034
+-	dc.w	8
++	dc.w	7
+ 	dc.l	Card035
+ 	dc.w	2
+ 	dc.l	Card036
+-	dc.w	14
++	dc.w	13
+ 	dc.l	0
+ .HFD								;HFD featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+ 	dc.l	Card037
+ 	dc.w	0
+ 	dc.l	Card041
+-	dc.w	18
++	dc.w	17
+ 	dc.l	Card042
+-	dc.w	19
++	dc.w	18
+ 	dc.l	Card039
+-	dc.w	8
++	dc.w	7
+ 	dc.l	Card038
+ 	dc.w	3
+ 	dc.l	Card040
+-	dc.w	13
++	dc.w	12
+ 	dc.l	0
+ .LA									;LA featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+ 	dc.l	Card049
+ 	dc.w	0
+ 	dc.l	Card053
+-	dc.w	16
++	dc.w	15
+ 	dc.l	Card054
+-	dc.w	17
++	dc.w	16
+ 	dc.l	Card051
+ 	dc.w	7
+ 	dc.l	Card050
+ 	dc.w	3
+ 	dc.l	Card052
+-	dc.w	12
++	dc.w	11
+ 	dc.l	NoPicSkater2
+-	dc.w	13
++	dc.w	12
+ 	dc.l	0
+ .MTL								;MTL featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+@@ -557,30 +557,30 @@ FeaturedPictures					;The featured player pictures
+ 	dc.l	Card046
+ 	dc.w	0
+ 	dc.l	Card047
+-	dc.w	18
++	dc.w	15
+ 	dc.l	Card048
+-	dc.w	17
++	dc.w	14
+ 	dc.l	Card044
+-	dc.w	8
++	dc.w	7
+ 	dc.l	Card045
+-	dc.w	2
++	dc.w	1
+ 	dc.l	Card043
+-	dc.w	3
++	dc.w	2
+ 	dc.l	0
+ .NYR								;NYR featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+-	dc.l	Card073
+-	dc.w	0
++	dc.l	NoPicSkater2
++	dc.w	6
+ 	dc.l	Card075
+-	dc.w	18
++	dc.w	16
+ 	dc.l	Card077
+-	dc.w	17
++	dc.w	15
+ 	dc.l	Card078
+-	dc.w	6
++	dc.w	5
+ 	dc.l	Card074
+-	dc.w	2
++	dc.w	1
+ 	dc.l	Card076
+-	dc.w	11
++	dc.w	9
+ 	dc.l	0
+ .OTW								;OTW featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+@@ -602,32 +602,32 @@ FeaturedPictures					;The featured player pictures
+ 	dc.l	Card089
+ 	dc.w	0
+ 	dc.l	Card090
+-	dc.w	18
+-	dc.l	Card087
+ 	dc.w	17
++	dc.l	Card087
++	dc.w	16
+ 	dc.l	Card086
+ 	dc.w	4
+ 	dc.l	Card085
+ 	dc.w	3
+ 	dc.l	Card088
+-	dc.w	14
++	dc.w	13
+ 	dc.l	0
+ .PIT								;PIT featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+ 	dc.l	Card091
+ 	dc.w	0
+ 	dc.l	Card095
+-	dc.w	16
++	dc.w	15
+ 	dc.l	Card096
+-	dc.w	17
++	dc.w	16
+ 	dc.l	Card093
+ 	dc.w	6
+ 	dc.l	Card092
+ 	dc.w	2
+ 	dc.l	Card094
+-	dc.w	10
++	dc.w	9
+ 	dc.l	NoPicSkater2
+-	dc.w	11
++	dc.w	10
+ 	dc.l	NoPicGoalie1
+ 	dc.w	1
+ 	dc.l	0
+@@ -636,56 +636,56 @@ FeaturedPictures					;The featured player pictures
+ 	dc.l	Card097
+ 	dc.w	0
+ 	dc.l	Card101
+-	dc.w	18
++	dc.w	16
+ 	dc.l	Card099
+-	dc.w	17
++	dc.w	15
+ 	dc.l	Card100
+ 	dc.w	2
+ 	dc.l	Card102
+-	dc.w	13
++	dc.w	11
+ 	dc.l	Card098
+-	dc.w	14
++	dc.w	12
+ 	dc.l	0
+ .SJ									;SJ featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+ 	dc.l	Card106
+ 	dc.w	0
+ 	dc.l	Card107
+-	dc.w	17
+-	dc.l	Card104
+ 	dc.w	16
++	dc.l	Card104
++	dc.w	15
+ 	dc.l	Card108
+-	dc.w	9
++	dc.w	8
+ 	dc.l	Card103
+ 	dc.w	3
+ 	dc.l	Card105
+-	dc.w	13
++	dc.w	12
+ 	dc.l	0
+ .STL								;STL featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+ 	dc.l	Card109
+ 	dc.w	0
+ 	dc.l	Card113
+-	dc.w	16
++	dc.w	14
+ 	dc.l	Card112
+-	dc.w	17
++	dc.w	15
+ 	dc.l	Card114
+-	dc.w	11
++	dc.w	9
+ 	dc.l	Card110
+-	dc.w	2
++	dc.w	1
+ 	dc.l	Card111
+-	dc.w	12
++	dc.w	10
+ 	dc.l	0
+ .TB									;TB featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+ 	dc.l	Card116
+ 	dc.w	0
+ 	dc.l	Card117
+-	dc.w	19
+-	dc.l	Card118
+ 	dc.w	18
++	dc.l	Card118
++	dc.w	17
+ 	dc.l	Card119
+-	dc.w	11
++	dc.w	10
+ 	dc.l	Card115
+ 	dc.w	3
+ 	dc.l	Card120
+@@ -696,30 +696,30 @@ FeaturedPictures					;The featured player pictures
+ 	dc.l	Card121
+ 	dc.w	0
+ 	dc.l	Card124
+-	dc.w	18
+-	dc.l	Card125
+ 	dc.w	17
++	dc.l	Card125
++	dc.w	16
+ 	dc.l	Card126
+-	dc.w	8
++	dc.w	7
+ 	dc.l	Card122
+-	dc.w	3
++	dc.w	2
+ 	dc.l	Card123
+-	dc.w	12
++	dc.w	11
+ 	dc.l	0
+ .VAN								;VAN featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+ 	dc.l	Card127
+ 	dc.w	0
+ 	dc.l	Card131
+-	dc.w	18
+-	dc.l	Card130
+ 	dc.w	17
++	dc.l	Card130
++	dc.w	16
+ 	dc.l	Card128
+-	dc.w	6
++	dc.w	5
+ 	dc.l	Card132
+ 	dc.w	2
+ 	dc.l	Card129
+-	dc.w	12
++	dc.w	11
+ 	dc.l	0
+ .WSH								;WSH featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+diff --git a/src/teamdata94.asm b/src/teamdata94.asm
+index c4260d3..6455c49 100644
+--- a/src/teamdata94.asm
++++ b/src/teamdata94.asm
+@@ -240,7 +240,7 @@ Boston								;team record: Boston (BOS), team 1
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\BOSv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$4121,$21F8
++	dc.w	$4121,$21F7
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	180,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+@@ -251,7 +251,7 @@ Boston								;team record: Boston (BOS), team 1
+ 	dc.b	01,22,23,09,04,14,03,00	;line 4 Chk
+ 	dc.b	01,20,18,08,03,12,05,00	;line 5 PP1
+ 	dc.b	01,22,21,07,05,13,03,00	;line 6 PP2
+-	dc.b	01,19,18,09,04,03,06,00	;line 7 PK1
++	dc.b	01,18,19,09,04,03,06,00	;line 7 PK1
+ 	dc.b	01,20,21,03,06,09,04,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+@@ -276,7 +276,6 @@ Boston								;team record: Boston (BOS), team 1
+ 	Player	'P069_______',		3244,4344,4441,4142
+ 	Player	'P070_______',		2685,4344,3641,4442
+ 	Player	'P071______',		3492,2242,3322,4523
+-	Player	'P072_______',		2885,4234,4931,3333
+ 	Player	'P073__________',	1473,2231,3423,3023
+ 	Player	'P074___________',	06B3,3222,4823,2324
+ 	Player	'P075______',		36A2,1221,2820,2324
+@@ -303,19 +302,19 @@ Buffalo								;team record: Buffalo (BUF), team 2
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\BUFv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$6410,$21E8
++	dc.w	$6410,$21D8
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	178,80
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,18,19,05,04,13,06,00	;line 1 NLC (no line changes)
+-	dc.b	01,18,20,09,04,13,05,00	;line 2 Sc1
+-	dc.b	01,19,22,11,05,15,04,00	;line 3 Sc2
+-	dc.b	01,21,23,08,06,14,04,00	;line 4 Chk
+-	dc.b	01,18,19,05,04,13,06,00	;line 5 PP1
+-	dc.b	01,21,22,08,06,15,04,00	;line 6 PP2
+-	dc.b	01,20,22,09,06,08,04,00	;line 7 PK1
+-	dc.b	01,18,19,08,04,09,06,00	;line 8 PK2
++	dc.b	01,17,18,05,04,13,06,00	;line 1 NLC (no line changes)
++	dc.b	01,17,19,09,04,13,05,00	;line 2 Sc1
++	dc.b	01,18,21,11,05,15,04,00	;line 3 Sc2
++	dc.b	01,20,22,08,06,14,04,00	;line 4 Chk
++	dc.b	01,17,18,05,04,13,06,00	;line 5 PP1
++	dc.b	01,20,21,08,06,15,04,00	;line 6 PP2
++	dc.b	01,19,21,09,06,08,04,00	;line 7 PK1
++	dc.b	01,17,18,08,04,09,06,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P076______',		3175,4555,0100,4455
+@@ -333,7 +332,6 @@ Buffalo								;team record: Buffalo (BUF), team 2
+ 	Player	'P088____________',	8976,6634,2455,4452
+ 	Player	'P089_________',	1863,3334,2723,3323
+ 	Player	'P090__________',	2853,3333,2933,3523
+-	Player	'P091______',		29A2,2132,2322,3522
+ 	Player	'P092___________',	1784,4231,3523,2522
+ 	Player	'P093_______',		08A2,3342,3621,4133
+ 	Player	'P094________',		0754,4343,3640,4033
+@@ -366,19 +364,19 @@ Calgary								;team record: Calgary (CGY), team 3
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\CGYv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$4200,$00DA
++	dc.w	$4200,$00C9
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	197,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,16,17,07,03,12,04,00	;line 1 NLC (no line changes)
+-	dc.b	01,20,17,07,03,13,04,00	;line 2 Sc1
+-	dc.b	01,16,22,08,04,12,03,00	;line 3 Sc2
+-	dc.b	01,18,23,10,05,15,03,00	;line 4 Chk
+-	dc.b	01,16,17,07,03,13,04,00	;line 5 PP1
+-	dc.b	01,23,22,04,05,12,03,00	;line 6 PP2
+-	dc.b	01,16,22,08,12,07,05,00	;line 7 PK1
+-	dc.b	01,23,19,07,05,08,12,00	;line 8 PK2
++	dc.b	01,15,16,06,03,11,04,00	;line 1 NLC (no line changes)
++	dc.b	01,19,16,06,03,12,04,00	;line 2 Sc1
++	dc.b	01,15,21,07,04,11,03,00	;line 3 Sc2
++	dc.b	01,17,22,09,05,14,03,00	;line 4 Chk
++	dc.b	01,15,16,06,03,12,04,00	;line 5 PP1
++	dc.b	01,22,21,04,05,11,03,00	;line 6 PP2
++	dc.b	01,15,21,07,11,06,05,00	;line 7 PK1
++	dc.b	01,22,18,06,05,07,11,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P101_______',		3043,4444,0000,4433
+@@ -386,7 +384,6 @@ Calgary								;team record: Calgary (CGY), team 3
+ 	Player	'P103__________',	2584,4434,3444,4322
+ 	Player	'P104__________',	2664,4434,2444,3242
+ 	Player	'P105_____',		29B4,3352,5734,4124
+-	Player	'P106___________',	3984,2242,4633,4434
+ 	Player	'P107________',		1074,4544,4845,5134
+ 	Player	'P108________',		2884,4343,1343,3431
+ 	Player	'P109________',		15A3,3343,4632,4433
+@@ -404,7 +401,6 @@ Calgary								;team record: Calgary (CGY), team 3
+ 	Player	'P121________',		0793,3234,3941,3333
+ 	Player	'P122______',		0472,3242,3331,3132
+ 	Player	'P123___________',	0583,3143,3431,3523
+-	Player	'P124_____________',	21A2,3222,3822,3512
+ 	Player	'P125______',		06A0,0100,1901,1404
+ 	dc.b	0,2						;end of player data: empty String
+ .tn									; team name: city string (Teamname)
+@@ -429,19 +425,19 @@ Chicago								;team record: Chicago (CHI), team 4
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\CHIv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$2010,$21F8
++	dc.w	$2010,$21E8
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	228,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,19,18,07,03,12,05,00	;line 1 NLC (no line changes)
+-	dc.b	01,19,18,07,03,12,04,00	;line 2 Sc1
+-	dc.b	01,20,21,09,04,14,03,00	;line 3 Sc2
+-	dc.b	01,22,24,10,05,13,03,00	;line 4 Chk
+-	dc.b	01,19,18,07,03,12,04,00	;line 5 PP1
+-	dc.b	01,20,21,04,05,14,03,00	;line 6 PP2
+-	dc.b	01,19,18,05,12,03,13,00	;line 7 PK1
+-	dc.b	01,21,23,03,13,05,12,00	;line 8 PK2
++	dc.b	01,18,17,07,03,11,05,00	;line 1 NLC (no line changes)
++	dc.b	01,18,17,07,03,11,04,00	;line 2 Sc1
++	dc.b	01,19,20,09,04,13,03,00	;line 3 Sc2
++	dc.b	01,21,23,10,05,12,03,00	;line 4 Chk
++	dc.b	01,18,17,07,03,11,04,00	;line 5 PP1
++	dc.b	01,19,20,04,05,13,03,00	;line 6 PP2
++	dc.b	01,18,17,05,11,03,12,00	;line 7 PK1
++	dc.b	01,20,22,03,12,05,11,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P126______',		3066,4665,0000,6655
+@@ -454,7 +450,6 @@ Chicago								;team record: Chicago (CHI), team 4
+ 	Player	'P133____________',	3282,2321,3623,3213
+ 	Player	'P134________',		1472,2332,4633,3112
+ 	Player	'P135___________',	2693,4334,2622,2213
+-	Player	'P136_______',		23B1,1021,3A11,2514
+ 	Player	'P137________',		2874,4464,4444,6342
+ 	Player	'P138_______',		3384,3353,4732,4534
+ 	Player	'P139________',		1073,3334,3343,4533
+@@ -555,23 +550,22 @@ Edmonton							;team record: Edmonton (EDM), team 7
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\EDMv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$1602,$12F8
++	dc.w	$1602,$12E8
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+-	dc.b	213,0
++	dc.b	208,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,18,19,09,03,15,10,00	;line 1 NLC (no line changes)
+-	dc.b	01,18,19,10,03,15,04,00	;line 2 Sc1
+-	dc.b	01,21,20,09,04,16,03,00	;line 3 Sc2
+-	dc.b	01,22,23,11,12,05,03,00	;line 4 Chk
+-	dc.b	01,18,19,10,09,15,07,00	;line 5 PP1
+-	dc.b	01,22,20,11,07,16,10,00	;line 6 PP2
+-	dc.b	01,18,20,09,05,12,03,00	;line 7 PK1
+-	dc.b	01,21,23,12,03,09,05,00	;line 8 PK2
++	dc.b	01,16,17,08,02,14,09,00	;line 1 NLC (no line changes)
++	dc.b	01,16,17,09,02,14,03,00	;line 2 Sc1
++	dc.b	01,19,18,08,03,15,02,00	;line 3 Sc2
++	dc.b	01,20,21,10,11,04,02,00	;line 4 Chk
++	dc.b	01,16,17,09,08,14,06,00	;line 5 PP1
++	dc.b	01,20,18,10,06,15,09,00	;line 6 PP2
++	dc.b	01,16,18,08,04,11,02,00	;line 7 PK1
++	dc.b	01,19,21,11,02,08,04,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P176________',		3044,3334,0000,4454
+-	Player	'P177_______',		0122,3331,0000,1112
+ 	Player	'P178_______',		3963,3343,3443,3132
+ 	Player	'P179_____',		3473,4332,2433,3123
+ 	Player	'P180___________',	1484,3242,4432,5223
+@@ -585,7 +579,6 @@ Edmonton							;team record: Edmonton (EDM), team 7
+ 	Player	'P188__________',	0783,3223,2432,2422
+ 	Player	'P189_________',	29C1,1212,3C14,1515
+ 	Player	'P190______',		8575,5324,1355,4533
+-	Player	'P191__________',	2791,1333,4723,3324
+ 	Player	'P192_______',		12B2,2212,1321,1223
+ 	Player	'P193_______',		2494,4355,4A41,5434
+ 	Player	'P194_________',	2194,3343,3242,4432
+@@ -618,26 +611,25 @@ Hartford							;team record: Hartford (HFD), team 9
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\HFDv94.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$1702,$00F7
++	dc.w	$1702,$00E6
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	163,96
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,19,20,09,04,14,05,00	;line 1 NLC (no line changes)
+-	dc.b	01,19,25,09,04,14,05,00	;line 2 Sc1
+-	dc.b	01,24,20,11,05,15,04,00	;line 3 Sc2
+-	dc.b	01,21,23,10,06,16,04,00	;line 4 Chk
+-	dc.b	01,19,20,09,04,14,06,00	;line 5 PP1
+-	dc.b	01,21,22,10,05,06,04,00	;line 6 PP2
+-	dc.b	01,24,20,16,15,09,04,00	;line 7 PK1
+-	dc.b	01,19,25,09,04,16,15,00	;line 8 PK2
++	dc.b	01,18,19,08,04,13,05,00	;line 1 NLC (no line changes)
++	dc.b	01,18,23,08,04,13,06,00	;line 2 Sc1
++	dc.b	01,21,19,10,06,14,04,00	;line 3 Sc2
++	dc.b	01,20,22,09,05,15,04,00	;line 4 Chk
++	dc.b	01,18,19,08,04,13,05,00	;line 5 PP1
++	dc.b	01,20,21,09,05,06,04,00	;line 6 PP2
++	dc.b	01,20,19,15,14,08,04,00	;line 7 PK1
++	dc.b	01,18,23,08,04,15,14,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P201______',		01A4,3224,0000,4444
+ 	Player	'P202__________',	3132,3442,0000,1122
+ 	Player	'P203____________',	4063,3113,0000,2222
+ 	Player	'P204__________',	2173,3442,2034,4032
+-	Player	'P205______',		2563,3433,3334,4032
+ 	Player	'P206___________',	3654,3323,2232,3132
+ 	Player	'P207_______',		3853,3342,2233,3432
+ 	Player	'P208_____________',	3954,3223,2231,3433
+@@ -656,7 +648,6 @@ Hartford							;team record: Hartford (HFD), team 9
+ 	Player	'P221_____',		0674,3234,3441,4334
+ 	Player	'P222_______',		3772,2231,1622,2513
+ 	Player	'P223______',		2772,2122,2921,2414
+-	Player	'P224___________',	29B3,3131,2421,3514
+ 	Player	'P225__________',	41A2,3132,3621,2123
+ 	dc.b	0,2						;end of player data: empty String
+ .tn									; team name: city string (Teamname)
+@@ -681,19 +672,19 @@ LosAngeles							;team record: Los Angeles (LA), team 10
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\LAv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$6612,$11D9
++	dc.w	$6612,$11C9
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	150,32
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,17,18,08,04,13,05,00	;line 1 NLC (no line changes)
+-	dc.b	01,17,19,08,04,13,05,00	;line 2 Sc1
+-	dc.b	01,18,21,09,05,14,04,00	;line 3 Sc2
+-	dc.b	01,20,22,10,06,15,04,00	;line 4 Chk
+-	dc.b	01,19,17,08,04,14,05,00	;line 5 PP1
+-	dc.b	01,20,18,09,05,13,04,00	;line 6 PP2
+-	dc.b	01,21,18,09,15,04,14,00	;line 7 PK1
+-	dc.b	01,19,22,04,14,09,15,00	;line 8 PK2
++	dc.b	01,16,17,08,04,12,05,00	;line 1 NLC (no line changes)
++	dc.b	01,16,18,08,04,12,05,00	;line 2 Sc1
++	dc.b	01,17,20,09,05,13,04,00	;line 3 Sc2
++	dc.b	01,19,21,10,06,14,04,00	;line 4 Chk
++	dc.b	01,18,16,08,04,13,05,00	;line 5 PP1
++	dc.b	01,19,17,09,05,12,04,00	;line 6 PP2
++	dc.b	01,20,17,09,14,04,13,00	;line 7 PK1
++	dc.b	01,18,21,04,13,09,14,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P226________',		3263,3444,0000,2223
+@@ -705,7 +696,6 @@ LosAngeles							;team record: Los Angeles (LA), team 10
+ 	Player	'P232________',		1462,2201,2322,0322
+ 	Player	'P233__________',	2074,4534,2456,5243
+ 	Player	'P234________',		2164,5443,3334,3334
+-	Player	'P235________',		2962,3322,2623,2222
+ 	Player	'P236________',		1572,2222,2423,2431
+ 	Player	'P237_________',	1072,2211,3612,1515
+ 	Player	'P238___________',	0794,4535,3845,3233
+@@ -744,19 +734,19 @@ Dallas								;team record: Dallas (DAL), team 5
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\DALv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$1410,$00E9
++	dc.w	$1410,$00D9
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	181,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,17,18,04,03,11,12,00	;line 1 NLC (no line changes)
+-	dc.b	01,17,20,03,12,16,04,00	;line 2 Sc1
+-	dc.b	01,19,21,08,04,14,12,00	;line 3 Sc2
+-	dc.b	01,22,18,09,05,11,12,00	;line 4 Chk
+-	dc.b	01,17,18,11,03,12,04,00	;line 5 PP1
+-	dc.b	01,22,19,08,04,13,11,00	;line 6 PP2
+-	dc.b	01,24,20,05,11,08,09,00	;line 7 PK1
+-	dc.b	01,17,21,08,09,05,11,00	;line 8 PK2
++	dc.b	01,16,17,04,03,10,11,00	;line 1 NLC (no line changes)
++	dc.b	01,16,19,03,11,15,04,00	;line 2 Sc1
++	dc.b	01,18,20,07,04,13,11,00	;line 3 Sc2
++	dc.b	01,21,17,08,05,10,11,00	;line 4 Chk
++	dc.b	01,16,17,11,03,10,04,00	;line 5 PP1
++	dc.b	01,21,18,07,04,12,10,00	;line 6 PP2
++	dc.b	01,23,19,05,10,07,08,00	;line 7 PK1
++	dc.b	01,16,20,07,08,05,10,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P251_____',		3024,3443,0000,2234
+@@ -765,7 +755,6 @@ Dallas								;team record: Dallas (DAL), team 5
+ 	Player	'P254_______',		1564,4443,2444,4244
+ 	Player	'P255_______',		0744,4353,3032,4341
+ 	Player	'P256___________',	4164,3223,2042,2532
+-	Player	'P257_______',		18A3,3232,2632,3440
+ 	Player	'P258_______',		1794,3333,4422,4422
+ 	Player	'P259___________',	1093,4232,3423,3511
+ 	Player	'P260_______',		1683,3323,3632,2530
+@@ -807,7 +796,7 @@ Montreal							;team record: Montreal (MTL), team 11
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\MTLv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$5211,$21E9
++	dc.w	$5211,$21E8
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	197,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+@@ -845,7 +834,6 @@ Montreal							;team record: Montreal (MTL), team 11
+ 	Player	'P296______',		0593,2233,4731,3534
+ 	Player	'P297___________',	4864,3244,3432,4422
+ 	Player	'P298________',		2493,2242,3620,3324
+-	Player	'P299_____',		3882,2222,3521,2314
+ 	Player	'P300___________',	3492,2122,3921,2313
+ 	dc.b	0,2						;end of player data: empty String
+ .tn									; team name: city string (Teamname)
+@@ -870,18 +858,18 @@ NewJersey							;team record: New Jersey (NJ), team 12
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\NJv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$3411,$12F8
++	dc.w	$3411,$12F7
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	152,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+ 	dc.b	01,19,18,12,03,13,08,00	;line 1 NLC (no line changes)
+ 	dc.b	01,18,21,08,04,12,03,00	;line 2 Sc1
+-	dc.b	01,19,22,07,03,15,04,00	;line 3 Sc2
+-	dc.b	01,20,23,09,05,13,04,00	;line 4 Chk
++	dc.b	01,19,23,07,03,15,04,00	;line 3 Sc2
++	dc.b	01,20,22,09,05,13,04,00	;line 4 Chk
+ 	dc.b	01,18,20,12,05,13,07,00	;line 5 PP1
+-	dc.b	01,23,21,08,09,07,13,00	;line 6 PP2
+-	dc.b	01,18,23,07,17,08,03,00	;line 7 PK1
++	dc.b	01,22,21,08,09,07,13,00	;line 6 PP2
++	dc.b	01,18,22,07,17,08,03,00	;line 7 PK1
+ 	dc.b	01,20,19,08,03,07,17,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+@@ -906,7 +894,6 @@ NewJersey							;team record: New Jersey (NJ), team 12
+ 	Player	'P319____________',	02B4,2244,4441,3044
+ 	Player	'P320________',		2363,3342,3432,4232
+ 	Player	'P321____________',	2793,3333,3432,3132
+-	Player	'P322____________',	07B4,3234,4441,3142
+ 	Player	'P323_______',		03A2,2141,4620,4414
+ 	Player	'P324_________',	0673,2232,2230,3322
+ 	Player	'P325__________',	0571,1011,1210,1303
+@@ -933,23 +920,22 @@ NewYorkI							;team record: New York (NYI), team 13
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\NYIv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$5321,$00F8
++	dc.w	$5321,$00D8
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+-	dc.b	151,0
++	dc.b	144,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,19,18,09,03,04,10,00	;line 1 NLC (no line changes)
+-	dc.b	01,23,20,09,03,12,04,00	;line 2 Sc1
+-	dc.b	01,18,19,10,04,13,03,00	;line 3 Sc2
+-	dc.b	01,21,22,11,07,15,03,00	;line 4 Chk
+-	dc.b	01,18,22,09,03,10,04,00	;line 5 PP1
+-	dc.b	01,21,20,07,04,12,09,00	;line 6 PP2
+-	dc.b	01,23,21,13,12,04,15,00	;line 7 PK1
+-	dc.b	01,18,25,04,15,12,13,00	;line 8 PK2
++	dc.b	01,16,15,08,02,03,10,00	;line 1 NLC (no line changes)
++	dc.b	01,20,17,08,02,11,03,00	;line 2 Sc1
++	dc.b	01,15,16,09,03,12,02,00	;line 3 Sc2
++	dc.b	01,18,19,10,06,13,02,00	;line 4 Chk
++	dc.b	01,15,19,08,02,09,03,00	;line 5 PP1
++	dc.b	01,18,17,06,03,11,08,00	;line 6 PP2
++	dc.b	01,20,18,12,11,03,13,00	;line 7 PK1
++	dc.b	01,15,22,03,13,11,12,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P326_______',		3552,4442,0000,2222
+-	Player	'P327___________',	3072,4223,0000,2222
+ 	Player	'P328__________',	7794,4534,3445,5141
+ 	Player	'P329________',		3374,5433,2445,4143
+ 	Player	'P330_________',	1843,3322,2333,3022
+@@ -962,8 +948,6 @@ NewYorkI							;team record: New York (NYI), team 13
+ 	Player	'P337___________',	2683,2432,3342,4042
+ 	Player	'P338________',		1663,3333,2433,4531
+ 	Player	'P339_________',	15B1,2321,1524,2123
+-	Player	'P340__________',	1482,2232,2122,3222
+-	Player	'P341______',		1773,3213,1531,2423
+ 	Player	'P342_______',		1282,3111,1911,2414
+ 	Player	'P343_____________',	23A3,3434,3432,4233
+ 	Player	'P344_____________',	1174,3233,4431,3234
+@@ -996,22 +980,21 @@ NewYorkR							;team record: New York (NYR), team 14
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\NYRv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$3411,$11F8
++	dc.w	$3411,$11E7
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+-	dc.b	150,0
++	dc.b	144,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,19,18,07,03,12,08,00	;line 1 NLC (no line changes)
+-	dc.b	01,18,21,08,03,13,06,00	;line 2 Sc1
+-	dc.b	01,19,22,07,06,14,03,00	;line 3 Sc2
+-	dc.b	01,20,25,09,04,12,03,00	;line 4 Chk
+-	dc.b	01,18,19,13,03,12,05,00	;line 5 PP1
+-	dc.b	01,20,23,08,05,14,12,00	;line 6 PP2
+-	dc.b	01,18,21,08,03,05,04,00	;line 7 PK1
+-	dc.b	01,19,25,05,04,08,03,00	;line 8 PK2
++	dc.b	01,17,16,06,02,10,07,00	;line 1 NLC (no line changes)
++	dc.b	01,16,19,07,02,11,05,00	;line 2 Sc1
++	dc.b	01,17,20,06,05,12,02,00	;line 3 Sc2
++	dc.b	01,18,22,08,03,10,02,00	;line 4 Chk
++	dc.b	01,16,17,11,02,10,04,00	;line 5 PP1
++	dc.b	01,18,21,07,04,12,10,00	;line 6 PP2
++	dc.b	01,16,19,07,02,04,03,00	;line 7 PK1
++	dc.b	01,17,20,04,03,07,02,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+-	Player	'P351___________',	3453,4553,0000,3434
+ 	Player	'P352________',		3573,4443,0000,4444
+ 	Player	'P353________',		11A5,4443,5453,4053
+ 	Player	'P354____________',	1364,3353,4034,5232
+@@ -1021,7 +1004,6 @@ NewYorkR							;team record: New York (NYR), team 14
+ 	Player	'P358_______',		0964,4432,3633,4534
+ 	Player	'P359________',		2982,4232,4832,3222
+ 	Player	'P360______',		2083,3232,2233,3031
+-	Player	'P361_______',		2572,2322,1323,3422
+ 	Player	'P362________',		2275,5445,2353,5552
+ 	Player	'P363_______',		3364,4433,1333,4332
+ 	Player	'P364__________',	2774,3333,1034,3433
+@@ -1035,7 +1017,6 @@ NewYorkR							;team record: New York (NYR), team 14
+ 	Player	'P372______',		0484,3243,4241,3133
+ 	Player	'P373___________',	0592,3322,2231,2432
+ 	Player	'P374_____',		24A2,2222,3620,2124
+-	Player	'P375_______',		06A3,3223,2922,3323
+ 	dc.b	0,2						;end of player data: empty String
+ .tn									; team name: city string (Teamname)
+ 	String	'New York'
+@@ -1059,7 +1040,7 @@ Ottawa								;team record: Ottawa (OTW), team 15
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\OTWv94.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$0702,$13F8
++	dc.w	$0702,$13F7
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	197,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+@@ -1122,19 +1103,19 @@ Philadelphia						;team record: Philadelphia (PHI), team 16
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\PHIv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$3602,$22E8
++	dc.w	$3602,$22D7
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	134,48
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,19,18,05,04,15,16,00	;line 1 NLC (no line changes)
+-	dc.b	01,19,18,10,04,15,05,00	;line 2 Sc1
+-	dc.b	01,21,23,12,05,16,04,00	;line 3 Sc2
+-	dc.b	01,20,22,11,06,17,04,00	;line 4 Chk
+-	dc.b	01,18,20,05,04,15,06,00	;line 5 PP1
+-	dc.b	01,21,19,10,06,16,04,00	;line 6 PP2
+-	dc.b	01,18,23,08,15,10,05,00	;line 7 PK1
+-	dc.b	01,21,19,10,05,08,15,00	;line 8 PK2
++	dc.b	01,18,17,05,04,14,15,00	;line 1 NLC (no line changes)
++	dc.b	01,18,17,10,04,14,08,00	;line 2 Sc1
++	dc.b	01,20,22,08,05,15,04,00	;line 3 Sc2
++	dc.b	01,19,21,11,06,16,04,00	;line 4 Chk
++	dc.b	01,17,19,05,04,14,06,00	;line 5 PP1
++	dc.b	01,20,18,10,06,15,04,00	;line 6 PP2
++	dc.b	01,17,22,08,14,10,05,00	;line 7 PK1
++	dc.b	01,20,18,10,05,08,14,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P401____________',	3034,4554,0000,3434
+@@ -1148,7 +1129,6 @@ Philadelphia						;team record: Philadelphia (PHI), team 16
+ 	Player	'P409_____________',	2262,2222,2620,2123
+ 	Player	'P410_______',		1882,2433,3323,3122
+ 	Player	'P411______',		1562,2222,2423,2223
+-	Player	'P412__________',	2374,3323,1233,3242
+ 	Player	'P413__________',	1473,3222,2631,2531
+ 	Player	'P414_________',	1091,1212,2814,1214
+ 	Player	'P415_______',		0865,4534,3445,4143
+@@ -1160,7 +1140,6 @@ Philadelphia						;team record: Philadelphia (PHI), team 16
+ 	Player	'P421_________',	29A2,2232,3621,3024
+ 	Player	'P422________',		05A2,2332,2523,3322
+ 	Player	'P423_______',		2782,2232,2721,3414
+-	Player	'P424______',		2642,2221,3222,2522
+ 	Player	'P425________',		44A1,1111,2C13,1513
+ 	dc.b	0,2						;end of player data: empty String
+ .tn									; team name: city string (Teamname)
+@@ -1185,19 +1164,19 @@ Pittsburgh							;team record: Pittsburgh (PIT), team 17
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\PITv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$7120,$21E9
++	dc.w	$7120,$21D9
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	197,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,17,18,07,03,11,12,00	;line 1 NLC (no line changes)
+-	dc.b	01,17,18,07,03,11,04,00	;line 2 Sc1
+-	dc.b	01,21,19,09,04,12,03,00	;line 3 Sc2
+-	dc.b	01,23,20,08,05,13,03,00	;line 4 Chk
+-	dc.b	01,17,20,07,03,11,13,00	;line 5 PP1
+-	dc.b	01,23,18,04,13,12,03,00	;line 6 PP2
+-	dc.b	01,17,18,12,03,04,13,00	;line 7 PK1
+-	dc.b	01,23,22,04,13,03,12,00	;line 8 PK2
++	dc.b	01,16,17,07,03,10,11,00	;line 1 NLC (no line changes)
++	dc.b	01,16,17,07,03,10,04,00	;line 2 Sc1
++	dc.b	01,20,18,09,04,11,03,00	;line 3 Sc2
++	dc.b	01,22,19,08,05,12,03,00	;line 4 Chk
++	dc.b	01,16,19,07,03,10,12,00	;line 5 PP1
++	dc.b	01,22,17,04,12,11,03,00	;line 6 PP2
++	dc.b	01,16,17,11,03,04,12,00	;line 7 PK1
++	dc.b	01,22,21,04,12,03,11,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P426________',		35A4,4554,0100,4444
+@@ -1208,7 +1187,6 @@ Pittsburgh							;team record: Pittsburgh (PIT), team 17
+ 	Player	'P431__________',	2663,2222,2121,2530
+ 	Player	'P432_________',	25B3,4533,3644,5344
+ 	Player	'P433________',		1462,3232,2422,3122
+-	Player	'P434______',		24A2,3232,4621,3213
+ 	Player	'P435________',		2092,2122,2623,2421
+ 	Player	'P436________',		68A5,4433,4453,4142
+ 	Player	'P437________',		2292,2544,3735,4134
+@@ -1248,19 +1226,19 @@ Quebec								;team record: Quebec (QUE), team 18
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\QUEv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$7521,$00F8
++	dc.w	$7521,$00D8
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	166,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,19,18,03,14,15,17,00	;line 1 NLC (no line changes)
+-	dc.b	01,19,18,07,03,14,04,00	;line 2 Sc1
+-	dc.b	01,20,21,08,04,15,03,00	;line 3 Sc2
+-	dc.b	01,22,23,06,05,16,03,00	;line 4 Chk
+-	dc.b	01,19,18,04,03,15,16,00	;line 5 PP1
+-	dc.b	01,20,21,07,14,16,03,00	;line 6 PP2
+-	dc.b	01,20,22,03,17,05,14,00	;line 7 PK1
+-	dc.b	01,19,18,05,14,03,17,00	;line 8 PK2
++	dc.b	01,17,16,03,12,13,15,00	;line 1 NLC (no line changes)
++	dc.b	01,17,16,07,03,12,04,00	;line 2 Sc1
++	dc.b	01,18,19,08,04,13,03,00	;line 3 Sc2
++	dc.b	01,20,21,06,05,14,03,00	;line 4 Chk
++	dc.b	01,17,16,04,03,13,14,00	;line 5 PP1
++	dc.b	01,18,19,07,14,12,03,00	;line 6 PP2
++	dc.b	01,18,20,03,15,05,12,00	;line 7 PK1
++	dc.b	01,17,16,05,12,03,15,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P451_______',		2774,4444,0000,4433
+@@ -1270,10 +1248,8 @@ Quebec								;team record: Quebec (QUE), team 18
+ 	Player	'P455___________',	4753,3342,2432,3123
+ 	Player	'P456___________',	2553,2323,1433,3132
+ 	Player	'P457___________',	3184,4435,2543,4142
+-	Player	'P458______',		1873,2333,2432,3233
+ 	Player	'P459__________',	44B1,3222,2423,2222
+ 	Player	'P460_________',	2292,2222,3624,3524
+-	Player	'P461________',		2061,2222,2221,2321
+ 	Player	'P462_______',		12D1,1101,2811,0515
+ 	Player	'P463______',		15A1,1101,1C10,1414
+ 	Player	'P464_______',		1374,4544,1345,4043
+@@ -1311,19 +1287,19 @@ SanJose								;team record: San Jose (SJ), team 19
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\SJv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$0702,$12D9
++	dc.w	$0702,$12C8
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	102,48
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,18,17,10,04,14,05,00	;line 1 NLC (no line changes)
+-	dc.b	01,18,21,10,04,14,05,00	;line 2 Sc1
+-	dc.b	01,19,23,12,05,15,04,00	;line 3 Sc2
+-	dc.b	01,17,25,11,06,16,04,00	;line 4 Chk
+-	dc.b	01,17,19,10,04,14,06,00	;line 5 PP1
+-	dc.b	01,18,21,11,05,06,04,00	;line 6 PP2
+-	dc.b	01,21,24,04,14,05,07,00	;line 7 PK1
+-	dc.b	01,18,23,07,05,04,14,00	;line 8 PK2
++	dc.b	01,17,16,09,04,13,05,00	;line 1 NLC (no line changes)
++	dc.b	01,17,20,09,04,13,05,00	;line 2 Sc1
++	dc.b	01,18,21,11,05,14,04,00	;line 3 Sc2
++	dc.b	01,16,23,10,06,15,04,00	;line 4 Chk
++	dc.b	01,16,18,09,04,13,06,00	;line 5 PP1
++	dc.b	01,17,20,10,06,05,04,00	;line 6 PP2
++	dc.b	01,20,22,04,13,05,07,00	;line 7 PK1
++	dc.b	01,17,21,07,05,04,13,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P476_______',		3252,4443,0000,3322
+@@ -1334,7 +1310,6 @@ SanJose								;team record: San Jose (SJ), team 19
+ 	Player	'P481_______',		1261,1232,3323,3323
+ 	Player	'P482_________',	4762,3232,1021,4521
+ 	Player	'P483_________',	1674,4222,3322,2533
+-	Player	'P484______',		26B2,2112,1514,1323
+ 	Player	'P485___________',	1063,3422,1033,3122
+ 	Player	'P486_______',		3691,2322,2623,3415
+ 	Player	'P487_______',		2042,2222,2821,2523
+@@ -1347,7 +1322,6 @@ SanJose								;team record: San Jose (SJ), team 19
+ 	Player	'P494___________',	0673,3333,3632,4233
+ 	Player	'P495________',		4141,2322,2522,2432
+ 	Player	'P496_______',		19C2,2232,3621,3524
+-	Player	'P497__________',	0382,2222,2520,2213
+ 	Player	'P498____',			0473,2134,3331,3534
+ 	Player	'P499_______',		2192,2132,3621,3422
+ 	Player	'P500_______',		0272,2132,2430,3434
+@@ -1374,23 +1348,22 @@ StLouis								;team record: St. Louis (STL), team 20
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\STLv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$2220,$21E9
++	dc.w	$2220,$21D9
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+-	dc.b	212,0
++	dc.b	208,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,17,18,12,03,13,04,00	;line 1 NLC (no line changes)
+-	dc.b	01,17,18,11,06,13,03,00	;line 2 Sc1
+-	dc.b	01,20,24,10,03,12,06,00	;line 3 Sc2
+-	dc.b	01,19,21,09,04,15,06,00	;line 4 Chk
+-	dc.b	01,17,19,12,03,13,05,00	;line 5 PP1
+-	dc.b	01,21,22,04,05,14,12,00	;line 6 PP2
+-	dc.b	01,20,24,06,05,10,15,00	;line 7 PK1
+-	dc.b	01,21,18,10,15,05,06,00	;line 8 PK2
++	dc.b	01,16,15,10,02,11,03,00	;line 1 NLC (no line changes)
++	dc.b	01,15,16,09,05,11,02,00	;line 2 Sc1
++	dc.b	01,18,22,06,02,10,05,00	;line 3 Sc2
++	dc.b	01,17,19,08,03,13,05,00	;line 4 Chk
++	dc.b	01,15,17,10,02,11,04,00	;line 5 PP1
++	dc.b	01,19,20,03,04,12,10,00	;line 6 PP2
++	dc.b	01,18,22,05,04,08,13,00	;line 7 PK1
++	dc.b	01,19,16,08,13,04,05,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P501_________',	3164,4664,0000,3344
+-	Player	'P502______',		2962,3332,0000,2222
+ 	Player	'P503________',		1574,3543,2044,4040
+ 	Player	'P504__________',	0744,4433,2343,4132
+ 	Player	'P505______',		2263,3342,4533,4343
+@@ -1398,7 +1371,6 @@ StLouis								;team record: St. Louis (STL), team 20
+ 	Player	'P507______',		2843,4222,4833,2323
+ 	Player	'P508__________',	3662,2222,1621,2513
+ 	Player	'P509________',		3872,2232,2021,3021
+-	Player	'P510______',		1082,2232,3622,3424
+ 	Player	'P511_______',		1792,2222,2C21,3415
+ 	Player	'P512____________',	19A3,3544,2745,4244
+ 	Player	'P513______',		1694,4536,3353,4432
+@@ -1437,19 +1409,19 @@ TampaBay							;team record: Tampa Bay (TB), team 21
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\TBv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$0502,$00F7
++	dc.w	$0502,$00E7
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	104,64
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,20,19,12,04,05,06,00	;line 1 NLC (no line changes)
+-	dc.b	01,22,23,13,04,15,06,00	;line 2 Sc1
+-	dc.b	01,21,24,12,06,17,04,00	;line 3 Sc2
+-	dc.b	01,19,20,14,05,16,04,00	;line 4 Chk
+-	dc.b	01,20,21,13,04,15,05,00	;line 5 PP1
+-	dc.b	01,19,22,12,06,05,04,00	;line 6 PP2
+-	dc.b	01,22,19,12,17,15,16,00	;line 7 PK1
+-	dc.b	01,20,21,16,15,12,17,00	;line 8 PK2
++	dc.b	01,19,18,11,04,05,06,00	;line 1 NLC (no line changes)
++	dc.b	01,21,22,12,04,14,06,00	;line 2 Sc1
++	dc.b	01,20,23,11,06,16,04,00	;line 3 Sc2
++	dc.b	01,18,19,13,05,15,04,00	;line 4 Chk
++	dc.b	01,19,20,12,04,14,05,00	;line 5 PP1
++	dc.b	01,18,21,11,06,05,04,00	;line 6 PP2
++	dc.b	01,21,18,11,16,14,15,00	;line 7 PK1
++	dc.b	01,19,20,15,14,11,16,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P526_________',	0163,3223,0000,3233
+@@ -1462,7 +1434,6 @@ TampaBay							;team record: Tampa Bay (TB), team 21
+ 	Player	'P533______',		1852,3332,2522,3223
+ 	Player	'P534________',		1153,3132,4433,3231
+ 	Player	'P535____________',	1762,2332,1324,2212
+-	Player	'P536________',		2072,2132,3221,3521
+ 	Player	'P537____________',	3462,4232,1032,4530
+ 	Player	'P538_______',		0792,3322,3432,3322
+ 	Player	'P539_________',	37A2,2232,3021,3422
+@@ -1500,24 +1471,23 @@ Toronto								;team record: Toronto (TOR), team 22
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\TORv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$2020,$11E8
++	dc.w	$2020,$11D9
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+-	dc.b	150,16
++	dc.b	150,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,19,18,09,04,13,15,00	;line 1 NLC (no line changes)
+-	dc.b	01,22,18,09,04,13,06,00	;line 2 Sc1
+-	dc.b	01,24,23,11,06,14,04,00	;line 3 Sc2
+-	dc.b	01,19,20,10,05,15,04,00	;line 4 Chk
+-	dc.b	01,19,18,09,04,13,15,00	;line 5 PP1
+-	dc.b	01,20,22,15,05,14,04,00	;line 6 PP2
+-	dc.b	01,19,24,06,04,12,07,00	;line 7 PK1
+-	dc.b	01,22,18,12,07,04,06,00	;line 8 PK2
++	dc.b	01,18,17,08,03,12,14,00	;line 1 NLC (no line changes)
++	dc.b	01,20,16,08,03,12,05,00	;line 2 Sc1
++	dc.b	01,22,21,10,05,13,03,00	;line 3 Sc2
++	dc.b	01,17,18,09,04,14,03,00	;line 4 Chk
++	dc.b	01,17,16,08,03,12,14,00	;line 5 PP1
++	dc.b	01,18,20,14,04,13,03,00	;line 6 PP2
++	dc.b	01,17,22,05,03,11,06,00	;line 7 PK1
++	dc.b	01,20,16,11,06,03,05,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P551________',		2964,4664,0000,4444
+ 	Player	'P552_______',		0193,4552,0100,2233
+-	Player	'P553________',		3062,3002,0000,2222
+ 	Player	'P554________',		9345,4554,4444,6043
+ 	Player	'P555_______',		1974,3433,2344,4143
+ 	Player	'P556___________',	2693,3342,3434,4322
+@@ -1563,26 +1533,25 @@ Vancouver							;team record: Vancouver (VAN), team 23
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\VANv.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+-	dc.w	$6102,$11F8
++	dc.w	$6102,$11E8
+ .godds								; starting goalie weights, 4 nibbles (PickStartingGoalie)
+ 	dc.b	166,0
+ .ls									; line sets: 8 lines of 8 roster numbers, by position
+ ;			-G,LD,RD,LW,-C,RW,XA,00
+-	dc.b	01,19,18,07,03,13,04,00	;line 1 NLC (no line changes)
+-	dc.b	01,19,22,10,03,14,05,00	;line 2 Sc1
+-	dc.b	01,24,18,09,05,13,03,00	;line 3 Sc2
+-	dc.b	01,20,25,07,04,16,03,00	;line 4 Chk
+-	dc.b	01,18,20,13,04,14,09,00	;line 5 PP1
+-	dc.b	01,19,23,07,03,09,13,00	;line 6 PP2
+-	dc.b	01,24,18,13,05,04,16,00	;line 7 PK1
+-	dc.b	01,19,23,04,16,13,05,00	;line 8 PK2
++	dc.b	01,18,17,06,03,12,04,00	;line 1 NLC (no line changes)
++	dc.b	01,18,21,09,03,13,05,00	;line 2 Sc1
++	dc.b	01,23,17,08,05,12,03,00	;line 3 Sc2
++	dc.b	01,19,24,06,04,15,03,00	;line 4 Chk
++	dc.b	01,17,19,13,04,12,08,00	;line 5 PP1
++	dc.b	01,18,22,06,03,08,12,00	;line 6 PP2
++	dc.b	01,23,17,12,07,04,15,00	;line 7 PK1
++	dc.b	01,18,22,04,15,07,12,00	;line 8 PK2
+ .pld								;player data: one player per row, ended by an empty String
+ ;									unwl,sodp,chga,eytm
+ 	Player	'P576_______',		0184,4444,0000,4433
+ 	Player	'P577________',		3552,3552,0000,2323
+ 	Player	'P578_________',	0755,5432,2043,5141
+ 	Player	'P579_______',		1952,2432,1036,4233
+-	Player	'P580___________',	2073,3343,2033,4032
+ 	Player	'P581______',		15A2,2332,2223,3022
+ 	Player	'P582___________',	1475,5433,1443,3244
+ 	Player	'P583_________',	3263,3433,3434,3031

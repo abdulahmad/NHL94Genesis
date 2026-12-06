@@ -1,0 +1,17 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..7b40667 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -541,11 +541,7 @@ doinput								;process controller input: d0 = dpad, d1 = new buttons, d2 = chan
+ .4									;timer set: drop the B change bit
+ 	bclr	#4,d2
+ .5									;A+B+C cases done; in goalie mode shorten the message timer
+-	btst	#7,(gmode2).w
+-	beq.w	.6
+-	cmp.b	#8,d0
+-	beq.w	.6
+-	jsr	(ShortenMsgTimer).l
++	jsr	(CdPenaltyShotBox).l	;Sega CD: the pad does nothing during the box (mods/segacd-psbox)
+ .6									;keep the pad
+ 	move.w	d0,(TempWord1).w
+ 	andi.w	#$F,(TempWord1).w

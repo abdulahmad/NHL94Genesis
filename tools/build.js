@@ -292,7 +292,7 @@ const bin = path.join(BUILD, `${name}.raw.bin`);
 const lst = path.join(BUILD, `${name} .lst`);
 const fixed = path.join(BUILD, `modified_${name}.raw.bin`);
 const logPath = path.join(BUILD, `Build_${name}.log`);
-const final = `nhl94${!seg && mode === 'dev' ? '-dev' : ''}${modded ? modList.map((m) => '-' + m.name + (m.name === 'season' && league ? '32' : '')).join('') : ''}.bin`;
+const final = `nhl94${!seg && mode === 'dev' ? '-dev' : ''}${modded ? modsLib.romNames(modList).map((n) => '-' + n + (n === 'season' && league ? '32' : '')).join('') : ''}.bin`;
 const mod = path.join(OUT, final);
 
 // output/obj/ is shared by all builds: empty it so this build cannot pick up another build's intermediates.
@@ -365,11 +365,15 @@ fs.mkdirSync(OBJ, { recursive: true });
         const src = path.join(dir, name);
         const out = fs.readFileSync(src, 'latin1')
             .replace(/^([ \t]*Player[ \t]+')((?:[^']|'')*)(')([^\r\n]*)/gm, (m, a, ph, z, rest) => {
-                const real = players[p++];
+                // a placeholder P<n> is the n-th name, so a mod may drop Player rows (segacd-rosters); else the next in order
+                const id = /^P(\d+)_*$/.exec(ph);
+                const k = id ? Number(id[1]) - 1 : p;
+                p++;
+                const real = players[k];
                 if (real === undefined) fail('names', `${rel(src)} has more Player rows than PlayerNames.txt has names (${players.length})`);
                 const want = ph.replace(/''/g, "'").length;
                 if (real.length !== want) fail('names', `Player row ${p}: the name '${real}' has ${real.length} characters, its placeholder '${ph}' has ${want}`);
-                return a + real.replace(/'/g, "''") + z + idNote(rest, ph, cards[p - 1] && cards[p - 1].card);
+                return a + real.replace(/'/g, "''") + z + idNote(rest, ph, cards[k] && cards[k].card);
             })
             .replace(nickRe, (m, ph, id) => {
                 const real = nicks[Number(id) - 1];

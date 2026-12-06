@@ -68,7 +68,14 @@ if (quick) {
     // all together, or when two of them conflict, all but one of the pair, each way
     if (fine(usable)) sets.push(usable);
     else for (const n of usable) { const s = usable.filter((x) => x !== n); if (fine(s) && s.length > 1) sets.push(s); }
-} else for (let k = 1; k < 1 << usable.length; k++) { const s = usable.filter((_, i) => k & (1 << i)); if (fine(s)) sets.push(s); }
+} else {
+    // a parent mod's sub-mods are built each alone and together (as the parent); the combinations with the other
+    // mods use the parent, so a group of ten small mods does not multiply the builds by 2^10
+    const sub = new Set(mods.filter((m) => m.parent).flatMap((m) => m.needs || []));
+    const units = usable.filter((n) => !sub.has(n));
+    for (const n of usable) if (sub.has(n)) sets.push([n]);
+    for (let k = 1; k < 1 << units.length; k++) { const s = units.filter((_, i) => k & (1 << i)); let ok = true; try { lib.resolve(s); } catch (e) { ok = false; } if (ok) sets.push(s); }
+}
 const tooBig = [];
 for (const s of sets) {
     const r = spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', s.join(','), '--no-color'], { encoding: 'latin1' });

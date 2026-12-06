@@ -1,0 +1,22 @@
+diff --git a/src/teamdata94.asm b/src/teamdata94.asm
+index c4260d3..a1613f2 100644
+--- a/src/teamdata94.asm
++++ b/src/teamdata94.asm
+@@ -614,7 +614,7 @@ Hartford							;team record: Hartford (HFD), team 9
+ 	dc.w	.sr-.0					; ScoutReport
+ 	dc.w	.godds-.0				; GoalieOdds
+ .pad								; team palettes (home and visitor)
+-	incbin	..\Extracted\NHL94\Graphics\Pals\HFDh94.pal	; visitor colors
++	incbin	..\Extracted\NHL94\Graphics\Pals\HFDh94cd.pal	; home colors (Sega CD: mods/segacd-colours)
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\HFDv94.pal	; visitor colors
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+@@ -1056,7 +1056,7 @@ Ottawa								;team record: Ottawa (OTW), team 15
+ 	dc.w	.godds-.0				; GoalieOdds
+ .pad								; team palettes (home and visitor)
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\OTWh.pal	; home colors
+-	incbin	..\Extracted\NHL94\Graphics\Pals\OTWv94.pal	; visitor colors
++	incbin	..\Extracted\NHL94\Graphics\Pals\OTWv94cd.pal	; visitor colors (Sega CD: mods/segacd-colours)
+ .sr									; scouting report ratings
+ ;			qreb,hvfx
+ 	dc.w	$0702,$13F8

@@ -1,0 +1,24 @@
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..2f04e98 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -758,18 +758,7 @@ PeriodOver_sp						;reset the clock, song $79, ticker scores, playoff stats at t
+ 									;(AddPOStats), Intermission, then StartPer or GameOver. Also jumped to
+ 									;from StartGame
+ 	jsr	(ResetClock).w				;period clock back to the start
+-	move.w	d0,-(sp)
+-	move.w	(Vcount).w,d0			;wait for the next vblank
+-.loop								;loop
+-	cmp.w	(Vcount).w,d0
+-	beq.s	.loop
+-	jsr	(p_turnoff).l				;turn off the sound
+-	move.w	d0,-(sp)
+-	move.w	(Vcount).w,d0			;wait for the next vblank
+-.loop2								;loop
+-	cmp.w	(Vcount).w,d0
+-	beq.s	.loop2
+-	move.w	(sp)+,d0
++									;Sega CD: no vblank waits and no p_turnoff here
+ 	move.w	#SngEOP,-(sp)			;end of period song
+ 	bsr.w	song
+ 	bsr.w	UpdateScores			;update the ticker scores

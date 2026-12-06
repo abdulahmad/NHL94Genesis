@@ -1,0 +1,5 @@
+{
+  "title": "Sega CD skating",
+  "about": "playeracc adds the crowd meter boost twice, as the Sega CD does (+4, not +2): every skater and goalie accelerates a little faster (about 2-6%). No ROM space.",
+  "group": "segacd"
+}

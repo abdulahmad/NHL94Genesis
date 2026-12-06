@@ -16,6 +16,8 @@ const names = args.filter((a) => !a.startsWith('--')).flatMap((a) => a.split(','
 const mods = lib.list();
 const color = process.stdout.isTTY && !('NO_COLOR' in process.env);
 const sgr = (code) => (t) => (color ? `\x1b[${code}m${t}\x1b[0m` : String(t));
+// a sub-mod ("group") is shown indented under its parent mod
+const label = (m) => (m.group ? '  ' + m.name : m.name).padEnd(19);
 const c = { dim: sgr('2'), green: sgr('32'), yellow: sgr('33'), cyan: sgr('36'), bold: sgr('1'), inv: sgr('7') };
 
 // the needed-by closure of the ticked mods: name -> list of mods that pull it in
@@ -48,14 +50,14 @@ function build(picks) {
         return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), 'retail'], { stdio: 'inherit' }).status;
     }
     const order = lib.resolve(picks).map((m) => m.name);
-    console.log(`Building with ${order.join(', ')} -> output/nhl94-${order.join('-')}.bin`);
+    console.log(`Building with ${order.join(', ')} -> output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin`);
     return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', order.join(',')], { stdio: 'inherit' }).status;
 }
 
 function printList() {
     const saved = lib.readConfig();
     if (!mods.length) { console.log('No mods in mods/.'); return; }
-    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${m.name.padEnd(12)} ${m.title || ''}${m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}`);
+    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}`);
     console.log(`\nSaved picks: ${saved.join(', ') || 'none'}`);
 }
 
@@ -64,7 +66,7 @@ function lineMenu(ticked) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const show = () => {
         const by = pulled(ticked);
-        mods.forEach((m, i) => console.log(`${String(i + 1).padStart(2)}. ${ticked.has(m.name) ? '[x]' : by.has(m.name) ? '[+]' : '[ ]'} ${m.name.padEnd(12)} ${m.title || ''}`));
+        mods.forEach((m, i) => console.log(`${String(i + 1).padStart(2)}. ${ticked.has(m.name) ? '[x]' : by.has(m.name) ? '[+]' : '[ ]'} ${label(m)} ${m.title || ''}`));
         rl.question('Numbers to tick/untick (e.g. 1 3), Enter to build, s to save only, q to quit: ', (a) => {
             a = a.trim().toLowerCase();
             if (a === 'q') { rl.close(); process.exit(0); }
@@ -88,7 +90,7 @@ function keyMenu(ticked) {
         const lines = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Enter build  S save only  Q quit'), ''];
         mods.forEach((m, i) => {
             const box = ticked.has(m.name) ? c.green('[x]') : by.has(m.name) ? c.yellow('[+]') : '[ ]';
-            const row = `${i === at ? '>' : ' '} ${box} ${m.name.padEnd(12)} ${m.title || ''}`;
+            const row = `${i === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}`;
             lines.push(i === at ? c.inv(cut(row)) : cut(row));
         });
         const m = mods[at];
@@ -99,7 +101,7 @@ function keyMenu(ticked) {
         if (cl.length) lines.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
         if (m.needsEnv) lines.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
         const picks = [...ticked];
-        lines.push('', `  Output: ${picks.length ? `output/nhl94-${lib.resolve(picks).map((x) => x.name).join('-')}.bin` : 'output/nhl94.bin (stock)'}`);
+        lines.push('', `  Output: ${picks.length ? `output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin` : 'output/nhl94.bin (stock)'}`);
         // pad to the previous height so old lines are cleared
         while (lines.length < drawn) lines.push('');
         out.write(lines.map((l) => `\x1b[2K${l}`).join('\n') + '\n');
