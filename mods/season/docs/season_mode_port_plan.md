@@ -565,3 +565,9 @@ Retail **NHL 95** (Genesis) has a famous season bug: regular-season **points** (
 **Suggested chunk 21+ ordering (if continuing code):** **E14** → E1 → E3 → E6 → E2 → E4, then E5–E11 as needed. E12–E13 are process/release, not feature ports. **E14 should land before release** — it is a 95 shipping bug, not an edge case.
 
 **Regression rule for any E-item:** `bash tools/verify_all.sh` → ALL MATCH; season build 0 errors; add one row to the smoke checklist proving the fixed behavior.
+
+## Setup menu lines and the out-of-town scores (2026-12-06)
+
+The setup menu (`setupmenu94.asm`, `SeasonSetupMenu`, in place of the cartridge's menu loop) shows only the lines each Play Mode uses, as NHL 95's `FixModeOptions` does: Trade Players shows Play Mode and the two teams; New Season, Continue Season, Create, Sign and Release show Play Mode alone; Shootout has no Per. Length, User Records, Penalties, Line Changes or Fighting; no save RAM, no User Records. The Players line is gone in every mode: the Controller Setup after the menu picks the sides, so `OptNOP` stays One - Home (never Demo). This is how the game works with the mod, not an option.
+
+In a human season game the out-of-town ticker (`ticker94.asm`) shows today's other games with their real results. Picking the game runs `SimDayGames` first, so the day's computer games are decided before the puck drops. `SeasonTicker` puts up to 8 played games in `gstruct` (real goals in `gspotwins` / `gspobwins`, `gsflags` bit 7). Each period moves a game a third of the way to its score at the end of the 3rd; a one-goal game reaches the end of the 3rd tied and asks for a highlight, and after the highlight (or Start skipping it) it ends on its real score. Three same-size hooks in `scoreboard94.asm`: `SetScore` (`TickerSetScore`), the highlight's result (`TickerHLResult`), `.ranres` (`TickerFinal`). Outside a season game they do what the cartridge does.
