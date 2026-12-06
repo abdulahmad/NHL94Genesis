@@ -61,14 +61,13 @@ const discDir = process.env.SEGACD_DIR || path.join(lib.ROOT, 'cdbin');
 for (const m of mods) for (const f of m.needsFiles || []) if (!fs.existsSync(path.join(discDir, f)) && !skip.has(m.name)) {
     skip.add(m.name);
     console.log(`note ${m.name}: skipped in builds (${f} is not in ${discDir})`);
-=======
+}
 {
     const fight = require('../mods/fight/extractFight93.js');
     if (!fight.find93()) {
         skip.add('fight');
         console.log('note fight: skipped in builds (set NHLPA93_ROM to your NHLPA Hockey 93 cartridge)');
     }
->>>>>>> origin/claude/fight-ratings-blood
 }
 for (const m of mods) for (const e of m.needsEnv || []) if (!process.env[e] && !skip.has(m.name)) {
     skip.add(m.name);
