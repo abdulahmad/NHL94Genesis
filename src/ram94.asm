@@ -1093,7 +1093,6 @@ AwShots equ awtmstruct				;away team struct
 AwardIds equ M68K_RAM	;award candidates, over the replay frames while the award screen is up
 AwardScores equ $FFFF0548	;award scores, paired with AwardIds
 TradeBuf equ $FFFF1388	;trade work buffer, menu only
-RosterTable equ $FFFF1B4C	;roster image ($38 bytes a team) written with the save RAM
 TradeData equ $FFFF2710	;trade screen counts and cursors
 TradeWork equ $FFFF2AF8	;trade screen work words
 TradeRoster1 equ $FFFF3A98	;home trade rows
@@ -1103,8 +1102,6 @@ CreateListTop equ $FFFF55F4	;first create-player row shown
 CreateListSel equ $FFFF55F8	;selected create-player row
 CreateWork equ $FFFF55FC	;create-player name count
 CreateIndex equ $FFFF55FE	;created record being edited
-RosterRatings equ $FFFF5700	;default roster ratings ($20 bytes a team)
-CreatedList equ $FFFF5D22	;free-agent list ($36 bytes)
 CreateCursorX equ $FFFF7530	;rating cursor column
 CreateCursorY equ $FFFF7532	;rating cursor row
 CreateType equ $FFFF7534	;0 goalie, else skater
