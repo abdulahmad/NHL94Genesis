@@ -24,7 +24,10 @@ function candidates() {
     if (process.env.NHLPA93_ROM) out.push(process.env.NHLPA93_ROM);
     for (const dir of [path.join(ROOT, '..', 'NHLPA93Genesis'), ROOT]) {
         if (!fs.existsSync(dir)) continue;
-        for (const f of fs.readdirSync(dir)) if (/93/.test(f) && /\.(bin|md|gen|smd)$/i.test(f)) out.push(path.join(dir, f));
+        // the retail cartridge first, then any other (dev / Rev A builds), each folder in name order
+        const fs93 = fs.readdirSync(dir).filter((f) => /93/.test(f) && /\.(bin|md|gen|smd)$/i.test(f)).sort();
+        const rank = (f) => (/retail/i.test(f) ? 0 : /dev|rev/i.test(f) ? 2 : 1);
+        for (const f of fs93.sort((a, b) => rank(a) - rank(b))) out.push(path.join(dir, f));
     }
     return out;
 }
