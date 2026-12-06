@@ -8,7 +8,8 @@
 ;	  becomes $6000, so its map's line 1 turns into line 2) (CcMatchupPal)
 ;	- the player card (DrawPictureBox): line 2, as on the cartridge (CcCardPal)
 ;	UnpackPicture (CcUnpack) puts a colour photo's tiles, pixels 1-15, in picturebuf in place of the grey one's 5-12
-;	and keeps which one it was; a picture with no colour one stays grey (its eight greys go to the line it is on).
+;	and keeps which one it was, and gives the caller the plain 6 x 6 map (a grey picture's own map shares tiles);
+;	a picture with no colour one stays grey (its eight greys go to the line it is on).
 
 CcLast		equ	PALflag+$6A0		;the colour photo UnpackPicture made last, or 0
 CcPrev		equ	PALflag+$6A4		;the one before it (the matchups' visitors)
@@ -38,6 +39,9 @@ CcUnpack							;UnpackPicture a2: a colour photo for it? ne: made in picturebuf,
 	dbf	d1,.copy
 	bsr.w	CcMapRam
 	move	(sp)+,sr
+	movea.l	#PicturePalette,a0		;the caller's map (a1): the plain 6 x 6 one, tiles 0-35 in order, as the colour
+	adda.l	jimdata(a0),a0			;tiles are; a grey picture's own map reuses tiles (blanks, repeats)
+	move.l	a0,12(sp)
 	moveq	#1,d0					;ne
 	bra.s	.x
 .none	moveq	#0,d0					;eq
