@@ -81,11 +81,29 @@ SPAfinjuryMtab							;(a label of its own: the .t / .r / .l below are local to i
 	dc.w	SPFfinjury+3,10,SPFfinjury+4,10,SPFfinjury+5,10,SPFfinjury+3,10,SPFfinjury+4,10,SPFfinjury+5,-400
 	even
 
+SPAbleedMtab						;a player out for the game (FightGameInjury: SPAinjuryfall with pf2inj): NHLPA 93's
+									;SPAinjury1, falling back then lying bleeding (its frames through FightFrameTable)
+.t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.r-.t,0
+.r	dc.w	SPFfallback,6,SPFfallback+1,6,SPFfallback+2,30,SPFinjury1,10,SPFinjury1+1,10,SPFinjury1+2,10
+	dc.w	SPFinjury1+3,8,SPFinjury1+4,8,SPFinjury1+5,8,SPFinjury1+3,8,SPFinjury1+4,8,SPFinjury1+5,8
+	dc.w	SPFinjury1+3,8,SPFinjury1+4,8,SPFinjury1+5,8,SPFinjury1+3,8,SPFinjury1+4,8,SPFinjury1+5,-900
+.l	dc.w	SPFfallback+16,6,SPFfallback+17,6,SPFfallback+18,30,SPFinjury1+6,10,SPFinjury1+7,10,SPFinjury1+8,10
+	dc.w	SPFinjury1+9,8,SPFinjury1+10,8,SPFinjury1+11,8,SPFinjury1+9,8,SPFinjury1+10,8,SPFinjury1+11,8
+	dc.w	SPFinjury1+9,8,SPFinjury1+10,8,SPFinjury1+11,8,SPFinjury1+9,8,SPFinjury1+10,8,SPFinjury1+11,-900
+	even
+
 FightSPAtable						;updateanim / doinput .held: a0 = the animation table of SPA(a3) (94's SPAlist,
-									;or the fight's above). Keeps every other register
+									;the fight's above, or the bleeding one for a player out for the game). Keeps every
+									;other register
 	cmpi.w	#FIGHTSPA,SPA(a3)
 	bhs.s	.f
-	movea.l	#SPAlist,a0
+	cmpi.w	#SPAinjuryfall,SPA(a3)
+	bne.s	.94
+	btst	#pf2inj,pflags2(a3)
+	beq.s	.94
+	movea.l	#SPAbleedMtab,a0
+	rts
+.94	movea.l	#SPAlist,a0
 	adda.w	SPA(a3),a0
 	rts
 .f	movea.l	#FightSPAlist-FIGHTSPA,a0
@@ -96,40 +114,123 @@ FightSPAtable						;updateanim / doinput .held: a0 = the animation table of SPA(
 
 FightFrameTable						;addframe2: d4 = the frame (11 bits) -> a2 = its frame table, d4 its number there.
 									;A fight frame (SPFfight..SPFPen-1) comes from NHLPA 93's (Fight93Frames, as frames
-									;1-23), or without it is shown as the 94 cartridge's nearest
+									;1-23), and so do SPFinjury1..+11 for a player bleeding (SPAinjuryfall, pf2inj)
 	movea.l	#Sprites,a2
 	adda.l	jimdata(a2),a2
 	cmpi.w	#SPFfight,d4
 	blo.s	.x
 	cmpi.w	#SPFPen,d4
-	bhs.s	.x
-	IF FIGHT93
+	bhs.s	.inj
 	subi.w	#SPFfight-1,d4
 	movea.l	#Fight93Frames,a2
-	ELSE
-	move.l	a0,-(sp)
-	subi.w	#SPFfight,d4
-	add.w	d4,d4
-	lea	FightNearR(pc),a0
-	cmpi.w	#2,facedir(a3)			;facing 0-2: the right hand list (93's tables' first)
-	bls.s	.r
-	lea	FightNearL(pc),a0
-.r	move.w	0(a0,d4.w),d4
-	movea.l	(sp)+,a0
-	ENDIF
 .x	rts
-	IF FIGHT93=0
-FightNearR							;the 94 frame shown for each fight frame facing right (the C port's fight_frame_shown):
-									;holding for the gloves off, stance, grab and held; hooking for the punches;
-									;stumbling for a hit; falling backward for the fall; injured on the ice
-	dc.w	SPFduck+8+2,SPFduck+8+2,SPFduck+8+2,SPFduck+8+2,SPFduck+8+2,SPFhook+4,SPFhook+5,SPFhook+5
-	dc.w	SPFduck+8+6,SPFduck+8+6,SPFhook+12,SPFhook+13,SPFhook+13,SPFstumble+7,SPFstumble+8,SPFfallback+9
-	dc.w	SPFfallback+10,SPFinjury1+0,SPFinjury1+1,SPFinjury1+2,SPFinjury1+3,SPFinjury1+4,SPFinjury1+5
-FightNearL							;facing left
-	dc.w	SPFduck+8+6,SPFduck+8+6,SPFduck+8+6,SPFduck+8+2,SPFduck+8+2,SPFhook+4,SPFhook+5,SPFhook+5
-	dc.w	SPFduck+8+6,SPFduck+8+6,SPFhook+12,SPFhook+13,SPFhook+13,SPFstumble+19,SPFstumble+20,SPFfallback+25
-	dc.w	SPFfallback+26,SPFinjury1+6,SPFinjury1+7,SPFinjury1+8,SPFinjury1+9,SPFinjury1+10,SPFinjury1+11
+.inj	cmpi.w	#SPFinjury1,d4
+	blo.s	.x
+	cmpi.w	#SPFinjury1+12,d4
+	bhs.s	.x
+	cmpi.w	#SPAinjuryfall,SPA(a3)
+	bne.s	.x
+	btst	#pf2inj,pflags2(a3)
+	beq.s	.x
+	subi.w	#SPFinjury1-Fight93Inj,d4
+	movea.l	#Fight93Frames,a2
+	rts
+
+FightTileAddr						;addframe2: d2.w = a sprite's tile word -> d2.l = its tiles' address. From $4000:
+									;NHLPA 93's (Fight93Tiles, wherever the mod's code sits); else 94's from Spritetiles
+	cmpi.w	#$4000,d2
+	bhs.s	.f
+	ext.l	d2
+	asl.l	#5,d2
+	addi.l	#Spritetiles,d2
+	rts
+.f	andi.l	#$3FFF,d2
+	asl.l	#5,d2
+	addi.l	#Fight93Tiles,d2
+	rts
+
+;	---- a player out for the game bleeds (FallDown)
+
+FightGameInjury						;FallDown after setInjuryType, a2 = the injured player: with Fighting On, one out for
+									;the game (sflags7 bit 5) is marked pf2inj, so his SPAinjuryfall is 93's bleeding
+									;SPAinjury1 (FightSPAtable). Returns Z as 'btst #5,(sflags7).w'
+	btst	#5,(sflags7).w
+	beq.s	.c
+	tst.w	(FightOpt).w
+	bne.s	.c
+	bset	#pf2inj,pflags2(a2)
+	bra.s	.x
+.c	bclr	#pf2inj,pflags2(a2)
+.x	btst	#5,(sflags7).w
+	rts
+
+;	---- fight ratings (setplayer)
+
+FightRating							;setplayer: a0 = a player's 8 rating bytes, a3 = his struct: fighting(a3) = his Chk/Hnd
+									;byte's bits 1-3, or with Fighting On his rating on NHLPA 93's scale: the build's
+									;FightRateTable by the hash of his name (the String before a0: a 0, its length, the
+									;name), else the cartridge's value mapped (FightCart; the C port's fight_rating).
+									;Keeps every register
+	movem.l	d0-d5/a1,-(sp)
+	moveq	#0,d0
+	move.b	pldcheck(a0),d0
+	andi.w	#$E,d0
+	tst.w	(FightOpt).w
+	bne.w	.set					;Fighting Off: the cartridge's
+	lsr.w	#1,d0
+	move.b	FightCart(pc,d0.w),d0
+	moveq	#4,d1					;find the name: a 0 and the length L at a0-L
+.find	cmpi.w	#42,d1
+	bhi.w	.set
+	movea.l	a0,a1
+	suba.w	d1,a1
+	tst.b	(a1)
+	bne.s	.nx
+	cmp.b	1(a1),d1
+	beq.s	.name
+.nx	addq.w	#2,d1
+	bra.s	.find
+.name	addq.l	#2,a1				;the hash: h = h * 31 + each byte up to the pad
+	subq.w	#2,d1
+	moveq	#0,d2
+	moveq	#0,d3
+	bra.s	.hn
+.hl	move.b	(a1)+,d3
+	beq.s	.hd
+	move.w	d2,d4
+	lsl.w	#5,d2
+	sub.w	d4,d2
+	add.w	d3,d2
+.hn	dbf	d1,.hl
+.hd
+	IF FightRateCount
+	movea.l	#FightRateTable,a1		;binary search (sorted by hash)
+	moveq	#0,d3					;lo
+	move.w	#FightRateCount-1,d4	;hi
+.bs	cmp.w	d4,d3
+	bgt.s	.set
+	move.w	d3,d5
+	add.w	d4,d5
+	lsr.w	#1,d5
+	move.w	d5,d1
+	add.w	d1,d1
+	add.w	d1,d1
+	cmp.w	0(a1,d1.w),d2
+	beq.s	.hit
+	bhi.s	.up
+	move.w	d5,d4
+	subq.w	#1,d4
+	bra.s	.bs
+.up	move.w	d5,d3
+	addq.w	#1,d3
+	bra.s	.bs
+.hit	move.w	2(a1,d1.w),d0
 	ENDIF
+.set	move.b	d0,fighting(a3)
+	movem.l	(sp)+,d0-d5/a1
+	rts
+FightCart							;the cartridge's fighting (bits 1-3) on NHLPA 93's scale (fightrate.c CART)
+	dc.b	0,2,2,6,10,12,12,14
 
 ;	---- hockey93.asm
 

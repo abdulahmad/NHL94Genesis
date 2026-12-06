@@ -56,6 +56,13 @@ if (!process.env.NHL95_ROM && !require('./roms').romPath('nhl95') && !fs.existsS
     skip.add('season');
     console.log('note season: skipped in builds (put the NHL 95 Genesis ROM in the repo folder, any file name, or set NHL95_ROM)');
 }
+{
+    const fight = require('../mods/fight/extractFight93.js');
+    if (!fight.find93()) {
+        skip.add('fight');
+        console.log('note fight: skipped in builds (set NHLPA93_ROM to your NHLPA Hockey 93 cartridge)');
+    }
+}
 for (const m of mods) for (const e of m.needsEnv || []) if (!process.env[e] && !skip.has(m.name)) {
     skip.add(m.name);
     console.log(`note ${m.name}: skipped in builds (set ${e})`);
