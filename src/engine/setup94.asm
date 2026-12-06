@@ -690,12 +690,6 @@ InitTeamStructure					;Set up team struct a2 for team d0: store the team number 
 	movea.w	#TeamList,a0
 	asl.w	#2,d0
 	move.l	0(a0,d0.w),tmdata(a2)
-	IF SEASON=1
-	btst	#6,(sflags11).w
-	bne.w	.romlines
-	jmp	(LoadTeamLines).l
-.romlines
-	ENDIF
 CopyTeamLines						;'Set Original lines' (line editor exit menu): copy the team data line
 									;sets to tmlines
 	tst.w	(OptLine).w				;line changes On (0)?
@@ -789,17 +783,6 @@ PeriodOver_sp						;reset the clock, song $79, ticker scores, playoff stats at t
 	jmp	(StartPer).w
 GameOver							;EncodePW (save the password), then in playoff mode PlayoffStatsScreen
 									;(the playoff stats) and the playoff screen. Falls into ExitToOpening
-	IF SEASON=1
-	btst	#3,(GameFlags).w
-	beq.w	.notseason
-	btst	#2,(sflags13).w
-	beq.w	.nocup
-	jsr	(StanleyCupScreen).l
-.nocup
-	jsr	(SeasonGameOver).l
-	bra.w	ExitToOpening
-.notseason
-	ENDIF
 	bsr.w	EncodePW
 	tst.w	(OptPlayMode).w			;playoff mode?
 	beq.w	.po						;regular season
@@ -818,10 +801,6 @@ Opening								;title screen (TitleScreen), then into Opening2. Jumped to from B
 Opening2							;reset the stack and clear the variables, then options (GameSetUp,
 									;UserNameEntry), playoff screen and (not in a shootout) ScoutingReport,
 									;then StartGame
-	IF SEASON=1
-	clr.l	(framermapptr).w
-	jsr	(SeasonMain).l
-	ENDIF
 	bsr.w	KillCrowd				;stop the crowd sound
 	move	#$2700,sr				;interrupts off
 	movea.w	#(Stack-M68K_RAM),sp
@@ -831,9 +810,6 @@ Opening2							;reset the stack and clear the variables, then options (GameSetUp
 	cmpa.w	#(varend-M68K_RAM),a0	;clear from VSCRLPM up to it
 	blt.s	.0
 	jsr	(GameSetUp).l
-	IF SEASON=1
-	jsr	(SetContTeams).l
-	ENDIF
 	jsr	(UserNameEntry).l
 Opening3	bsr.w	PlayoffScreen	;playoff tree (returns at once outside playoff mode)
 	btst	#0,(gmode2).w			;shootout?
@@ -1318,17 +1294,6 @@ UpdateScoutingDisplay				;Text player for ScoutingReport: prints the ScoutingRep
 .24									;team struct chosen
 	move.w	tmgoalie(a1),d1
 .roster								;roster of team a1
-	IF SEASON=1
-	btst	#6,(sflags11).w			;saved rosters (a season, Game With Trades): the saved roster's
-	bne.w	.romroster				;player (after a trade the team data's roster is the old one)
-	movem.l	d0/d7,-(sp)
-	move.w	d1,d0
-	move.w	tmteam(a1),d7
-	jsr	(GetRosterName).l
-	movem.l	(sp)+,d0/d7
-	bra.w	.append
-.romroster
-	ENDIF
 	movea.l	tmdata(a1),a1
 	adda.w	(a1),a1
 	bra.w	.26
@@ -1431,10 +1396,6 @@ UpdatePlayoffLevel					;Set pojoy from the number of players for play modes 2 an
 	blt.w	rtss2
 	cmpi.w	#4,(OptPlayMode).w		;mode 4?
 	beq.w	rtss2
-	IF SEASON=1
-	cmpi.w	#4,(OptPlayMode).w
-	bgt.w	rtss2
-	ENDIF
 	moveq	#7,d0					;8 pad layouts
 	tst.w	(FourWayPlay).w			;4-way play?
 	beq.w	.set
@@ -1448,10 +1409,6 @@ TeamIcons							;draw the visitor and home team bitmaps and set colors.
 	movem.l	d0-d7/a0-a2,-(sp)
 	cmpi.w	#4,(OptPlayMode).w		;mode 4?
 	beq.w	.opt
-	IF SEASON=1
-	cmpi.w	#5,(OptPlayMode).w
-	bge.w	.opt					;Game With Trades and the season modes use the menu teams
-	ENDIF
 	tst.w	(OptPlayMode).w			;regular season?
 	bne.w	.draw
 .opt	move.w	(Opt1team).w,(HomeTeam).w	;league / exhibition setup: the menu teams play
@@ -1743,10 +1700,6 @@ FigureJoy							;Set contteams appropriately: cont1team ... cont4team (3 and 4 f
 	beq.w	.init					;demo ran
 	tst.w	(OptPlayMode).w
 	beq.w	.fjnpo					;regular season
-	IF SEASON=1
-	cmpi.w	#4,(OptPlayMode).w
-	bgt.w	.fjnpo					;season modes are not the playoffs (NHL 95 keeps the menu teams)
-	ENDIF
 	btst	#0,(gmode2).w
 	bne.w	.fjnpo
 	bsr.w	GetShifter				;d1 = last game
@@ -2742,35 +2695,21 @@ GetPlayerName						;but that is the same symbol as getplayername (SNASM symbols 
 getname								;gets player number and name, appends to string: a1 = mesarea "NN First
 									;Last" for player d0 (roster offset) of team struct a2. The number is the
 									;bcd byte after the name
-	IF SEASON=1
-	movem.l	d0-d3/d7/a0/a2-a3,-(sp)
-	ELSE
 	movem.l	d0-d3/a0/a2-a3,-(sp)
-	ENDIF
 	bsr.w	GetPlayerNamePointer	;get to start of player name
 	move.l	a0,-(sp)				;push a0 (address to start of player name) to stack
 	movea.w	#(mesarea-M68K_RAM),a3	;move mesarea to a3 address
 	move.w	#4,(a3)					;move 4 into a3 address location
 	lea	strtext(a3),a1				;a1 = the text after the length word
-	IF SEASON=1
-	move.w	tmteam(a2),d7			;season: the jersey number comes from the saved roster
-	jsr	(GetJerseyNumber).l
-	move.b	(jerseynum).w,d0
-	ELSE
 	adda.w	(a0),a0					;add data at a0 (player name length) to a0
 	move.b	(a0),d0					;move a0 data (jersey #) to d0
-	ENDIF
 	bsr.w	ConvertByteToDigits		;convert JNo to ascii
 	bsr.w	appendz					;add space after JNo
 	String	' '						;
 	movea.l	(sp)+,a1				;pop from stack into a1 (address to start of player name)
 	bsr.w	appstring				;add player name to string a3
 	movea.w	#(mesarea-M68K_RAM),a1	;move mesarea address into a1
-	IF SEASON=1
-	movem.l	(sp)+,d0-d3/d7/a0/a2-a3
-	ELSE
 	movem.l	(sp)+,d0-d3/a0/a2-a3
-	ENDIF
 	rts
 GetPlayerNumInitial					;a1 = mesarea "NN F. Last" (FormatPlayerNumInitial) for player
 									;TempPlOffset (bit 15 set: away team). Called from ShowInjuryBox
@@ -2786,22 +2725,12 @@ GetPlayerNumInitial					;a1 = mesarea "NN F. Last" (FormatPlayerNumInitial) for 
 	rts
 FormatPlayerNumInitial				;a1 = mesarea string "NN F. Last" for player d0 of team a2, built in
 									;TextBuffer. Called from PenaltyShotBox and others
-	IF SEASON=1
-	movem.l	d0-d3/d7/a0/a2,-(sp)
-	ELSE
 	movem.l	d0-d3/a0/a2,-(sp)
-	ENDIF
 	bsr.w	GetPlayerNamePointer	;a0 = player record
 	move.l	a0,-(sp)
 	movea.w	#(TextBuffer-M68K_RAM),a1
-	IF SEASON=1
-	move.w	tmteam(a2),d7
-	jsr	(GetJerseyNumber).l
-	move.b	(jerseynum).w,d0
-	ELSE
 	adda.w	(a0),a0					;byte after the name: number
 	move.b	(a0),d0
-	ENDIF
 	bsr.w	ConvertByteToDigits
 	move.b	#$20,(a1)+
 	movea.l	(sp)+,a0
@@ -2817,30 +2746,16 @@ FormatPlayerNumInitial				;a1 = mesarea string "NN F. Last" for player d0 of tea
 	cmpa.l	a0,a2					;end of the name?
 	bne.s	.copy
 	bsr.w	FinalizeTextBuffer
-	IF SEASON=1
-	movem.l	(sp)+,d0-d3/d7/a0/a2
-	ELSE
 	movem.l	(sp)+,d0-d3/a0/a2
-	ENDIF
 	rts
 FormatPlayerName					;a1 = mesarea string "NN Last" for player d0 of team a2, built in
 									;TextBuffer. Called from ShowGoalBox and others
-	IF SEASON=1
-	movem.l	d0-d3/d7/a0/a2,-(sp)
-	ELSE
 	movem.l	d0-d3/a0/a2,-(sp)
-	ENDIF
 	bsr.w	GetPlayerNamePointer	;a0 = player record
 	move.l	a0,-(sp)
 	movea.w	#(TextBuffer-M68K_RAM),a1
-	IF SEASON=1
-	move.w	tmteam(a2),d7
-	jsr	(GetJerseyNumber).l
-	move.b	(jerseynum).w,d0
-	ELSE
 	adda.w	(a0),a0					;byte after the name: number
 	move.b	(a0),d0
-	ENDIF
 	bsr.w	ConvertByteToDigits
 	move.b	#$20,(a1)+
 	movea.l	(sp)+,a0
@@ -2854,11 +2769,7 @@ FormatPlayerName					;a1 = mesarea string "NN Last" for player d0 of team a2, bu
 	cmpa.l	a0,a2					;end of the name?
 	bne.s	.copy
 	bsr.w	FinalizeTextBuffer
-	IF SEASON=1
-	movem.l	(sp)+,d0-d3/d7/a0/a2
-	ELSE
 	movem.l	(sp)+,d0-d3/a0/a2
-	ENDIF
 	rts
 FormatPlayerNameLast				;FormatPlayerNameShort without the leading space ("Last", space padded).
 									;Branches into FormatLastName
@@ -2909,14 +2820,6 @@ FinalizeTextBuffer					;mesarea length word = a1 - mesarea, with a 0 pad byte wh
 GetPlayerNamePointer				;loops through team roster to get to d0 player: a0 = name string of player
 									;d0 (roster offset) of team struct a2. Each record is a length word String
 									;and 8 more bytes
-	IF SEASON=1
-	movem.l	d0/d7/a1,-(sp)
-	move.w	tmteam(a2),d7
-	jsr	(GetRosterName).l
-	movea.l	a1,a0
-	movem.l	(sp)+,d0/d7/a1
-	rts
-	ENDIF
 	movea.l	tmdata(a2),a0			;ROM address of the team data
 	adda.w	(a0),a0					;add offset (player data start) to a0 address
 	bra.w	.loop

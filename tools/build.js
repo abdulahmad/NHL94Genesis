@@ -4,9 +4,11 @@
 //   node tools/build.js --seg <name|--all> [--verbose] full ROM, then compare one segment (a file src/nhl94.asm
 //                                                      includes) or all of them with the same range of nhl94retail.bin
 //   node tools/build.js --segacd [--verbose]           Sega CD fragments, compared with cdbin/
+//   node tools/build.js --mods <a,b,...> [--verbose]   a mod ROM: src/ + the mods in mods/ (docs/MODS.md) ->
+//                                                      output/nhl94-<a>-<b>.bin; `npm run mods` picks them
 // --no-color (or NO_COLOR) turns the colors off; they are also off when the output is not a terminal.
 // retail: CHECKSUM=1 and verified against nhl94retail.bin. dev: CHECKSUM=0, not verified.
-// season: SEASON=1 image (season mode; extractSeasonAssets.js needs the NHL 95 ROM, NHL95_ROM), not verified.
+// season: the same as --mods season (mods/season; its prebuild needs the NHL 95 ROM, NHL95_ROM), not verified.
 // The checksum environment variable (set checksum=0 on Windows, checksum=0 node ... on Linux) overrides the default.
 const fs = require('fs');
 const path = require('path');
@@ -37,12 +39,27 @@ const segIdx = args.indexOf('--seg');
 const seg = segIdx >= 0 ? args[segIdx + 1] : null;
 const mode = args.find((a) => a === 'retail' || a === 'dev' || a === 'season') || 'retail';
 const env = (k) => process.env[k] ?? process.env[k.toUpperCase()] ?? process.env[k.toLowerCase()];
-const checksum = env('checksum') !== undefined ? (env('checksum') === '0' ? 0 : 1) : ((mode === 'dev' || mode === 'season') && !seg ? 0 : 1);
+// --mods a,b: the ROM mods in mods/ (tools/mods.lib.js); src/ is copied to modsrc/ with them laid over it
+const modsLib = require('./mods.lib');
+const modsIdx = args.indexOf('--mods');
+let modList = [];
+if (modsIdx >= 0) {
+    const names = (args[modsIdx + 1] || '').split(',').map((t) => t.trim()).filter(Boolean);
+    if (mode === 'season' && !names.includes('season')) names.unshift('season');
+    try { modList = modsLib.resolve(names); } catch (e) { console.error(e.message); process.exit(1); }
+    if (!modList.length) { console.error('--mods needs a list, e.g. --mods organ (npm run mods lists them)'); process.exit(1); }
+}
+if (modsIdx < 0 && mode === 'season') modList = modsLib.resolve(['season']);   // build:season = --mods season
+const modded = modList.length > 0;
+// the assembler defines the chosen mods ask for (mod.json "defines"), e.g. season's SEASON=1
+const modDefines = Object.assign({}, ...modsLib.list().map((m) => Object.fromEntries(Object.keys(m.defines || {}).filter((k) => k !== 'LEAGUE').map((k) => [k, 0]))),
+    ...modList.map((m) => m.defines || {}));   // a mod's switch is 0 unless the mod is picked (another mod's files may test it)
+const SRCDIR = modded ? modsLib.MODSRC : path.join(ROOT, 'src');
+const checksum = env('checksum') !== undefined ? (env('checksum') === '0' ? 0 : 1) : ((mode === 'dev' || mode === 'season' || modded) && !seg ? 0 : 1);
 // LEAGUE=32: the season's league is 32 teams (the port's build for a roster set of 32 teams; output nhl94-season32.bin)
-const league = env('league') === '32' ? 32 : 0;
-const season = env('season') !== undefined ? (env('season') === '0' ? 0 : 1) : (mode === 'season' ? 1 : 0);
+const league = modDefines.LEAGUE !== undefined ? modDefines.LEAGUE : env('league') === '32' ? 32 : 0;   // the expansion mod sets it
 
-let steps = 7;
+let steps = modded ? 8 : 7;
 let n = 0;
 // Each step is two lines: "[n/6] <step>  <description>", then the result under the description.
 // In a colour terminal the step line shows a spinner and a yellow step name while it runs, and is
@@ -50,6 +67,7 @@ let n = 0;
 // wraps). Otherwise both lines are printed once, after the step.
 const ABOUT = {
     names: 'put the real player names and team nicknames (extracted from the ROM) into a copy of src/teamdata94.asm',
+    mods: 'copy src/ to modsrc/ and lay the chosen mods (mods/<name>/) over it',
     prebuild: 'check the retail ROM and extract graphics/sound assets into Extracted/',
     z80: 'asm80 builds the Z80 sound driver from src/sound/z80_snd_drv93.asm and checks it against the ROM bytes',
     assemble: 'SNASM68k turns src/*.asm into a raw ROM image',
@@ -274,7 +292,7 @@ const bin = path.join(BUILD, `${name}.raw.bin`);
 const lst = path.join(BUILD, `${name} .lst`);
 const fixed = path.join(BUILD, `modified_${name}.raw.bin`);
 const logPath = path.join(BUILD, `Build_${name}.log`);
-const final = `nhl94${!seg && mode === 'dev' ? '-dev' : !seg && mode === 'season' ? (league ? '-season32' : '-season') : ''}.bin`;
+const final = `nhl94${!seg && mode === 'dev' ? '-dev' : ''}${modded ? modList.map((m) => '-' + m.name + (m.name === 'season' && league ? '32' : '')).join('') : ''}.bin`;
 const mod = path.join(OUT, final);
 
 // output/obj/ is shared by all builds: empty it so this build cannot pick up another build's intermediates.
@@ -290,10 +308,17 @@ fs.mkdirSync(OBJ, { recursive: true });
     try { count = JSON.parse(fs.readFileSync(path.join(ROOT, 'Extracted', '.extract-complete.json'), 'utf8')).files.length; } catch (e) { /* keep ? */ }
     step('prebuild', `ROM OK, ${count} assets extracted`);
     detail(r.out);
-    if (season) {
-        const s2 = await node('extractSeasonAssets.js', []);
-        if (s2.status !== 0) fail('prebuild', 'season assets (extractSeasonAssets.js; set NHL95_ROM)', s2.out);
-        detail(s2.out);
+    if (modded) {
+        begin('mods');
+        let notes;
+        try { notes = modsLib.prepare(modList); } catch (e) { fail('mods', 'mods', e.message); }
+        for (const m of modList) {
+            if (!m.prebuild) continue;
+            const r3 = await run(process.execPath, [path.join(m.dir, m.prebuild)]);
+            if (r3.status !== 0) fail('mods', `mod ${m.name} (mods/${m.name}/${m.prebuild})`, r3.out);
+            detail(r3.out);
+        }
+        step('mods', `${notes.join('; ')} -> ${rel(modsLib.MODSRC)}/`);
     }
 }
 
@@ -336,8 +361,8 @@ fs.mkdirSync(OBJ, { recursive: true });
     let p = 0;
     const used = new Set();
     const nickRe = /'(N(\d\d)_*)'/g;
-    const put = (name, text) => {
-        const src = path.join(ROOT, 'src', name);
+    const put = (name, dir = SRCDIR, outName = name) => {
+        const src = path.join(dir, name);
         const out = fs.readFileSync(src, 'latin1')
             .replace(/^([ \t]*Player[ \t]+')((?:[^']|'')*)(')([^\r\n]*)/gm, (m, a, ph, z, rest) => {
                 const real = players[p++];
@@ -353,12 +378,13 @@ fs.mkdirSync(OBJ, { recursive: true });
                 used.add(id);
                 return "'" + real.replace(/'/g, "''") + "'";
             });
-        fs.writeFileSync(path.join(BUILD, name), out, 'latin1');
+        fs.writeFileSync(path.join(BUILD, outName), out, 'latin1');
     };
     fs.mkdirSync(BUILD, { recursive: true });
     put('teamdata94.asm');
     fs.writeFileSync(path.join(BUILD, 'PlayerCards.txt'), cards.map((r, i) => `P${String(i + 1).padStart(3, '0')}\t${r.team}\t${r.slot}\t${r.card || '-'}`).join('\n') + '\n');   // every player with his team, roster index and card (- when none)
     if (p !== players.length) fail('names', `PlayerNames.txt has ${players.length} names, src/teamdata94.asm has ${p} Player rows`);
+    if (modList.some((m) => m.relocate)) { p = 0; put('teamdata94.asm', path.join(ROOT, 'src'), 'teamdata94.stock.asm'); }   // for the stock reference assemble
     step('names', `${p} player names, ${nicks.length} team nicknames, ${cards.filter((r) => r.card).length} player cards -> ${rel(path.join(BUILD, 'teamdata94.asm'))}`);
 }
 
@@ -368,13 +394,34 @@ fs.mkdirSync(OBJ, { recursive: true });
     fs.mkdirSync(BUILD, { recursive: true });
     for (const f of [bin, fixed, mod]) fs.rmSync(f, { force: true });
     const src = 'nhl94.asm';
-    const o = `..\\output\\obj\\${name}`;
-    const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
-        '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
-        '/e', `CHECKSUM=${checksum}`, '/e', `SEASON=${season}`, '/e', `LEAGUE=${league}`, `${src},${o}.raw.bin,${o},${o}`];
     const exe = path.join(ROOT, 'assembler', 'Assembler.exe');
-    const r = await (WIN ? run(exe, asmArgs, { cwd: path.join(ROOT, 'src') })
-        : run('wine', [exe, ...asmArgs], { cwd: path.join(ROOT, 'src'), env: { ...process.env, WINEDEBUG: '-all' } }));
+    const assemble = (oname, dir, defs) => {
+        const o = `..\\output\\obj\\${oname}`;
+        const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
+            '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
+            ...Object.entries(defs).flatMap(([k, v]) => ['/e', `${k}=${v}`]), `${src},${o}.raw.bin,${o},${o}`];
+        return WIN ? run(exe, asmArgs, { cwd: dir })
+            : run('wine', [exe, ...asmArgs], { cwd: dir, env: { ...process.env, WINEDEBUG: '-all' } });
+    };
+    const defs = { CHECKSUM: checksum, ...modDefines, LEAGUE: league };
+    // a mod with "relocate" (expansion: the league's pointers into the first 1 MB) gets the stock and this build's
+    // listings when the other mods move that megabyte: the stock src/ is assembled, this build once, the mod's script
+    // moves its pointers, then the real assemble
+    for (const m of modList.filter((x) => x.relocate)) {
+        const zero = Object.fromEntries(Object.keys(defs).map((k) => [k, 0]));
+        const td = path.join(BUILD, 'teamdata94.asm'), tdMod = path.join(BUILD, 'teamdata94.mod.asm');
+        fs.renameSync(td, tdMod);
+        fs.copyFileSync(path.join(BUILD, 'teamdata94.stock.asm'), td);
+        const a = await assemble('stockref', path.join(ROOT, 'src'), zero);
+        fs.renameSync(tdMod, td);
+        const b = await assemble(name, SRCDIR, defs);
+        if (!fs.existsSync(path.join(BUILD, 'stockref.raw.bin'))) fail('assemble', 'the stock reference assemble (src/)', a.out.split(/\r?\n/).filter((l) => /error/i.test(l)).slice(0, 8).join('\n'));
+        if (!fs.existsSync(bin)) fail('assemble', `the first assemble for mod ${m.name}'s addresses`, b.out.split(/\r?\n/).filter((l) => /error/i.test(l)).slice(0, 8).join('\n'));
+        const rl = await run(process.execPath, [path.join(m.dir, m.relocate), path.join(BUILD, 'stockref .lst'), path.join(BUILD, 'stockref.raw.bin'), lst, bin, BUILD]);
+        if (rl.status !== 0) fail('assemble', `mod ${m.name}'s addresses (mods/${m.name}/${m.relocate})`, rl.out);
+        detail(rl.out);
+    }
+    const r = await assemble(name, SRCDIR, defs);
     fs.writeFileSync(logPath, r.out, 'latin1');
     const lines = r.out.split(/\r\n|\n|\r/);
     const sum = r.out.match(/(\d+) error\(s\) from (\d+) lines in ([\d.]+) seconds/);
@@ -393,7 +440,7 @@ fs.mkdirSync(OBJ, { recursive: true });
             : `${errors} error(s), see ${rel(logPath)}`;
         fail('assemble', headline, detail);
     }
-    step('assemble', `${errors} errors, ${warnings} warnings, ${sum[2]} lines in ${sum[3]}s (CHECKSUM=${checksum}, SEASON=${season}) -> ${rel(bin)}`);
+    step('assemble', `${errors} errors, ${warnings} warnings, ${sum[2]} lines in ${sum[3]}s (CHECKSUM=${checksum}${modded ? `, mods ${modList.map((m) => m.name).join(" ")}` : ""}) -> ${rel(bin)}`);
     detail(r.out);
 }
 
@@ -420,8 +467,8 @@ fs.mkdirSync(OBJ, { recursive: true });
 }
 
 // 7. verify against the retail ROM.
-if (!seg && (mode === 'dev' || mode === 'season')) {
-    step('verify', `${rel(mod)} not verified (${mode} build)`);
+if (!seg && (mode === 'dev' || mode === 'season' || modded)) {
+    step('verify', `${rel(mod)} not verified (${modded ? 'mods ' + modList.map((m) => m.name).join(', ') : mode} build)`);
 } else {
     begin('verify');
     const REF = findRom(ROMS.retail).path;

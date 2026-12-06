@@ -1,0 +1,17 @@
+# src/ is the stock ROM only; every ROM mod lives in mods/<name>/ and must still apply to src/ (docs/MODS.md).
+# Builds need the retail ROM, which is not in the repo, so CI checks the patches only: run
+# `npm run check:mods` locally for the builds of every combination.
+name: mods
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/checkMods.js --apply-only

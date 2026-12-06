@@ -1,0 +1,7 @@
+{
+  "title": "CD music (MSU-MD)",
+  "about": "Plays the Sega CD's audio tracks through MSU-MD (MegaSD and others) in place of the FM songs: in-game organ, title, intermission, scouting, and the crowd bed. A CD Music line on the options screen switches between CD and FM. Needs the NHL '94 Sega CD disc image set up as the MSU cue. Driver: krikzz's msu-md (MIT).",
+  "include": [
+    "msu94.asm"
+  ]
+}

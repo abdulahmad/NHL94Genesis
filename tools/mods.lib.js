@@ -1,0 +1,181 @@
+// mods.lib.js: the ROM mods in mods/<name>/ and how a build applies them.
+//
+// src/ is the stock ROM and nothing else. A mod lives in mods/<name>/:
+//   mod.json     {"title": "...", "about": "...", "include": ["file.asm"] (its new code: included at the end of
+//                 nhl94.asm, after the 1 MB fill), "prebuild": "x.js" (optional, run from mods/<name>/),
+//                 "needs": ["other mod"] (optional), "defines": {"NAME": 1} (optional: assembler /e defines, 0 when the
+//                 mod is not picked), "includeTop": [...] (included before the stock code), "first": true (its include
+//                 files first, at $100000), "relocate": "x.js" (run between a first and the real assemble with the
+//                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs),
+//                 "conflicts": ["other mod"] (never built together), "includeHigh": [...] (data only, laid after
+//                 every other mod's code; it may pass 2 MB, up to 4 MB, and is then read only with the backup RAM
+//                 switched out through the Sega mapper at $A130F1: see docs/MODS.md "Past 2 MB")}
+//   src/         files the mod adds (copied into the build's source tree at the same paths)
+//   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
+// A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each
+// mod over it in order and assembles modsrc/. src/ itself is never touched.
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const MODS = path.join(ROOT, 'mods');
+const MODSRC = path.join(ROOT, 'modsrc');
+const CONFIG = path.join(ROOT, 'mods.config.json');   // the picks of `npm run mods` (local, not committed)
+
+function list() {
+    if (!fs.existsSync(MODS)) return [];
+    return fs.readdirSync(MODS, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && fs.existsSync(path.join(MODS, d.name, 'mod.json')))
+        .map((d) => ({ name: d.name, dir: path.join(MODS, d.name), ...JSON.parse(fs.readFileSync(path.join(MODS, d.name, 'mod.json'), 'utf8')) }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// the mods named (in order), with the mods they need put first; throws on an unknown name
+function resolve(names) {
+    const all = new Map(list().map((m) => [m.name, m]));
+    const out = [];
+    const add = (n, from) => {
+        const m = all.get(n);
+        if (!m) throw new Error(`no mod '${n}'${from ? ` (needed by ${from})` : ''}; mods: ${[...all.keys()].join(', ') || 'none'}`);
+        if (out.includes(m)) return;
+        for (const d of m.needs || []) add(d, n);
+        out.push(m);
+    };
+    for (const n of [...names].sort()) add(n);   // one order for a set of mods: the same ROM and name whatever order they were asked in
+    const bad = clashes(out.map((m) => m.name));
+    if (bad.length) throw new Error(`these mods cannot be built together: ${bad.map((b) => b.join(' and ')).join('; ')}`);
+    return out;
+}
+
+// the pairs among these mod names that one of them lists in "conflicts" (both do the same job in different ways)
+function clashes(names) {
+    const all = new Map(list().map((m) => [m.name, m]));
+    const out = [];
+    for (const n of names) for (const c of (all.get(n) && all.get(n).conflicts) || []) if (names.includes(c)) out.push([n, c]);
+    return out;
+}
+
+function readConfig() {
+    try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).mods || []; } catch (e) { return []; }
+}
+function writeConfig(names) { fs.writeFileSync(CONFIG, JSON.stringify({ mods: names }, null, 2) + '\n'); }
+
+// Apply a unified diff to the tree at dir. Every hunk's context must match exactly (no fuzz); line endings in the patch and the
+// file do not matter, the file keeps its own. A hunk moved by an earlier mod is found by its old lines. Throws with the file and hunk on any mismatch.
+function applyPatch(patchText, dir, label, opts = {}) {
+    const lines = patchText.split(/\r?\n/);
+    let i = 0;
+    const done = [];
+    const fuzzed = [];
+    while (i < lines.length) {
+        if (!lines[i].startsWith('--- ')) { i++; continue; }
+        const to = lines[i + 1] && lines[i + 1].startsWith('+++ ') ? lines[i + 1].slice(4).split('\t')[0].trim() : null;
+        if (!to) throw new Error(`${label}: '+++' line missing after line ${i + 1}`);
+        const rel = to.replace(/^b\//, '').replace(/^src\//, '');
+        const file = path.join(dir, rel);
+        i += 2;
+        const isNew = lines[i - 2].slice(4).trim() === '/dev/null';
+        let text = isNew ? '' : fs.readFileSync(file, 'latin1');
+        const eol = /\r\n/.test(text) ? '\r\n' : '\n';
+        const endsNl = text === '' || /\n$/.test(text);
+        let body = text === '' ? [] : text.replace(/\r?\n$/, '').split(/\r?\n/);
+        let shift = 0;
+        while (i < lines.length && lines[i].startsWith('@@')) {
+            const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(lines[i]);
+            if (!m) throw new Error(`${label}: bad hunk header '${lines[i]}'`);
+            const hunkAt = lines[i];
+            i++;
+            const ops = [];   // [type, text]: ' ' context, '-' old only, '+' new only
+            while (i < lines.length && /^[ +\-\\]/.test(lines[i]) && !lines[i].startsWith('--- ')) {
+                if (lines[i][0] !== '\\') ops.push([lines[i][0], lines[i].slice(1)]);
+                i++;
+            }
+            // an empty context line can lose its leading space in some editors
+            while (i < lines.length && lines[i] === '' && i + 1 < lines.length && /^[ +\-@]/.test(lines[i + 1]) && !lines[i + 1].startsWith('--- ')) { ops.push([' ', '']); i++; }
+            let lead = 0; while (lead < ops.length && ops[lead][0] === ' ') lead++;
+            let trail = 0; while (trail < ops.length - lead && ops[ops.length - 1 - trail][0] === ' ') trail++;
+            // where the hunk should be, or else the nearest place its old lines match (another mod applied before
+            // this one can move lines: patch's offset). Only when a mod is laid over another may it drop up to 2
+            // outer context lines (patch's fuzz), never a line it changes.
+            let start = -1, oldL, newL, cut = 0;
+            for (let f = 0; f <= (opts.fuzz ? 2 : 0) && start < 0; f++) {
+                const a = Math.min(f, lead), b = Math.min(f, trail);
+                const core = ops.slice(a, ops.length - b);
+                oldL = core.filter((o) => o[0] !== '+').map((o) => o[1]);
+                newL = core.filter((o) => o[0] !== '-').map((o) => o[1]);
+                const want = (oldL.length === 0 ? Number(m[1]) : Number(m[1]) - 1) + shift + a;
+                const fits = (at) => at >= 0 && at + oldL.length <= body.length && oldL.every((t, k) => body[at + k] === t);
+                for (let d = 0; d <= body.length && start < 0; d++) {
+                    if (fits(want - d)) start = want - d; else if (fits(want + d)) start = want + d;
+                }
+                cut = f;
+            }
+            if (start < 0) throw new Error(`${label}: ${rel}: hunk ${hunkAt} does not match ${opts.fuzz ? 'src/ with the mods before it' : 'src/ (the stock code changed: update the mod\'s src.patch)'}`);
+            if (cut) fuzzed.push(`${rel} ${hunkAt.replace(/ @@.*/, ' @@')}`);
+            body.splice(start, oldL.length, ...newL);
+            shift += newL.length - oldL.length;
+        }
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, body.join(eol) + (endsNl ? eol : ''), 'latin1');
+        done.push(rel);
+    }
+    if (opts.fuzzed) opts.fuzzed.push(...fuzzed);
+    return done;
+}
+
+function copyTree(from, to) {
+    fs.mkdirSync(to, { recursive: true });
+    for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+        const a = path.join(from, e.name), b = path.join(to, e.name);
+        if (e.isDirectory()) copyTree(a, b); else fs.copyFileSync(a, b);
+    }
+}
+
+// modsrc/ = src/ + the mods in order; returns one line per mod
+function prepare(mods) {
+    fs.rmSync(MODSRC, { recursive: true, force: true });
+    copyTree(path.join(ROOT, 'src'), MODSRC);
+    const notes = [];
+    for (const m of mods) {
+        let added = 0, changed = [];
+        const extra = path.join(m.dir, 'src');
+        if (fs.existsSync(extra)) { const n0 = count(extra); copyTree(extra, MODSRC); added = n0; }
+        const p = path.join(m.dir, 'src.patch');
+        const fuzzed = [];
+        if (fs.existsSync(p)) changed = applyPatch(fs.readFileSync(p, 'latin1'), MODSRC, `mods/${m.name}/src.patch`, { fuzz: mods.indexOf(m) > 0, fuzzed });
+        if (fuzzed.length) changed.fuzz = fuzzed;
+        notes.push(`${m.name}: ${added} files added, ${changed.length} stock files patched${changed.fuzz ? ` (${changed.fuzz.length} hunks fitted around earlier mods)` : ''}${(m.include || []).length ? `, ${m.include.length} includes` : ''}`);
+    }
+    // each mod's new code goes after the 1 MB fill: its "include" files, in mod order, at the end of nhl94.asm
+    // (so no mod has to patch the same lines of nhl94.asm as another), then a check that it all stays below the
+    // cartridge's backup RAM at $200000
+    const top = path.join(MODSRC, 'nhl94.asm');
+    let main = fs.readFileSync(top, 'latin1');
+    const eol = /\r\n/.test(main) ? '\r\n' : '\n';
+    if (!/\n$/.test(main)) main += eol;
+    // the stock code fills the first 1 MB almost to the byte; the hooks of several mods together can pass it.
+    // A modded ROM keeps no retail addresses, so the fill only pads when there is room.
+    const fill = /^(\s+)dcb\.b\s+\$100000-\*,\$FF.*$/m;
+    if (!fill.test(main)) throw new Error('nhl94.asm: the 1 MB fill line (dcb.b $100000-*,$FF) is missing');
+    main = main.replace(fill, (l, ws) => `${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
+    const lines = [];
+    const order = [...mods.filter((m) => m.first), ...mods.filter((m) => !m.first)];   // "first": its code right at $100000
+    for (const m of order) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
+    // "includeTop": equates the whole build needs before the stock code (expansion: league.inc)
+    const topInc = mods.flatMap((m) => (m.includeTop || []).map((f) => `\tinclude\t${f}\t\t;mods/${m.name}`));
+    if (topInc.length) {
+        const at = main.search(/^\s+include\s+main94\.asm/m);
+        if (at < 0) throw new Error('nhl94.asm: no include of main94.asm to put the mods\' includeTop before');
+        main = main.slice(0, at) + topInc.join(eol) + eol + main.slice(at);
+    }
+    // code and data the game reads with the backup RAM mapped in must stay below $200000; only "includeHigh"
+    // files (data read with the backup RAM switched out) may pass it, up to the cartridge's 4 MB
+    lines.push('\tIF $200000<*', '\t\tinform\t3,"The mods\' code overlaps backup RAM at $200000 (only includeHigh data may go past 2 MB)"', '\tENDIF');
+    for (const m of order) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
+    lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
+    fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');
+    return notes;
+}
+function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); }
+
+module.exports = { ROOT, MODS, MODSRC, CONFIG, list, resolve, clashes, readConfig, writeConfig, applyPatch, prepare };

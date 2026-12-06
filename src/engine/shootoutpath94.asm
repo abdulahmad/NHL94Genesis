@@ -7,11 +7,7 @@ ReadLineData						;Read the $100 bytes at save RAM LineDataBase to databuffer; s
 									;GameSetUp
 	movem.l	d0-d1/a0,-(sp)
 	move.l	#$100,d1				;all $100 bytes of line data
-	IF SEASON=1
-	move.l	#SRLineData,d0
-	ELSE
 	move.l	#LineDataBase,d0
-	ENDIF
 	movea.l	#databuffer,a0
 	jsr	(ReadSRAM).l
 	bclr	#sfwrap,(sflags).w		;the SRAM routines leave these set: reset them
@@ -24,11 +20,7 @@ WriteLineData						;Write databuffer back to save RAM at LineDataBase (WriteSRAM
 									;EncodeTeamLines
 	movem.l	d0-d1/a0,-(sp)
 	move.l	#$100,d1
-	IF SEASON=1
-	move.l	#SRLineData,d0
-	ELSE
 	move.l	#LineDataBase,d0
-	ENDIF
 	movea.l	#databuffer,a0
 	jsr	(WriteSRAM).l
 	jsr	(MakeSRAMChecksum).l

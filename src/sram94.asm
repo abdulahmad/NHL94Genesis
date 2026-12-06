@@ -28,11 +28,6 @@ InitSaveRAM							;Called from Begin. Copy the $2000 byte save RAM (the odd byte
 	bsr.w	ValidateSRAM
 	tst.w	(ValidSRAM).w
 	bpl.w	.ex
-	IF SEASON=1
-	bsr.w	KeepRetailSave	;a retail checksum keeps the records and moves the line block
-	tst.w	(ValidSRAM).w
-	bpl.w	.ex
-	ENDIF
 	bsr.w	ClearSRAM
 	moveq	#0,d0
 	move.l	#SaveMirrorBytes,d1
@@ -124,26 +119,6 @@ ValidateSRAM						;Check the save RAM copy in M68K_RAM: byte $1FFF must be the s
 .x									;exit (also the end of the code above)
 	rts
 ClearSRAM							;Clears first $2000 of RAM and SaveRAM: zero M68K_RAM $0-$1FFF with byte
-	IF SEASON=1
-									;$1FFE = $FF (the checksum of zeros), write it to
-									;the save RAM, set byte 1 to 1, then MakeSRAMChecksum. Called from
-									;InitSaveRAM
-	lea	(M68K_RAM).l,a0
-	move.l	#(SaveMirrorBytes/4)-1,d0
-	clr.l	d1
-.loop
-	move.l	d1,(a0)+
-	dbf	d0,.loop
-	jsr	(DefaultRosters).l
-	jsr	(DefaultLineData).l
-	jsr	(ClearCreatedPlayers).l
-	moveq	#0,d0
-	move.l	#SaveMirrorBytes,d1
-	movea.l	#M68K_RAM,a0
-	bsr.w	WriteSRAM
-	bsr.w	MakeSRAMChecksum
-	rts
-	ELSE
 	lea	(M68K_RAM).l,a0
 	move.w	#SaveMirrorLast,d0
 	clr.l	d1
@@ -162,7 +137,6 @@ ClearSRAM							;Clears first $2000 of RAM and SaveRAM: zero M68K_RAM $0-$1FFF w
 	bsr.w	WriteSRAM
 	bsr.w	MakeSRAMChecksum
 	rts
-	ENDIF
 WriteSRAM							;Write data from a0 into SaveRAM: d1 = number of bytes, d0 = first save
 									;RAM byte (each byte is the odd byte of a word at
 									;Called from ClearSRAM, MakeSRAMChecksum and the save code
@@ -174,40 +148,12 @@ WriteSRAM							;Write data from a0 into SaveRAM: d1 = number of bytes, d0 = fir
 	clr.w	d2
 .loop								;write each byte
 	move.b	(a0)+,d2
-	IF SEASON=1
-	move.w	d2,(a1,d0.l)
-	addq.l	#2,d0
-	ELSE
 	move.w	d2,0(a1,d0.w)
 	addq.w	#2,d0
-	ENDIF
 	dbf	d1,.loop
 	movem.l	(sp)+,d0-d2/a0-a1
 	rts
 MakeSRAMChecksum					;Read the whole save RAM to M68K_RAM, put the sum of bytes 0-$1FFD in byte
-	IF SEASON=1
-	btst	#7,(GameFlags).l
-	bne.w	.x
-	movem.l	d0-d2/a0-a1,-(sp)
-	movea.l	#SaveRAM,a1
-	move.w	#SaveSumDb,d1
-	clr.l	d0
-	clr.l	d2
-.loop
-	add.b	1(a1,d0.l),d2
-	addq.l	#2,d0
-	dbf	d1,.loop
-	lea	(M68K_RAM+SaveChecksumByte).l,a0
-	move.b	d2,1(a0)
-	not.w	d2
-	move.b	d2,(a0)
-	move.l	#SaveChecksumByte,d0
-	moveq	#2,d1
-	bsr.w	WriteSRAM
-	movem.l	(sp)+,d0-d2/a0-a1
-.x
-	rts
-	ELSE
 									;$1FFF and its complement in byte $1FFE
 									;and write those two bytes back. Called from ClearSRAM and the save code
 									;(UpdateRecords ...)
@@ -229,57 +175,6 @@ MakeSRAMChecksum					;Read the whole save RAM to M68K_RAM, put the sum of bytes 
 	move.l	#SaveChecksumByte,d0
 	bsr.s	WriteSRAM
 	rts
-	ENDIF
-	IF SEASON=1
-KeepRetailSave	;The low window still has a retail checksum: keep the records, move the line block, and write the long checksum
-	move.w	#$1FFD,d1
-	clr.w	d0
-	lea	(M68K_RAM).l,a0
-.loop
-	add.b	(a0)+,d0
-	dbf	d1,.loop
-	clr.w	d1
-	cmp.b	1(a0),d0
-	beq.s	.0
-	addq.w	#1,d1
-.0
-	not.w	d0
-	cmp.b	(a0),d0
-	beq.s	.1
-	addq.w	#1,d1
-.1
-	swap	d0
-	move.b	(a0),d0
-	not.b	d0
-	cmp.b	1(a0),d0
-	beq.s	.2
-	addq.w	#1,d1
-.2
-	swap	d0
-	tst.w	d1
-	bne.s	.bad
-	lea	(M68K_RAM+$1EF6).l,a0
-	lea	(M68K_RAM+SRLineData).l,a1
-	move.w	#$FF,d0
-.copy
-	move.b	(a0)+,(a1)+
-	dbf	d0,.copy
-	lea	(M68K_RAM+SRSeasonHeader).l,a0
-	move.w	#SRLineData-SRSeasonHeader-1,d0
-.zero
-	clr.b	(a0)+
-	dbf	d0,.zero
-	moveq	#0,d0
-	move.l	#SaveMirrorBytes,d1
-	movea.l	#M68K_RAM,a0
-	bsr.w	WriteSRAM
-	bsr.w	MakeSRAMChecksum
-	clr.w	(ValidSRAM).w
-	rts
-.bad
-	st	(ValidSRAM).w
-	rts
-	ENDIF
 ReadSRAM							;Copy d1 save RAM bytes from byte d0 (the odd bytes + d0 * 2) to (a0)+.
 									;Called from InitSaveRAM, MakeSRAMChecksum and the save code
 	movem.l	d0-d2/a0-a1,-(sp)
@@ -287,15 +182,9 @@ ReadSRAM							;Copy d1 save RAM bytes from byte d0 (the odd bytes + d0 * 2) to 
 	add.l	d0,d0
 	subq.l	#1,d1
 .loop								;copy each byte
-	IF SEASON=1
-	move.b	1(a1,d0.l),d2
-	move.b	d2,(a0)+
-	addq.l	#2,d0
-	ELSE
 	move.b	1(a1,d0.w),d2
 	move.b	d2,(a0)+
 	addq.w	#2,d0
-	ENDIF
 	dbf	d1,.loop
 	movem.l	(sp)+,d0-d2/a0-a1
 	rts

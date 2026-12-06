@@ -19,6 +19,7 @@ stage of the shared plan that the Now block names (https://github.com/abdulahmad
   `docs/RULES.md`, in the same commit.
 * **Handoff:** before stopping, update the Now block in `docs/HANDOFF.md` and push. Never leave uncommitted work: an unfinished
   unit is pushed and marked WIP. Nothing lives only in one tool's chat or memory.
+* **Mods:** `src/` is the stock ROM only: no mod code and no mod switches (`IF SEASON`, `IF MSU`, ...). Every change to the game is a mod in `mods/<name>/` (`docs/MODS.md`). After changing `src/` or a mod, run `npm run check:mods`; a hunk that no longer matches is fixed in that mod's `src.patch` in the same pull request.
 * **Branch:** `main` is the working branch. Each unit is a small branch off the current `main` and one pull request into `main`, merged with a normal merge commit. Never squash, rebase or force-push.
 * Which model does which job is set in `.cursor/rules/main.mdc` and `.claude/agents/`, not here.
 

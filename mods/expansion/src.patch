@@ -1,0 +1,416 @@
+diff --git a/src/engine/period94.asm b/src/engine/period94.asm
+index 23fcff7..c1d1722 100644
+--- a/src/engine/period94.asm
++++ b/src/engine/period94.asm
+@@ -742,11 +742,12 @@ GetTeamRating						;d0 = the TeamRatings byte of team tmteam(a2). Called from Pr
+ 	move.w	d1,d0
+ 	movem.l	(sp)+,d1-d7/a0-a6
+ 	rts
+-TeamRatings							;GetTeamRating values, one byte per team (TeamList order)
++TeamRatings equ LgTeamRatings
++TeamRatings_cart							;GetTeamRating values, one byte per team (TeamList order)
+ 	dc.b	$33,$4C,$49,$4B,$4E,$43,$4B,$43,$34,$42,$4A,$49,$44,$42
+ 	dc.b	$4A,$37,$45,$4B,$47,$38,$45,$38,$48,$47,$48,$46,$5B,$59
+ TeamRatingsEnd						;end of TeamRatings (size check below)
+-	IF (TeamRatingsEnd-TeamRatings)<>NumTeams
++	IF (TeamRatingsEnd-TeamRatings_cart)<>CartTeams
+ 		inform	3,"TeamRatings needs one byte per team"
+ 	ENDIF
+ 	even
+diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
+index a8ade4c..f874fd6 100644
+--- a/src/engine/scoreboard94.asm
++++ b/src/engine/scoreboard94.asm
+@@ -673,7 +673,7 @@ SetScore							;add to score for game in a0. After period 3 a game within one go
+ 									;and the other team's (bits 0-2) sctab rows as weights. Return d0 = goals
+ 									;0-3
+ 	asl.w	#2,d0
+-	movea.w	#TeamList,a1
++	movea.l	(TeamList_cart).w,a1	;(the expansion build: its first long is LgTeamList)
+ 	movea.l	0(a1,d0.w),a1
+ 	adda.w	ScoutReport(a1),a1
+ 	move.b	(a1),d0
+@@ -683,7 +683,7 @@ SetScore							;add to score for game in a0. After period 3 a game within one go
+ 	move.l	0(a1,d0.w),(nibblebuffer).w
+ 	move.l	4(a1,d0.w),(nibblebuffer+4).w
+ 	asl.w	#2,d1
+-	movea.w	#TeamList,a1
++	movea.l	(TeamList_cart).w,a1	;(the expansion build: its first long is LgTeamList)
+ 	movea.l	0(a1,d1.w),a1
+ 	adda.w	ScoutReport(a1),a1
+ 	move.b	(a1),d0
+@@ -773,7 +773,7 @@ NewTicker3							;Display ticker score for game d3 (a0 = gstruct entry), skip if
+ .tn									;print team d0 name and score d1 on the next row
+ 	move.w	4(sp),(printx).w		;print team d0 name and score d1 on the next row
+ 	addq.w	#1,(printy).w
+-	movea.w	#TeamList,a1			;team address table
++	movea.l	(TeamList_cart).w,a1	;(the expansion build: its first long is LgTeamList)
+ 	asl.w	#2,d0
+ 	movea.l	0(a1,d0.w),a1
+ 	adda.w	Teamname(a1),a1			;team name
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..f6e563b 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -217,8 +217,8 @@ ReloadFaceOffMap					;Reload the FaceOffMap+8 tiles at ExtraChars. Called from t
+ setupTeamBlocksMap					;Load the TeamBlocks map tiles (Teamblocksmap) at d4+$2C and copy the home
+ 									;and visitor team blocks to vram at basetileoffset and basetileoffset+$16.
+ 									;d4 = 1st vram char; return d4 = basetileoffset+$2C. Called from setupice
+-	move.w	d4,(basetileoffset).w
+-	addi.w	#$2C,d4
++	jmp	(XsetupTeamBlocksMap).l	;(the expansion build: each team's 22 tiles straight from the ROM; league94.asm)
++	nop
+ 	movea.w	#(TeamBlockMap-M68K_RAM),a1	;map word buffer for CopyTeamBlockMapData
+ 	movea.l	#Teamblocksmap,a0
+ 	lea	jimtilecount(a0),a2
+@@ -687,7 +687,7 @@ InitTeamStructure					;Set up team struct a2 for team d0: store the team number
+ 									;OptLine Off / Auto: line 1 (the no-line-change line) and lines 3-8;
+ 									;On: lines 2-8
+ 	move.w	d0,tmteam(a2)
+-	movea.w	#TeamList,a0
++	movea.l	(TeamList_cart).w,a0	;(the expansion build: its first long is LgTeamList)
+ 	asl.w	#2,d0
+ 	move.l	0(a0,d0.w),tmdata(a2)
+ CopyTeamLines						;'Set Original lines' (line editor exit menu): copy the team data line
+@@ -1058,7 +1058,7 @@ PlayoffScreen_doteam				;Draw team block d1 (team*2) from the TeamBlocks map (Te
+ 	bne.w	.nohi
+ 	move.w	#$6000,(printa).w
+ .nohi								;the team that won the round highlighted
+-	movea.l	#Teamblocksmap,a1		;a1 = map header of the team blocks
++	jsr	(XPlayoffBlockMap).l		;(the expansion build: a1, and d1 the team's row pair; league94.asm)
+ 	adda.l	jimdata(a1),a1
+ 	movea.w	#null,a2
+ 	clr.w	d0
+@@ -1438,9 +1438,9 @@ TeamIcons							;draw the visitor and home team bitmaps and set colors.
+ 	rts
+ 
+ DrawTeamBitmap						;dobitmap entry d1 of TeamBitmaps (d4 from the caller)
+-	clr.w	d0
+-	asl.w	#1,d1
+-	movea.l	#TeamBitmaps,a0
++	jmp	(XDrawTeamBitmap).l			;(the expansion build: the team's own 22 tiles; league94.asm)
++	nop
++	nop
+ 	movea.l	a0,a1					;a1 = map header
+ 	adda.l	(a0),a0					;a0 = tile data
+ 	adda.l	jimdata(a1),a1			;a1 = map data
+@@ -1497,7 +1497,7 @@ PickStartingGoalie					;unreferenced. tmgoalie = 0 if a pad has team a2, else (g
+ 	bgt.w	.set
+ 	tst.w	(OptLine).w
+ 	bne.w	.set					;line changes off
+-	movea.w	#TeamList,a0
++	movea.l	(TeamList_cart).w,a0	;(the expansion build: its first long is LgTeamList)
+ 	move.w	(a2),d0
+ 	asl.w	#2,d0
+ 	movea.l	0(a0,d0.w),a0			;team block
+diff --git a/src/front/arena94.asm b/src/front/arena94.asm
+index 3d5070f..4143f7c 100644
+--- a/src/front/arena94.asm
++++ b/src/front/arena94.asm
+@@ -151,7 +151,8 @@ ChooseSong							;SongNum = byte SongIndex of the 6 song bytes of team HmTeam, o
+ 	move.w	d1,(SongNum).w
+ 	movem.l	(sp)+,d0-d1/a0-a1
+ 	rts
+-TeamSongs							;ChooseSong: 6 songs per team (TeamList order), 0 = random (RandomSongs)
++TeamSongs equ LgTeamSongs
++TeamSongs_cart							;ChooseSong: 6 songs per team (TeamList order), 0 = random (RandomSongs)
+ 	dc.b	NHL94_music_072,NHL94_music_070,NHL94_music_071,0,NHL94_music_043,0
+ 	dc.b	NHL94_music_002,NHL94_music_003,NHL94_music_001,0,NHL94_music_043,NHL94_music_002
+ 	dc.b	NHL94_music_005,NHL94_music_004,NHL94_music_004,NHL94_music_005,NHL94_music_043,0
+@@ -181,7 +182,7 @@ TeamSongs							;ChooseSong: 6 songs per team (TeamList order), 0 = random (Rand
+ 	dc.b	NHL94_music_037,NHL94_music_038,NHL94_music_036,0,NHL94_music_043,0
+ 	dc.b	NHL94_music_037,NHL94_music_038,NHL94_music_036,0,NHL94_music_043,0
+ TeamSongsEnd						;end of TeamSongs (size check below)
+-	IF (TeamSongsEnd-TeamSongs)<>(NumTeams*6)
++	IF (TeamSongsEnd-TeamSongs_cart)<>(CartTeams*6)
+ 		inform	3,"TeamSongs needs 6 songs per team"
+ 	ENDIF
+ RandomSongs							;ChooseSong: the 8 songs for a random pick
+diff --git a/src/front/cards94.asm b/src/front/cards94.asm
+index de7b1a8..0edf317 100644
+--- a/src/front/cards94.asm
++++ b/src/front/cards94.asm
+@@ -274,7 +274,8 @@ setSlotBit							;Sflags6 bit 5 (the slot) = the puck carrier is in the slot in
+ 	movem.l	(sp)+,d0/a0
+ .ex									;exit (also the end of the code above)
+ 	rts
+-TeamPalettes						;Matchup and player card palettes: 56 of 16 colors, two per team (28
++TeamPalettes equ LgTeamPalettes
++TeamPalettes_cart						;Matchup and player card palettes: 56 of 16 colors, two per team (28
+ 									;teams, TeamList order). A is the matchup logo palette (the
+ 									;TeamLogoPalettes
+ 									;entry, except BOS, FLA, HFD, SJ), B the other side (A with colors 1-2 and
+@@ -336,10 +337,11 @@ TeamPalettes						;Matchup and player card palettes: 56 of 16 colors, two per te
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\MatchupPalASWA.pal	;ASW matchup logo palette
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\MatchupPalASWB.pal	;ASW other side
+ TeamPalettesEnd						;end of TeamPalettes (size check below)
+-	IF (TeamPalettesEnd-TeamPalettes)<>(NumTeams*64)
++	IF (TeamPalettesEnd-TeamPalettes_cart)<>(CartTeams*64)
+ 		inform	3,"TeamPalettes needs two palettes per team"
+ 	ENDIF
+-FeaturedPictures					;The featured player pictures
++FeaturedPictures equ LgFeaturedPictures
++FeaturedPictures_cart					;The featured player pictures
+ 									;of each team (TeamList order): a list of picture.l (NoPicSkater1 ...
+ 									;Card<player>) and roster index.w, 0 ends
+ 	dc.l	.ANH,.BOS,.BUF,.CGY
+@@ -350,7 +352,7 @@ FeaturedPictures					;The featured player pictures
+ 	dc.l	.STL,.TB,.TOR,.VAN
+ 	dc.l	.WSH,.WPG,.ASE,.ASW
+ .listend							;end of the team list (size check below)
+-	IF (.listend-FeaturedPictures)<>(NumTeams*4)
++	IF (.listend-FeaturedPictures_cart)<>(CartTeams*4)
+ 		inform	3,"FeaturedPictures needs one entry per team"
+ 	ENDIF
+ .FLA								;FLA featured pictures: picture and roster index pairs, goalie first, 0
+@@ -1168,7 +1170,7 @@ CrowdRecordIO						;The crowd record block: read or write (sflags6 bit 6). Enter
+ 	movem.l	d0-d1/a0-a1,-(sp)
+ 	move.l	d1,d0
+ 	asl.w	#4,d0					;16 bytes per team
+-	addi.l	#CrowdRecBase,d0		;plus the crowd record base
++	jsr	(XCrowdRecord).l			;(the expansion build: the teams past the cartridge's 28 at XCrowdRecBase)
+ 	moveq	#$10,d1
+ 	btst	#6,(sflags6).w			;write?
+ 	beq.w	.read
+@@ -1224,7 +1226,8 @@ NameLogIO							;A user record block: read or write (sflags6 bit 6)
+ .x									;exit: restore the registers
+ 	movem.l	(sp)+,d0-d7/a0-a6
+ 	rts
+-PlayerRecordOffsets	dc.b	0		;Record offsets for ReadPlayerRecord
++PlayerRecordOffsets equ LgPlayerRecordOffsets
++PlayerRecordOffsets_cart	dc.b	0		;Record offsets for ReadPlayerRecord
+ 	dc.b	0,0,$1A,0
+ 	dc.b	$34						;4
+ 	dc.b	0
+diff --git a/src/front/logos94.asm b/src/front/logos94.asm
+index 3eeed5b..59990b6 100644
+--- a/src/front/logos94.asm
++++ b/src/front/logos94.asm
+@@ -1,7 +1,8 @@
+ ;	Team logo palettes, then LeadSong, ClearPenalties and the hot/cold icon.
+ ;	New in 94. ROM-contiguous from TeamLogoPalettes through HotColdIcon.
+ 
+-TeamLogoPalettes					;Team logo palettes, 16 colors per team. Used by PeriodStatsScreen,
++TeamLogoPalettes equ LgTeamLogoPalettes
++TeamLogoPalettes_cart					;Team logo palettes, 16 colors per team. Used by PeriodStatsScreen,
+ 									;ClearCardText, DrawMatchupLogo and DrawTeamLogo
+ 									;24 are the matchup logo palettes of TeamPalettes and incbin those files;
+ 									;BOS, FLA, HFD and SJ differ and have their own
+@@ -34,7 +35,7 @@ TeamLogoPalettes					;Team logo palettes, 16 colors per team. Used by PeriodStat
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\MatchupPalASEA.pal	;ASE, the TeamPalettes matchup logo palette
+ 	incbin	..\Extracted\NHL94\Graphics\Pals\MatchupPalASWA.pal	;ASW, the TeamPalettes matchup logo palette
+ TeamLogoPalettesEnd					;end of TeamLogoPalettes (size check below)
+-	IF (TeamLogoPalettesEnd-TeamLogoPalettes)<>(NumTeams*32)
++	IF (TeamLogoPalettesEnd-TeamLogoPalettes_cart)<>(CartTeams*32)
+ 		inform	3,"TeamLogoPalettes needs one palette per team"
+ 	ENDIF
+ LeadSong							;Not in a shootout (gmode2 bit 1), scores not level: once (sflags2 bit 5),
+diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
+index 9b51d48..ababe0d 100644
+--- a/src/front/optsetup94.asm
++++ b/src/front/optsetup94.asm
+@@ -677,8 +677,7 @@ PrintOptTeamName					;Print team name d3 of option d7 (TeamList city; the full n
+ 	move.w	(sp)+,(printx).w
+ 	movea.l	#OptPlayMode,a1
+ 	move.w	0(a1,d7.w),d3
+-	movea.w	#TeamList,a1
+-	asl.w	#2,d3
++	jmp	(XPrintOptTeamName).l		;(the expansion build: the roster set's Team line names; league94.asm)
+ 	movea.l	0(a1,d3.w),a1
+ 	lsr.w	#2,d3
+ 	adda.w	Teamname(a1),a1
+@@ -1160,14 +1159,15 @@ DrawTeamLogo						;Draw the logo of team logoteam at printx, y 6, 6 x 6, palette
+ 	move.w	#$64,(palcount).w		;fade in
+ 	movem.l	(sp)+,d0-d7/a0-a6
+ 	rts
+-TeamLogoBitmaps						;Team logo bitmaps by team number (TeamList
++TeamLogoBitmaps equ LgTeamLogoBitmaps
++TeamLogoBitmaps_cart						;Team logo bitmaps by team number (TeamList
+ 									;order); also used by GetTeamLogo
+ 	dc.l	TeamLogoANH,TeamLogoBOS,TeamLogoBUF,TeamLogoCGY,TeamLogoCHI,TeamLogoDAL,TeamLogoDET,TeamLogoEDM
+ 	dc.l	TeamLogoFLA,TeamLogoHFD,TeamLogoLA,TeamLogoMTL,TeamLogoNJ,TeamLogoNYI,TeamLogoNYR,TeamLogoOTW
+ 	dc.l	TeamLogoPHI,TeamLogoPIT,TeamLogoQUE,TeamLogoSJ,TeamLogoSTL,TeamLogoTB,TeamLogoTOR,TeamLogoVAN
+ 	dc.l	TeamLogoWSH,TeamLogoWPG,TeamLogoASE,TeamLogoASW
+ TeamLogoBitmapsEnd					;end of TeamLogoBitmaps (size check below)
+-	IF (TeamLogoBitmapsEnd-TeamLogoBitmaps)<>(NumTeams*4)
++	IF (TeamLogoBitmapsEnd-TeamLogoBitmaps_cart)<>(CartTeams*4)
+ 		inform	3,"TeamLogoBitmaps needs one entry per team"
+ 	ENDIF
+ LogoBoxRight						;Logo box (LogoBoxMap, 8 x 8) at x $1C, y 5 with the logobox1chars tiles.
+diff --git a/src/front/records94.asm b/src/front/records94.asm
+index 49d84e0..b1699ff 100644
+--- a/src/front/records94.asm
++++ b/src/front/records94.asm
+@@ -797,7 +797,7 @@ WriteNameRecord						;Write the name record (ReadSRAM / WriteSRAM)
+ 	beq.w	.9
+ 	jsr	(WriteSRAM).l
+ .9									;next block
+-	addi.l	#CrowdRecBytes,d0		;next block
++	jsr	(XNextCrowdRecord).l		;(the expansion build: on from the cartridge's 28 to XCrowdRecBase)
+ 	dbf	d7,.loop2					;next team
+ 	move.l	#TeamRecBase,d0			;and wipe the new slot's own 16 byte user record
+ 	move.w	(namelogsel).w,d3
+diff --git a/src/front/stats94.asm b/src/front/stats94.asm
+index e9fa978..df9fe8c 100644
+--- a/src/front/stats94.asm
++++ b/src/front/stats94.asm
+@@ -113,7 +113,7 @@ DisplayGameInfo						;Print game d3 of gstruct (16 bytes each; not the current g
+ 	addq.w	#2,(printy).w			;two rows down
+ 	rts
+ PrintGameInfo						;Print team d0's name (TeamList) at x 6 and score d1 (2 digits) at x $18
+-	movea.w	#TeamList,a1
++	movea.l	(TeamList_cart).w,a1	;(the expansion build: its first long is LgTeamList)
+ 	asl.w	#2,d0
+ 	movea.l	0(a1,d0.w),a1
+ 	adda.w	Teamname(a1),a1
+diff --git a/src/graphics94.asm b/src/graphics94.asm
+index 66adabf..869e7fd 100644
+--- a/src/graphics94.asm
++++ b/src/graphics94.asm
+@@ -85,18 +85,23 @@ EnergyBarMap						;same size: the line energy bar frames (linebar)
+ 	incbin	..\Extracted\NHL94\Graphics\EnergyBar.map.jim
+ 	even
+ ;EnergyBarMap+8: the tiles (setupice, ReloadEnergyBarTiles)
+-Teamblocksmap						;the team blocks (setupTeamBlocksMap, PlayoffScreen_doteam, dotb)
++Teamblocksmap equ LgTeamblocksmap
++Teamblocksmap_cart						;the team blocks (setupTeamBlocksMap, PlayoffScreen_doteam, dotb)
+ 	incbin	..\Extracted\NHL94\Graphics\TeamBlocks.map.jim
+ 	even
+ ;Teamblocksmap+8: the tiles (AddTeamBlock)
+-TeamBitmaps							;dobitmap entries (DrawTeamBitmap)
++TeamBitmaps equ LgArtTeamBitmaps		;(the port's setup screen set: 22 chars a team's tiles are DMA'd into)
++	IF LgArtTeamBitmaps=0
++		inform	3,"league.inc: the roster set has no setup banners of its own (LgArtTeamBitmaps)"
++	ENDIF
++TeamBitmaps_cart							;dobitmap entries (DrawTeamBitmap)
+ 	incbin	..\Extracted\NHL94\Graphics\TeamBlocks94.map.jim
+ 	even
+ 	include	..\output\obj\teamcounts.inc
+-	IF TeamblocksEntries<>NumTeams
++	IF TeamblocksEntries<>CartTeams
+ 		inform	3,"Teamblocksmap needs one entry per team"
+ 	ENDIF
+-	IF TeamBitmapsEntries<>NumTeams
++	IF TeamBitmapsEntries<>CartTeams
+ 		inform	3,"TeamBitmaps needs one entry per team"
+ 	ENDIF
+ ;TeamBitmaps+8: the tiles (LoadSetupTiles)
+diff --git a/src/ram94.asm b/src/ram94.asm
+index 060fdb0..bb0896b 100644
+--- a/src/ram94.asm
++++ b/src/ram94.asm
+@@ -282,14 +282,11 @@ TOR equ 22							; team number: Toronto
+ VAN equ 23							; team number: Vancouver
+ WSH equ 24							; team number: Washington
+ WPG equ 25							; team number: Winnipeg
+-ASE equ 26							; team number: East all star team
+-ASW equ 27							; team number: West all star team
++ASE equ LgPlayoffTeams				; (the expansion build: the roster set's first two teams past its playoff teams)
++ASW equ LgPlayoffTeams+1
+ ; NumTeams includes the two all-star teams, which stay last (defined from TeamList in
+ ; teamdata94.asm, included before this file). NumPlayoffTeams is the first all-star
+ ; number: a new playoff team is inserted before ASE and both all-star numbers move up.
+-	IF NumTeams<>ASW+1
+-		inform	3,"TeamList needs one entry per team"
+-	ENDIF
+ NumPlayoffTeams equ ASE				; number of playoff teams (the all star teams are not in it)
+ RosterSlots equ 26					; roster slots per team
+ PlayoffRows equ 32					; playoff draw rows (season)
+@@ -298,7 +295,7 @@ PlayoffRowTeams equ 16				; playoff teams in a draw (season)
+ ; CrowdRecBase and must end before the records block; see docs/EXPANDING_THE_ROM.md.
+ CrowdRecBase equ $B60				; offset of the crowd records in the records area
+ CrowdRecBytes equ 16				; bytes per team crowd record
+-CrowdRecEnd equ CrowdRecBase+NumTeams*CrowdRecBytes	; end of the crowd records
++CrowdRecEnd equ CrowdRecBase+CartTeams*CrowdRecBytes	; (the expansion build: the cartridge's 28 here, the rest at XCrowdRecBase)
+ 	IF CrowdRecEnd<$D21
+ TeamRecBase equ $D20				; offset of the team records
+ 	ENDIF
+@@ -319,6 +316,16 @@ LineDataBase equ $1EF6				; offset of the saved line data
+ 	IF LineDataBase<NameLogEnd
+ 		inform	3,"The name log runs into the line data"
+ 	ENDIF
++; The expansion build's teams past the cartridge's 28 (as the port keeps a roster set's): their crowd records after the
++; name log, then their players' records (26 roster slots of 4 bytes a team: the roster set's PlayerRecordOffsets)
++XCrowdRecBase equ NameLogEnd
++XRecordsEnd equ XCrowdRecBase+(NumTeams-CartTeams)*(CrowdRecBytes+4*26)
++	IF LineDataBase<XRecordsEnd
++		inform	3,"The expansion teams' records run into the line data"
++	ENDIF
++	IF PlayoffRows<>LgPlayoffRows
++		inform	3,"league.inc: the playoff draws are not 32 rows"
++	ENDIF
+ 	IF TeamRecBase<CrowdRecEnd
+ 		inform	3,"The crowd records run into the records block (see docs/EXPANDING_THE_ROM.md)"
+ 	ENDIF
+diff --git a/src/teamdata94.asm b/src/teamdata94.asm
+index c4260d3..a0937c1 100644
+--- a/src/teamdata94.asm
++++ b/src/teamdata94.asm
+@@ -29,9 +29,10 @@ null								;a zero long, the tile pointer when there is nothing to draw
+ 									;(no tiles). Not part of TeamList
+ 	dc.l	0
+ 
+-TeamList							;List Pointer Table Start. Team number = index (ANH 0 ... WPG 25, ASE 26,
++TeamList equ LgTeamList
++TeamList_cart							;List Pointer Table Start. Team number = index (ANH 0 ... WPG 25, ASE 26,
+ 									;ASW 27)
+-	dc.l	Anaheim					;0 ANH
++	dc.l	LgTeamList				;(the expansion build: where TeamList is, for movea.l (TeamList_cart).w)
+ 	dc.l	Boston					;1 BOS
+ 	dc.l	Buffalo					;2 BUF
+ 	dc.l	Calgary					;3 CGY
+@@ -60,9 +61,9 @@ TeamList							;List Pointer Table Start. Team number = index (ANH 0 ... WPG 25,
+ 	dc.l	AllStarsEast			;26 ASE
+ 	dc.l	AllStarsWest			;27 ASW
+ 
+-NumofTeams	=	(*-TeamList)/4		;number of teams in TeamList
+-NumTeams	=	NumofTeams			;same count; the rest of the code uses this name. ram94.asm
+-									;checks it against ASW+1 once the team numbers are defined.
++NumofTeams	=	(*-TeamList_cart)/4		;number of teams in the cartridge's TeamList
++CartTeams	=	NumofTeams			;(the cartridge's per-team tables are this long)
++NumTeams	=	LgTeams				;(the expansion build: the roster set's teams, league.inc)
+ Playerdata	=	0					;record offset of the word offset to the player data (.pld)
+ Palettedata	=	2					;record offset of the word offset to the palettes (.pad)
+ Teamname	=	4					;record offset of the word offset to the team name (.tn)
+@@ -1851,7 +1852,8 @@ Anaheim								;team record: Anaheim (ANH), team 0
+ 
+ PlayoffRows equ 32					;playoffseats rows (NewPO picks one at random)
+ PlayoffRowTeams equ 16				;teams per playoffseats row
+-playoffseats						;32 rows of 16 team numbers (PlayoffRows by
++playoffseats equ Lgplayoffseats
++playoffseats_cart						;32 rows of 16 team numbers (PlayoffRows by
+ 									;PlayoffRowTeams). Not one entry per team.
+ 									;NewPO picks a row at random, then finds the chosen team in that row.
+ 									;All-star teams are not seeded. A new team is inserted into these rows;
+@@ -1892,7 +1894,7 @@ playoffseats						;32 rows of 16 team numbers (PlayoffRows by
+ 	dc.b	NJ,MTL,OTW,BUF, TB,PIT,NYR,NYI, EDM,LA,SJ,CHI, ANH,VAN,DET,STL
+ 	dc.b	WSH,FLA,NJ,PIT, BOS,MTL,TB,BUF, SJ,STL,DET,CHI, ANH,LA,WPG,VAN
+ PlayoffSeatsEnd						;end of playoffseats (size check below)
+-	IF (PlayoffSeatsEnd-playoffseats)<>(PlayoffRows*PlayoffRowTeams)
++	IF (PlayoffSeatsEnd-playoffseats_cart)<>(PlayoffRows*PlayoffRowTeams)
+ 		inform	3,"playoffseats must be 32 rows of 16 teams"
+ 	ENDIF
+ 
+diff --git a/src/ui94.asm b/src/ui94.asm
+index 9ce2a42..7a86e13 100644
+--- a/src/ui94.asm
++++ b/src/ui94.asm
+@@ -77,7 +77,8 @@ LoadHomeTeamGfx						;Load the HomeTeam graphics of TeamGfxList to VRAM d4 - $18
+ 	jsr	(DecompressGraphicsPlain).l
+ 	move.w	(sp)+,d0
+ 	rts
+-TeamGfxList							;LoadHomeTeamGfx: one address per team (TeamList order) in NHLPALogoMap
++TeamGfxList equ LgTeamGfxList
++TeamGfxList_cart							;LoadHomeTeamGfx: one address per team (TeamList order) in NHLPALogoMap
+ 	dc.l	NHLPALogoMap+$3FB4,NHLPALogoMap+$8BAE,NHLPALogoMap+$42BE,NHLPALogoMap+$45C8
+ 	dc.l	NHLPALogoMap+$48D2,NHLPALogoMap+$4BDC,NHLPALogoMap+$4EE6,NHLPALogoMap+$51F0
+ 	dc.l	NHLPALogoMap+$54FA,NHLPALogoMap+$5804,NHLPALogoMap+$5B0E,NHLPALogoMap+$5E18
+@@ -86,7 +87,7 @@ TeamGfxList							;LoadHomeTeamGfx: one address per team (TeamList order) in NHL
+ 	dc.l	NHLPALogoMap+$7972,NHLPALogoMap+$7C7C,NHLPALogoMap+$7F86,NHLPALogoMap+$8290
+ 	dc.l	NHLPALogoMap+$859A,NHLPALogoMap+$88A4,NHLPALogoMap+$8EB8,NHLPALogoMap+$8EB8
+ TeamGfxListEnd						;end of TeamGfxList (size check below)
+-	IF (TeamGfxListEnd-TeamGfxList)<>(NumTeams*4)
++	IF (TeamGfxListEnd-TeamGfxList_cart)<>(CartTeams*4)
+ 		inform	3,"TeamGfxList needs one entry per team"
+ 	ENDIF
+ PrintPlayerAssists					;Print " (n)": tmassists + d0 of team a2, then the next row at x $E.
