@@ -1584,7 +1584,7 @@ BuildLeaderListPct	;Goalie GAA from goals against and minutes
 	clr.w	d3
 	move.b	(SeasonLength).w,d3
 	mulu.w	#$19,d6
-	mulu.w	#$54,d3
+	mulu.w	#LeagueGames,d3
 	divu.w	d3,d6
 	clr.l	d3
 .loop

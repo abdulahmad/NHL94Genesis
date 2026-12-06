@@ -8,6 +8,9 @@ CalendarScreen	;CALENDAR (team schedule): {} change team, [] change month, start
 	movem.l	d0-d7/a0-a6,-(sp)
 	clr.w	(CalTeam).w
 	clr.w	(CalMonthIdx).w
+	IF LEAGUE=32
+	move.b	(SeasonFirstMonth).l,(CalMonthIdx+1).w
+	ENDIF
 	clr.w	(CalDay).w
 	bsr.w	CountSeasonMonths
 	bsr.w	CalendarGfx
@@ -32,29 +35,36 @@ CalendarScreen	;CALENDAR (team schedule): {} change team, [] change month, start
 	bne.w	.done
 	btst	#2,d1
 	beq.w	.2
+	IF LEAGUE=32
+	clr.w	d0
+	move.b	(SeasonFirstMonth).l,d0
+	cmp.w	(CalMonthIdx).w,d0
+	bge.w	.input
+	ELSE
 	tst.w	(CalMonthIdx).w
-	beq.s	.input
+	beq.w	.input
+	ENDIF
 	subq.w	#1,(CalMonthIdx).w
-	bra.s	.draw
+	bra.w	.draw
 .2
 	btst	#3,d1
 	beq.w	.3
 	move.w	(CalMonths).w,d0
 	cmp.w	(CalMonthIdx).w,d0
-	ble.s	.input
+	ble.w	.input
 	addq.w	#1,(CalMonthIdx).w
-	bra.s	.draw
+	bra.w	.draw
 .3
 	btst	#1,d1
 	beq.w	.4
 	move.w	(CalTeam).w,d0
 	subq.w	#1,d0
 	bpl.w	.team
-	move.w	#$19,d0
+	move.w	#LeaguePlayoffTeams-1,d0
 	bra.w	.team
 .4
 	btst	#0,d1
-	beq.s	.input
+	beq.w	.input
 	move.w	(CalTeam).w,d0
 	addq.w	#1,d0
 	cmp.w	#LeaguePlayoffTeams,d0
@@ -62,7 +72,7 @@ CalendarScreen	;CALENDAR (team schedule): {} change team, [] change month, start
 	clr.w	d0
 .team
 	move.w	d0,(CalTeam).w
-	bra.s	.draw
+	bra.w	.draw
 .nopad
 	jmp	(Opening2).l
 .done
@@ -218,7 +228,13 @@ CountSeasonMonths	;CalMonths = last month of the season
 	movea.l	#MonthDays,a0
 	clr.w	d1
 	move.b	(SeasonLength).w,d1
+	IF LEAGUE=32
+	clr.w	d2
+	move.b	(SeasonDayBase).l,d2
+	add.w	d2,d1
+	ELSE
 	addq.w	#4,d1
+	ENDIF
 .loop
 	clr.w	d2
 	move.b	(a0,d0.w),d2
@@ -244,9 +260,22 @@ DrawCalendar	;Draw the month of CalTeam: day numbers, opponents, results
 	bsr.w	CalendarFirstDay
 	bsr.w	CalendarFirstX
 	clr.w	(CalFirst).w
+	IF LEAGUE=32
+	move.w	(CalMonthIdx).w,d0
+	clr.w	d1
+	move.b	(SeasonFirstMonth).l,d1
+	cmp.w	d0,d1
+	bne.w	.0
+	add.w	d0,d0
+	movea.l	#CalendarFirstDayTbl,a0
+	move.w	(a0,d0.w),d0
+	neg.w	d0
+	move.w	d0,(CalFirst).w
+	ELSE
 	tst.w	(CalMonthIdx).w
 	bne.w	.0
 	move.w	#4,(CalFirst).w
+	ENDIF
 .0
 	clr.w	d0
 	move.b	(SeasonLength).w,d0
@@ -258,6 +287,14 @@ DrawCalendar	;Draw the month of CalTeam: day numbers, opponents, results
 	move.b	(a0,d1.w),(CalLast+1).w
 	bra.w	.4
 .1
+	IF LEAGUE=32
+	add.w	d1,d1
+	movea.l	#CalendarFirstDayTbl,a0
+	subq.w	#1,d0
+	sub.w	(a0,d1.w),d0
+	move.w	d0,(CalLast).w
+	bra.w	.4
+	ENDIF
 	clr.w	d1
 .lastday
 	sub.b	(a0,d1.w),d0
@@ -393,8 +430,14 @@ CalendarFirstX	;CalX / CalY of the first day of CalMonth
 	move.w	(a0,d0.w),(CalX).w
 	rts
 
-CalendarFirstXTbl	;Column of the first day of each month
+CalendarFirstXTbl	;Column of the first day of each month (1993-94; LEAGUE=32: September through June, the port's from the roster set)
+	IF LEAGUE=32
+	dc.w	$13
+	ENDIF
 	dc.w	$19,$D,$13,$1C,$10,$10,$19
+	IF LEAGUE=32
+	dc.w	$A,$13
+	ENDIF
 
 DrawCalendarTeam	;Draw the CalTeam name
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -419,6 +462,12 @@ DrawCalendarTeam	;Draw the CalTeam name
 DrawCalendarMonth	;Draw the CalMonth name
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	(CalMonthIdx).w,d1
+	IF LEAGUE=32
+	movea.l	#CalMonthFrames,a0
+	move.b	(a0,d1.w),d1				;(the art's frame of the month, $FF: none)
+	bmi.w	.none
+	andi.w	#$FF,d1
+	ENDIF
 	jsr	(printz).l
 	String	-TXMAP1,$10,$7,$0
 	clr.w	d0
@@ -435,8 +484,16 @@ DrawCalendarMonth	;Draw the CalMonth name
 	moveq	#0,d5
 	jsr	(dobitmap).l
 	clr.w	(printa).w
+	IF LEAGUE=32
+.none
+	ENDIF
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+
+	IF LEAGUE=32
+CalMonthFrames	;LEAGUE=32: CalMonthMap's frame of each month, September through June ($FF: none; the port's art has them all)
+	dc.b	$FF,0,1,2,3,4,5,6,$FF,$FF
+	ENDIF
 
 DrawCalendarDay	;Draw day number d6 at CalX / CalY
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -509,8 +566,14 @@ CalendarFirstDay	;CalDay = schedule day of the 1st of CalMonth
 	move.w	(a0,d0.w),(CalDay).w
 	rts
 
-CalendarFirstDayTbl	;Schedule day of the 1st of each month
+CalendarFirstDayTbl	;Schedule day of the 1st of each month (LEAGUE=32: September through June)
+	IF LEAGUE=32
+	dc.w	$FFDE
+	ENDIF
 	dc.w	$FFFC,$1B,$39,$58,$77,$93,$B2
+	IF LEAGUE=32
+	dc.w	$D0,$EF
+	ENDIF
 
 CalendarBg	;Draw the calendar background
 	jsr	(SeasonRedraw).l		;the 94 background and title box again
