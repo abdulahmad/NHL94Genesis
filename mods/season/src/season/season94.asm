@@ -72,6 +72,7 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	bne.w	.seasonend
 	bra.w	.day
 .play
+	jsr	(SimDayGames).l	;today's computer games first: the out-of-town scores are their results (ticker94.asm)
 	jsr	(ReadSeasonHeader).l
 	jsr	(BuildSeasonTeamList).l
 	move.w	(seasonteamsel).w,d0
@@ -960,7 +961,7 @@ SimDayGames	;Simulate every computer game of the day (flags bit 0 set, bit 1 cle
 GameSetUpSeason	;GameSetUp: a human season game skips the menu. Otherwise the menu runs as usual
 	btst	#5,(GameFlags).w
 	bne.w	SeasonGameStart
-	jmp	(GameSetUpMenu).l
+	jmp	(SeasonSetupMenu).l	;the menu with each Play Mode's lines (setupmenu94.asm)
 
 SeasonGameStart	;Start the human season game already stored in the option words. The saved roster stays in use
 	jsr	(ClearGameStats).l
@@ -984,7 +985,8 @@ SeasonGameStart	;Start the human season game already stored in the option words.
 	clr.w	(OptPlayMode).w
 	bclr	#6,(sflags11).w
 	bclr	#5,(GameFlags).w
-	jmp	(maketree).l
+	jsr	(maketree).l
+	jmp	(SeasonTicker).l	;the out-of-town scores: today's games (ticker94.asm)
 
 SeasonGameOverFromGame	;Human season GameOver: cup if flagged, then season result (no password / retail playoff tree)
 	btst	#2,(sflags13).w

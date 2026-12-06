@@ -102,6 +102,40 @@ index 61009d2..297a0ef 100644
  	move.l	#8,d0					;stanley cup assignment
  	moveq	#$B,d2					;all 12 players lose joystick control
  .t0	bclr	#pfjoycon,pflags(a3)	;pfjoycon, pflags(a3)
+diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
+--- a/src/engine/scoreboard94.asm
++++ b/src/engine/scoreboard94.asm
+@@ -641,7 +641,7 @@
+ 	rts
+ SetScore							;add to score for game in a0. After period 3 a game within one goal goes
+ 									;to OT (gsper 3) and asks for a highlight
+-	cmpi.w	#4,gsper(a0)			;gsper
++	jsr	(TickerSetScore).l	;season mod: a season game's out-of-town game runs to its real score (ticker94.asm)
+ 	bge.w	rtss2
+ 	movem.l	d0-d1/a0-a1,-(sp)
+ 	cmpi.w	#3,gsper(a0)
+@@ -963,8 +963,10 @@
+ 	jsr	(KillCrowd).l
+ 	jsr	(p_turnoff).l
+ 	movem.l	(sp)+,d1/a0
+-	move.w	(HmGoals).w,gss1(a0)	;gss1
+-	move.w	(AwGoals).w,gss2(a0)	;gss2
++	jsr	(TickerHLResult).l	;season mod: the highlight's score, or the real one
++	nop
++	nop
++	nop
+ 	bsr.w	forceblack
+ 	moveq	#$F,d0					;clear Xpos of the 16 sort objects
+ 	movea.w	#(SortCords-M68K_RAM),a0
+@@ -1030,7 +1032,7 @@
+ 	eori.w	#1,d0
+ 	add.w	d0,gss2(a0)
+ .rr0								;result set: game final
+-	move.w	#5,gsper(a0)			;gsper: final
++	jsr	(TickerFinal).l	;season mod: final, a real game on its real score
+ 	rts
+ .sv									;save $5BE words from gmode to M68K_RAM, then ScoreSumbytes
+ 	move.w	#$5BD,d0
 diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
 index cdbde75..248e03a 100644
 --- a/src/engine/setup94.asm

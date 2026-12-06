@@ -12,7 +12,9 @@
     "season\\playoff94.asm",
     "season\\awards94.asm",
     "season\\cup94.asm",
-    "season\\look94.asm"
+    "season\\look94.asm",
+    "season\\setupmenu94.asm",
+    "season\\ticker94.asm"
   ],
   "prebuild": "extractSeasonAssets.js",
   "defines": {
