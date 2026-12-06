@@ -52,9 +52,9 @@ for (const m of mods) {
 // 2. builds
 if (applyOnly) { console.log(fails ? `${fails} failed` : `all ${mods.length} mods apply to src/`); process.exit(fails ? 1 : 0); }
 const skip = new Set();
-if (!process.env.NHL95_ROM && !fs.existsSync(path.join(lib.ROOT, '..', 'NHL95Genesis', 'lst', 'nhl95.bin'))) {
+if (!process.env.NHL95_ROM && !require('./roms').romPath('nhl95') && !fs.existsSync(path.join(lib.ROOT, '..', 'NHL95Genesis', 'lst', 'nhl95.bin'))) {
     skip.add('season');
-    console.log('note season: skipped in builds (set NHL95_ROM to the NHL 95 Genesis ROM)');
+    console.log('note season: skipped in builds (put the NHL 95 Genesis ROM in the repo folder, any file name, or set NHL95_ROM)');
 }
 for (const m of mods) for (const e of m.needsEnv || []) if (!process.env[e] && !skip.has(m.name)) {
     skip.add(m.name);
