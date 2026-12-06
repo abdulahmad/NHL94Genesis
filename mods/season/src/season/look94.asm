@@ -142,6 +142,6 @@ SeasonNoPad	;No pad: d0-d3 = 0
 	moveq	#0,d3
 	rts
 
-GMCutoutMap	;The GM Decision picture (tools/seasonGMCutout.js), last so no branch has to reach past it
+GMCutoutMap	;The GM Decision picture (mods/season/seasonGMCutout.js), last so no branch has to reach past it
 	incbin	..\Extracted\NHL94\Season\GMCutoutMap.map.jim
 	even

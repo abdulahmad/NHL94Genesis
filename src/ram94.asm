@@ -292,18 +292,6 @@ ASW equ 27							; team number: West all star team
 	ENDIF
 NumPlayoffTeams equ ASE				; number of playoff teams (the all star teams are not in it)
 RosterSlots equ 26					; roster slots per team
-; The season's league: the cartridge's teams, or (LEAGUE=32, the port's build for a roster set of 32 teams) 32 playoff
-; teams and two all-star teams; the port gives the season their records. The season code sizes everything by these.
-	IF LEAGUE=32
-LeaguePlayoffTeams equ 32			; teams in a season (playoff teams)
-LeagueTeams equ 34					; and the all-star teams
-	ELSE
-LeaguePlayoffTeams equ NumPlayoffTeams
-LeagueTeams equ NumTeams
-	ENDIF
-LeagueGames equ 84					; games a team plays at most in a season (the 1993-94 NHL's and 2026-27's)
-FreeAgentTeam equ LeagueTeams		; team number of the free agent list (season)
-FreeAgentStatTeam equ LeaguePlayoffTeams	; the free agents' block in the season player stats (after the playoff teams')
 PlayoffRows equ 32					; playoff draw rows (season)
 PlayoffRowTeams equ 16				; playoff teams in a draw (season)
 ; Save RAM layout (retail addresses). Crowd records are NumTeams blocks of CrowdRecBytes at
@@ -337,32 +325,9 @@ LineDataBase equ $1EF6				; offset of the saved line data
 	IF 32<NumPlayoffTeams
 		inform	3,"The playoff draw only keeps 32 team bits"
 	ENDIF
-	IF LEAGUE=32
-EXPANDED_SCHEDULE equ 1				; (LEAGUE=32: the port gives the season its schedule, made for the roster set's teams)
-	ELSE
-EXPANDED_SCHEDULE equ 0				; 1 once the season schedule holds more than the 26 stock teams
-	ENDIF
-	IF SEASON=1
-	IF 26<LeaguePlayoffTeams
-	IF EXPANDED_SCHEDULE=0
-		inform	3,"Season schedule is 26-team stock data; set EXPANDED_SCHEDULE=1 after extending the schedule"
-	ENDIF
-	ENDIF
-	ENDIF
-	IF SEASON=1
-	IF LEAGUE=32
-SaveMirrorBytes equ $10000			; (LEAGUE=32: the port's 64 KB season save; the port's own save code keeps it apart from
-									; work RAM, which a cartridge's 64 KB could not be copied to)
-	ELSE
-SaveMirrorBytes equ $8000			; bytes of save RAM checked and copied
-	ENDIF
-SaveChecksumByte equ SaveMirrorBytes-2	; offset of the save RAM checksum byte
-SaveChecksumSum equ SaveMirrorBytes-1	; offset of the save RAM sum byte
-	ELSE
 SaveMirrorBytes equ $2000			; bytes of save RAM checked and copied
 SaveChecksumByte equ $1FFE			; offset of the save RAM checksum byte
 SaveChecksumSum equ $1FFF			; offset of the save RAM sum byte
-	ENDIF
 SaveMirrorLast equ SaveMirrorBytes-1	; last save RAM offset
 SaveSumDb equ SaveChecksumSum-2		; dbra count for the checksum sum
 	IF LineDataBase>SaveMirrorBytes
@@ -1084,134 +1049,6 @@ replaydelay	rs.w	1				; replay delay
 PALflag	rs.w	4230				; nonzero on a PAL console
 	rs.w	1						;the word at Stack
 
-	IF SEASON=1
-Map1col1 equ Map1col				;season files still use the pre-recut names
-Map2col1 equ Map2col
-Map3col1 equ Map3col
-AwShots equ awtmstruct				;away team struct
-
-AwardIds equ M68K_RAM	;award candidates, over the replay frames while the award screen is up
-AwardScores equ $FFFF0548	;award scores, paired with AwardIds
-TradeBuf equ $FFFF1388	;trade work buffer, menu only
-TradeData equ $FFFF2710	;trade screen counts and cursors
-TradeWork equ $FFFF2AF8	;trade screen work words
-TradeRoster1 equ $FFFF3A98	;home trade rows
-CreatedIds equ $FFFF4E20	;created player ids
-createdcount equ $FFFF55F0	;created players read from save RAM
-CreateListTop equ $FFFF55F4	;first create-player row shown
-CreateListSel equ $FFFF55F8	;selected create-player row
-CreateWork equ $FFFF55FC	;create-player name count
-CreateIndex equ $FFFF55FE	;created record being edited
-CreateCursorX equ $FFFF7530	;rating cursor column
-CreateCursorY equ $FFFF7532	;rating cursor row
-CreateType equ $FFFF7534	;0 goalie, else skater
-CreatePoints equ $FFFF7536	;rating points left to spend
-CreateRecord equ $FFFF7538	;created player record, 32 bytes, name at +2
-SeedCount equ $FFFF8000	;teams in the playoff seed list
-SeedPoints equ $FFFF8002	;2 * wins + ties, one word a team
-SeedGames equ $FFFF8036	;games played, one word a team
-NameEntryLen equ $FFFF806A	;create-player name length
-NameEntryMode equ $FFFF806C	;0 list, else the letter grid
-CreateListRow equ $FFFF806E	;create-player list row
-CreateListOldRow equ $FFFF8070	;row that holds the list markers
-CreateNameBuf equ $FFFF8082	;create-player name, 18 characters
-FieldTextBuf equ $FFFF8096	;rating field text
-smallfont3chars equ energybarchars	;third small font sits in the font-2 slot while the create screen is up
-smallfont4chars equ rinkvrcset	;fourth small font sits in the font-3 slot
-smallfontptr equ $FFFF80BA	;small font map the create screen loads
-framermapptr equ $FFFF80BE	;frame map Framer reads when this is set
-teamblocksmapptr equ $FFFF80C2	;team block tiles on the create screen
-SRAMbyte equ $FFFF80C4	;one save-RAM byte while a roster id is read
-attribsum equ $FFFF80C6	;CalcAttribRating sum
-attribcount equ $FFFF80C8	;CalcAttribRating count
-StatBuf equ $FFFF80CA	;create and season stat scratch
-StatWork equ $FFFF81CA	;create name scratch, $40 bytes
-setupvalues equ StatWork	;season setup line bytes while SEASON SETUP is up
-setuplines equ StatWork+$10	;season setup line count
-setupshown equ StatWork+$12	;season setup lines on screen
-linemarkbuf equ StatWork	;the name string is stored at StatWork+2
-AttribDeltas equ $FFFF820A	;sixteen attribute changes on the rating screen
-setupdir equ $FFFF821A	;last menu direction: 0 up, 1 down, 2 left, 3 right
-jerseynum equ $FFFF821C	;jersey number byte read with a roster id
-rosterscroll equ $FFFF821E	;first roster row on the sign and release screens
-TradeFromTeam equ $FFFF8220	;club giving up the player
-TradeToTeam equ $FFFF8222	;club receiving the player
-SeasonGoalSum equ TradeFromTeam	;long goal sum of the human games. The next word is SeasonGameCount. A sim reads the 6 byte save record here
-SeasonGameCount equ $FFFF8224	;human games counted in the season goal total
-rosterteam equ $FFFF8226	;team number while a roster name is built
-screenarg equ $FFFF8228	;team number or background address for a roster screen
-tradeteam1 equ $FFFF8072	;first trade club, word plus its 8 byte block
-tradeteam2 equ $FFFF807A	;second trade club
-TradeRoster2 equ $FFFF88B8	;visitor trade rows
-LeaderPlayers equ $FFFF9C60	;leader player ids
-LeaderValues equ $FFFFA1AA	;leader values, paired with LeaderPlayers
-TeamStatsBuf equ LeaderPlayers	;League Leaders team pages: the $104 byte team stats (StatBuf is $100: NHL 95 read them there, over StatWork)
-;	Season state. On the season image Begin clears this block. The retail image stops at PALflag.
-;	Opening2 stops at $D03E, so the block is still here when a game returns to the menu.
-GameFlags equ $FFFFDEF4	;bit 3 season, bit 4 new season, bit 5 human season game, bit 6 random schedule, bit 7 checksum batch
-sflags9 equ $FFFFDEF6	;left clear
-sflags10 equ $FFFFDEF8	;bit 2 Trade Players, bit 4 Create Player, bit 5 Sign Free Agents, bit 6 Release Players
-sflags11 equ $FFFFDEFA	;bit 0 games-today end view, bit 1 previous day, bit 6 set: use team data. Clear: saved rosters (Game With Trades and a season game)
-sflags12 equ $FFFFDEFC	;bit 1 multi-game injury just set, bit 5 end-of-season menu select
-sflags13 equ $FFFFDEFE	;bit 1 a multi-game injury this game (SeasonMultiGameInjury), bit 2 Stanley Cup won
-cupwinner equ $FFFFDF00	;champion team number
-SimFlags equ $FFFFDF02	;bit 0 a user club won the cup, bit 1 this game was simulated
-seasonsetupreq equ $FFFFDF04	;nonzero: the next menu open is Continue Season
-AutoplayDay equ $FFFFDF06	;Play Until A Day target, 0 when off
-SeasonStartDay equ $FFFFDF08	;header image, 8 bytes through the pad after SeasonLine
-SeasonLength equ $FFFFDF09
-SeasonDay equ $FFFFDF0A
-SeasonFlags equ $FFFFDF0B	;bit 1 best of seven, bit 2 multi-game injuries, bit 3 regular season over, bit 4 playoffs over, bit 5 playoffs
-SeasonPerlen equ $FFFFDF0C
-SeasonPen equ $FFFFDF0D
-SeasonLine equ $FFFFDF0E
-seasonteamsel equ $FFFFDF10	;index into SeasonTeams, or -1
-SeasonTeams equ $FFFFDF12	;today's games: day, count, then 5 bytes a game
-padcursorchars equ $FFFFDF6E	;vram base of the games-today pad icon
-DateStringBuf equ $FFFFDF70	;MakeDateString builds "Month day" here, through the byte before injurygames
-injurygames equ $FFFFDF98	;length of the last injury
-StandingsMode equ $FFFFDF9A	;which division the standings are showing
-CalTeam equ $FFFFDF9C	;calendar team index
-StandTeamCount equ $FFFFDF9D	;standings lines on screen, one byte
-optbgchars equ $FFFFDF9E	;vram base for the season options screen
-CalMonthIdx equ $FFFFDF78	;calendar month index while the schedule is on screen
-CalDay equ $FFFFDF60	;calendar schedule day while the month is drawn
-CalX equ $FFFFDF62
-CalY equ $FFFFDF64
-CalMonths equ $FFFFDF66	;last month index of the season
-CalFirst equ $FFFFDF68	;first day column shown in the month
-CalLast equ $FFFFDF6A	;last day column shown in the month
-CalGamePtr equ $FFFFDF6C	;calendar game entry for the day cell
-CalGames equ TradeRoster2	;day game list while the calendar is up
-StandingsList equ $FFFF8918	;team numbers of the division on screen
-CalMonth equ LeaderValues	;standings points scratch, 26 bytes
-StandingsOrder equ $FFFFA1C4	;standings games played scratch, 26 bytes
-padiconchars1 equ AwardTimer
-padiconchars2 equ AwardFlashTimer
-padiconchars3 equ AwardCount
-padiconchars4 equ AwardWinner
-gamestoday1chars equ $FFFFDFA0
-gamestoday3chars equ $FFFFDFA2
-calbgchars equ $FFFFDFA4
-calresultchars equ $FFFFDFA6
-GamesTodayDay equ $FFFFDFA8	;schedule day on entry to Games Today
-AwardIndex equ $FFFFDFAA	;award on screen. SimWeights uses the same storage
-SimWeights equ AwardIndex
-AwardTimer equ $FFFFDFAC	;frames this award has been up
-AwardFlashTimer equ $FFFFDFB0
-AwardCount equ $FFFFDFB2
-AwardWinner equ $FFFFDFB4
-AwardHilite equ $FFFFDFB6
-AwardCycle equ $FFFFDFB8
-AwardWait equ $FFFFDFBA
-awardpicchars equ $FFFFBADC	;vram base for award pictures during SeasonAwards
-awardpanelchars equ $FFFFBADE	;finalists and winner panels
-cupframe equ picturebits	;StanleyCupScreen animation frame
-cupticks equ $FFFFDEA2	;frames between cup sprite steps
-PlayoffSchedule equ $FFFFDFBC	;scratch copy of the playoff schedule, 239 bytes plus one pad byte
-	include	season\season_work_ram.inc
-	include	season\season_save_layout.inc
-	ENDIF
 ; ----------------------------------
 
 

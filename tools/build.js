@@ -8,7 +8,7 @@
 //                                                      output/nhl94-<a>-<b>.bin; `npm run mods` picks them
 // --no-color (or NO_COLOR) turns the colors off; they are also off when the output is not a terminal.
 // retail: CHECKSUM=1 and verified against nhl94retail.bin. dev: CHECKSUM=0, not verified.
-// season: SEASON=1 image (season mode; extractSeasonAssets.js needs the NHL 95 ROM, NHL95_ROM), not verified.
+// season: the same as --mods season (mods/season; its prebuild needs the NHL 95 ROM, NHL95_ROM), not verified.
 // The checksum environment variable (set checksum=0 on Windows, checksum=0 node ... on Linux) overrides the default.
 const fs = require('fs');
 const path = require('path');
@@ -45,15 +45,18 @@ const modsIdx = args.indexOf('--mods');
 let modList = [];
 if (modsIdx >= 0) {
     const names = (args[modsIdx + 1] || '').split(',').map((t) => t.trim()).filter(Boolean);
+    if (mode === 'season' && !names.includes('season')) names.unshift('season');
     try { modList = modsLib.resolve(names); } catch (e) { console.error(e.message); process.exit(1); }
     if (!modList.length) { console.error('--mods needs a list, e.g. --mods organ (npm run mods lists them)'); process.exit(1); }
 }
+if (modsIdx < 0 && mode === 'season') modList = modsLib.resolve(['season']);   // build:season = --mods season
 const modded = modList.length > 0;
+// the assembler defines the chosen mods ask for (mod.json "defines"), e.g. season's SEASON=1
+const modDefines = Object.assign({}, ...modList.map((m) => m.defines || {}));
 const SRCDIR = modded ? modsLib.MODSRC : path.join(ROOT, 'src');
 const checksum = env('checksum') !== undefined ? (env('checksum') === '0' ? 0 : 1) : ((mode === 'dev' || mode === 'season' || modded) && !seg ? 0 : 1);
 // LEAGUE=32: the season's league is 32 teams (the port's build for a roster set of 32 teams; output nhl94-season32.bin)
 const league = env('league') === '32' ? 32 : 0;
-const season = env('season') !== undefined ? (env('season') === '0' ? 0 : 1) : (mode === 'season' ? 1 : 0);
 
 let steps = modded ? 8 : 7;
 let n = 0;
@@ -288,7 +291,7 @@ const bin = path.join(BUILD, `${name}.raw.bin`);
 const lst = path.join(BUILD, `${name} .lst`);
 const fixed = path.join(BUILD, `modified_${name}.raw.bin`);
 const logPath = path.join(BUILD, `Build_${name}.log`);
-const final = `nhl94${!seg && mode === 'dev' ? '-dev' : !seg && mode === 'season' ? (league ? '-season32' : '-season') : ''}${modded ? modList.map((m) => '-' + m.name).join('') : ''}.bin`;
+const final = `nhl94${!seg && mode === 'dev' ? '-dev' : ''}${modded ? modList.map((m) => '-' + m.name + (m.name === 'season' && league ? '32' : '')).join('') : ''}.bin`;
 const mod = path.join(OUT, final);
 
 // output/obj/ is shared by all builds: empty it so this build cannot pick up another build's intermediates.
@@ -304,11 +307,6 @@ fs.mkdirSync(OBJ, { recursive: true });
     try { count = JSON.parse(fs.readFileSync(path.join(ROOT, 'Extracted', '.extract-complete.json'), 'utf8')).files.length; } catch (e) { /* keep ? */ }
     step('prebuild', `ROM OK, ${count} assets extracted`);
     detail(r.out);
-    if (season) {
-        const s2 = await node('extractSeasonAssets.js', []);
-        if (s2.status !== 0) fail('prebuild', 'season assets (extractSeasonAssets.js; set NHL95_ROM)', s2.out);
-        detail(s2.out);
-    }
     if (modded) {
         begin('mods');
         let notes;
@@ -397,7 +395,7 @@ fs.mkdirSync(OBJ, { recursive: true });
     const o = `..\\output\\obj\\${name}`;
     const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
         '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
-        '/e', `CHECKSUM=${checksum}`, '/e', `SEASON=${season}`, '/e', `LEAGUE=${league}`, `${src},${o}.raw.bin,${o},${o}`];
+        '/e', `CHECKSUM=${checksum}`, '/e', `LEAGUE=${league}`, ...Object.entries(modDefines).flatMap(([k, v]) => ['/e', `${k}=${v}`]), `${src},${o}.raw.bin,${o},${o}`];
     const exe = path.join(ROOT, 'assembler', 'Assembler.exe');
     const r = await (WIN ? run(exe, asmArgs, { cwd: SRCDIR })
         : run('wine', [exe, ...asmArgs], { cwd: SRCDIR, env: { ...process.env, WINEDEBUG: '-all' } }));
@@ -419,7 +417,7 @@ fs.mkdirSync(OBJ, { recursive: true });
             : `${errors} error(s), see ${rel(logPath)}`;
         fail('assemble', headline, detail);
     }
-    step('assemble', `${errors} errors, ${warnings} warnings, ${sum[2]} lines in ${sum[3]}s (CHECKSUM=${checksum}, SEASON=${season}) -> ${rel(bin)}`);
+    step('assemble', `${errors} errors, ${warnings} warnings, ${sum[2]} lines in ${sum[3]}s (CHECKSUM=${checksum}${modded ? `, mods ${modList.map((m) => m.name).join(" ")}` : ""}) -> ${rel(bin)}`);
     detail(r.out);
 }
 

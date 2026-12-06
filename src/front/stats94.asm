@@ -962,10 +962,6 @@ AttribRating						;d0 * 100 / d1, adjusted (AttribAdjust, high ROM); falls into
 									;AttribPrintPct
 	mulu.w	#$64,d0					;mult by 100 dec
 	divu.w	d1,d0					;divide by d1 (usually 100 dec)
-	IF SEASON=1
-	jsr	(SeasonAttribRatingHook).l
-	beq.w	AttribPrintPct
-	ENDIF
 	jsr	(AttribAdjust).l
 AttribPrintPct						;Print d0 4 wide, then 4 blanks
 	moveq	#4,d1					;4 digits
@@ -1561,14 +1557,6 @@ DrawStatsList						;Stats screen: column headers (sort column highlighted), the 
 .4									;sort key ready
 	ext.l	d2						;d2 = stat value
 	asl.l	#8,d2					;key = stat * 256 ...
-	IF SEASON=1
-	movem.l	d7,-(sp)				;player d0's record (the saved roster's in a season), at his
-	move.w	tmteam(a2),d7			;number byte
-	jsr	(GetRosterName).l
-	movem.l	(sp)+,d7
-	adda.w	(a1),a1
-	move.w	#$FFFF,d1				;(as the walk leaves it)
-	ELSE
 	movea.l	tmdata(a2),a1			;walk the player records to record d0
 	adda.w	(a1),a1
 	move.w	d0,d1
@@ -1577,7 +1565,6 @@ DrawStatsList						;Stats screen: column headers (sort column highlighted), the 
 	addq.w	#8,a1					;next player record
 	adda.w	(a1),a1
 	dbf	d1,.skip					;loop
-	ENDIF
 	move.b	#$FF,d2
 	sub.b	(a1),d2					;ties: lower player byte first
 	cmp.l	d4,d2					;... + ($FF - first byte of the player record)
@@ -1874,11 +1861,7 @@ PrintCrowdMeter						;Crowd meter rows: CwdExciteLvl, the average (SumCwdExciteL
 .leaguenum							;(not branched to)
 	jsr	(PushNumberWidth).l
 	jsr	(print).l
-	IF SEASON=1
-	jsr	(printz).l				;season hooks above push printz past bsr.w range
-	ELSE
 	bsr.w	printz
-	ENDIF
 	String	' dB'
 .x									;exit: restore the registers
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -2102,14 +2085,6 @@ Pausemode_gnum						;Draw the goalie list, row menuitem highlighted, each goalie
 	String	'no goalie'
 	bra.w	.next
 .player								;d0 <> 0
-	IF SEASON=1
-	movem.l	d0/d7,-(sp)				;goalie d0 - 1's record (the saved roster's in a season)
-	subq.w	#1,d0
-	move.w	tmteam(a2),d7
-	jsr	(GetRosterName).l
-	movem.l	(sp)+,d0/d7
-	move.w	#$FFFF,d2				;(as the walk leaves it)
-	ELSE
 	movea.l	tmdata(a2),a1			;goalie row: find the player record
 	adda.w	(a1),a1
 	move.w	d0,d2
@@ -2120,7 +2095,6 @@ Pausemode_gnum						;Draw the goalie list, row menuitem highlighted, each goalie
 	addq.w	#pldsize,a1
 .3									;loop until the goalie is reached
 	dbf	d2,.skip					;repeat d0-1 times
-	ENDIF
 	move.w	#8,(printx).w
 	bsr.w	print					;goalie name at x 8
 	move.b	(a1),d2
@@ -2141,9 +2115,6 @@ Pausemode_gnum						;Draw the goalie list, row menuitem highlighted, each goalie
 	dbf	d1,.row
 	rts
 GetGoalieCount						;d0 = goalies on team a2 (nibbles in a team data word)
-	IF SEASON=1
-	jmp	(GoalieCountHook).l
-	ENDIF
 	movem.l	d1/a0,-(sp)
 	movea.l	tmdata(a2),a0
 .word								;(not branched to)
@@ -2159,9 +2130,6 @@ GetGoalieCount						;d0 = goalies on team a2 (nibbles in a team data word)
 GetDefenseStart						;d0 = goalies + forwards of team a2 (GetGoalieCount + GetForwardCount),
 									;the roster index of the first defenseman (roster order is goalies,
 									;forwards, defense). Called from the high ROM player cards
-	IF SEASON=1
-	jmp	(DefenseStartHook).l
-	ENDIF
 	movem.l	a0,-(sp)
 	bsr.s	GetGoalieCount
 	move.w	d0,-(sp)
@@ -2174,9 +2142,6 @@ GetDefenseStart						;d0 = goalies + forwards of team a2 (GetGoalieCount + GetFo
 	movem.l	(sp)+,a0
 	rts
 GetForwardCount						;d0 = forwards on team a2 (high nibble of team data byte 3 at +8)
-	IF SEASON=1
-	jmp	(ForwardCountHook).l
-	ENDIF
 	movem.l	a0,-(sp)
 	movea.l	tmdata(a2),a0
 	adda.w	ScoutReport(a0),a0
@@ -2186,9 +2151,6 @@ GetForwardCount						;d0 = forwards on team a2 (high nibble of team data byte 3 
 	movem.l	(sp)+,a0
 	rts
 GetPlayerCount						;d0 = players on team a2 (records until a length word of 2)
-	IF SEASON=1
-	jmp	(PlayerCountHook).l
-	ENDIF
 	movem.l	a0,-(sp)
 	movea.l	tmdata(a2),a0
 	adda.w	(a0),a0					;a0 = first player record

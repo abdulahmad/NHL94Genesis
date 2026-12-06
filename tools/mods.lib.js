@@ -34,7 +34,7 @@ function resolve(names) {
         for (const d of m.needs || []) add(d, n);
         out.push(m);
     };
-    for (const n of names) add(n);
+    for (const n of [...names].sort()) add(n);   // one order for a set of mods: the same ROM and name whatever order they were asked in
     return out;
 }
 
@@ -43,9 +43,8 @@ function readConfig() {
 }
 function writeConfig(names) { fs.writeFileSync(CONFIG, JSON.stringify({ mods: names }, null, 2) + '\n'); }
 
-// Apply a unified diff to the tree at dir. Every hunk's context must match exactly (no fuzz, no offset search
-// beyond the hunk's own position drifting with earlier hunks of the same file); line endings in the patch and the
-// file do not matter, the file keeps its own. Throws with the file and hunk on any mismatch.
+// Apply a unified diff to the tree at dir. Every hunk's context must match exactly (no fuzz); line endings in the patch and the
+// file do not matter, the file keeps its own. A hunk moved by an earlier mod is found by its old lines. Throws with the file and hunk on any mismatch.
 function applyPatch(patchText, dir, label) {
     const lines = patchText.split(/\r?\n/);
     let i = 0;
@@ -76,9 +75,15 @@ function applyPatch(patchText, dir, label) {
             }
             // an empty context line can lose its leading space in some editors
             while (i < lines.length && lines[i] === '' && i + 1 < lines.length && /^[ +\-@]/.test(lines[i + 1]) && !lines[i + 1].startsWith('--- ')) { oldL.push(''); newL.push(''); i++; }
-            const start = (oldL.length === 0 ? Number(m[1]) : Number(m[1]) - 1) + shift;
-            const same = oldL.every((s, k) => body[start + k] === s);
-            if (!same) throw new Error(`${label}: ${rel}: hunk ${hunkAt} does not match src/ (the stock code changed: update the mod's src.patch)`);
+            // where the hunk should be, or else the nearest place its old lines match (another mod applied
+            // before this one can move lines: the same as patch's offset, never fuzz)
+            const want = (oldL.length === 0 ? Number(m[1]) : Number(m[1]) - 1) + shift;
+            const fits = (at) => at >= 0 && at + oldL.length <= body.length && oldL.every((t, k) => body[at + k] === t);
+            let start = -1;
+            for (let d = 0; d <= body.length && start < 0; d++) {
+                if (fits(want - d)) start = want - d; else if (fits(want + d)) start = want + d;
+            }
+            if (start < 0) throw new Error(`${label}: ${rel}: hunk ${hunkAt} does not match src/ (the stock code changed: update the mod's src.patch)`);
             body.splice(start, oldL.length, ...newL);
             shift += newL.length - oldL.length;
         }

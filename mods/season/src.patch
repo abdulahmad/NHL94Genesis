@@ -1,0 +1,1175 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..14efded 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -955,6 +955,7 @@ setInjuryType						;determines if injury will be for period or game. a2 = player
+ 									;the away team). a2's tmpdst becomes $FFFD (injured for the period) or,
+ 									;from a3's Fgt byte (getFgtbyte, chkFgtBit1), $FFFC (injured for the game,
+ 									;sflags7 bit 5). Called from FallDown
++	bclr	#1,(sflags12).w
+ 	move.w	d0,-(sp)
+ 	bset	#pf2unav,pflags2(a2)
+ 	addi.w	#$12C,(Crowdlevel).w	;pump up crowd
+@@ -976,7 +977,7 @@ setInjuryType						;determines if injury will be for period or game. a2 = player
+ 	ext.w	d1						;sign extend - in this case just makes upper bye of word 00
+ 	add.w	d1,d1					;add d1 to itself
+ 	exg	a2,a3						;swap a2 and a3
+-	jsr	(getFgtbyte).l				;get the Fgt byte (divided by 4)
++	jsr	(SeasonFgtbyte).l			;(after a multi-game injury this game: no fighting byte, as NHL 95)
+ 	exg	a2,a3
+ 	tst.w	d0						;check if d0 is zero
+ 	bne.w	.not0					;branch if H/F was more than 3
+@@ -993,6 +994,7 @@ setInjuryType						;determines if injury will be for period or game. a2 = player
+ .injurygame							;game injury
+ 	bset	#5,(sflags7).w			;set injury game bit
+ 	move.w	#$FFFC,tmpdst(a0,d1.w)	;update status of player
++	jsr	(SeasonMultiGameInjury).l
+ .exit								;injury type set: restore d0
+ 	move.w	(sp)+,d0
+ 	rts
+@@ -2828,6 +2830,7 @@ setplayer							;bring player onto the ice and set his attributes. d3 = offset o
+ .nda								;free his slot
+ 	move.w	#$FFFF,tmpdst(a0,d3.w)	;clear out temp space
+ 	lsr.w	#1,d3					;shift d3 back to its original value
++	move.w	tmteam(a0),(rosterteam).w
+ 	movea.l	tmdata(a0),a0			;tmdata: the address of the team's data
+ 									;(roster, etc)
+ 	move.l	a0,-(sp)				;pushes starting position onto the stack
+@@ -2878,6 +2881,11 @@ setplayer							;bring player onto the ice and set his attributes. d3 = offset o
+ 	move.b	#2,(ThirdPBonus).w		;move 2 into 3rd Per Bonus
+ .playdatamove						;find the player's data
+ 	movea.l	(sp)+,a0				;moves Team Data start to a0
++	btst	#6,(sflags11).w
++	bne.w	.romroster
++	jsr	(SeasonSetPlayerRecord).l
++	bra.w	.attrs
++.romroster
+ 	adda.w	(a0),a0					;moves to player data offset (byte 0 and 1 of Team Data)
+ .skiploop							;skip each player before d3
+ 	adda.w	(a0),a0					;skips the player's name length (current byte is name length)
+@@ -2885,6 +2893,7 @@ setplayer							;bring player onto the ice and set his attributes. d3 = offset o
+ 	dbf	d3,.skiploop				;loops until current player index is met (which was stored in d3)
+ 	subq.w	#pldsize,a0				;Jump back to start of players attributes
+ 	move.b	(a0),rostnum(a3)		;Jersey Number (pldnum)
++.attrs
+ 	move.b	pldweight(a0),d3		;move weight / leg power byte to d3
+ 	andi.w	#$F0,d3					;Mask Wgt nibble
+ 	lsr.w	#1,d3					;shift d3 1 bit right (This is taking Wgt and mult by 8)
+diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+index 61009d2..297a0ef 100644
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -12,8 +12,9 @@ Begin								;cold start, entered from Start. Clear RAM, init sound and menus, g
+ 	movea.w	#(Stack-M68K_RAM),sp	;stack pointer to Stack
+ 	movea.w	#(VSCRLPM-M68K_RAM),a0	;clear out ram
+ .0	clr.l	(a0)+					;clear the RAM from VSCRLPM through PALflag
+-	cmpa.w	#(PALflag+2-M68K_RAM),a0
++	cmpa.w	#$E11C,a0				;season state through CreatedPlayerBuf
+ 	blt.s	.0
++	clr.l	(framermapptr).w		;Framer uses FramerMap until a screen sets this
+ 	clr.w	(PALflag).w				;clear the PAL flag
+ 	move.w	(Vctrl).l,d0
+ 	andi.w	#1<<PAL_MODE,d0			;VDP status bit 0 = PAL (50 Hz). it DMA busy; that is bit 1
+@@ -89,6 +90,7 @@ restoreteams						;Put both teams' rosters on the bench
+ .0	move.w	#$FFFE,tmpdst(a2,d0.w)	;tmpdst: -2 = all players on bench
+ 	subq.w	#2,d0
+ 	bpl.s	.0
++	jsr	(SetSeasonInjuries).l
+ 	rts
+ 
+ ResetClock							;set period length and stop clock
+@@ -209,6 +211,7 @@ periodicevents						;Called every time thru game loop with d7 = elapsed frames
+ CheckInjury							;Called once per second. Count down InjCntDown, act on it at zero
+ 	subq.w	#1,(InjCntDown).w
+ 	bne.w	rtss8
++	jmp	(SeasonShowInjury).l
+ 	jmp	ShowInjuryBox				;countdown expired
+ 
+ RestoreBenchEnergy					;Called once per second. Restore energy for players on the bench
+@@ -340,6 +343,15 @@ clockcont_0							;End of period. Also entered from puckfaceoff
+ 	bne.w	.t3
+ 
+ .sc
++	btst	#3,(GameFlags).w
++	beq.w	.sc0
++	bset	#2,(sflags13).w
++	move.w	(tmstruct+tmteam).w,(cupwinner).w
++	move.w	(HmGoals).w,d2
++	cmp.w	(AwGoals).w,d2
++	bgt.w	.sc0
++	move.w	(awtmstruct+tmteam).w,(cupwinner).w
++.sc0
+ 	move.l	#8,d0					;stanley cup assignment
+ 	moveq	#$B,d2					;all 12 players lose joystick control
+ .t0	bclr	#pfjoycon,pflags(a3)	;pfjoycon, pflags(a3)
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..248e03a 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -690,6 +690,10 @@ InitTeamStructure					;Set up team struct a2 for team d0: store the team number
+ 	movea.w	#TeamList,a0
+ 	asl.w	#2,d0
+ 	move.l	0(a0,d0.w),tmdata(a2)
++	btst	#6,(sflags11).w
++	bne.w	.romlines
++	jmp	(LoadTeamLines).l
++.romlines
+ CopyTeamLines						;'Set Original lines' (line editor exit menu): copy the team data line
+ 									;sets to tmlines
+ 	tst.w	(OptLine).w				;line changes On (0)?
+@@ -783,6 +787,15 @@ PeriodOver_sp						;reset the clock, song $79, ticker scores, playoff stats at t
+ 	jmp	(StartPer).w
+ GameOver							;EncodePW (save the password), then in playoff mode PlayoffStatsScreen
+ 									;(the playoff stats) and the playoff screen. Falls into ExitToOpening
++	btst	#3,(GameFlags).w
++	beq.w	.notseason
++	btst	#2,(sflags13).w
++	beq.w	.nocup
++	jsr	(StanleyCupScreen).l
++.nocup
++	jsr	(SeasonGameOver).l
++	bra.w	ExitToOpening
++.notseason
+ 	bsr.w	EncodePW
+ 	tst.w	(OptPlayMode).w			;playoff mode?
+ 	beq.w	.po						;regular season
+@@ -801,6 +814,8 @@ Opening								;title screen (TitleScreen), then into Opening2. Jumped to from B
+ Opening2							;reset the stack and clear the variables, then options (GameSetUp,
+ 									;UserNameEntry), playoff screen and (not in a shootout) ScoutingReport,
+ 									;then StartGame
++	clr.l	(framermapptr).w
++	jsr	(SeasonMain).l
+ 	bsr.w	KillCrowd				;stop the crowd sound
+ 	move	#$2700,sr				;interrupts off
+ 	movea.w	#(Stack-M68K_RAM),sp
+@@ -810,6 +825,7 @@ Opening2							;reset the stack and clear the variables, then options (GameSetUp
+ 	cmpa.w	#(varend-M68K_RAM),a0	;clear from VSCRLPM up to it
+ 	blt.s	.0
+ 	jsr	(GameSetUp).l
++	jsr	(SetContTeams).l
+ 	jsr	(UserNameEntry).l
+ Opening3	bsr.w	PlayoffScreen	;playoff tree (returns at once outside playoff mode)
+ 	btst	#0,(gmode2).w			;shootout?
+@@ -1294,6 +1310,15 @@ UpdateScoutingDisplay				;Text player for ScoutingReport: prints the ScoutingRep
+ .24									;team struct chosen
+ 	move.w	tmgoalie(a1),d1
+ .roster								;roster of team a1
++	btst	#6,(sflags11).w			;saved rosters (a season, Game With Trades): the saved roster's
++	bne.w	.romroster				;player (after a trade the team data's roster is the old one)
++	movem.l	d0/d7,-(sp)
++	move.w	d1,d0
++	move.w	tmteam(a1),d7
++	jsr	(GetRosterName).l
++	movem.l	(sp)+,d0/d7
++	bra.w	.append
++.romroster
+ 	movea.l	tmdata(a1),a1
+ 	adda.w	(a1),a1
+ 	bra.w	.26
+@@ -1396,6 +1421,8 @@ UpdatePlayoffLevel					;Set pojoy from the number of players for play modes 2 an
+ 	blt.w	rtss2
+ 	cmpi.w	#4,(OptPlayMode).w		;mode 4?
+ 	beq.w	rtss2
++	cmpi.w	#4,(OptPlayMode).w
++	bgt.w	rtss2
+ 	moveq	#7,d0					;8 pad layouts
+ 	tst.w	(FourWayPlay).w			;4-way play?
+ 	beq.w	.set
+@@ -1409,6 +1436,8 @@ TeamIcons							;draw the visitor and home team bitmaps and set colors.
+ 	movem.l	d0-d7/a0-a2,-(sp)
+ 	cmpi.w	#4,(OptPlayMode).w		;mode 4?
+ 	beq.w	.opt
++	cmpi.w	#5,(OptPlayMode).w
++	bge.w	.opt					;Game With Trades and the season modes use the menu teams
+ 	tst.w	(OptPlayMode).w			;regular season?
+ 	bne.w	.draw
+ .opt	move.w	(Opt1team).w,(HomeTeam).w	;league / exhibition setup: the menu teams play
+@@ -1700,6 +1729,8 @@ FigureJoy							;Set contteams appropriately: cont1team ... cont4team (3 and 4 f
+ 	beq.w	.init					;demo ran
+ 	tst.w	(OptPlayMode).w
+ 	beq.w	.fjnpo					;regular season
++	cmpi.w	#4,(OptPlayMode).w
++	bgt.w	.fjnpo					;season modes are not the playoffs (NHL 95 keeps the menu teams)
+ 	btst	#0,(gmode2).w
+ 	bne.w	.fjnpo
+ 	bsr.w	GetShifter				;d1 = last game
+@@ -2695,21 +2726,22 @@ GetPlayerName						;but that is the same symbol as getplayername (SNASM symbols
+ getname								;gets player number and name, appends to string: a1 = mesarea "NN First
+ 									;Last" for player d0 (roster offset) of team struct a2. The number is the
+ 									;bcd byte after the name
+-	movem.l	d0-d3/a0/a2-a3,-(sp)
++	movem.l	d0-d3/d7/a0/a2-a3,-(sp)
+ 	bsr.w	GetPlayerNamePointer	;get to start of player name
+ 	move.l	a0,-(sp)				;push a0 (address to start of player name) to stack
+ 	movea.w	#(mesarea-M68K_RAM),a3	;move mesarea to a3 address
+ 	move.w	#4,(a3)					;move 4 into a3 address location
+ 	lea	strtext(a3),a1				;a1 = the text after the length word
+-	adda.w	(a0),a0					;add data at a0 (player name length) to a0
+-	move.b	(a0),d0					;move a0 data (jersey #) to d0
++	move.w	tmteam(a2),d7			;season: the jersey number comes from the saved roster
++	jsr	(GetJerseyNumber).l
++	move.b	(jerseynum).w,d0
+ 	bsr.w	ConvertByteToDigits		;convert JNo to ascii
+ 	bsr.w	appendz					;add space after JNo
+ 	String	' '						;
+ 	movea.l	(sp)+,a1				;pop from stack into a1 (address to start of player name)
+ 	bsr.w	appstring				;add player name to string a3
+ 	movea.w	#(mesarea-M68K_RAM),a1	;move mesarea address into a1
+-	movem.l	(sp)+,d0-d3/a0/a2-a3
++	movem.l	(sp)+,d0-d3/d7/a0/a2-a3
+ 	rts
+ GetPlayerNumInitial					;a1 = mesarea "NN F. Last" (FormatPlayerNumInitial) for player
+ 									;TempPlOffset (bit 15 set: away team). Called from ShowInjuryBox
+@@ -2725,12 +2757,13 @@ GetPlayerNumInitial					;a1 = mesarea "NN F. Last" (FormatPlayerNumInitial) for
+ 	rts
+ FormatPlayerNumInitial				;a1 = mesarea string "NN F. Last" for player d0 of team a2, built in
+ 									;TextBuffer. Called from PenaltyShotBox and others
+-	movem.l	d0-d3/a0/a2,-(sp)
++	movem.l	d0-d3/d7/a0/a2,-(sp)
+ 	bsr.w	GetPlayerNamePointer	;a0 = player record
+ 	move.l	a0,-(sp)
+ 	movea.w	#(TextBuffer-M68K_RAM),a1
+-	adda.w	(a0),a0					;byte after the name: number
+-	move.b	(a0),d0
++	move.w	tmteam(a2),d7
++	jsr	(GetJerseyNumber).l
++	move.b	(jerseynum).w,d0
+ 	bsr.w	ConvertByteToDigits
+ 	move.b	#$20,(a1)+
+ 	movea.l	(sp)+,a0
+@@ -2746,16 +2779,17 @@ FormatPlayerNumInitial				;a1 = mesarea string "NN F. Last" for player d0 of tea
+ 	cmpa.l	a0,a2					;end of the name?
+ 	bne.s	.copy
+ 	bsr.w	FinalizeTextBuffer
+-	movem.l	(sp)+,d0-d3/a0/a2
++	movem.l	(sp)+,d0-d3/d7/a0/a2
+ 	rts
+ FormatPlayerName					;a1 = mesarea string "NN Last" for player d0 of team a2, built in
+ 									;TextBuffer. Called from ShowGoalBox and others
+-	movem.l	d0-d3/a0/a2,-(sp)
++	movem.l	d0-d3/d7/a0/a2,-(sp)
+ 	bsr.w	GetPlayerNamePointer	;a0 = player record
+ 	move.l	a0,-(sp)
+ 	movea.w	#(TextBuffer-M68K_RAM),a1
+-	adda.w	(a0),a0					;byte after the name: number
+-	move.b	(a0),d0
++	move.w	tmteam(a2),d7
++	jsr	(GetJerseyNumber).l
++	move.b	(jerseynum).w,d0
+ 	bsr.w	ConvertByteToDigits
+ 	move.b	#$20,(a1)+
+ 	movea.l	(sp)+,a0
+@@ -2769,7 +2803,7 @@ FormatPlayerName					;a1 = mesarea string "NN Last" for player d0 of team a2, bu
+ 	cmpa.l	a0,a2					;end of the name?
+ 	bne.s	.copy
+ 	bsr.w	FinalizeTextBuffer
+-	movem.l	(sp)+,d0-d3/a0/a2
++	movem.l	(sp)+,d0-d3/d7/a0/a2
+ 	rts
+ FormatPlayerNameLast				;FormatPlayerNameShort without the leading space ("Last", space padded).
+ 									;Branches into FormatLastName
+@@ -2820,6 +2854,12 @@ FinalizeTextBuffer					;mesarea length word = a1 - mesarea, with a 0 pad byte wh
+ GetPlayerNamePointer				;loops through team roster to get to d0 player: a0 = name string of player
+ 									;d0 (roster offset) of team struct a2. Each record is a length word String
+ 									;and 8 more bytes
++	movem.l	d0/d7/a1,-(sp)
++	move.w	tmteam(a2),d7
++	jsr	(GetRosterName).l
++	movea.l	a1,a0
++	movem.l	(sp)+,d0/d7/a1
++	rts
+ 	movea.l	tmdata(a2),a0			;ROM address of the team data
+ 	adda.w	(a0),a0					;add offset (player data start) to a0 address
+ 	bra.w	.loop
+diff --git a/src/engine/shootoutpath94.asm b/src/engine/shootoutpath94.asm
+index 8139464..ba132f0 100644
+--- a/src/engine/shootoutpath94.asm
++++ b/src/engine/shootoutpath94.asm
+@@ -7,7 +7,7 @@ ReadLineData						;Read the $100 bytes at save RAM LineDataBase to databuffer; s
+ 									;GameSetUp
+ 	movem.l	d0-d1/a0,-(sp)
+ 	move.l	#$100,d1				;all $100 bytes of line data
+-	move.l	#LineDataBase,d0
++	move.l	#SRLineData,d0
+ 	movea.l	#databuffer,a0
+ 	jsr	(ReadSRAM).l
+ 	bclr	#sfwrap,(sflags).w		;the SRAM routines leave these set: reset them
+@@ -20,7 +20,7 @@ WriteLineData						;Write databuffer back to save RAM at LineDataBase (WriteSRAM
+ 									;EncodeTeamLines
+ 	movem.l	d0-d1/a0,-(sp)
+ 	move.l	#$100,d1
+-	move.l	#LineDataBase,d0
++	move.l	#SRLineData,d0
+ 	movea.l	#databuffer,a0
+ 	jsr	(WriteSRAM).l
+ 	jsr	(MakeSRAMChecksum).l
+diff --git a/src/front/cards94.asm b/src/front/cards94.asm
+index de7b1a8..d2ed211 100644
+--- a/src/front/cards94.asm
++++ b/src/front/cards94.asm
+@@ -2169,7 +2169,13 @@ PrintOverallRating					;Player card "Overall Rating" (CalcAttrib, AttribAdjust)
+ 	bsr.w	CalcAttrib				;d0 = total, d1 = maximum
+ 	mulu.w	#$64,d0					;scale to a 0-99 rating
+ 	divu.w	d1,d0
+-	bsr.w	AttribAdjust
++	move.w	(cardplayer).w,d1
++	move.w	(HomeTeam).w,d7
++	tst.w	(cardvis).w
++	beq.w	.overteam
++	move.w	(VisTeam).w,d7
++.overteam
++	jsr	(SeasonAttribAdjust).l
+ 	movea.l	#mesarea,a1
+ 	bsr.w	AppendNumber			;rating as a String
+ 	movea.l	#mesarea,a1
+@@ -2256,11 +2262,23 @@ CalcAttrib							;The overall rating of player d0: his attributes weighted by
+ 	asl.w	#4,d1					;mult d1 by 16
+ 	adda.l	d1,a4					;add d1 to a4
+ 	adda.l	#$10,a4					;add 16 dec to a4. Move to start of Hot/Cold for player.
++	btst	#6,(sflags11).w			;saved rosters: the player's record from them (GetRosterName), not
++	bne.w	.romrec					;the team data's slot
++	movem.l	d0/d7/a1,-(sp)
++	move.w	tmteam(a2),d7
++	jsr	(GetRosterName).l
++	movea.l	a1,a0
++	movem.l	(sp)+,d0/d7/a1
++	adda.w	(a0),a0
++	addq.w	#pldsize,a0				;end of his record, as .skip leaves it
++	bra.w	.recdone
++.romrec
+ 	adda.w	(a0),a0					;add player table offset to Team Data start
+ .skip								;skip one player record: name length + fixed part
+ 	adda.w	(a0),a0					;add Player Name length to a0
+ 	addq.w	#pldsize,a0				;add 8 (skips attributes)
+ 	dbf	d0,.skip					;skip until at player
++.recdone
+ 	clr.w	d0
+ 	clr.w	d1
+ 	moveq	#$F,d2					;move 15 dec into d2 (start at bit 15)
+@@ -2447,17 +2465,15 @@ GetJerseyString						;Player d0 of the card's team: his jersey number as a 2 dig
+ 	beq.w	.0
+ 	movea.l	#awtmstruct,a0
+ .0									;team side chosen
+-	movea.l	tmdata(a0),a0
+-	move.w	(a0),d1
+-	ext.l	d1
+-	adda.l	d1,a0
+-.loop								;skip one player record: name length + 8 fixed bytes
++	movem.l	d7/a1,-(sp)				;player d0's record (the saved roster's in a season)
++	move.w	tmteam(a0),d7
++	jsr	(GetRosterName).l
++	movea.l	a1,a0
++	movem.l	(sp)+,d7/a1
+ 	move.w	(a0),d1
+ 	ext.l	d1
+-	adda.l	d1,a0
+-	addq.l	#8,a0
+-	dbf	d0,.loop					;until past player d0
+-	subq.l	#8,a0					;back to the jersey byte of the player
++	adda.l	d1,a0					;his jersey byte
++	move.w	#$FFFF,d0				;(as the walk leaves it)
+ 	move.w	#4,(a1)+				;String of 2 characters
+ 	move.b	(a0),d0
+ 	lsr.w	#4,d0					;tens digit (BCD high nibble)
+@@ -2556,6 +2572,11 @@ PrintSaves							;Player card "Saves" / "Save %" (GetCardTeam)
+ 	rts
+ DrawPlayerPicture					;Draw the player picture (NoPicSkater1 ... NoPicGoalie2, Card<player>)
+ 	movem.l	d0-d7/a1-a6,-(sp)
++	jsr	(SeasonPictureRef).l	;(saved rosters: the player's own team and slot)
++	bne.w	.own
++	movea.l	#NoPicSkater1,a0		;a created player
++	bra.w	.x
++.own
+ 	movea.l	#FeaturedPictures,a0	;featured picture lists
+ 	move.w	d1,d2
+ 	asl.w	#2,d2
+@@ -2702,8 +2723,7 @@ BuildCardPlayerLists				;Build the player card order of both teams: home at home
+ 	rts
+ BuildCardPlayerList					;Player card order of team a0 into a1: the 6 starters (the first line of
+ 									;LineSets) first, the other roster slots after them
+-	movea.l	tmdata(a0),a0
+-	adda.w	LineSets(a0),a0
++	jsr	(SeasonStarterListPtr).l	;(a season's saved lines)
+ 	movea.l	a1,a2					;a2 = after the starters
+ 	addq.w	#6,a2					;the 6 starters go first, the rest after them
+ 	clr.w	d0
+diff --git a/src/front/crowd94.asm b/src/front/crowd94.asm
+index 10b71b0..d248bc5 100644
+--- a/src/front/crowd94.asm
++++ b/src/front/crowd94.asm
+@@ -298,8 +298,7 @@ SortHotColdStarters					;Sum the hot / cold values of the 6 starters of team a0
+ 	movem.l	d0-d7/a0-a6,-(sp)
+ 	movea.l	a0,a2
+ 	adda.l	#tmHotCold,a2			;its hot / cold table
+-	movea.l	tmdata(a0),a0
+-	adda.w	LineSets(a0),a0
++	jsr	(SeasonStarterListPtr).l
+ 	movea.l	#TempBuffer,a1
+ 	move.w	#5,d0					;6 starters
+ .player								;each starter
+diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
+index 9b51d48..76f6866 100644
+--- a/src/front/optsetup94.asm
++++ b/src/front/optsetup94.asm
+@@ -11,6 +11,8 @@
+ ;printz String first byte, negated: low 2 bits = map, the rest << 9 = printa.
+ 
+ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
++	jmp	(GameSetUpSeason).l
++GameSetUpMenu
+ 									;(setoptions), then runs the menu: up / down move the frame, left / right
+ 									;change the option (ChangeOption) and redraw (FixModeOptions), start
+ 									;begins the game (SetupStart), and $5460 frames without a press start a
+@@ -43,6 +45,8 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
+ .newplay							;OptPlayMode <> 4
+ 	cmpi.w	#2,(OptPlayMode).w		;check if new playoffs
+ 	blt.w	.contplay				;league or continue playoffs
++	cmpi.w	#4,(OptPlayMode).w
++	bgt.w	.reggame	;season lines are not a playoff tree
+ 	bsr.w	GoNewPlayoffs			;new playoffs: random tree
+ .contplay							;playoffs set up
+ 	cmpi.w	#1,(OptPlayMode).w		;check if cont playoffs
+@@ -176,6 +180,8 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
+ 	move.w	(sp)+,d0				;old Opt1team
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	beq.w	.18
++	cmpi.w	#5,(OptPlayMode).w
++	bge.w	.18	;Game With Trades and the season modes use the menu teams
+ 	tst.w	(OptPlayMode).w			;league?
+ 	bne.w	.19
+ .18									;league or shootout: the menu teams play
+@@ -312,6 +318,8 @@ MoveMenuFrame						;Move the menu frame by d0 (+2 / -2 lines). Shows 6 of the 9
+ 	blt.w	.5
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	beq.w	.5
++	cmpi.w	#4,(OptPlayMode).w
++	bgt.w	.5	;only new playoffs skip Team 2
+ 	cmp.w	#6,d7					;line 6?
+ 	beq.w	.optionup
+ .5									;line allowed
+@@ -361,6 +369,8 @@ SetFrameRectUnused					;An unused copy of SetFrameRect without its printz that u
+ 	blt.w	rtsSetup
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	beq.w	rtsSetup
++	cmpi.w	#4,(OptPlayMode).w
++	bgt.w	rtsSetup
+ 	cmp.w	#4,d3					;line 4?
+ 	bne.w	rtsSetup
+ 	moveq	#5,d1
+@@ -380,6 +390,8 @@ SetFrameRect						;Frame position for line d3 (row $E + d3 - setupfirstline * 2)
+ 	blt.w	rtsSetup
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	beq.w	rtsSetup
++	cmpi.w	#4,(OptPlayMode).w
++	bgt.w	rtsSetup
+ 	cmp.w	#4,d3					;line 4?
+ 	bne.w	rtsSetup
+ 	moveq	#5,d1
+@@ -422,9 +434,9 @@ FixModeOptions						;Fix the options a mode does not allow, then print them: Sho
+ 	movem.l	(sp)+,d0-d7/a0-a6
+ 	rts
+ OptionLimits						;Number of values of each option
+-	dc.w	5,8,NumTeams,NumTeams,3,2,2,3,3
++	dc.w	12,8,NumTeams,NumTeams,3,2,2,3,3
+ OptionLimits4Way					;The same with FourWayPlay (12 player choices)
+-	dc.w	5,$C,NumTeams,NumTeams,3,2,2,3,3
++	dc.w	12,$C,NumTeams,NumTeams,3,2,2,3,3
+ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in its range
+ 									;(WrapOption). Entering Shootout saves User Records, Penalties and Line
+ 									;Changes (TmpOptUserRec ...), leaving restores them; Team 1 in new
+@@ -439,7 +451,7 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
+ 	move.w	(OptPlayMode).w,d0
+ 	add.w	d2,d0
+ 	bpl.w	.0
+-	move.w	#4,d0					;wrap to 4
++	move.w	#11,d0	;wrap onto Release Players
+ .0									;mode wrapped
+ 	cmp.w	#4,d0					;shootout?
+ 	bne.w	.1
+@@ -471,6 +483,8 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
+ 	blt.w	.4
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	beq.w	.4
++	cmpi.w	#4,(OptPlayMode).w
++	bgt.w	.4	;season lines keep the full team list
+ 	cmp.w	#4,d7					;line 4?
+ 	bne.w	.4
+ 	moveq	#NumPlayoffTeams,d4		;playoff teams, the all-stars excluded
+@@ -515,6 +529,8 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
+ .10									;limits for the adaptor
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	beq.w	.11
++	cmpi.w	#4,(OptPlayMode).w
++	bgt.w	.11	;season lines use the exhibition player list
+ 	tst.w	(OptPlayMode).w			;league?
+ 	bne.w	.loop
+ .11									;shootout or league
+@@ -546,6 +562,30 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
+ 	move.w	#$B,d3
+ .set								;store the option
+ 	move.w	d3,0(a2,d7.w)
++	tst.w	d7
++	bne.w	.skcp
++	cmpi.w	#9,d3
++	bne.w	.skcp
++	cmpi.w	#$14,(createdcount).l
++	blo.w	.skcp
++	move.w	#10,(OptPlayMode).w
++.skcp
++	tst.w	d7
++	bne.w	.seasondone
++	cmpi.w	#7,(OptPlayMode).w
++	bne.w	.seasondone
++	tst.b	(SeasonLength).w
++	bne.w	.seasondone
++	tst.b	(M68K_RAM+SRSeasonHeader+1).l	;saved header length
++	bne.w	.seasondone
++	tst.w	d2
++	bmi.s	.seasonleft
++	addq.w	#1,(OptPlayMode).w	;no header: skip Continue Season
++	bra.w	rtsSetup
++.seasonleft
++	subq.w	#1,(OptPlayMode).w
++	bra.w	rtsSetup
++.seasondone
+ 	tst.w	d2						;change?
+ 	beq.w	rtsSetup
+ 	cmpi.w	#1,(OptPlayMode).w		;continuing playoffs?
+@@ -555,13 +595,15 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
+ 	jsr	(ContinuePlayoffs).l
+ 	move.w	(gamelevel).w,d0
+ 	or.w	(bosgames).w,d0
+-	beq.s	.loop
++	beq.w	.loop
+ 	rts
+ .16									;OptPlayMode <> 1 or d7 <> 0
+ 	cmpi.w	#2,(OptPlayMode).w		;playoffs?
+ 	blt.w	rtsSetup
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	beq.w	rtsSetup
++	cmpi.w	#4,(OptPlayMode).w
++	bgt.w	rtsSetup	;only new playoffs build a tree
+ 	tst.w	d7						;mode line?
+ 	beq.w	GoNewPlayoffs
+ 	cmp.w	#4,d7					;line 4?
+@@ -706,11 +748,18 @@ OptionValueOffsets					;Offsets of each option's value Strings. Team 1 / 2 are n
+ 	dc.w	PlayModeValues-OptionValueOffsets,PlayersValues-OptionValueOffsets,UserRecValues-OptionValueOffsets,UserRecValues-OptionValueOffsets,PerLengthValues-OptionValueOffsets
+ 	dc.w	GoaliesValues-OptionValueOffsets,UserRecValues-OptionValueOffsets,PenaltiesValues-OptionValueOffsets,LineChangeValues-OptionValueOffsets
+ PlayModeValues						;Play Mode: OptPlayMode 0-4
+-	String	'Regular Season      '
++	String	'Regular Game        '	;(the season has its own modes now: one game is not a season)
+ 	String	'Continue Playoffs   '
+ 	String	'New Playoffs        '
+ 	String	'New Playoffs/7 game '
+ 	String	'Shootout            '
++	String	'Game With Trades    '
++	String	'New Season          '
++	String	'Continue Season     '
++	String	'Trade Players       '
++	String	'Create Player       '
++	String	'Sign Free Agents    '
++	String	'Release Players     '
+ PlayersValues						;Players: OptNOP 0-7, then the FourWayPlay list (+$B0)
+ 	String	'Demo                '
+ 	String	'One - Home          '
+@@ -1000,6 +1049,59 @@ SetupStart							;Start pressed: Copy Goalies to both teams, set pojoy, seed the
+ 	bset	#0,(gmode2).w			;shootout flag
+ 	jsr	(ClearShootout).l
+ .1									;shootout set up
++	move.w	(TempOptPlayMode).w,d0
++	bclr	#3,(GameFlags).w
++	bclr	#4,(GameFlags).w
++	bclr	#5,(GameFlags).w
++	bclr	#2,(sflags10).w
++	bclr	#4,(sflags10).w
++	bclr	#5,(sflags10).w
++	bclr	#6,(sflags10).w
++	bclr	#6,(sflags11).w
++	cmp.w	#5,d0
++	beq.w	.gtrades
++	blt.w	.teamdata
++	cmp.w	#6,d0
++	beq.w	.newseason
++	cmp.w	#7,d0
++	beq.w	.contseason
++	cmp.w	#8,d0
++	beq.w	.trade
++	cmp.w	#9,d0
++	beq.w	.create
++	cmp.w	#$A,d0
++	beq.w	.sign
++	cmp.w	#$B,d0
++	beq.w	.release
++	bra.w	.backmenu
++.newseason
++	bset	#3,(GameFlags).w
++	bset	#4,(GameFlags).w
++	bra.w	.backmenu
++.contseason
++	bset	#3,(GameFlags).w
++	bra.w	.backmenu
++.trade
++	bset	#2,(sflags10).w
++	jmp	(TradePlayers).l
++.create
++	cmpi.w	#$14,(createdcount).l
++	bge.w	.backmenu
++	bset	#4,(sflags10).w
++	jmp	(CreatePlayer).l
++.sign
++	bset	#5,(sflags10).w
++	jmp	(SignFreeAgents).l
++.release
++	bset	#6,(sflags10).w
++	jmp	(ReleasePlayers).l
++.gtrades
++	clr.w	(OptPlayMode).w
++	jmp	MakeTree
++.backmenu
++	jmp	Opening2
++.teamdata
++	bset	#6,(sflags11).w
+ 	jmp	MakeTree					;build the playoff tree
+ CheckNOPUnused						;unreferenced. Tests OptNOP for 0, 5, 6, 9 and $A and returns: no effect
+ 	tst.w	(OptNOP).w				;0?
+diff --git a/src/front/scout94.asm b/src/front/scout94.asm
+index e05bc37..1e2d767 100644
+--- a/src/front/scout94.asm
++++ b/src/front/scout94.asm
+@@ -85,11 +85,19 @@ ScoutingReport						;pregame MATCHUPS screen, called from Opening2. Draws the Ro
+ 	move.l	#vb2,(VBint).w
+ 	jsr	(clearTeamStats).l			;clear the game stats
+ 	move.l	a0,-(sp)
++	btst	#3,(GameFlags).w
++	beq.w	.randomhc
++	btst	#6,(sflags11).w
++	bne.w	.randomhc
++	movea.l	(sp)+,a0
++	bra.w	.hclists				;keep the season tables, but build the lists from the lines just loaded
++.randomhc
+ 	movea.l	#tmstruct,a0
+ 	jsr	(Create_HotCold_Table).l	;new random hot / cold tables (end of the team structs)
+ 	movea.l	#awtmstruct,a0
+ 	jsr	(Create_HotCold_Table).l
+ 	movea.l	(sp)+,a0
++.hclists
+ 	jsr	(BuildHotColdLists).l		;again with the new tables
+ 	bclr	#df32c,(disflags).w		;40 cell mode
+ 	move.w	#6,(Map1col).w
+@@ -496,7 +504,9 @@ PrintMatchupRatings					;Print the matchup ratings. Matchup 0: 'Overall' at y $1
+ 	bsr.w	CalcAttrib				;d0 = weighted total, d1 = weights
+ 	mulu.w	#$64,d0
+ 	divu.w	d1,d0
+-	bsr.w	AttribAdjust
++	move.w	(matchuphome).w,d1
++	move.w	(HomeTeam).w,d7
++	jsr	(SeasonAttribAdjust).l
+ 	move.w	#2,d1					;2 digits
+ 	move.w	d0,(homerating).w
+ 	jsr	(PushNumberWidth).l
+@@ -517,7 +527,9 @@ PrintMatchupRatings					;Print the matchup ratings. Matchup 0: 'Overall' at y $1
+ 	bsr.w	CalcAttrib				;d0 = weighted total, d1 = weights
+ 	mulu.w	#$64,d0
+ 	divu.w	d1,d0
+-	bsr.w	AttribAdjust
++	move.w	(matchupvis).w,d1
++	move.w	(VisTeam).w,d7
++	jsr	(SeasonAttribAdjust).l
+ 	move.w	d0,(visrating).w
+ 	move.w	#2,d1					;2 digits
+ 	jsr	(PushNumberWidth).l
+@@ -549,8 +561,7 @@ GetMatchupPlayer					;Return d0 = the roster index of team a0's player for match
+ 									;line of the team's line sets, slot
+ 									;MatchupLineSlots[matchup] (matchupslot; 0 goalie, 1 left defense, 2 right
+ 									;defense, 3 left wing, 4 center, 5 right wing)
+-	movea.l	tmdata(a0),a0
+-	adda.w	LineSets(a0),a0
++	jsr	(SeasonStarterListPtr).l	;(a season's saved lines)
+ 	move.w	(matchup).w,d0
+ 	movea.l	#MatchupLineSlots,a1
+ 	move.b	0(a1,d0.w),d0
+diff --git a/src/front/stats94.asm b/src/front/stats94.asm
+index e9fa978..cca4d1c 100644
+--- a/src/front/stats94.asm
++++ b/src/front/stats94.asm
+@@ -962,6 +962,8 @@ AttribRating						;d0 * 100 / d1, adjusted (AttribAdjust, high ROM); falls into
+ 									;AttribPrintPct
+ 	mulu.w	#$64,d0					;mult by 100 dec
+ 	divu.w	d1,d0					;divide by d1 (usually 100 dec)
++	jsr	(SeasonAttribRatingHook).l
++	beq.w	AttribPrintPct
+ 	jsr	(AttribAdjust).l
+ AttribPrintPct						;Print d0 4 wide, then 4 blanks
+ 	moveq	#4,d1					;4 digits
+@@ -1557,14 +1559,12 @@ DrawStatsList						;Stats screen: column headers (sort column highlighted), the
+ .4									;sort key ready
+ 	ext.l	d2						;d2 = stat value
+ 	asl.l	#8,d2					;key = stat * 256 ...
+-	movea.l	tmdata(a2),a1			;walk the player records to record d0
++	movem.l	d7,-(sp)				;player d0's record (the saved roster's in a season), at his
++	move.w	tmteam(a2),d7			;number byte
++	jsr	(GetRosterName).l
++	movem.l	(sp)+,d7
+ 	adda.w	(a1),a1
+-	move.w	d0,d1
+-	subq.w	#8,a1					;one record back
+-.skip								;skip one player record
+-	addq.w	#8,a1					;next player record
+-	adda.w	(a1),a1
+-	dbf	d1,.skip					;loop
++	move.w	#$FFFF,d1				;(as the walk leaves it)
+ 	move.b	#$FF,d2
+ 	sub.b	(a1),d2					;ties: lower player byte first
+ 	cmp.l	d4,d2					;... + ($FF - first byte of the player record)
+@@ -1861,7 +1861,7 @@ PrintCrowdMeter						;Crowd meter rows: CwdExciteLvl, the average (SumCwdExciteL
+ .leaguenum							;(not branched to)
+ 	jsr	(PushNumberWidth).l
+ 	jsr	(print).l
+-	bsr.w	printz
++	jsr	(printz).l				;season hooks above push printz past bsr.w range
+ 	String	' dB'
+ .x									;exit: restore the registers
+ 	movem.l	(sp)+,d0-d7/a0-a6
+@@ -2085,16 +2085,12 @@ Pausemode_gnum						;Draw the goalie list, row menuitem highlighted, each goalie
+ 	String	'no goalie'
+ 	bra.w	.next
+ .player								;d0 <> 0
+-	movea.l	tmdata(a2),a1			;goalie row: find the player record
+-	adda.w	(a1),a1
+-	move.w	d0,d2
+-	subq.w	#1,d2					;goalie number
+-	bra.w	.3
+-.skip								;skip one player record
+-	adda.w	(a1),a1
+-	addq.w	#pldsize,a1
+-.3									;loop until the goalie is reached
+-	dbf	d2,.skip					;repeat d0-1 times
++	movem.l	d0/d7,-(sp)				;goalie d0 - 1's record (the saved roster's in a season)
++	subq.w	#1,d0
++	move.w	tmteam(a2),d7
++	jsr	(GetRosterName).l
++	movem.l	(sp)+,d0/d7
++	move.w	#$FFFF,d2				;(as the walk leaves it)
+ 	move.w	#8,(printx).w
+ 	bsr.w	print					;goalie name at x 8
+ 	move.b	(a1),d2
+@@ -2115,6 +2111,7 @@ Pausemode_gnum						;Draw the goalie list, row menuitem highlighted, each goalie
+ 	dbf	d1,.row
+ 	rts
+ GetGoalieCount						;d0 = goalies on team a2 (nibbles in a team data word)
++	jmp	(GoalieCountHook).l
+ 	movem.l	d1/a0,-(sp)
+ 	movea.l	tmdata(a2),a0
+ .word								;(not branched to)
+@@ -2130,6 +2127,7 @@ GetGoalieCount						;d0 = goalies on team a2 (nibbles in a team data word)
+ GetDefenseStart						;d0 = goalies + forwards of team a2 (GetGoalieCount + GetForwardCount),
+ 									;the roster index of the first defenseman (roster order is goalies,
+ 									;forwards, defense). Called from the high ROM player cards
++	jmp	(DefenseStartHook).l
+ 	movem.l	a0,-(sp)
+ 	bsr.s	GetGoalieCount
+ 	move.w	d0,-(sp)
+@@ -2142,6 +2140,7 @@ GetDefenseStart						;d0 = goalies + forwards of team a2 (GetGoalieCount + GetFo
+ 	movem.l	(sp)+,a0
+ 	rts
+ GetForwardCount						;d0 = forwards on team a2 (high nibble of team data byte 3 at +8)
++	jmp	(ForwardCountHook).l
+ 	movem.l	a0,-(sp)
+ 	movea.l	tmdata(a2),a0
+ 	adda.w	ScoutReport(a0),a0
+@@ -2151,6 +2150,7 @@ GetForwardCount						;d0 = forwards on team a2 (high nibble of team data byte 3
+ 	movem.l	(sp)+,a0
+ 	rts
+ GetPlayerCount						;d0 = players on team a2 (records until a length word of 2)
++	jmp	(PlayerCountHook).l
+ 	movem.l	a0,-(sp)
+ 	movea.l	tmdata(a2),a0
+ 	adda.w	(a0),a0					;a0 = first player record
+diff --git a/src/nhl94.asm b/src/nhl94.asm
+index c9343d2..c0cfdac 100644
+--- a/src/nhl94.asm
++++ b/src/nhl94.asm
+@@ -52,3 +52,17 @@
+ 									;tools/fixrom.js pads the image and sets the header ROM end
+ 									;(docs/EXPANDING_THE_ROM.md)
+ 	include	shortcalls.inc			; checks only: the routines the retail code calls with .w stay below $8000
++	include	season\schedule94.asm			;season schedule
++	include	season\create94.asm			;create player, sign and release
++	include	season\injury94.asm			;multi-game injuries
++	include	season\highlights94.asm		;game highlights save and screen
++	include	season\trade94.asm				;rosters, trades, sign and release helpers
++	include	season\season94.asm			;season setup and header
++	include	season\controller94.asm		;controller setup before a game
++	include	season\playoff94.asm			;playoff seeding, schedule, and tree
++	include	season\awards94.asm			;end-of-season awards
++	include	season\cup94.asm				;Stanley Cup screen
++	include	season\look94.asm				;the 94 look for the season screens
++		IF $200000<*
++		inform	3,"Season ROM content overlaps backup RAM at $200000"
++		ENDIF
+diff --git a/src/print94.asm b/src/print94.asm
+index cd2fb45..be2052c 100644
+--- a/src/print94.asm
++++ b/src/print94.asm
+@@ -54,7 +54,7 @@ Framer								;frame and fill (uses framer.map graphics and assums tiles are alr
+ 	movem.w	d0-d1,-(sp)				;(sp) = x size, 2(sp) = rows left; .tbline reads the x size at 4(sp)
+ 	move.w	(printa).w,d2			;attribute
+ 	add.w	(framercset).w,d2		;plus the frame chars
+-	movea.l	#FramerMap,a1			;frame map
++	jsr	(SeasonFramerMap).l
+ 	adda.l	jimdata(a1),a1
+ 	addq.w	#4,a1					;skip the size words
+ 	clr.w	d4						;d4 = offset of the frame map row (6 bytes per row: left, middle, right)
+diff --git a/src/ram94.asm b/src/ram94.asm
+index 060fdb0..fdfd111 100644
+--- a/src/ram94.asm
++++ b/src/ram94.asm
+@@ -292,6 +292,18 @@ ASW equ 27							; team number: West all star team
+ 	ENDIF
+ NumPlayoffTeams equ ASE				; number of playoff teams (the all star teams are not in it)
+ RosterSlots equ 26					; roster slots per team
++; The season's league: the cartridge's teams, or (LEAGUE=32, the port's build for a roster set of 32 teams) 32 playoff
++; teams and two all-star teams; the port gives the season their records. The season code sizes everything by these.
++	IF LEAGUE=32
++LeaguePlayoffTeams equ 32			; teams in a season (playoff teams)
++LeagueTeams equ 34					; and the all-star teams
++	ELSE
++LeaguePlayoffTeams equ NumPlayoffTeams
++LeagueTeams equ NumTeams
++	ENDIF
++LeagueGames equ 84					; games a team plays at most in a season (the 1993-94 NHL's and 2026-27's)
++FreeAgentTeam equ LeagueTeams		; team number of the free agent list (season)
++FreeAgentStatTeam equ LeaguePlayoffTeams	; the free agents' block in the season player stats (after the playoff teams')
+ PlayoffRows equ 32					; playoff draw rows (season)
+ PlayoffRowTeams equ 16				; playoff teams in a draw (season)
+ ; Save RAM layout (retail addresses). Crowd records are NumTeams blocks of CrowdRecBytes at
+@@ -325,9 +337,24 @@ LineDataBase equ $1EF6				; offset of the saved line data
+ 	IF 32<NumPlayoffTeams
+ 		inform	3,"The playoff draw only keeps 32 team bits"
+ 	ENDIF
+-SaveMirrorBytes equ $2000			; bytes of save RAM checked and copied
+-SaveChecksumByte equ $1FFE			; offset of the save RAM checksum byte
+-SaveChecksumSum equ $1FFF			; offset of the save RAM sum byte
++	IF LEAGUE=32
++EXPANDED_SCHEDULE equ 1				; (LEAGUE=32: the port gives the season its schedule, made for the roster set's teams)
++	ELSE
++EXPANDED_SCHEDULE equ 0				; 1 once the season schedule holds more than the 26 stock teams
++	ENDIF
++	IF 26<LeaguePlayoffTeams
++	IF EXPANDED_SCHEDULE=0
++		inform	3,"Season schedule is 26-team stock data; set EXPANDED_SCHEDULE=1 after extending the schedule"
++	ENDIF
++	ENDIF
++	IF LEAGUE=32
++SaveMirrorBytes equ $10000			; (LEAGUE=32: the port's 64 KB season save; the port's own save code keeps it apart from
++									; work RAM, which a cartridge's 64 KB could not be copied to)
++	ELSE
++SaveMirrorBytes equ $8000			; bytes of save RAM checked and copied
++	ENDIF
++SaveChecksumByte equ SaveMirrorBytes-2	; offset of the save RAM checksum byte
++SaveChecksumSum equ SaveMirrorBytes-1	; offset of the save RAM sum byte
+ SaveMirrorLast equ SaveMirrorBytes-1	; last save RAM offset
+ SaveSumDb equ SaveChecksumSum-2		; dbra count for the checksum sum
+ 	IF LineDataBase>SaveMirrorBytes
+@@ -1049,6 +1076,132 @@ replaydelay	rs.w	1				; replay delay
+ PALflag	rs.w	4230				; nonzero on a PAL console
+ 	rs.w	1						;the word at Stack
+ 
++Map1col1 equ Map1col				;season files still use the pre-recut names
++Map2col1 equ Map2col
++Map3col1 equ Map3col
++AwShots equ awtmstruct				;away team struct
++
++AwardIds equ M68K_RAM	;award candidates, over the replay frames while the award screen is up
++AwardScores equ $FFFF0548	;award scores, paired with AwardIds
++TradeBuf equ $FFFF1388	;trade work buffer, menu only
++TradeData equ $FFFF2710	;trade screen counts and cursors
++TradeWork equ $FFFF2AF8	;trade screen work words
++TradeRoster1 equ $FFFF3A98	;home trade rows
++CreatedIds equ $FFFF4E20	;created player ids
++createdcount equ $FFFF55F0	;created players read from save RAM
++CreateListTop equ $FFFF55F4	;first create-player row shown
++CreateListSel equ $FFFF55F8	;selected create-player row
++CreateWork equ $FFFF55FC	;create-player name count
++CreateIndex equ $FFFF55FE	;created record being edited
++CreateCursorX equ $FFFF7530	;rating cursor column
++CreateCursorY equ $FFFF7532	;rating cursor row
++CreateType equ $FFFF7534	;0 goalie, else skater
++CreatePoints equ $FFFF7536	;rating points left to spend
++CreateRecord equ $FFFF7538	;created player record, 32 bytes, name at +2
++SeedCount equ $FFFF8000	;teams in the playoff seed list
++SeedPoints equ $FFFF8002	;2 * wins + ties, one word a team
++SeedGames equ $FFFF8036	;games played, one word a team
++NameEntryLen equ $FFFF806A	;create-player name length
++NameEntryMode equ $FFFF806C	;0 list, else the letter grid
++CreateListRow equ $FFFF806E	;create-player list row
++CreateListOldRow equ $FFFF8070	;row that holds the list markers
++CreateNameBuf equ $FFFF8082	;create-player name, 18 characters
++FieldTextBuf equ $FFFF8096	;rating field text
++smallfont3chars equ energybarchars	;third small font sits in the font-2 slot while the create screen is up
++smallfont4chars equ rinkvrcset	;fourth small font sits in the font-3 slot
++smallfontptr equ $FFFF80BA	;small font map the create screen loads
++framermapptr equ $FFFF80BE	;frame map Framer reads when this is set
++teamblocksmapptr equ $FFFF80C2	;team block tiles on the create screen
++SRAMbyte equ $FFFF80C4	;one save-RAM byte while a roster id is read
++attribsum equ $FFFF80C6	;CalcAttribRating sum
++attribcount equ $FFFF80C8	;CalcAttribRating count
++StatBuf equ $FFFF80CA	;create and season stat scratch
++StatWork equ $FFFF81CA	;create name scratch, $40 bytes
++setupvalues equ StatWork	;season setup line bytes while SEASON SETUP is up
++setuplines equ StatWork+$10	;season setup line count
++setupshown equ StatWork+$12	;season setup lines on screen
++linemarkbuf equ StatWork	;the name string is stored at StatWork+2
++AttribDeltas equ $FFFF820A	;sixteen attribute changes on the rating screen
++setupdir equ $FFFF821A	;last menu direction: 0 up, 1 down, 2 left, 3 right
++jerseynum equ $FFFF821C	;jersey number byte read with a roster id
++rosterscroll equ $FFFF821E	;first roster row on the sign and release screens
++TradeFromTeam equ $FFFF8220	;club giving up the player
++TradeToTeam equ $FFFF8222	;club receiving the player
++SeasonGoalSum equ TradeFromTeam	;long goal sum of the human games. The next word is SeasonGameCount. A sim reads the 6 byte save record here
++SeasonGameCount equ $FFFF8224	;human games counted in the season goal total
++rosterteam equ $FFFF8226	;team number while a roster name is built
++screenarg equ $FFFF8228	;team number or background address for a roster screen
++tradeteam1 equ $FFFF8072	;first trade club, word plus its 8 byte block
++tradeteam2 equ $FFFF807A	;second trade club
++TradeRoster2 equ $FFFF88B8	;visitor trade rows
++LeaderPlayers equ $FFFF9C60	;leader player ids
++LeaderValues equ $FFFFA1AA	;leader values, paired with LeaderPlayers
++TeamStatsBuf equ LeaderPlayers	;League Leaders team pages: the $104 byte team stats (StatBuf is $100: NHL 95 read them there, over StatWork)
++;	Season state. On the season image Begin clears this block. The retail image stops at PALflag.
++;	Opening2 stops at $D03E, so the block is still here when a game returns to the menu.
++GameFlags equ $FFFFDEF4	;bit 3 season, bit 4 new season, bit 5 human season game, bit 6 random schedule, bit 7 checksum batch
++sflags9 equ $FFFFDEF6	;left clear
++sflags10 equ $FFFFDEF8	;bit 2 Trade Players, bit 4 Create Player, bit 5 Sign Free Agents, bit 6 Release Players
++sflags11 equ $FFFFDEFA	;bit 0 games-today end view, bit 1 previous day, bit 6 set: use team data. Clear: saved rosters (Game With Trades and a season game)
++sflags12 equ $FFFFDEFC	;bit 1 multi-game injury just set, bit 5 end-of-season menu select
++sflags13 equ $FFFFDEFE	;bit 1 a multi-game injury this game (SeasonMultiGameInjury), bit 2 Stanley Cup won
++cupwinner equ $FFFFDF00	;champion team number
++SimFlags equ $FFFFDF02	;bit 0 a user club won the cup, bit 1 this game was simulated
++seasonsetupreq equ $FFFFDF04	;nonzero: the next menu open is Continue Season
++AutoplayDay equ $FFFFDF06	;Play Until A Day target, 0 when off
++SeasonStartDay equ $FFFFDF08	;header image, 8 bytes through the pad after SeasonLine
++SeasonLength equ $FFFFDF09
++SeasonDay equ $FFFFDF0A
++SeasonFlags equ $FFFFDF0B	;bit 1 best of seven, bit 2 multi-game injuries, bit 3 regular season over, bit 4 playoffs over, bit 5 playoffs
++SeasonPerlen equ $FFFFDF0C
++SeasonPen equ $FFFFDF0D
++SeasonLine equ $FFFFDF0E
++seasonteamsel equ $FFFFDF10	;index into SeasonTeams, or -1
++SeasonTeams equ $FFFFDF12	;today's games: day, count, then 5 bytes a game
++padcursorchars equ $FFFFDF6E	;vram base of the games-today pad icon
++DateStringBuf equ $FFFFDF70	;MakeDateString builds "Month day" here, through the byte before injurygames
++injurygames equ $FFFFDF98	;length of the last injury
++StandingsMode equ $FFFFDF9A	;which division the standings are showing
++CalTeam equ $FFFFDF9C	;calendar team index
++StandTeamCount equ $FFFFDF9D	;standings lines on screen, one byte
++optbgchars equ $FFFFDF9E	;vram base for the season options screen
++CalMonthIdx equ $FFFFDF78	;calendar month index while the schedule is on screen
++CalDay equ $FFFFDF60	;calendar schedule day while the month is drawn
++CalX equ $FFFFDF62
++CalY equ $FFFFDF64
++CalMonths equ $FFFFDF66	;last month index of the season
++CalFirst equ $FFFFDF68	;first day column shown in the month
++CalLast equ $FFFFDF6A	;last day column shown in the month
++CalGamePtr equ $FFFFDF6C	;calendar game entry for the day cell
++CalGames equ TradeRoster2	;day game list while the calendar is up
++StandingsList equ $FFFF8918	;team numbers of the division on screen
++CalMonth equ LeaderValues	;standings points scratch, 26 bytes
++StandingsOrder equ $FFFFA1C4	;standings games played scratch, 26 bytes
++padiconchars1 equ AwardTimer
++padiconchars2 equ AwardFlashTimer
++padiconchars3 equ AwardCount
++padiconchars4 equ AwardWinner
++gamestoday1chars equ $FFFFDFA0
++gamestoday3chars equ $FFFFDFA2
++calbgchars equ $FFFFDFA4
++calresultchars equ $FFFFDFA6
++GamesTodayDay equ $FFFFDFA8	;schedule day on entry to Games Today
++AwardIndex equ $FFFFDFAA	;award on screen. SimWeights uses the same storage
++SimWeights equ AwardIndex
++AwardTimer equ $FFFFDFAC	;frames this award has been up
++AwardFlashTimer equ $FFFFDFB0
++AwardCount equ $FFFFDFB2
++AwardWinner equ $FFFFDFB4
++AwardHilite equ $FFFFDFB6
++AwardCycle equ $FFFFDFB8
++AwardWait equ $FFFFDFBA
++awardpicchars equ $FFFFBADC	;vram base for award pictures during SeasonAwards
++awardpanelchars equ $FFFFBADE	;finalists and winner panels
++cupframe equ picturebits	;StanleyCupScreen animation frame
++cupticks equ $FFFFDEA2	;frames between cup sprite steps
++PlayoffSchedule equ $FFFFDFBC	;scratch copy of the playoff schedule, 239 bytes plus one pad byte
++	include	season\season_work_ram.inc
++	include	season\season_save_layout.inc
+ ; ----------------------------------
+ 
+ 
+diff --git a/src/sega/SegaIDTable94.asm b/src/sega/SegaIDTable94.asm
+index 7ab15ce..9a28053 100644
+--- a/src/sega/SegaIDTable94.asm
++++ b/src/sega/SegaIDTable94.asm
+@@ -23,7 +23,7 @@
+ 	dc.l	$00FF0000,$00FFFFFF		; 09	$1A8	RAM size (start and end address) (8 bytes)
+ 	dc.b	'RA',$F8,$20			;10 $1B0 external RAM info. (12 bytes): backup RAM, odd bytes (93: 12
+ 									;spaces)
+-	dc.l	$00200001,$00203FFF		; 		$1B4	backup RAM start and end address
++	dc.l	$00200001,$0020FFFF		; 		$1B4	backup RAM start and end address
+ 	dc.b	'            '			; 11	$1BC	modem info. (12 bytes)
+ 	dc.b	'        '				; 12	$1C8	inhibit to use (40 bytes)
+ 	dc.b	'                '		; 		$1D0
+diff --git a/src/sram94.asm b/src/sram94.asm
+index f03e364..b6fa665 100644
+--- a/src/sram94.asm
++++ b/src/sram94.asm
+@@ -28,6 +28,9 @@ InitSaveRAM							;Called from Begin. Copy the $2000 byte save RAM (the odd byte
+ 	bsr.w	ValidateSRAM
+ 	tst.w	(ValidSRAM).w
+ 	bpl.w	.ex
++	bsr.w	KeepRetailSave	;a retail checksum keeps the records and moves the line block
++	tst.w	(ValidSRAM).w
++	bpl.w	.ex
+ 	bsr.w	ClearSRAM
+ 	moveq	#0,d0
+ 	move.l	#SaveMirrorBytes,d1
+@@ -119,22 +122,22 @@ ValidateSRAM						;Check the save RAM copy in M68K_RAM: byte $1FFF must be the s
+ .x									;exit (also the end of the code above)
+ 	rts
+ ClearSRAM							;Clears first $2000 of RAM and SaveRAM: zero M68K_RAM $0-$1FFF with byte
++									;$1FFE = $FF (the checksum of zeros), write it to
++									;the save RAM, set byte 1 to 1, then MakeSRAMChecksum. Called from
++									;InitSaveRAM
+ 	lea	(M68K_RAM).l,a0
+-	move.w	#SaveMirrorLast,d0
++	move.l	#(SaveMirrorBytes/4)-1,d0
+ 	clr.l	d1
+-.loop								;clear each byte
+-	move.b	d1,(a0)+
++.loop
++	move.l	d1,(a0)+
+ 	dbf	d0,.loop
+-	move.b	#$FF,(sramcleared).l
++	jsr	(DefaultRosters).l
++	jsr	(DefaultLineData).l
++	jsr	(ClearCreatedPlayers).l
+ 	moveq	#0,d0
+ 	move.l	#SaveMirrorBytes,d1
+ 	movea.l	#M68K_RAM,a0
+ 	bsr.w	WriteSRAM
+-	moveq	#1,d0
+-	moveq	#1,d1
+-	move.b	#1,(M68K_RAM).l			;byte 0 of the RAM copy is written to save RAM byte 1
+-	movea.l	#M68K_RAM,a0
+-	bsr.w	WriteSRAM
+ 	bsr.w	MakeSRAMChecksum
+ 	rts
+ WriteSRAM							;Write data from a0 into SaveRAM: d1 = number of bytes, d0 = first save
+@@ -148,32 +151,80 @@ WriteSRAM							;Write data from a0 into SaveRAM: d1 = number of bytes, d0 = fir
+ 	clr.w	d2
+ .loop								;write each byte
+ 	move.b	(a0)+,d2
+-	move.w	d2,0(a1,d0.w)
+-	addq.w	#2,d0
++	move.w	d2,(a1,d0.l)
++	addq.l	#2,d0
+ 	dbf	d1,.loop
+ 	movem.l	(sp)+,d0-d2/a0-a1
+ 	rts
+ MakeSRAMChecksum					;Read the whole save RAM to M68K_RAM, put the sum of bytes 0-$1FFD in byte
+-									;$1FFF and its complement in byte $1FFE
+-									;and write those two bytes back. Called from ClearSRAM and the save code
+-									;(UpdateRecords ...)
+-	lea	(M68K_RAM).l,a0
+-	move.l	#SaveMirrorBytes,d1
++	btst	#7,(GameFlags).l
++	bne.w	.x
++	movem.l	d0-d2/a0-a1,-(sp)
++	movea.l	#SaveRAM,a1
++	move.w	#SaveSumDb,d1
+ 	clr.l	d0
+-	bsr.w	ReadSRAM
+-	lea	(M68K_RAM).l,a0
++	clr.l	d2
++.loop
++	add.b	1(a1,d0.l),d2
++	addq.l	#2,d0
++	dbf	d1,.loop
++	lea	(M68K_RAM+SaveChecksumByte).l,a0
++	move.b	d2,1(a0)
++	not.w	d2
++	move.b	d2,(a0)
++	move.l	#SaveChecksumByte,d0
++	moveq	#2,d1
++	bsr.w	WriteSRAM
++	movem.l	(sp)+,d0-d2/a0-a1
++.x
++	rts
++KeepRetailSave	;The low window still has a retail checksum: keep the records, move the line block, and write the long checksum
++	move.w	#$1FFD,d1
+ 	clr.w	d0
+-	move.w	#SaveSumDb,d1
+-.loop								;sum each byte
++	lea	(M68K_RAM).l,a0
++.loop
+ 	add.b	(a0)+,d0
+ 	dbf	d1,.loop
+-	move.b	d0,1(a0)
++	clr.w	d1
++	cmp.b	1(a0),d0
++	beq.s	.0
++	addq.w	#1,d1
++.0
+ 	not.w	d0
+-	move.b	d0,(a0)
+-	movea.l	#sramcleared,a0
+-	moveq	#2,d1
+-	move.l	#SaveChecksumByte,d0
+-	bsr.s	WriteSRAM
++	cmp.b	(a0),d0
++	beq.s	.1
++	addq.w	#1,d1
++.1
++	swap	d0
++	move.b	(a0),d0
++	not.b	d0
++	cmp.b	1(a0),d0
++	beq.s	.2
++	addq.w	#1,d1
++.2
++	swap	d0
++	tst.w	d1
++	bne.s	.bad
++	lea	(M68K_RAM+$1EF6).l,a0
++	lea	(M68K_RAM+SRLineData).l,a1
++	move.w	#$FF,d0
++.copy
++	move.b	(a0)+,(a1)+
++	dbf	d0,.copy
++	lea	(M68K_RAM+SRSeasonHeader).l,a0
++	move.w	#SRLineData-SRSeasonHeader-1,d0
++.zero
++	clr.b	(a0)+
++	dbf	d0,.zero
++	moveq	#0,d0
++	move.l	#SaveMirrorBytes,d1
++	movea.l	#M68K_RAM,a0
++	bsr.w	WriteSRAM
++	bsr.w	MakeSRAMChecksum
++	clr.w	(ValidSRAM).w
++	rts
++.bad
++	st	(ValidSRAM).w
+ 	rts
+ ReadSRAM							;Copy d1 save RAM bytes from byte d0 (the odd bytes + d0 * 2) to (a0)+.
+ 									;Called from InitSaveRAM, MakeSRAMChecksum and the save code
+@@ -182,9 +233,9 @@ ReadSRAM							;Copy d1 save RAM bytes from byte d0 (the odd bytes + d0 * 2) to
+ 	add.l	d0,d0
+ 	subq.l	#1,d1
+ .loop								;copy each byte
+-	move.b	1(a1,d0.w),d2
++	move.b	1(a1,d0.l),d2
+ 	move.b	d2,(a0)+
+-	addq.w	#2,d0
++	addq.l	#2,d0
+ 	dbf	d1,.loop
+ 	movem.l	(sp)+,d0-d2/a0-a1
+ 	rts

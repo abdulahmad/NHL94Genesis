@@ -298,12 +298,8 @@ SortHotColdStarters					;Sum the hot / cold values of the 6 starters of team a0 
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	a0,a2
 	adda.l	#tmHotCold,a2			;its hot / cold table
-	IF SEASON=1
-	jsr	(SeasonStarterListPtr).l
-	ELSE
 	movea.l	tmdata(a0),a0
 	adda.w	LineSets(a0),a0
-	ENDIF
 	movea.l	#TempBuffer,a1
 	move.w	#5,d0					;6 starters
 .player								;each starter

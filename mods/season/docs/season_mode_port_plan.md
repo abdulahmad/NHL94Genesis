@@ -491,7 +491,7 @@ Watch items, not choices:
 
 Each chunk is behind `SEASON=1`, builds, and can be played or checked on its own before the next one starts. After every chunk: retail `tools/verify_all.sh` prints MATCH, and the season target assembles to a 2 MB image whose header ROM end is `$1FFFFF` and whose checksum word is `$0000` (until chunk 15 reconciles sizing with `RomEnd` on `main`). The season build always passes `CHECKSUM=0`. From the menu chunk on, the same boot also starts Regular Season, New Playoffs, and Shootout far enough to reach the next screen, so a bad mode number shows up immediately. New comments are plain English. No rename history, no source-file notes, no hardcoded ROM addresses. Routine names stay the 95 names. `docs/HANDOFF.md` is updated on this branch after each chunk. Anything still unclear after about 10 minutes goes on an Unsure list in that handoff and the chunk moves on.
 
-**Branch status (`feature/season-mode`):** chunks 1–20 are implemented, including `simgame94.asm` (`SimGameStats`). Retail `tools/verify_all.sh` MATCH. Manual season QA: `docs/SEASON_SMOKE.md`. Remaining gaps are integration polish (section 10), not missing menu chunks.
+**Branch status (`feature/season-mode`):** chunks 1–20 are implemented, including `simgame94.asm` (`SimGameStats`). Retail `tools/verify_all.sh` MATCH. Manual season QA: `mods/season/docs/SEASON_SMOKE.md`. Remaining gaps are integration polish (section 10), not missing menu chunks.
 
 Trades and Create Player land before the season loop. They only need the menu and the battery. A created player is reviewed on the create screen, then on the sign screen, then on the ice in Game With Trades, then again in the first human season game.
 
@@ -525,7 +525,7 @@ Trades and Create Player land before the season loop. They only need the menu an
 
 15. **Merge `main` (ROM expansion).** Pull or rebase the latest `main` into `feature/season-mode` and fix conflicts. Bring in mod-safe build support: `absjsr` / `absjmp`, auto ROM size pad and `RomEnd`, `tools/patchchecksum.js`, `LONGBRA` in `build94.bat`, and docs (`START_HERE.md`, `ADDING_A_TEAM.md`, `SEGMENT_AGENT.md` updates). Keep `SEASON=1` includes and season SRAM header behavior. **Proves:** retail `tools/verify_all.sh` MATCH. Season image still builds at 2 MB (or the size `RomEnd` selects). No duplicate or broken pad between the old fixed `$200000` season tail and the new 1 MB fill plus size pad.
 
-16. **Controller setup.** Port `SetContTeams` and helpers from 95 `goal95.asm`. Add controller UI assets to `tools/extractSeasonAssets.js`. Hook `Opening2` as in section 3. Remove the season-only hard code of `OptNOP = 1` (One - Home) in `SeasonMain` `.play`, or override it after the player confirms on the controller screen. **Proves:** Regular Season and Game With Trades reach the new screen and pad 1 can be set to home or visitor. A human season game with the away team (for example NYR at BUF) lets pad 1 control the Rangers while `HomeTeam` / `VisTeam` stay schedule-correct. Four-way play assigns pads 3 and 4 when enabled. Demo timeout still clears pads without hanging. Password playoff modes unchanged.
+16. **Controller setup.** Port `SetContTeams` and helpers from 95 `goal95.asm`. Add controller UI assets to `mods/season/extractSeasonAssets.js`. Hook `Opening2` as in section 3. Remove the season-only hard code of `OptNOP = 1` (One - Home) in `SeasonMain` `.play`, or override it after the player confirms on the controller screen. **Proves:** Regular Season and Game With Trades reach the new screen and pad 1 can be set to home or visitor. A human season game with the away team (for example NYR at BUF) lets pad 1 control the Rangers while `HomeTeam` / `VisTeam` stay schedule-correct. Four-way play assigns pads 3 and 4 when enabled. Demo timeout still clears pads without hanging. Password playoff modes unchanged.
 
 17. **Playoffs.** `InitPlayoffs`, `SetupPlayoffs`, the series scheduler, `PlayoffTreeScreen` calling the existing `PlayoffScreen`. **Proves:** end the regular season. The menu becomes On To Playoffs. The tree is the top 8 of each conference, 1 vs 8. Play a series on the existing playoff screen through to a champion. The password playoff modes still use `playoffseats`.
 
@@ -539,7 +539,7 @@ Chunks 6 through 9 are reviewable before any season day exists. Chunks 1 through
 
 ## 10. Integration edge cases (follow-up work)
 
-These are not separate “chunks” in the original 1–20 plan. They are places where 95 ties two save-RAM or UI systems together and the port either implements only one side or was never smoke-tested. Each item should get a short **prove** line in `docs/SEASON_SMOKE.md` when fixed. Retail `SEASON=0` must keep MATCHing.
+These are not separate “chunks” in the original 1–20 plan. They are places where 95 ties two save-RAM or UI systems together and the port either implements only one side or was never smoke-tested. Each item should get a short **prove** line in `mods/season/docs/SEASON_SMOKE.md` when fixed. Retail `SEASON=0` must keep MATCHing.
 
 ### Known NHL 95 season bug: standings points at 128+ (fix in port, do not ship 95 parity)
 

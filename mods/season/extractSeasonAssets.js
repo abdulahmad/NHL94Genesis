@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const root = path.join(__dirname, '..');
+const root = path.join(__dirname, '..', '..');
 const outDir = path.join(root, 'Extracted', 'NHL94', 'Season');
 const candidates = [
   process.env.NHL95_ROM,

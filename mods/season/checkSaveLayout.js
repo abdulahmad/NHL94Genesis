@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // checkSaveLayout.js — retail save band math from equals.inc rules (no assembler).
-// Usage: node tools/checkSaveLayout.js [--season] [numTeams ...]
+// Usage: node mods/season/checkSaveLayout.js [--season] [numTeams ...]
 // Default teams: 28 and 34. Exits 1 on retail-band failures; with --season also fails season header overlap.
 
 const args = process.argv.slice(2);

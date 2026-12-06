@@ -24,5 +24,5 @@ Exhibition mods on `main` use sliding retail save equates in `equals.inc`. Seaso
 
 ```bash
 bash tools/verify_all.sh
-node tools/checkSaveLayout.js --season 28 34
+node mods/season/checkSaveLayout.js --season 28 34
 ```

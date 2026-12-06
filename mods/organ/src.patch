@@ -1,16 +1,17 @@
+diff --git a/src/nhl94.asm b/src/nhl94.asm
+index c9343d2..85a555a 100644
 --- a/src/nhl94.asm
 +++ b/src/nhl94.asm
-@@ -52,6 +52,7 @@
+@@ -52,3 +52,4 @@
  									;tools/fixrom.js pads the image and sets the header ROM end
  									;(docs/EXPANDING_THE_ROM.md)
  	include	shortcalls.inc			; checks only: the routines the retail code calls with .w stay below $8000
 +	include	sound\organ94.asm		;organ mod: Hammond + echo tunes (mods/organ)
- 	IF SEASON=1
- 	include	season\schedule94.asm			;season schedule
- 	include	season\create94.asm			;create player, sign and release
+diff --git a/src/sound/sound94.asm b/src/sound/sound94.asm
+index 15e0930..d515a7a 100644
 --- a/src/sound/sound94.asm
 +++ b/src/sound/sound94.asm
-@@ -970,7 +970,7 @@
+@@ -970,7 +970,7 @@ sfx_puckget_pcm						;raw PCM sample, played through the Z80 (pcm_sample_table)
  	even
  fm_instrument_patches				;32 FM patches x 32 bytes, patch_bendscale = pitch bend scale
  									;(UpdateChannelFrequencyAndVolume)
@@ -19,7 +20,7 @@
  																;bend scale)
  	even
  SoundStreamTable					;event stream of sounds 0-$7A as long pointers (play_sfx_or_music_track)
-@@ -1023,81 +1023,81 @@
+@@ -1023,81 +1023,81 @@ SoundStreamTable					;event stream of sounds 0-$7A as long pointers (play_sfx_or
  	dc.l	sfx_puckice3_cmdstream	;sound $2E
  	dc.l	sfx_puckice4_cmdstream	;sound $2F
  SongPointerTable					;the songs $30-$7A of SoundStreamTable (stop_current_song reads the first)
