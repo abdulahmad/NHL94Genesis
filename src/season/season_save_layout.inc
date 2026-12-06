@@ -75,3 +75,15 @@ SeasonHeaderSaveClear equ $1110
 	ELSE
 SeasonHeaderSaveClear equ SRSeasonMark-SRSeasonHeaderSave
 	ENDIF
+
+;	Work RAM buffers that are save RAM's copy (M68K_RAM + its place in the save map): the cartridge's numbers for its 26
+;	teams, the copy's places for a bigger league
+	IF LeaguePlayoffTeams=26
+RosterTable equ $FFFF1B4C	;roster image ($38 bytes a team) written with the save RAM
+RosterRatings equ $FFFF5700	;default roster ratings ($20 bytes a team)
+CreatedList equ $FFFF5D22	;free-agent list ($36 bytes)
+	ELSE
+RosterTable equ $FFFF0000+SRRosters
+RosterRatings equ $FFFF0000+SRJerseyNums
+CreatedList equ $FFFF0000+SRFreeAgentList
+	ENDIF
