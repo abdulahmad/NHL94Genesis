@@ -989,10 +989,6 @@ SeasonGameOver	;After a human season game, copy the score into today's list and 
 	bset	#1,4(a0)
 	jsr	(RecordPlayoffGame).l
 	bset	#7,(GameFlags).w
-	movea.l	#tmstruct,a2
-	jsr	(SaveTeamLines).l
-	movea.l	#AwShots,a2
-	jsr	(SaveTeamLines).l
 	bsr.w	AddSeasonGoals
 	bsr.w	WriteDayGames
 	bsr.w	RecordGameResult
@@ -1054,10 +1050,6 @@ SaveSimGame	;Save the player lines and the team lines of the game just finished
 	movea.l	#AwShots,a1
 	movea.l	#tmstruct,a2
 	bsr.w	AddTeamSeasonStats
-	movea.l	#tmstruct,a2
-	jsr	(SaveTeamLines).l
-	movea.l	#AwShots,a2
-	jsr	(SaveTeamLines).l
 	move.w	(tmstruct+$28).w,d0
 	move.w	(AwShots+$28).w,d1
 	jsr	(TickTeamInjuries).l
