@@ -2416,11 +2416,42 @@ PlayoffMenuJumps	;Playoff menu
 	dc.l	MenuPlayGames,MenuGamesToday,MenuTeamStats,MenuPlayerStats,MenuPlayoffTeamStats
 	dc.l	MenuPlayoffPlayerStats,MenuPlayoffTree
 
-MenuEndSeason	;End the regular season after today
+MenuEndSeason	;End the regular season after today (asked first: NHL 95 ends it without a word, and a slip cut a season short)
+	bsr.w	EndSeasonAsk
+	bne.w	MenuStay
 	move.b	(SeasonDay).w,(SeasonLength).w
 	addq.b	#1,(SeasonLength).w
 	jsr	(WriteSeasonHeader).l
 	bra.w	MenuStay
+
+EndSeasonAsk	;"End the season after today?" box over the menu: Z set = A (yes), clear = B (no). The menu is drawn again after
+	movem.l	d0-d7/a0-a6,-(sp)
+	jsr	(printz).l
+	String	-(TXPRI+TXMAP1),$5,$A,$0
+	move.w	#$1E,d0
+	move.w	#$B,d1
+	jsr	(Framer).l
+	jsr	(printz).l
+	String	-(TXPRI+TXMAP1),$7,$C,$0
+	jsr	(printsmallz).l
+	String	CC_SetFont,$2,'End the regular season',CC_SetX,$7,CC_SetY,$E,'after today',$27,'s games?',CC_SetX,$7,CC_SetY,$11,'A = Yes',CC_SetX,$13,CC_SetY,$11,'B = No',$0
+.loop
+	move.w	(vcount).w,d0
+.loop2
+	cmp.w	(vcount).w,d0
+	beq.s	.loop2
+	jsr	(orjoy).l
+	btst	#6,d1
+	bne.w	.yes
+	btst	#4,d1
+	beq.s	.loop
+	movem.l	(sp)+,d0-d7/a0-a6
+	andi	#$FB,ccr			;no
+	rts
+.yes
+	movem.l	(sp)+,d0-d7/a0-a6
+	ori	#4,ccr				;yes
+	rts
 
 MenuLeagueLeaders	;League Leaders
 	jsr	(LeagueLeadersScreen).l
