@@ -189,9 +189,16 @@ FindDayGames	;a0 = the schedule entry of SeasonDay (count byte, then 2 bytes a g
 	clr.w	d5
 	move.b	(SeasonDay).w,d5
 	add.w	d4,d5
+	IF LEAGUE=32
+	move.b	(SeasonSchedule).l,d4			;(the schedule's days)
+	cmp.w	d4,d5
+	blt.w	.3
+	sub.w	d4,d5
+	ELSE
 	cmp.w	#$C0,d5
 	blt.w	.3
 	subi.w	#$C0,d5
+	ENDIF
 .3
 	movea.l	#SeasonSchedule+1,a0
 	bra.w	.5
@@ -418,7 +425,12 @@ ReadAnyPad	;Wait for a pad press, d1 = buttons
 StoreSeasonSetup	;Copy the setup values into the season header and flags
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#setupvalues,a0
+	IF LEAGUE=32
+	clr.w	d0
+	move.b	(SeasonSchedule).l,d0			;(the schedule's days)
+	ELSE
 	move.w	#$C0,d0
+	ENDIF
 	move.b	d0,(SeasonLength).w
 	move.b	(a0),(SeasonPerlen).w
 	move.b	1(a0),(SeasonPen).w
@@ -1307,7 +1319,13 @@ MakeDateString	;a1 = "Month day" for SeasonDay, built in DateStringBuf
 	movem.l	d0-d7/a0/a2-a6,-(sp)
 	clr.w	d0
 	move.b	(SeasonDay).w,d0
+	IF LEAGUE=32
+	clr.w	d2
+	move.b	(SeasonDayBase).l,d2
+	add.w	d2,d0
+	ELSE
 	addq.w	#4,d0
+	ENDIF
 	clr.w	d1
 	movea.l	#MonthDays,a0
 	clr.w	d2
@@ -1349,7 +1367,10 @@ MakeDateString	;a1 = "Month day" for SeasonDay, built in DateStringBuf
 	movem.l	(sp)+,d0-d7/a0/a2-a6
 	rts
 
-MonthNames	;October through April
+MonthNames	;October through April (LEAGUE=32: September through June)
+	IF LEAGUE=32
+	String	'September',$0
+	ENDIF
 	String	'October',$0
 	String	'November'
 	String	'December'
@@ -1357,12 +1378,22 @@ MonthNames	;October through April
 	String	'February'
 	String	'March',$0
 	String	'April',$0
+	IF LEAGUE=32
+	String	'May',$0
+	String	'June'
+	ENDIF
 
 DayToDate	;d1 = month, d0 = day for SeasonDay
 	movem.l	d2-d7/a0,-(sp)
 	clr.w	d0
 	move.b	(SeasonDay).w,d0
+	IF LEAGUE=32
+	clr.w	d2
+	move.b	(SeasonDayBase).l,d2
+	add.w	d2,d0
+	ELSE
 	addq.w	#4,d0
+	ENDIF
 	clr.w	d1
 	movea.l	#MonthDays,a0
 	clr.w	d2
@@ -1414,8 +1445,16 @@ DateToDay	;d2 = schedule day of month d1, day d0, clamped to the season
 	movem.l	(sp)+,d0-d1/d4
 	rts
 
+	IF LEAGUE=32
+SeasonCalendar	;LEAGUE=32: the season's dates, month 0 = September (the port fills them from a roster set's schedule.csv)
+SeasonDayBase	dc.b	34	;schedule day 0, counted from September 1 (as the cartridge's: October 5)
+SeasonFirstMonth	dc.b	1	;its month
+MonthDays	;Days - 1 of September through June, then $FF (1993-94)
+	dc.b	$1D,$1E,$1D,$1E,$1E,$1B,$1E,$1D,$1E,$1D,$FF,$0
+	ELSE
 MonthDays	;Days - 1 of October through April, then $FF
 	dc.b	$1E,$1D,$1E,$1E,$1B,$1E,$1D,$FF
+	ENDIF
 
 CountTeamGames	;d1 = number of season games of team d0
 	movem.l	d2-d7/a0-a6,-(sp)
@@ -2490,13 +2529,56 @@ MenuPlayUntil	;Pick a day. A changes the month, B the day, C cancels, start auto
 	btst	#5,d1
 	bne.w	AutoplayCancel
 	btst	#6,d1
+	IF LEAGUE=32
+	bne.w	.month32
+	ELSE
 	bne.w	.month
+	ENDIF
 	btst	#4,d1
 	bne.w	.day
 	btst	#7,d1
 	bne.w	AutoplayMessage
 	bra.s	.input
 .day
+	IF LEAGUE=32						;(by schedule day: the season's dates are the roster set's)
+	clr.w	d2
+	move.b	(AutoplayDay).w,d2
+	addq.w	#1,d2
+	clr.w	d5
+	move.b	(SeasonLength).w,d5
+	cmp.w	d5,d2					;(SeasonLength: to the season's end)
+	ble.w	.d1
+.wrap
+	move.b	(SeasonDay).w,d2
+	andi.w	#$FF,d2
+	addq.w	#1,d2
+.d1
+	move.b	d2,(AutoplayDay).w
+	bsr.w	PrintAutoplayDay
+	bra.w	.input
+.month32
+	move.b	(SeasonDay).w,-(sp)
+	move.b	(AutoplayDay).w,(SeasonDay).w
+	jsr	(DayToDate).l
+	move.b	(sp)+,(SeasonDay).w
+	clr.w	d5
+	move.b	(SeasonLength).w,d5
+	move.w	d5,d2
+	addq.w	#1,d1
+	cmp.w	#10,d1
+	bge.w	.m1
+	add.w	d1,d1
+	movea.l	#CalendarFirstDayTbl,a0
+	cmp.w	(a0,d1.w),d5
+	ble.w	.m1
+	move.w	(a0,d1.w),d2				;(the 1st of the next month)
+.m1
+	clr.w	d5
+	move.b	(AutoplayDay).w,d5
+	cmp.w	d5,d2
+	ble.s	.wrap
+	bra.s	.d1
+	ELSE
 	move.b	(SeasonDay).w,-(sp)
 	move.b	(AutoplayDay).w,(SeasonDay).w
 	jsr	(DayToDate).l
@@ -2562,6 +2644,7 @@ MenuPlayUntil	;Pick a day. A changes the month, B the day, C cancels, start auto
 	jsr	(DayToDate).l
 	move.b	(sp)+,(SeasonDay).w
 	bra.s	.nextmonth
+	ENDIF
 
 AutoplayCancel	;Cancel: the target day is today, the window is erased, d0 = -1
 	move.b	(SeasonDay).w,(AutoplayDay).w

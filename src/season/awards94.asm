@@ -539,7 +539,7 @@ ScanPresidents	;Presidents Trophy: the 26 teams by regular season points (ReadSt
 	jsr	(ReadStandings).l
 	move.b	(sp)+,(SeasonDay+1).w
 	movea.l	(sp)+,a0
-	move.w	#$19,d7
+	move.w	#LeaguePlayoffTeams-1,d7
 	movea.l	#AwardIds,a1
 	movea.l	#AwardScores,a2
 	clr.w	(AwardCount).w

@@ -2528,7 +2528,7 @@ FreeAgentLoop	;SignFreeAgents: input loop
 	beq.w	.7
 	subq.w	#1,(TradeData+$C).l
 	bpl.w	FreeAgentLoop
-	move.w	#$19,(TradeData+$C).l
+	move.w	#LeaguePlayoffTeams-1,(TradeData+$C).l
 	bra.w	FreeAgentLoop
 .7
 	btst	#7,d1
@@ -2958,7 +2958,7 @@ ReleaseLoop	;ReleasePlayers: input loop
 	move.w	#5,(TradeData+$6).l
 	subq.w	#1,(TradeData+$C).l
 	bpl.w	ReleaseRedraw
-	move.w	#$19,(TradeData+$C).l
+	move.w	#LeaguePlayoffTeams-1,(TradeData+$C).l
 	bra.w	ReleaseRedraw
 .7
 	btst	#7,d1
