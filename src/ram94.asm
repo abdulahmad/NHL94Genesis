@@ -293,6 +293,7 @@ ASW equ 27							; team number: West all star team
 NumPlayoffTeams equ ASE				; number of playoff teams (the all star teams are not in it)
 RosterSlots equ 26					; roster slots per team
 FreeAgentTeam equ NumTeams			; team number of the free agent list (season)
+FreeAgentStatTeam equ NumPlayoffTeams		; the free agents' block in the season player stats (after the playoff teams')
 PlayoffRows equ 32					; playoff draw rows (season)
 PlayoffRowTeams equ 16				; playoff teams in a draw (season)
 ; Save RAM layout (retail addresses). Crowd records are NumTeams blocks of CrowdRecBytes at

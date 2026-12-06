@@ -1114,7 +1114,7 @@ ClearCreatedPlayers	;Clear the created players list at CreatedList (26 x $8000 +
 
 DeleteCreatedPlayer	;Delete created player #TempWord1: remove it from the save RAM records, roster list and team lines
 	movem.l	d0-d7/a0-a6,-(sp)
-	move.w	#$1C,d7
+	move.w	#FreeAgentTeam,d7
 	bset	#7,(GameFlags).w
 	move.w	(TempWord1).w,d0
 	andi.w	#$FF,d0
@@ -1169,7 +1169,7 @@ DeleteCreatedPlayer	;Delete created player #TempWord1: remove it from the save R
 	subq.b	#1,$35(a0)
 	jsr	(WriteCreateList).l
 	movem.l	d0-d7/a0-a6,-(sp)
-	move.w	#$1A,d7
+	move.w	#FreeAgentStatTeam,d7
 	jsr	(ReadTeamPlayerStats).l
 	movea.l	#StatBuf,a3
 	move.w	#4,d6
@@ -2238,7 +2238,7 @@ CommitCreatedPlayer	;Commit created player: store type bits, add attribute delta
 	move.b	(a0),d6
 	move.w	(CreateWork).l,d0
 	ext.l	d0
-	moveq	#$1C,d1
+	moveq	#FreeAgentTeam,d1
 	asl.l	#5,d1
 	add.l	d0,d1
 	add.l	d1,d1
@@ -2519,7 +2519,7 @@ FreeAgentLoop	;SignFreeAgents: input loop
 	btst	#4,d1
 	beq.w	.6
 	addq.w	#1,(TradeData+$C).l
-	cmpi.w	#$1A,(TradeData+$C).l
+	cmpi.w	#NumPlayoffTeams,(TradeData+$C).l
 	blt.w	FreeAgentLoop
 	clr.w	(TradeData+$C).l
 	bra.w	FreeAgentLoop
@@ -2558,7 +2558,7 @@ FreeAgentLoop	;SignFreeAgents: input loop
 	add.w	d0,d0
 	move.w	(a0,d0.w),d0
 	move.w	d0,(TempWord1).w
-	move.w	#$1C,d7
+	move.w	#FreeAgentTeam,d7
 	move.w	(TempWord1).w,d0
 	jsr	(GetJerseyNumber).l
 	move.b	(jerseynum).w,(TempWord1).w
@@ -2705,7 +2705,7 @@ DrawFreeAgents	;Draw visible free agent rows (pos, name, rating)
 	movea.l	#TradeRoster1,a4
 	movea.l	#TradeRoster2,a3
 	move.w	#9,(printy).w
-	move.w	#$1C,d7
+	move.w	#FreeAgentTeam,d7
 	move.w	(printy).w,-(sp)
 	jsr	(printz).l
 	String	-(TXPRI+TXMAP1),$0,$0,$0
@@ -2728,7 +2728,7 @@ DrawFreeAgents	;Draw visible free agent rows (pos, name, rating)
 	String	CC_SetFont,$1
 .1
 	move.w	(a3)+,d0
-	move.w	#$1C,d7
+	move.w	#FreeAgentTeam,d7
 	jsr	(FormatPlayerNameD7).l
 	jsr	(printsmall).l
 	move.w	#$1C,(printx).w
@@ -2946,7 +2946,7 @@ ReleaseLoop	;ReleasePlayers: input loop
 	clr.w	(TradeData+$4).l
 	move.w	#5,(TradeData+$6).l
 	addq.w	#1,(TradeData+$C).l
-	cmpi.w	#$1A,(TradeData+$C).l
+	cmpi.w	#NumPlayoffTeams,(TradeData+$C).l
 	blt.w	ReleaseRedraw
 	clr.w	(TradeData+$C).l
 	bra.w	ReleaseRedraw
@@ -3017,7 +3017,7 @@ ReleaseLoop	;ReleasePlayers: input loop
 	andi.w	#$FF,d0
 	move.w	d0,2(a0)
 	movem.l	d0-d7/a0-a6,-(sp)
-	move.w	#$1A,d7
+	move.w	#FreeAgentStatTeam,d7
 	jsr	(ReadTeamPlayerStats).l
 	movea.l	#StatBuf,a3
 	movea.l	#M68K_RAM+4,a2

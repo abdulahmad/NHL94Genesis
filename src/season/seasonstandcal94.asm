@@ -57,7 +57,7 @@ CalendarScreen	;CALENDAR (team schedule): {} change team, [] change month, start
 	beq.s	.input
 	move.w	(CalTeam).w,d0
 	addq.w	#1,d0
-	cmp.w	#$1A,d0
+	cmp.w	#NumPlayoffTeams,d0
 	blt.w	.team
 	clr.w	d0
 .team
