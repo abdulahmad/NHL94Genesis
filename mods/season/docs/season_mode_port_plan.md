@@ -491,7 +491,7 @@ Watch items, not choices:
 
 Each chunk is behind `SEASON=1`, builds, and can be played or checked on its own before the next one starts. After every chunk: retail `tools/verify_all.sh` prints MATCH, and the season target assembles to a 2 MB image whose header ROM end is `$1FFFFF` and whose checksum word is `$0000` (until chunk 15 reconciles sizing with `RomEnd` on `main`). The season build always passes `CHECKSUM=0`. From the menu chunk on, the same boot also starts Regular Season, New Playoffs, and Shootout far enough to reach the next screen, so a bad mode number shows up immediately. New comments are plain English. No rename history, no source-file notes, no hardcoded ROM addresses. Routine names stay the 95 names. `docs/HANDOFF.md` is updated on this branch after each chunk. Anything still unclear after about 10 minutes goes on an Unsure list in that handoff and the chunk moves on.
 
-**Branch status (`feature/season-mode`):** chunks 1–20 are implemented, including `simgame94.asm` (`SimGameStats`). Retail `tools/verify_all.sh` MATCH. Manual season QA: `mods/season/docs/SEASON_SMOKE.md`. Remaining gaps are integration polish (section 10), not missing menu chunks.
+**Branch status (`feature/season-mode`):** chunks 1–20 are implemented, including `simgame94.asm` (`SimGameStats`). Retail `tools/verify_all.sh` MATCH. Manual season QA: `mods/season/mods/season/docs/SEASON_SMOKE.md`. Remaining gaps are integration polish (section 10), not missing menu chunks.
 
 Trades and Create Player land before the season loop. They only need the menu and the battery. A created player is reviewed on the create screen, then on the sign screen, then on the ice in Game With Trades, then again in the first human season game.
 
@@ -539,7 +539,7 @@ Chunks 6 through 9 are reviewable before any season day exists. Chunks 1 through
 
 ## 10. Integration edge cases (follow-up work)
 
-These are not separate “chunks” in the original 1–20 plan. They are places where 95 ties two save-RAM or UI systems together and the port either implements only one side or was never smoke-tested. Each item should get a short **prove** line in `mods/season/docs/SEASON_SMOKE.md` when fixed. Retail `SEASON=0` must keep MATCHing.
+These are not separate “chunks” in the original 1–20 plan. They are places where 95 ties two save-RAM or UI systems together and the port either implements only one side or was never smoke-tested. Each item should get a short **prove** line in `mods/season/mods/season/docs/SEASON_SMOKE.md` when fixed. Retail `SEASON=0` must keep MATCHing.
 
 ### Known NHL 95 season bug: standings points at 128+ (fix in port, do not ship 95 parity)
 

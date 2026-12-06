@@ -1,6 +1,6 @@
 # Feature and patch branches (retired)
 
-The four mod branches below are now mods on `main`, in `mods/` ([MODS.md](MODS.md)), and can be built together:
+The mod branches below are now mods on `main`, in `mods/` ([MODS.md](MODS.md)), and can be built together:
 
 | Branch | Now |
 | --- | --- |
@@ -8,6 +8,7 @@ The four mod branches below are now mods on `main`, in `mods/` ([MODS.md](MODS.m
 | `feature/msu-md-music` | `mods/msu` |
 | `patch/perf-stats` | `mods/perf` |
 | `patch/teamblock-vram` | `mods/teamblock` |
+| `claude/rom-expansion` | `mods/expansion` |
 
 The branches are kept for their history only. Do not build from them or add to them. What follows is the page as
 it stood before the move, for that history.

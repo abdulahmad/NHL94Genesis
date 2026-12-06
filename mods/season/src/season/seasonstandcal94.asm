@@ -149,7 +149,7 @@ CalendarGfx	;Calendar screen video set up and graphics
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF	;remap table
 	move.w	d4,(teamblocksmapptr).w
-	movea.l	#Teamblocksmap+8,a2
+	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	move.w	d4,(padiconchars1).w
 	movea.l	#CalOpponentMap+8,a2
@@ -430,6 +430,9 @@ CalendarFirstX	;CalX / CalY of the first day of CalMonth
 	move.w	(a0,d0.w),(CalX).w
 	rts
 
+	IF EXPANSION
+CalendarFirstXTbl equ LgCalendarFirstX	;(the expansion build: the roster set's, league.inc)
+	ELSE
 CalendarFirstXTbl	;Column of the first day of each month (1993-94; LEAGUE=32: September through June, the port's from the roster set)
 	IF LEAGUE=32
 	dc.w	$13
@@ -437,6 +440,7 @@ CalendarFirstXTbl	;Column of the first day of each month (1993-94; LEAGUE=32: Se
 	dc.w	$19,$D,$13,$1C,$10,$10,$19
 	IF LEAGUE=32
 	dc.w	$A,$13
+	ENDIF
 	ENDIF
 
 DrawCalendarTeam	;Draw the CalTeam name
@@ -447,7 +451,7 @@ DrawCalendarTeam	;Draw the CalTeam name
 	clr.w	d0
 	asl.w	#1,d1
 	move.w	(teamblocksmapptr).w,d4
-	movea.l	#Teamblocksmap,a0
+	movea.l	#SeasonTeamblocks,a0
 	movea.l	a0,a1
 	adda.l	(a0),a0
 	adda.l	4(a1),a1
@@ -566,6 +570,9 @@ CalendarFirstDay	;CalDay = schedule day of the 1st of CalMonth
 	move.w	(a0,d0.w),(CalDay).w
 	rts
 
+	IF EXPANSION
+CalendarFirstDayTbl equ LgCalendarFirstDay	;(the expansion build: the roster set's, league.inc)
+	ELSE
 CalendarFirstDayTbl	;Schedule day of the 1st of each month (LEAGUE=32: September through June)
 	IF LEAGUE=32
 	dc.w	$FFDE
@@ -573,6 +580,7 @@ CalendarFirstDayTbl	;Schedule day of the 1st of each month (LEAGUE=32: September
 	dc.w	$FFFC,$1B,$39,$58,$77,$93,$B2
 	IF LEAGUE=32
 	dc.w	$D0,$EF
+	ENDIF
 	ENDIF
 
 CalendarBg	;Draw the calendar background
@@ -790,7 +798,7 @@ StandingsGfx	;Standings screen video set up and graphics
 	movea.l	#BigFontMap+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	move.w	d4,(teamblocksmapptr).w
-	movea.l	#Teamblocksmap+8,a2
+	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	moveq	#1,d0					;the 94 look: background, title box, panel
 	moveq	#6,d1
@@ -903,7 +911,7 @@ DrawStandingsLogo	;Draw team d1's block
 	clr.w	d0
 	asl.w	#1,d1
 	move.w	(teamblocksmapptr).w,d4
-	movea.l	#Teamblocksmap,a0
+	movea.l	#SeasonTeamblocks,a0
 	movea.l	a0,a1
 	adda.l	(a0),a0
 	adda.l	4(a1),a1

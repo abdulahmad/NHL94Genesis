@@ -33,6 +33,13 @@ function pulled(ticked) {
     return by;
 }
 
+// tick or untick mod n; ticking one drops the mods it conflicts with (they do the same job another way)
+function toggle(ticked, n) {
+    if (ticked.has(n)) { ticked.delete(n); return; }
+    ticked.add(n);
+    for (const [a, b] of lib.clashes([...ticked])) ticked.delete(a === n ? b : a);
+}
+
 function build(picks) {
     lib.writeConfig(picks);
     if (flags.has('--no-build')) { console.log(`Saved: ${picks.join(', ') || 'none'} (mods.config.json)`); return 0; }
@@ -62,7 +69,7 @@ function lineMenu(ticked) {
             a = a.trim().toLowerCase();
             if (a === 'q') { rl.close(); process.exit(0); }
             if (a === '' || a === 's') { rl.close(); if (a === 's') flags.add('--no-build'); process.exit(build(mods.filter((m) => ticked.has(m.name)).map((m) => m.name)) || 0); }
-            for (const t of a.split(/[\s,]+/)) { const m = mods[Number(t) - 1]; if (m) { if (ticked.has(m.name)) ticked.delete(m.name); else ticked.add(m.name); } }
+            for (const t of a.split(/[\s,]+/)) { const m = mods[Number(t) - 1]; if (m) toggle(ticked, m.name); }
             show();
         });
     };
@@ -88,6 +95,9 @@ function keyMenu(ticked) {
         const by2 = by.get(m.name);
         lines.push('', ...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l)));
         lines.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`needs ${m.needs.join(', ')} (ticked for you)`) : '');
+        const cl = mods.filter((x) => (m.conflicts || []).includes(x.name) || (x.conflicts || []).includes(m.name)).map((x) => x.name);
+        if (cl.length) lines.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
+        if (m.needsEnv) lines.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
         const picks = [...ticked];
         lines.push('', `  Output: ${picks.length ? `output/nhl94-${lib.resolve(picks).map((x) => x.name).join('-')}.bin` : 'output/nhl94.bin (stock)'}`);
         // pad to the previous height so old lines are cleared
@@ -110,7 +120,7 @@ function keyMenu(ticked) {
         if (k.ctrl && k.name === 'c') done(130);
         else if (k.name === 'up' || k.name === 'k') at = (at + mods.length - 1) % mods.length;
         else if (k.name === 'down' || k.name === 'j') at = (at + 1) % mods.length;
-        else if (k.name === 'space') { const n = mods[at].name; if (ticked.has(n)) ticked.delete(n); else ticked.add(n); }
+        else if (k.name === 'space') toggle(ticked, mods[at].name);
         else if (k.name === 'return' || k.name === 'enter') return done(0, true);
         else if (k.name === 's') { flags.add('--no-build'); return done(0, true); }
         else if (k.name === 'q' || k.name === 'escape') return done(0);

@@ -799,10 +799,10 @@ index cd2fb45..be2052c 100644
  	addq.w	#4,a1					;skip the size words
  	clr.w	d4						;d4 = offset of the frame map row (6 bytes per row: left, middle, right)
 diff --git a/src/ram94.asm b/src/ram94.asm
-index 060fdb0..fdfd111 100644
+index 060fdb0..3f51958 100644
 --- a/src/ram94.asm
 +++ b/src/ram94.asm
-@@ -292,6 +292,18 @@ ASW equ 27							; team number: West all star team
+@@ -292,6 +292,26 @@ ASW equ 27							; team number: West all star team
  	ENDIF
  NumPlayoffTeams equ ASE				; number of playoff teams (the all star teams are not in it)
  RosterSlots equ 26					; roster slots per team
@@ -815,13 +815,21 @@ index 060fdb0..fdfd111 100644
 +LeaguePlayoffTeams equ NumPlayoffTeams
 +LeagueTeams equ NumTeams
 +	ENDIF
++	IF EXPANSION
++SeasonTeamblocks equ LgSeasonBlocks		;(the season screens' banners, a row pair a team: league.inc)
++	IF LgSeason=0
++		inform	3,"league.inc: the roster set has no season (schedule.csv, divisions.csv)"
++	ENDIF
++	ELSE
++SeasonTeamblocks equ Teamblocksmap
++	ENDIF
 +LeagueGames equ 84					; games a team plays at most in a season (the 1993-94 NHL's and 2026-27's)
 +FreeAgentTeam equ LeagueTeams		; team number of the free agent list (season)
 +FreeAgentStatTeam equ LeaguePlayoffTeams	; the free agents' block in the season player stats (after the playoff teams')
  PlayoffRows equ 32					; playoff draw rows (season)
  PlayoffRowTeams equ 16				; playoff teams in a draw (season)
  ; Save RAM layout (retail addresses). Crowd records are NumTeams blocks of CrowdRecBytes at
-@@ -325,9 +337,24 @@ LineDataBase equ $1EF6				; offset of the saved line data
+@@ -325,9 +345,24 @@ LineDataBase equ $1EF6				; offset of the saved line data
  	IF 32<NumPlayoffTeams
  		inform	3,"The playoff draw only keeps 32 team bits"
  	ENDIF
@@ -838,7 +846,7 @@ index 060fdb0..fdfd111 100644
 +		inform	3,"Season schedule is 26-team stock data; set EXPANDED_SCHEDULE=1 after extending the schedule"
 +	ENDIF
 +	ENDIF
-+	IF LEAGUE=32
++	IF (LEAGUE=32)&(EXPANSION=0)
 +SaveMirrorBytes equ $10000			; (LEAGUE=32: the port's 64 KB season save; the port's own save code keeps it apart from
 +									; work RAM, which a cartridge's 64 KB could not be copied to)
 +	ELSE
@@ -849,7 +857,7 @@ index 060fdb0..fdfd111 100644
  SaveMirrorLast equ SaveMirrorBytes-1	; last save RAM offset
  SaveSumDb equ SaveChecksumSum-2		; dbra count for the checksum sum
  	IF LineDataBase>SaveMirrorBytes
-@@ -1049,6 +1076,132 @@ replaydelay	rs.w	1				; replay delay
+@@ -1049,6 +1084,132 @@ replaydelay	rs.w	1				; replay delay
  PALflag	rs.w	4230				; nonzero on a PAL console
  	rs.w	1						;the word at Stack
  

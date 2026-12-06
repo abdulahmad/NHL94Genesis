@@ -52,11 +52,12 @@ if (modsIdx >= 0) {
 if (modsIdx < 0 && mode === 'season') modList = modsLib.resolve(['season']);   // build:season = --mods season
 const modded = modList.length > 0;
 // the assembler defines the chosen mods ask for (mod.json "defines"), e.g. season's SEASON=1
-const modDefines = Object.assign({}, ...modList.map((m) => m.defines || {}));
+const modDefines = Object.assign({}, ...modsLib.list().map((m) => Object.fromEntries(Object.keys(m.defines || {}).filter((k) => k !== 'LEAGUE').map((k) => [k, 0]))),
+    ...modList.map((m) => m.defines || {}));   // a mod's switch is 0 unless the mod is picked (another mod's files may test it)
 const SRCDIR = modded ? modsLib.MODSRC : path.join(ROOT, 'src');
 const checksum = env('checksum') !== undefined ? (env('checksum') === '0' ? 0 : 1) : ((mode === 'dev' || mode === 'season' || modded) && !seg ? 0 : 1);
 // LEAGUE=32: the season's league is 32 teams (the port's build for a roster set of 32 teams; output nhl94-season32.bin)
-const league = env('league') === '32' ? 32 : 0;
+const league = modDefines.LEAGUE !== undefined ? modDefines.LEAGUE : env('league') === '32' ? 32 : 0;   // the expansion mod sets it
 
 let steps = modded ? 8 : 7;
 let n = 0;
@@ -360,8 +361,8 @@ fs.mkdirSync(OBJ, { recursive: true });
     let p = 0;
     const used = new Set();
     const nickRe = /'(N(\d\d)_*)'/g;
-    const put = (name, text) => {
-        const src = path.join(SRCDIR, name);
+    const put = (name, dir = SRCDIR, outName = name) => {
+        const src = path.join(dir, name);
         const out = fs.readFileSync(src, 'latin1')
             .replace(/^([ \t]*Player[ \t]+')((?:[^']|'')*)(')([^\r\n]*)/gm, (m, a, ph, z, rest) => {
                 const real = players[p++];
@@ -377,12 +378,13 @@ fs.mkdirSync(OBJ, { recursive: true });
                 used.add(id);
                 return "'" + real.replace(/'/g, "''") + "'";
             });
-        fs.writeFileSync(path.join(BUILD, name), out, 'latin1');
+        fs.writeFileSync(path.join(BUILD, outName), out, 'latin1');
     };
     fs.mkdirSync(BUILD, { recursive: true });
     put('teamdata94.asm');
     fs.writeFileSync(path.join(BUILD, 'PlayerCards.txt'), cards.map((r, i) => `P${String(i + 1).padStart(3, '0')}\t${r.team}\t${r.slot}\t${r.card || '-'}`).join('\n') + '\n');   // every player with his team, roster index and card (- when none)
     if (p !== players.length) fail('names', `PlayerNames.txt has ${players.length} names, src/teamdata94.asm has ${p} Player rows`);
+    if (modList.some((m) => m.relocate)) { p = 0; put('teamdata94.asm', path.join(ROOT, 'src'), 'teamdata94.stock.asm'); }   // for the stock reference assemble
     step('names', `${p} player names, ${nicks.length} team nicknames, ${cards.filter((r) => r.card).length} player cards -> ${rel(path.join(BUILD, 'teamdata94.asm'))}`);
 }
 
@@ -392,13 +394,34 @@ fs.mkdirSync(OBJ, { recursive: true });
     fs.mkdirSync(BUILD, { recursive: true });
     for (const f of [bin, fixed, mod]) fs.rmSync(f, { force: true });
     const src = 'nhl94.asm';
-    const o = `..\\output\\obj\\${name}`;
-    const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
-        '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
-        '/e', `CHECKSUM=${checksum}`, '/e', `LEAGUE=${league}`, ...Object.entries(modDefines).flatMap(([k, v]) => ['/e', `${k}=${v}`]), `${src},${o}.raw.bin,${o},${o}`];
     const exe = path.join(ROOT, 'assembler', 'Assembler.exe');
-    const r = await (WIN ? run(exe, asmArgs, { cwd: SRCDIR })
-        : run('wine', [exe, ...asmArgs], { cwd: SRCDIR, env: { ...process.env, WINEDEBUG: '-all' } }));
+    const assemble = (oname, dir, defs) => {
+        const o = `..\\output\\obj\\${oname}`;
+        const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
+            '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
+            ...Object.entries(defs).flatMap(([k, v]) => ['/e', `${k}=${v}`]), `${src},${o}.raw.bin,${o},${o}`];
+        return WIN ? run(exe, asmArgs, { cwd: dir })
+            : run('wine', [exe, ...asmArgs], { cwd: dir, env: { ...process.env, WINEDEBUG: '-all' } });
+    };
+    const defs = { CHECKSUM: checksum, ...modDefines, LEAGUE: league };
+    // a mod with "relocate" (expansion: the league's pointers into the first 1 MB) gets the stock and this build's
+    // listings when the other mods move that megabyte: the stock src/ is assembled, this build once, the mod's script
+    // moves its pointers, then the real assemble
+    for (const m of modList.filter((x) => x.relocate)) {
+        const zero = Object.fromEntries(Object.keys(defs).map((k) => [k, 0]));
+        const td = path.join(BUILD, 'teamdata94.asm'), tdMod = path.join(BUILD, 'teamdata94.mod.asm');
+        fs.renameSync(td, tdMod);
+        fs.copyFileSync(path.join(BUILD, 'teamdata94.stock.asm'), td);
+        const a = await assemble('stockref', path.join(ROOT, 'src'), zero);
+        fs.renameSync(tdMod, td);
+        const b = await assemble(name, SRCDIR, defs);
+        if (!fs.existsSync(path.join(BUILD, 'stockref.raw.bin'))) fail('assemble', 'the stock reference assemble (src/)', a.out.split(/\r?\n/).filter((l) => /error/i.test(l)).slice(0, 8).join('\n'));
+        if (!fs.existsSync(bin)) fail('assemble', `the first assemble for mod ${m.name}'s addresses`, b.out.split(/\r?\n/).filter((l) => /error/i.test(l)).slice(0, 8).join('\n'));
+        const rl = await run(process.execPath, [path.join(m.dir, m.relocate), path.join(BUILD, 'stockref .lst'), path.join(BUILD, 'stockref.raw.bin'), lst, bin, BUILD]);
+        if (rl.status !== 0) fail('assemble', `mod ${m.name}'s addresses (mods/${m.name}/${m.relocate})`, rl.out);
+        detail(rl.out);
+    }
+    const r = await assemble(name, SRCDIR, defs);
     fs.writeFileSync(logPath, r.out, 'latin1');
     const lines = r.out.split(/\r\n|\n|\r/);
     const sum = r.out.match(/(\d+) error\(s\) from (\d+) lines in ([\d.]+) seconds/);

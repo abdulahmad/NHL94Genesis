@@ -578,7 +578,7 @@ ExtractTradedPlayer	;Take player TempWord1 out of team TradeFromTeam into the bu
 	adda.w	#$34,a3
 	dbf	d6,.stat
 	jsr	(WriteTeamPlayerStats).l
-	move.w	#3,d6
+	move.w	#TeamLineRecords-1,d6
 .lines
 	bsr.w	FixLinesRemoved
 	dbf	d6,.lines
@@ -641,6 +641,11 @@ FixLinesRemoved	;Fix saved line block d6 (TeamRecordSRAM) of team TradeFromTeam 
 .exit
 	rts
 
+	IF EXPANSION
+TeamLineRecords equ 1				;(the expansion build keeps SRLines alone: season_save_layout.inc)
+	ELSE
+TeamLineRecords equ 4
+	ENDIF
 TeamRecordSRAM	;Save RAM blocks of the saved team lines (offset, size a team)
 	dc.l	SRLines,$41
 	dc.l	SRSavedLines1,$39
@@ -703,7 +708,7 @@ InsertTradedPlayer	;Put the player in the buffer a2 into team TradeToTeam at Tem
 	adda.w	#$34,a3
 	dbf	d6,.stat
 	jsr	(WriteTeamPlayerStats).l
-	move.w	#3,d6
+	move.w	#TeamLineRecords-1,d6
 .lines
 	bsr.w	FixLinesInserted
 	dbf	d6,.lines
@@ -1289,7 +1294,7 @@ TradeGfx	;Trade screen video set up and graphics
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(teamblocksmapptr).w
-	movea.l	#Teamblocksmap+8,a2
+	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	movea.l	#CreateFramerMap+8,a2
 	move.l	#CreateFramerMap,(framermapptr).l
@@ -1308,7 +1313,7 @@ DrawTradeLogo	;Draw the team block of team d1
 	clr.w	d0
 	asl.w	#1,d1
 	move.w	(teamblocksmapptr).w,d4
-	movea.l	#Teamblocksmap,a0
+	movea.l	#SeasonTeamblocks,a0
 	movea.l	a0,a1
 	adda.l	(a0),a0
 	adda.l	4(a1),a1
@@ -1868,7 +1873,7 @@ CheckSavedLines	;CheckTeamLines for tradeteam1 and tradeteam2. Called from the t
 CheckTeamLines	;Check the saved lines of team d7 in the 4 TeamRecordSRAM records ($64 marks a valid one): each slot
 	;with bit 7 set is refilled by LineSlotFixTbl (slot & 7), then written back (WriteSRAM, MakeSRAMChecksum)
 	movem.l	d0-d7/a0-a6,-(sp)
-	move.w	#3,d6
+	move.w	#TeamLineRecords-1,d6
 .rec
 	movea.l	#TeamRecordSRAM,a0
 	move.w	d6,d2

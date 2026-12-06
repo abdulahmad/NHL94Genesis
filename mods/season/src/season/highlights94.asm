@@ -649,7 +649,7 @@ DrawHighlightLogo	;Team logo d1 via dobitmap
 	clr.w	d0
 	asl.w	#1,d1
 	move.w	(teamblocksmapptr).w,d4
-	movea.l	#Teamblocksmap,a0
+	movea.l	#SeasonTeamblocks,a0
 	movea.l	a0,a1
 	adda.l	(a0),a0
 	adda.l	4(a1),a1

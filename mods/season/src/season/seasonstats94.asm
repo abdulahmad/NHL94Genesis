@@ -33,7 +33,7 @@ DrawTeamScreen4	;The same as DrawTeamScreen3 with the team block tiles decompres
 DrawTeamScreen4Body	;DrawTeamScreen4 after the screen setup; DrawTeamScreen4NoSetup branches here
 	moveq	#1,d4
 	movem.l	a0-a6,-(sp)
-	movea.l	#Teamblocksmap+8,a2
+	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	movem.l	(sp)+,a0-a6
 	jsr	(printz).l
@@ -102,7 +102,7 @@ DrawTeamScreen5	;DrawTeamScreen4 with three small fonts and palette word $A00
 	bclr	#1,(disflags).w
 	moveq	#1,d4
 	movem.l	a0-a6,-(sp)
-	movea.l	#Teamblocksmap+8,a2
+	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	movem.l	(sp)+,a0-a6
 	jsr	(printz).l
@@ -651,7 +651,7 @@ DrawSeasonStatsLogo	;Draw bitmap Teamblocksmap via dobitmap with tile base $69A,
 	move.w	d0,d1
 	clr.w	d0
 	asl.w	#1,d1
-	movea.l	#Teamblocksmap,a0
+	movea.l	#SeasonTeamblocks,a0
 	movea.l	a0,a1
 	adda.l	(a0),a0
 	adda.l	4(a1),a1
@@ -938,7 +938,7 @@ DrawTeamStatsLogo	;Draw team d0's logo: frame d0*2 of the bitmap set at Teambloc
 	move.w	d0,d1
 	clr.w	d0
 	asl.w	#1,d1
-	movea.l	#Teamblocksmap,a0
+	movea.l	#SeasonTeamblocks,a0
 	movea.l	a0,a1
 	adda.l	(a0),a0
 	adda.l	4(a1),a1
@@ -1945,7 +1945,7 @@ DrawLeaderLogo	;Draw small team logo d1 from Teamblocksmap at printx / printy. S
 	clr.w	d0
 	asl.w	#1,d1
 	move.w	(teamblocksmapptr).w,d4
-	movea.l	#Teamblocksmap,a0
+	movea.l	#SeasonTeamblocks,a0
 	movea.l	a0,a1
 	adda.l	(a0),a0
 	adda.l	4(a1),a1

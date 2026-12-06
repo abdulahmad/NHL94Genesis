@@ -67,7 +67,7 @@ Work top to bottom. Power-cycle after step 10 and confirm **Continue Season** re
 | E11 | Retail ROM still MATCH; season hooks stay `jsr (Routine).l` in collide/setup. |
 | E14 | Team with **128+** points (e.g. 164) stays at **top** of division standings and qualifies for playoffs (`SortStandings` / `SortSeeds` use unsigned byte compares; Pts column uses word math). |
 
-Full notes: **`mods/season/docs/season_mode_port_plan.md` section 10**. E12 hardware / E13 merge are release tasks.
+Full notes: **`mods/season/mods/season/docs/season_mode_port_plan.md` section 10**. E12 hardware / E13 merge are release tasks.
 
 ## Cup and awards (chunk 18)
 
@@ -94,7 +94,7 @@ Full notes: **`mods/season/docs/season_mode_port_plan.md` section 10**. E12 hard
 | E8 | `TryTeamRecordHighlight` (type 4) when human club has 5+ wins | Highlights may show team W-L-T line after a streak game |
 | E9 | Start on **Create Player** with 20 slots full returns to menu; scroll skips mode 9 when full | Create 20 players, mode line jumps past Create |
 
-Remaining edge cases: **`mods/season/docs/season_mode_port_plan.md` section 10** (E7 practice UI if `sflags9` bit 7 ever set, E10 fighting/injury, E2 stats `AttribRating` without player context).
+Remaining edge cases: **`mods/season/mods/season/docs/season_mode_port_plan.md` section 10** (E7 practice UI if `sflags9` bit 7 ever set, E10 fighting/injury, E2 stats `AttribRating` without player context).
 | Item | Behavior today |
 |------|----------------|
 | Hardware boot | Season 2 MB image not verified on real Genesis hardware in this repo. |

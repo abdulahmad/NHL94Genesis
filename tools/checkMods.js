@@ -56,15 +56,29 @@ if (!process.env.NHL95_ROM && !fs.existsSync(path.join(lib.ROOT, '..', 'NHL95Gen
     skip.add('season');
     console.log('note season: skipped in builds (set NHL95_ROM to the NHL 95 Genesis ROM)');
 }
+for (const m of mods) for (const e of m.needsEnv || []) if (!process.env[e] && !skip.has(m.name)) {
+    skip.add(m.name);
+    console.log(`note ${m.name}: skipped in builds (set ${e})`);
+}
 const usable = mods.filter((m) => !skip.has(m.name)).map((m) => m.name);
 const sets = [];
-if (quick) { for (const n of usable) sets.push([n]); if (usable.length > 1) sets.push(usable); }
-else for (let k = 1; k < 1 << usable.length; k++) sets.push(usable.filter((_, i) => k & (1 << i)));
+const fine = (s) => !lib.clashes(s).length;
+if (quick) {
+    for (const n of usable) sets.push([n]);
+    // all together, or when two of them conflict, all but one of the pair, each way
+    if (fine(usable)) sets.push(usable);
+    else for (const n of usable) { const s = usable.filter((x) => x !== n); if (fine(s) && s.length > 1) sets.push(s); }
+} else for (let k = 1; k < 1 << usable.length; k++) { const s = usable.filter((_, i) => k & (1 << i)); if (fine(s)) sets.push(s); }
+const tooBig = [];
 for (const s of sets) {
     const r = spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', s.join(','), '--no-color'], { encoding: 'latin1' });
     const out = (r.stdout || '') + (r.stderr || '');
     const why = (out.match(/FAILED[^\n]*\n[^\n]*/) || [''])[0].replace(/\s+/g, ' ').trim();
+    // a set that is simply too big for a cartridge (past the backup RAM at $200000, or code pushing the expansion's
+    // league off $100000) is a limit of that combination, not a broken mod
+    const big = r.status !== 0 && /overlaps backup RAM|must start at \$100000/.test(out);
+    if (big) { tooBig.push(s.join(' + ')); console.log(`big  ${s.join(' + ')}: does not fit (${/overlaps/.test(out) ? 'past 2 MB' : 'first 1 MB full'})`); continue; }
     say(r.status === 0, `build ${s.join(' + ')}${r.status === 0 ? '' : `: ${why}`}`);
 }
-console.log(fails ? `${fails} failed` : `all ${mods.length} mods fit src/ and ${sets.length} builds passed`);
+console.log(fails ? `${fails} failed` : `all ${mods.length} mods fit src/ and ${sets.length - tooBig.length} builds passed${tooBig.length ? `; ${tooBig.length} combinations too big for a cartridge` : ''}`);
 process.exit(fails ? 1 : 0);

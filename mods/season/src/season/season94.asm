@@ -1445,6 +1445,12 @@ DateToDay	;d2 = schedule day of month d1, day d0, clamped to the season
 	movem.l	(sp)+,d0-d1/d4
 	rts
 
+	IF EXPANSION
+SeasonCalendar equ LgSeasonCalendar	;(the expansion build: the roster set's dates, league.inc)
+SeasonDayBase equ LgSeasonCalendar
+SeasonFirstMonth equ LgSeasonCalendar+1
+MonthDays equ LgSeasonCalendar+2
+	ELSE
 	IF LEAGUE=32
 SeasonCalendar	;LEAGUE=32: the season's dates, month 0 = September (the port fills them from a roster set's schedule.csv)
 SeasonDayBase	dc.b	34	;schedule day 0, counted from September 1 (as the cartridge's: October 5)
@@ -1454,6 +1460,7 @@ MonthDays	;Days - 1 of September through June, then $FF (1993-94)
 	ELSE
 MonthDays	;Days - 1 of October through April, then $FF
 	dc.b	$1E,$1D,$1E,$1E,$1B,$1E,$1D,$FF
+	ENDIF
 	ENDIF
 
 CountTeamGames	;d1 = number of season games of team d0
@@ -2208,7 +2215,7 @@ DrawGameLogo	;Draw team d1's logo on a game line. printx and printy are the scre
 	clr.w	d0
 	asl.w	#1,d1
 	move.w	(teamblocksmapptr).w,d4
-	movea.l	#Teamblocksmap,a0
+	movea.l	#SeasonTeamblocks,a0
 	movea.l	a0,a1
 	adda.l	(a0),a0
 	adda.l	4(a1),a1
@@ -2281,7 +2288,7 @@ GamesTodayGfx	;Games today video setup and graphics
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.b	$02,$46,$89,$A3,$34,$32,$AA,$A3	;(95's colours on the 94 EA background palette: black, greys, white, yellow check)
 	move.w	d4,(teamblocksmapptr).w
-	movea.l	#Teamblocksmap+8,a2
+	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	moveq	#1,d0					;the 94 look: background, title box, panel
 	moveq	#6,d1

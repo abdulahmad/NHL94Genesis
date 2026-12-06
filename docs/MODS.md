@@ -6,6 +6,7 @@ build lays the mods you pick over a copy of `src/`.
 
 | Mod | What it does |
 | --- | --- |
+| `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
@@ -70,7 +71,12 @@ A patch hunk is found by its own lines: if an earlier mod moved them, the hunk s
 }
 ```
 
-Only `title` and `about` are required. `needs` ticks the named mods along with this one.
+Only `title` and `about` are required. `needs` ticks the named mods along with this one. `conflicts` names mods
+that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
+`needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_DIR`). `includeTop` files go before
+the stock code (expansion's `league.inc`), `first` puts the mod's include files right at `$100000`, and `relocate`
+runs a script between a first assemble and the real one with the stock listing and this build's (expansion: its
+league's pointers into the first 1 MB follow the code the other mods move).
 
 ## Making or changing a mod
 
@@ -86,6 +92,14 @@ Only `title` and `about` are required. `needs` ticks the named mods along with t
 When `src/` changes on `main` (a renamed label, a new comment), a hunk can stop matching. The `mods` GitHub
 workflow runs `node tools/checkMods.js --apply-only` on every push and pull request, so that shows up on the
 change that caused it. Fix the hunk in `mods/<name>/src.patch` in the same pull request.
+
+## What fits
+
+A cartridge has 2 MB below the backup RAM at `$200000` (more needs a mapper). The stock code fills the first 1 MB
+almost to the byte, and every hook a mod adds there pushes it further. Expansion's league must start at `$100000`
+(its tables point into themselves). So with `expansion` and `season` together, adding `msu` fills the first 1 MB,
+and adding `organ` passes 2 MB. `npm run check:mods` lists those combinations as too big rather than broken. Every
+other combination builds.
 
 ## Mods and RAM
 

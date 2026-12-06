@@ -12,6 +12,13 @@ StandingsGroup3
 	dc.b	7,8,$C,$D,$E,$10,$15,$18
 	ENDIF
 
+	IF EXPANSION
+DivisionTeamTotal equ 8+8+8+8		;(the expansion build: the roster set's divisions, league.inc)
+StandingsGroup0 equ LgStandingsGroups
+StandingsGroup1 equ LgStandingsGroups+9
+StandingsGroup2 equ LgStandingsGroups+18
+StandingsGroup3 equ LgStandingsGroups+27
+	ELSE
 	IF LeaguePlayoffTeams=32
 DivisionTeamTotal equ 8+8+8+8
 StandingsGroup0
@@ -22,6 +29,7 @@ StandingsGroup2
 	dc.b	8,$10,$11,$12,$13,$14,$15,$16,$17
 StandingsGroup3
 	dc.b	8,$18,$19,$1A,$1B,$1C,$1D,$1E,$1F
+	ENDIF
 	ENDIF
 
 	IF LeaguePlayoffTeams<>26

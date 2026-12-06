@@ -3,7 +3,11 @@
 // src/ is the stock ROM and nothing else. A mod lives in mods/<name>/:
 //   mod.json     {"title": "...", "about": "...", "include": ["file.asm"] (its new code: included at the end of
 //                 nhl94.asm, after the 1 MB fill), "prebuild": "x.js" (optional, run from mods/<name>/),
-//                 "needs": ["other mod"] (optional), "defines": {"NAME": 1} (optional: assembler /e defines)}
+//                 "needs": ["other mod"] (optional), "defines": {"NAME": 1} (optional: assembler /e defines, 0 when the
+//                 mod is not picked), "includeTop": [...] (included before the stock code), "first": true (its include
+//                 files first, at $100000), "relocate": "x.js" (run between a first and the real assemble with the
+//                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs),
+//                 "conflicts": ["other mod"] (never built together)}
 //   src/         files the mod adds (copied into the build's source tree at the same paths)
 //   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
 // A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each
@@ -36,6 +40,16 @@ function resolve(names) {
         out.push(m);
     };
     for (const n of [...names].sort()) add(n);   // one order for a set of mods: the same ROM and name whatever order they were asked in
+    const bad = clashes(out.map((m) => m.name));
+    if (bad.length) throw new Error(`these mods cannot be built together: ${bad.map((b) => b.join(' and ')).join('; ')}`);
+    return out;
+}
+
+// the pairs among these mod names that one of them lists in "conflicts" (both do the same job in different ways)
+function clashes(names) {
+    const all = new Map(list().map((m) => [m.name, m]));
+    const out = [];
+    for (const n of names) for (const c of (all.get(n) && all.get(n).conflicts) || []) if (names.includes(c)) out.push([n, c]);
     return out;
 }
 
@@ -143,11 +157,19 @@ function prepare(mods) {
     if (!fill.test(main)) throw new Error('nhl94.asm: the 1 MB fill line (dcb.b $100000-*,$FF) is missing');
     main = main.replace(fill, (l, ws) => `${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
     const lines = [];
-    for (const m of mods) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
+    const order = [...mods.filter((m) => m.first), ...mods.filter((m) => !m.first)];   // "first": its code right at $100000
+    for (const m of order) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
+    // "includeTop": equates the whole build needs before the stock code (expansion: league.inc)
+    const topInc = mods.flatMap((m) => (m.includeTop || []).map((f) => `\tinclude\t${f}\t\t;mods/${m.name}`));
+    if (topInc.length) {
+        const at = main.search(/^\s+include\s+main94\.asm/m);
+        if (at < 0) throw new Error('nhl94.asm: no include of main94.asm to put the mods\' includeTop before');
+        main = main.slice(0, at) + topInc.join(eol) + eol + main.slice(at);
+    }
     lines.push('\tIF $200000<*', '\t\tinform\t3,"The mods\' ROM content overlaps backup RAM at $200000"', '\tENDIF');
     fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');
     return notes;
 }
 function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, list, resolve, readConfig, writeConfig, applyPatch, prepare };
+module.exports = { ROOT, MODS, MODSRC, CONFIG, list, resolve, clashes, readConfig, writeConfig, applyPatch, prepare };
