@@ -42,7 +42,7 @@ CreateScreenGfx	;Set up VDP planes and load create-player graphics/palettes
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$EF
 	move.w	d4,(teamblocksmapptr).w
-	movea.l	#Teamblocksmap+8,a2
+	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	movea.l	#CreateFramerMap+8,a2
 	move.w	d4,(framercset).w

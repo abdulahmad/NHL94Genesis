@@ -55,7 +55,7 @@
 									;tools/fixrom.js pads the image and sets the header ROM end
 									;(docs/EXPANDING_THE_ROM.md)
 	IF EXPANSION
-	IF ValidationRoutine<>$0FFAC0
+	IF (ValidationRoutine<>$0FFAC0)&(SEASON=0)	;(the season build moves it: tools/relocLeague.js moves the league's pointers)
 		inform	3,"The expansion build moved the cartridge's first 1 MB: the league's tables point into it (patch in place, same size)"
 	ENDIF
 	incbin	..\output\obj\league.bin		;$100000: the roster set's art and tables (league.inc)

@@ -15,6 +15,8 @@ This branch builds a cartridge ROM whose league comes from a **roster set**, the
 
 2. Here: `LEAGUE_DIR=/tmp/league npm run build:expansion` → `output/nhl94-expansion.bin`.
 
+   With the season: `SEASON=1 LEAGUE=32 LEAGUE_DIR=/tmp/league npm run build:expansion` → `output/nhl94-expansion-season.bin`.
+
 The roster set's data is never committed: the ROM is built from it on your machine, as retail data is.
 
 ## How it works
@@ -29,8 +31,16 @@ The roster set's data is never committed: the ROM is built from it on your machi
   - `movea.w #TeamList,An` (word addresses) became `movea.l (TeamList_cart).w,An`: the retail table's first long holds the league's `TeamList` address.
 - **Save RAM:** the cartridge's 28 teams keep their records where they are. Teams past them keep their crowd records from `XCrowdRecBase` (after the name log, `$E20`) and their players' records after those, as the port keeps a roster set's, below the line data at `$1EF6`.
 
+## The season (`SEASON=1 LEAGUE=32`)
+
+- The season code moves the cartridge's first 1 MB, so the league's pointers into it move with it: the build assembles a retail reference first, then `tools/relocLeague.js` moves every pointer `league.rel` lists (romleague writes the list) to the same label in the season build, checking 16 bytes at each, before the final assemble.
+- The season's tables come from the roster set (romleague's `season()`): its schedule (`LgSeasonSchedule`), calendar (first month, days per month, first column and day), the standings groups by its divisions and a banner set for the season screens (`LgSeasonBlocks`).
+- **Save RAM (32 KB):** the 32-team season fits by dropping `SRSavedLines1-3` (NHL 95 only checks and fixes them; nothing writes them) and by sharing room between the regular season and the playoffs: after the playoff data come the season's game results and its highlights (4 bytes a game, which NHL 95 also keeps over its playoff data), with the playoffs' player stats over them past the playoffs' own results. `SetupPlayoffs` clears the results before the playoffs, as NHL 95 does, and no highlights are saved in the playoffs. The save ends at `$7810`.
+- Roster ids for teams 30 on (main #334): a roster id's high byte `$1E` means a created player, so with more than 30 teams, teams 30 on are stored as `$1F` with the team in the slot byte's high bits.
+
 ## Status
 
 - Done: exhibition and playoff games with 37 teams (the 2026-27 set: 32 clubs and 5 national teams), every team's logo, banners, names, centre ice and rosters; the 32-team playoff tree.
-- Next: the season with 32 teams (`SEASON=1` with the league: its save must fit the cartridge's save RAM), the setup screen's first teams from `rosters.ini`, and the season screens' banners.
-- The ROM is 2 MB with the 2026-27 set (745 KB of league). A bigger league or the season assets past `$200000` need the save RAM switch (`docs/PLAN_DYNAMIC_SAVE_SRAM.md`, phase 2).
+- Done: the 32-team season on the cartridge (checked in Genesis Plus GX): the set's 84-game schedule from September 29, its divisions and standings, every team's banners on the season screens, simulated to the end with every team at 84 games, then single-game and best-of-seven playoffs to the Cup, the awards and the next season.
+- Next: the calendar's month art for September, May and June (NHL 95 draws October to April), the setup screen's first teams from `rosters.ini`.
+- The ROM is 2 MB with the 2026-27 set (791 KB of league; the season ROM ends at `$1F7327`). A bigger league needs the save RAM switch (`docs/PLAN_DYNAMIC_SAVE_SRAM.md`, phase 2).

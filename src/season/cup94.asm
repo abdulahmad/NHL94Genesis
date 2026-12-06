@@ -17,7 +17,7 @@ StanleyCupScreen	;Cup picture, winner team block, sprites, then wait for start
 	clr.w	(cupframe).w
 	move.w	#1,d4
 	move.w	d4,(teamblocksmapptr).w
-	movea.l	#Teamblocksmap+8,a2
+	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	movea.l	#CupSprites,a1
 	lea	8(a1),a2
@@ -122,7 +122,7 @@ CupDrawTeam	;Team block of cupwinner
 	String	-TXMAP2,$17,$16,$0
 	move.w	(cupwinner).w,d1
 	add.w	d1,d1
-	movea.l	#Teamblocksmap,a1
+	movea.l	#SeasonTeamblocks,a1
 	adda.l	4(a1),a1
 	movea.l	#ZeroLong,a2
 	clr.w	d0

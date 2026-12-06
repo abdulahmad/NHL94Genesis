@@ -290,7 +290,7 @@ if (expansion) {
         console.error('EXPANSION=1 needs LEAGUE_DIR: a folder with league.inc and league.bin (the port: build/romleague ROM SET DIR)');
         process.exit(1);
     }
-    for (const f of ['league.inc', 'league.bin']) fs.copyFileSync(path.join(dir, f), path.join(OBJ, f));
+    for (const f of ['league.inc', 'league.bin', 'league.rel']) fs.copyFileSync(path.join(dir, f), path.join(OBJ, f));
 }
 
 // 1. prebuild: ROM check and Extracted/ assets (and output/obj/teamcounts.inc).
@@ -380,13 +380,29 @@ if (expansion) {
     fs.mkdirSync(BUILD, { recursive: true });
     for (const f of [bin, fixed, mod]) fs.rmSync(f, { force: true });
     const src = 'nhl94.asm';
-    const o = `..\\output\\obj\\${name}`;
-    const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
-        '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
-        '/e', `CHECKSUM=${checksum}`, '/e', `SEASON=${season}`, '/e', `LEAGUE=${league}`, '/e', `EXPANSION=${expansion}`, `${src},${o}.raw.bin,${o},${o}`];
     const exe = path.join(ROOT, 'assembler', 'Assembler.exe');
-    const r = await (WIN ? run(exe, asmArgs, { cwd: path.join(ROOT, 'src') })
-        : run('wine', [exe, ...asmArgs], { cwd: path.join(ROOT, 'src'), env: { ...process.env, WINEDEBUG: '-all' } }));
+    const assemble = (oname, flags) => {
+        const o = `..\\output\\obj\\${oname}`;
+        const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
+            '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
+            '/e', `CHECKSUM=${flags.checksum}`, '/e', `SEASON=${flags.season}`, '/e', `LEAGUE=${flags.league}`, '/e', `EXPANSION=${flags.expansion}`,
+            `${src},${o}.raw.bin,${o},${o}`];
+        return WIN ? run(exe, asmArgs, { cwd: path.join(ROOT, 'src') })
+            : run('wine', [exe, ...asmArgs], { cwd: path.join(ROOT, 'src'), env: { ...process.env, WINEDEBUG: '-all' } });
+    };
+    const flags = { checksum, season, league, expansion };
+    // EXPANSION=1 with SEASON=1: the season code moves the cartridge's first 1 MB, so the league's pointers into it are moved
+    // to the build's addresses (tools/relocLeague.js, by a retail listing and a first listing of this build), then it is
+    // assembled again
+    if (expansion && season) {
+        const a = await assemble('retailref', { checksum: 0, season: 0, league: 0, expansion: 0 });
+        const b = await assemble(name, flags);
+        if (!fs.existsSync(path.join(BUILD, 'retailref .lst')) || !fs.existsSync(lst)) fail('assemble', 'the listings for the league\'s addresses', a.out + b.out);
+        const rl = await node('relocLeague.js', [path.join(BUILD, 'retailref .lst'), path.join(BUILD, 'retailref.raw.bin'), lst, bin, BUILD]);
+        if (rl.status !== 0) fail('assemble', 'the league\'s addresses (relocLeague.js)', rl.out);
+        detail(rl.out);
+    }
+    const r = await assemble(name, flags);
     fs.writeFileSync(logPath, r.out, 'latin1');
     const lines = r.out.split(/\r\n|\n|\r/);
     const sum = r.out.match(/(\d+) error\(s\) from (\d+) lines in ([\d.]+) seconds/);

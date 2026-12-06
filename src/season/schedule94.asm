@@ -11,6 +11,13 @@
 
 ;	Team numbers ANH ... WPG: ram94.asm
 
+	IF EXPANSION
+;	The expansion build: the roster set's schedule (league.inc, the port's tools/romleague.c from its schedule.csv)
+SeasonSchedule equ LgSeasonSchedule
+SeasonScheduleEnd equ LgSeasonScheduleEnd
+SeasonScheduleEndAt
+	dc.l	LgSeasonScheduleEnd
+	ELSE
 SeasonSchedule	;The season schedule (read by PickSeasonStartDay, BuildSeasonTeamList, WriteDayGames, ...)
 	dc.b	192	;days
 	Day	NYR,BOS,  PHI,PIT,  DAL,DET,  CGY,NYI                                                                                  ;day 1
@@ -214,4 +221,5 @@ SeasonScheduleEndAt
 	dc.l	SeasonScheduleEnd
 	ELSE
 	dc.b	$FF	;pad so the next address is even
+	ENDIF
 	ENDIF

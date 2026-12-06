@@ -306,6 +306,14 @@ LeagueTeams equ 34					; and the all-star teams
 LeaguePlayoffTeams equ NumPlayoffTeams
 LeagueTeams equ NumTeams
 	ENDIF
+	IF EXPANSION
+SeasonTeamblocks equ LgSeasonBlocks		;(the season screens' banners, a row pair a team: league.inc)
+	IF LgSeason=0
+		inform	3,"league.inc: the roster set has no season (schedule.csv, divisions.csv)"
+	ENDIF
+	ELSE
+SeasonTeamblocks equ Teamblocksmap
+	ENDIF
 LeagueGames equ 84					; games a team plays at most in a season (the 1993-94 NHL's and 2026-27's)
 FreeAgentTeam equ LeagueTeams		; team number of the free agent list (season)
 FreeAgentStatTeam equ LeaguePlayoffTeams	; the free agents' block in the season player stats (after the playoff teams')
@@ -371,7 +379,7 @@ EXPANDED_SCHEDULE equ 0				; 1 once the season schedule holds more than the 26 s
 	ENDIF
 	ENDIF
 	IF SEASON=1
-	IF LEAGUE=32
+	IF (LEAGUE=32)&(EXPANSION=0)
 SaveMirrorBytes equ $10000			; (LEAGUE=32: the port's 64 KB season save; the port's own save code keeps it apart from
 									; work RAM, which a cartridge's 64 KB could not be copied to)
 	ELSE

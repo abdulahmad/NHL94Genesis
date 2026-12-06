@@ -273,7 +273,7 @@ ControllerSetupScreen	;VRAM, fonts, team blocks, pad tiles, ControllerBgMap and 
 	movea.l	#BigFontMap+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	move.w	d4,(teamblocksmapptr).w
-	movea.l	#Teamblocksmap+8,a2
+	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
 	move.w	d4,(padcursorchars).w
 	movea.l	#PadCursorMap+8,a2
@@ -314,7 +314,7 @@ DrawSetupTeamBlock	;Draw team block d1 (Teamblocksmap) at printx / printy
 	clr.w	d0
 	asl.w	#1,d1
 	move.w	(teamblocksmapptr).w,d4
-	movea.l	#Teamblocksmap,a0
+	movea.l	#SeasonTeamblocks,a0
 	movea.l	a0,a1
 	adda.l	(a0),a0
 	adda.l	4(a1),a1
