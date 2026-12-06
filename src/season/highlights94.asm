@@ -109,8 +109,8 @@ BestGoalieSaves	;d2 / d3 = most saves and roster slot in team a2
 	move.w	d0,d1
 	clr.w	d0
 	movea.l	a2,a3
-	adda.l	#$B6,a2
-	adda.l	#$EA,a3
+	adda.l	#tmgoals,a2		;(goals against: NHL 95's team struct has it 2 bytes on, $B6)
+	adda.l	#tmpshots,a3		;(shots against; 95 $EA)
 .loop
 	move.b	(a3,d0.w),d4
 	sub.b	(a2,d0.w),d4
@@ -135,7 +135,7 @@ MostAssists	;d2 / d3 = most assists and roster slot among skaters of team a2
 	clr.w	d2
 	clr.w	d3
 	move.l	a2,-(sp)
-	adda.l	#$D0,a2
+	adda.l	#tmassists,a2		;(95 $D0)
 .loop
 	cmp.b	(a2,d0.w),d2
 	bge.w	.1
@@ -155,7 +155,7 @@ MostGoals	;d2 / d3 = most goals and roster slot among skaters of team a2
 	clr.w	d2
 	clr.w	d3
 	move.l	a2,-(sp)
-	adda.l	#$B6,a2
+	adda.l	#tmgoals,a2		;(95 $B6)
 .loop
 	cmp.b	(a2,d0.w),d2
 	bge.w	.1
@@ -465,9 +465,8 @@ FormatLastNameAlt	;a1 = mesarea last name for roster id d0
 	movem.l	d0-d3/a0/a2,-(sp)
 	jsr	(GetCreatedName).l
 	movea.l	a1,a0
-	movea.w	#(TextBuffer-M68K_RAM),a1
-	adda.w	(a0),a0
-	move.b	(a0),d0
+	movea.w	#(TextBuffer-M68K_RAM),a1	;(95's peek past the name here, adda.w (a0),a0 / move.b (a0),d0, saved and put back a0
+					;round it: without that a0 pointed past the name and the copy ran through RAM)
 	move.w	(a0)+,d0
 	lea	-2(a0,d0.w),a2
 .skipfirst

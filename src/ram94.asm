@@ -1128,6 +1128,7 @@ tradeteam2 equ $FFFF807A	;second trade club
 TradeRoster2 equ $FFFF88B8	;visitor trade rows
 LeaderPlayers equ $FFFF9C60	;leader player ids
 LeaderValues equ $FFFFA1AA	;leader values, paired with LeaderPlayers
+TeamStatsBuf equ LeaderPlayers	;League Leaders team pages: the $104 byte team stats (StatBuf is $100: NHL 95 read them there, over StatWork)
 ;	Season state. On the season image Begin clears this block. The retail image stops at PALflag.
 ;	Opening2 stops at $D03E, so the block is still here when a game returns to the menu.
 GameFlags equ $FFFFDEF4	;bit 3 season, bit 4 new season, bit 5 human season game, bit 6 random schedule, bit 7 checksum batch

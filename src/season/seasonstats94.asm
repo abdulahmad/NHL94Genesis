@@ -1205,7 +1205,7 @@ LeadersPoints	;Points: 2*wins+ties per team, sort descending
 LeadersGoalsAvg	;Goals Avg: goals*100/games per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
@@ -1213,7 +1213,7 @@ LeadersGoalsAvg	;Goals Avg: goals*100/games per team, sort descending
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+
@@ -1238,7 +1238,7 @@ LeadersGoalsAvg	;Goals Avg: goals*100/games per team, sort descending
 LeadersGoalsAllowed	;Goals Allowed Avg: goals against*100/games per team, sort ascending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
@@ -1246,7 +1246,7 @@ LeadersGoalsAllowed	;Goals Allowed Avg: goals against*100/games per team, sort a
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+2*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+
@@ -1271,7 +1271,7 @@ LeadersGoalsAllowed	;Goals Allowed Avg: goals against*100/games per team, sort a
 LeadersPenMinAvg	;Unreferenced: penalty minutes*100/games per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
@@ -1279,7 +1279,7 @@ LeadersPenMinAvg	;Unreferenced: penalty minutes*100/games per team, sort descend
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+3*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+
@@ -1304,13 +1304,13 @@ LeadersPenMinAvg	;Unreferenced: penalty minutes*100/games per team, sort descend
 LeadersSavePct	;Save Percentage: (shots against - goals against)*100/shots against per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	move.w	#NumPlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+4*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 .loop
 	move.b	d4,(a0)+
 	move.w	8(a2),d0
@@ -1334,13 +1334,13 @@ LeadersSavePct	;Save Percentage: (shots against - goals against)*100/shots again
 LeadersShootPct	;Shooting Percentage: goals*100/shots per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	move.w	#NumPlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+5*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 .loop
 	move.b	d4,(a0)+
 	clr.w	d1
@@ -1365,7 +1365,7 @@ LeadersShootPct	;Shooting Percentage: goals*100/shots per team, sort descending
 LeadersShotsAvg	;Shots Avg: shots*100/games per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
@@ -1373,7 +1373,7 @@ LeadersShotsAvg	;Shots Avg: shots*100/games per team, sort descending
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+6*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+
@@ -1398,7 +1398,7 @@ LeadersShotsAvg	;Shots Avg: shots*100/games per team, sort descending
 LeadersShotsAllowed	;Shots Allowed Avg: shots against*100/games per team, sort ascending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
@@ -1406,7 +1406,7 @@ LeadersShotsAllowed	;Shots Allowed Avg: shots against*100/games per team, sort a
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+7*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+

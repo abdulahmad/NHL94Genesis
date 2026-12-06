@@ -638,10 +638,8 @@ SortStandings	;Sort StandingsList by points, then by fewer games played
 .next
 	addq.w	#2,d7
 	clr.w	d5
-	move.b	(StandTeamCount).w,d5
-	addq.w	#1,d5
-	addq.w	#1,d5
-	cmp.w	d5,d7
+	move.b	(StandTeamCount).w,d5	;(stop once the pair would run past the last team: NHL 95 compares with CalTeam, the count;
+	cmp.w	d5,d7			; count+2 took the byte after the list in, and a team showed up twice)
 	bge.w	.4
 	subq.w	#1,d7
 	bra.s	.cmp

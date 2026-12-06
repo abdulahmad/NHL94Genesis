@@ -5,7 +5,7 @@ SimGameStats	;Fill the team structs for a simulated game a0 (teams, scores, shot
 	move.w	(vcount).w,d0
 	jsr	(randomd0).l
 	movea.l	#tmstruct,a1
-	move.w	#$365,d0
+	move.w	#tmsize-1,d0		;(both team structs: 95's were 2 bytes longer, $366)
 .loop
 	clr.w	(a1)+
 	dbf	d0,.loop
@@ -96,7 +96,7 @@ SimGoalie	;Credit the goalie (1/16 the backup): $E10 more time, the shots and go
 	bsr.w	PickSimGoalie
 	move.w	d0,d3
 	add.w	d3,d3
-	addi.w	#$138,d3
+	addi.w	#tmpice,d3		;(the 94 team struct's places: NHL 95's are 2 bytes on, $138 $EA $B6 $D0)
 	addi.w	#$E10,(a1,d3.w)
 	move.w	(a2),d4
 	cmp.w	#$FF,d4
@@ -104,11 +104,11 @@ SimGoalie	;Credit the goalie (1/16 the backup): $E10 more time, the shots and go
 	move.w	#$FF,d4
 .0
 	move.w	d0,d3
-	addi.w	#$EA,d3
+	addi.w	#tmpshots,d3
 	move.b	d4,(a1,d3.w)
 	move.w	$C(a2),d4
 	move.w	d0,d3
-	addi.w	#$B6,d3
+	addi.w	#tmgoals,d3
 	move.b	d4,(a1,d3.w)
 	rts
 
@@ -175,7 +175,7 @@ SimScorers	;Give each goal of team d1 to a skater picked from TeamScoringTbls, w
 	bra.s	.pick
 .4
 	move.l	a1,-(sp)
-	adda.w	#$B6,a1
+	adda.w	#tmgoals,a1
 	addq.b	#1,(a1,d3.w)
 	movea.l	(sp)+,a1
 	bsr.w	SimAssists
@@ -195,7 +195,7 @@ SimAssists	;Up to 2 assists for a goal (95% one, 75% two), PickAssist
 	move.w	d0,-(sp)
 	bsr.w	PickAssist
 	move.l	a1,-(sp)
-	adda.w	#$D0,a1
+	adda.w	#tmassists,a1
 	addq.b	#1,(a1,d0.w)
 	movea.l	(sp)+,a1
 	move.w	d0,(recwins).w
@@ -204,7 +204,7 @@ SimAssists	;Up to 2 assists for a goal (95% one, 75% two), PickAssist
 	ble.w	.0
 	bsr.w	PickAssist
 	move.l	a1,-(sp)
-	adda.w	#$D0,a1
+	adda.w	#tmassists,a1
 	addq.b	#1,(a1,d0.w)
 	movea.l	(sp)+,a1
 .0
