@@ -85,18 +85,31 @@ EnergyBarMap						;same size: the line energy bar frames (linebar)
 	incbin	..\Extracted\NHL94\Graphics\EnergyBar.map.jim
 	even
 ;EnergyBarMap+8: the tiles (setupice, ReloadEnergyBarTiles)
-Teamblocksmap						;the team blocks (setupTeamBlocksMap, PlayoffScreen_doteam, dotb)
+	IF EXPANSION
+Teamblocksmap equ LgTeamblocksmap
+	ELSE
+Teamblocksmap equ Teamblocksmap_cart
+	ENDIF
+Teamblocksmap_cart						;the team blocks (setupTeamBlocksMap, PlayoffScreen_doteam, dotb)
 	incbin	..\Extracted\NHL94\Graphics\TeamBlocks.map.jim
 	even
 ;Teamblocksmap+8: the tiles (AddTeamBlock)
-TeamBitmaps							;dobitmap entries (DrawTeamBitmap)
+	IF EXPANSION
+TeamBitmaps equ LgArtTeamBitmaps		;(the port's setup screen set: 22 chars a team's tiles are DMA'd into)
+	IF LgArtTeamBitmaps=0
+		inform	3,"league.inc: the roster set has no setup banners of its own (LgArtTeamBitmaps)"
+	ENDIF
+	ELSE
+TeamBitmaps equ TeamBitmaps_cart
+	ENDIF
+TeamBitmaps_cart							;dobitmap entries (DrawTeamBitmap)
 	incbin	..\Extracted\NHL94\Graphics\TeamBlocks94.map.jim
 	even
 	include	..\output\obj\teamcounts.inc
-	IF TeamblocksEntries<>NumTeams
+	IF TeamblocksEntries<>CartTeams
 		inform	3,"Teamblocksmap needs one entry per team"
 	ENDIF
-	IF TeamBitmapsEntries<>NumTeams
+	IF TeamBitmapsEntries<>CartTeams
 		inform	3,"TeamBitmaps needs one entry per team"
 	ENDIF
 ;TeamBitmaps+8: the tiles (LoadSetupTiles)

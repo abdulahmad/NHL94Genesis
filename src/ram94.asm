@@ -282,12 +282,17 @@ TOR equ 22							; team number: Toronto
 VAN equ 23							; team number: Vancouver
 WSH equ 24							; team number: Washington
 WPG equ 25							; team number: Winnipeg
+	IF EXPANSION
+ASE equ LgPlayoffTeams				; (the expansion build: the roster set's first two teams past its playoff teams)
+ASW equ LgPlayoffTeams+1
+	ELSE
 ASE equ 26							; team number: East all star team
 ASW equ 27							; team number: West all star team
+	ENDIF
 ; NumTeams includes the two all-star teams, which stay last (defined from TeamList in
 ; teamdata94.asm, included before this file). NumPlayoffTeams is the first all-star
 ; number: a new playoff team is inserted before ASE and both all-star numbers move up.
-	IF NumTeams<>ASW+1
+	IF (NumTeams<>ASW+1)&(EXPANSION=0)
 		inform	3,"TeamList needs one entry per team"
 	ENDIF
 NumPlayoffTeams equ ASE				; number of playoff teams (the all star teams are not in it)
@@ -310,7 +315,11 @@ PlayoffRowTeams equ 16				; playoff teams in a draw (season)
 ; CrowdRecBase and must end before the records block; see docs/EXPANDING_THE_ROM.md.
 CrowdRecBase equ $B60				; offset of the crowd records in the records area
 CrowdRecBytes equ 16				; bytes per team crowd record
+	IF EXPANSION
+CrowdRecEnd equ CrowdRecBase+CartTeams*CrowdRecBytes	; (the expansion build: the cartridge's 28 here, the rest at XCrowdRecBase)
+	ELSE
 CrowdRecEnd equ CrowdRecBase+NumTeams*CrowdRecBytes	; end of the crowd records
+	ENDIF
 	IF CrowdRecEnd<$D21
 TeamRecBase equ $D20				; offset of the team records
 	ENDIF
@@ -330,6 +339,18 @@ NameLogEnd equ NameLogBase+NameLogBytes	; end of the name log
 LineDataBase equ $1EF6				; offset of the saved line data
 	IF LineDataBase<NameLogEnd
 		inform	3,"The name log runs into the line data"
+	ENDIF
+	IF EXPANSION
+; The expansion build's teams past the cartridge's 28 (as the port keeps a roster set's): their crowd records after the
+; name log, then their players' records (26 roster slots of 4 bytes a team: the roster set's PlayerRecordOffsets)
+XCrowdRecBase equ NameLogEnd
+XRecordsEnd equ XCrowdRecBase+(NumTeams-CartTeams)*(CrowdRecBytes+4*26)
+	IF LineDataBase<XRecordsEnd
+		inform	3,"The expansion teams' records run into the line data"
+	ENDIF
+	IF PlayoffRows<>LgPlayoffRows
+		inform	3,"league.inc: the playoff draws are not 32 rows"
+	ENDIF
 	ENDIF
 	IF TeamRecBase<CrowdRecEnd
 		inform	3,"The crowd records run into the records block (see docs/EXPANDING_THE_ROM.md)"

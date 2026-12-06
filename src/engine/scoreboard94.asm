@@ -673,7 +673,11 @@ SetScore							;add to score for game in a0. After period 3 a game within one go
 									;and the other team's (bits 0-2) sctab rows as weights. Return d0 = goals
 									;0-3
 	asl.w	#2,d0
+	IF EXPANSION
+	movea.l	(TeamList_cart).w,a1	;(the expansion build: its first long is LgTeamList)
+	ELSE
 	movea.w	#TeamList,a1
+	ENDIF
 	movea.l	0(a1,d0.w),a1
 	adda.w	ScoutReport(a1),a1
 	move.b	(a1),d0
@@ -683,7 +687,11 @@ SetScore							;add to score for game in a0. After period 3 a game within one go
 	move.l	0(a1,d0.w),(nibblebuffer).w
 	move.l	4(a1,d0.w),(nibblebuffer+4).w
 	asl.w	#2,d1
+	IF EXPANSION
+	movea.l	(TeamList_cart).w,a1	;(the expansion build: its first long is LgTeamList)
+	ELSE
 	movea.w	#TeamList,a1
+	ENDIF
 	movea.l	0(a1,d1.w),a1
 	adda.w	ScoutReport(a1),a1
 	move.b	(a1),d0
@@ -773,7 +781,11 @@ NewTicker3							;Display ticker score for game d3 (a0 = gstruct entry), skip if
 .tn									;print team d0 name and score d1 on the next row
 	move.w	4(sp),(printx).w		;print team d0 name and score d1 on the next row
 	addq.w	#1,(printy).w
+	IF EXPANSION
+	movea.l	(TeamList_cart).w,a1	;(the expansion build: its first long is LgTeamList)
+	ELSE
 	movea.w	#TeamList,a1			;team address table
+	ENDIF
 	asl.w	#2,d0
 	movea.l	0(a1,d0.w),a1
 	adda.w	Teamname(a1),a1			;team name

@@ -151,7 +151,12 @@ ChooseSong							;SongNum = byte SongIndex of the 6 song bytes of team HmTeam, o
 	move.w	d1,(SongNum).w
 	movem.l	(sp)+,d0-d1/a0-a1
 	rts
-TeamSongs							;ChooseSong: 6 songs per team (TeamList order), 0 = random (RandomSongs)
+	IF EXPANSION
+TeamSongs equ LgTeamSongs
+	ELSE
+TeamSongs equ TeamSongs_cart
+	ENDIF
+TeamSongs_cart							;ChooseSong: 6 songs per team (TeamList order), 0 = random (RandomSongs)
 	dc.b	NHL94_music_072,NHL94_music_070,NHL94_music_071,0,NHL94_music_043,0
 	dc.b	NHL94_music_002,NHL94_music_003,NHL94_music_001,0,NHL94_music_043,NHL94_music_002
 	dc.b	NHL94_music_005,NHL94_music_004,NHL94_music_004,NHL94_music_005,NHL94_music_043,0
@@ -181,7 +186,7 @@ TeamSongs							;ChooseSong: 6 songs per team (TeamList order), 0 = random (Rand
 	dc.b	NHL94_music_037,NHL94_music_038,NHL94_music_036,0,NHL94_music_043,0
 	dc.b	NHL94_music_037,NHL94_music_038,NHL94_music_036,0,NHL94_music_043,0
 TeamSongsEnd						;end of TeamSongs (size check below)
-	IF (TeamSongsEnd-TeamSongs)<>(NumTeams*6)
+	IF (TeamSongsEnd-TeamSongs_cart)<>(CartTeams*6)
 		inform	3,"TeamSongs needs 6 songs per team"
 	ENDIF
 RandomSongs							;ChooseSong: the 8 songs for a random pick

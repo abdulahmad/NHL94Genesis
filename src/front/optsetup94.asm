@@ -755,8 +755,16 @@ PrintOptTeamName					;Print team name d3 of option d7 (TeamList city; the full n
 	move.w	(sp)+,(printx).w
 	movea.l	#OptPlayMode,a1
 	move.w	0(a1,d7.w),d3
+	IF EXPANSION
+	jmp	(XPrintOptTeamName).l		;(the expansion build: the roster set's Team line names; league94.asm)
+	ELSE
+	IF EXPANSION
+	movea.l	(TeamList_cart).w,a1	;(the expansion build: its first long is LgTeamList)
+	ELSE
 	movea.w	#TeamList,a1
+	ENDIF
 	asl.w	#2,d3
+	ENDIF
 	movea.l	0(a1,d3.w),a1
 	lsr.w	#2,d3
 	adda.w	Teamname(a1),a1
@@ -1306,14 +1314,19 @@ DrawTeamLogo						;Draw the logo of team logoteam at printx, y 6, 6 x 6, palette
 	move.w	#$64,(palcount).w		;fade in
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
-TeamLogoBitmaps						;Team logo bitmaps by team number (TeamList
+	IF EXPANSION
+TeamLogoBitmaps equ LgTeamLogoBitmaps
+	ELSE
+TeamLogoBitmaps equ TeamLogoBitmaps_cart
+	ENDIF
+TeamLogoBitmaps_cart						;Team logo bitmaps by team number (TeamList
 									;order); also used by GetTeamLogo
 	dc.l	TeamLogoANH,TeamLogoBOS,TeamLogoBUF,TeamLogoCGY,TeamLogoCHI,TeamLogoDAL,TeamLogoDET,TeamLogoEDM
 	dc.l	TeamLogoFLA,TeamLogoHFD,TeamLogoLA,TeamLogoMTL,TeamLogoNJ,TeamLogoNYI,TeamLogoNYR,TeamLogoOTW
 	dc.l	TeamLogoPHI,TeamLogoPIT,TeamLogoQUE,TeamLogoSJ,TeamLogoSTL,TeamLogoTB,TeamLogoTOR,TeamLogoVAN
 	dc.l	TeamLogoWSH,TeamLogoWPG,TeamLogoASE,TeamLogoASW
 TeamLogoBitmapsEnd					;end of TeamLogoBitmaps (size check below)
-	IF (TeamLogoBitmapsEnd-TeamLogoBitmaps)<>(NumTeams*4)
+	IF (TeamLogoBitmapsEnd-TeamLogoBitmaps_cart)<>(CartTeams*4)
 		inform	3,"TeamLogoBitmaps needs one entry per team"
 	ENDIF
 LogoBoxRight						;Logo box (LogoBoxMap, 8 x 8) at x $1C, y 5 with the logobox1chars tiles.

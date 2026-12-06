@@ -274,7 +274,12 @@ setSlotBit							;Sflags6 bit 5 (the slot) = the puck carrier is in the slot in 
 	movem.l	(sp)+,d0/a0
 .ex									;exit (also the end of the code above)
 	rts
-TeamPalettes						;Matchup and player card palettes: 56 of 16 colors, two per team (28
+	IF EXPANSION
+TeamPalettes equ LgTeamPalettes
+	ELSE
+TeamPalettes equ TeamPalettes_cart
+	ENDIF
+TeamPalettes_cart						;Matchup and player card palettes: 56 of 16 colors, two per team (28
 									;teams, TeamList order). A is the matchup logo palette (the
 									;TeamLogoPalettes
 									;entry, except BOS, FLA, HFD, SJ), B the other side (A with colors 1-2 and
@@ -336,10 +341,15 @@ TeamPalettes						;Matchup and player card palettes: 56 of 16 colors, two per te
 	incbin	..\Extracted\NHL94\Graphics\Pals\MatchupPalASWA.pal	;ASW matchup logo palette
 	incbin	..\Extracted\NHL94\Graphics\Pals\MatchupPalASWB.pal	;ASW other side
 TeamPalettesEnd						;end of TeamPalettes (size check below)
-	IF (TeamPalettesEnd-TeamPalettes)<>(NumTeams*64)
+	IF (TeamPalettesEnd-TeamPalettes_cart)<>(CartTeams*64)
 		inform	3,"TeamPalettes needs two palettes per team"
 	ENDIF
-FeaturedPictures					;The featured player pictures
+	IF EXPANSION
+FeaturedPictures equ LgFeaturedPictures
+	ELSE
+FeaturedPictures equ FeaturedPictures_cart
+	ENDIF
+FeaturedPictures_cart					;The featured player pictures
 									;of each team (TeamList order): a list of picture.l (NoPicSkater1 ...
 									;Card<player>) and roster index.w, 0 ends
 	dc.l	.ANH,.BOS,.BUF,.CGY
@@ -350,7 +360,7 @@ FeaturedPictures					;The featured player pictures
 	dc.l	.STL,.TB,.TOR,.VAN
 	dc.l	.WSH,.WPG,.ASE,.ASW
 .listend							;end of the team list (size check below)
-	IF (.listend-FeaturedPictures)<>(NumTeams*4)
+	IF (.listend-FeaturedPictures_cart)<>(CartTeams*4)
 		inform	3,"FeaturedPictures needs one entry per team"
 	ENDIF
 .FLA								;FLA featured pictures: picture and roster index pairs, goalie first, 0
@@ -1168,7 +1178,11 @@ CrowdRecordIO						;The crowd record block: read or write (sflags6 bit 6). Enter
 	movem.l	d0-d1/a0-a1,-(sp)
 	move.l	d1,d0
 	asl.w	#4,d0					;16 bytes per team
+	IF EXPANSION
+	jsr	(XCrowdRecord).l			;(the expansion build: the teams past the cartridge's 28 at XCrowdRecBase)
+	ELSE
 	addi.l	#CrowdRecBase,d0		;plus the crowd record base
+	ENDIF
 	moveq	#$10,d1
 	btst	#6,(sflags6).w			;write?
 	beq.w	.read
@@ -1224,7 +1238,12 @@ NameLogIO							;A user record block: read or write (sflags6 bit 6)
 .x									;exit: restore the registers
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
-PlayerRecordOffsets	dc.b	0		;Record offsets for ReadPlayerRecord
+	IF EXPANSION
+PlayerRecordOffsets equ LgPlayerRecordOffsets
+	ELSE
+PlayerRecordOffsets equ PlayerRecordOffsets_cart
+	ENDIF
+PlayerRecordOffsets_cart	dc.b	0		;Record offsets for ReadPlayerRecord
 	dc.b	0,0,$1A,0
 	dc.b	$34						;4
 	dc.b	0

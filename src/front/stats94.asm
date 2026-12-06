@@ -113,7 +113,11 @@ DisplayGameInfo						;Print game d3 of gstruct (16 bytes each; not the current g
 	addq.w	#2,(printy).w			;two rows down
 	rts
 PrintGameInfo						;Print team d0's name (TeamList) at x 6 and score d1 (2 digits) at x $18
+	IF EXPANSION
+	movea.l	(TeamList_cart).w,a1	;(the expansion build: its first long is LgTeamList)
+	ELSE
 	movea.w	#TeamList,a1
+	ENDIF
 	asl.w	#2,d0
 	movea.l	0(a1,d0.w),a1
 	adda.w	Teamname(a1),a1

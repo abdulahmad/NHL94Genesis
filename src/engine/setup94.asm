@@ -217,8 +217,13 @@ ReloadFaceOffMap					;Reload the FaceOffMap+8 tiles at ExtraChars. Called from t
 setupTeamBlocksMap					;Load the TeamBlocks map tiles (Teamblocksmap) at d4+$2C and copy the home
 									;and visitor team blocks to vram at basetileoffset and basetileoffset+$16.
 									;d4 = 1st vram char; return d4 = basetileoffset+$2C. Called from setupice
+	IF EXPANSION
+	jmp	(XsetupTeamBlocksMap).l	;(the expansion build: each team's 22 tiles straight from the ROM; league94.asm)
+	nop
+	ELSE
 	move.w	d4,(basetileoffset).w
 	addi.w	#$2C,d4
+	ENDIF
 	movea.w	#(TeamBlockMap-M68K_RAM),a1	;map word buffer for CopyTeamBlockMapData
 	movea.l	#Teamblocksmap,a0
 	lea	jimtilecount(a0),a2
@@ -687,7 +692,11 @@ InitTeamStructure					;Set up team struct a2 for team d0: store the team number 
 									;OptLine Off / Auto: line 1 (the no-line-change line) and lines 3-8;
 									;On: lines 2-8
 	move.w	d0,tmteam(a2)
+	IF EXPANSION
+	movea.l	(TeamList_cart).w,a0	;(the expansion build: its first long is LgTeamList)
+	ELSE
 	movea.w	#TeamList,a0
+	ENDIF
 	asl.w	#2,d0
 	move.l	0(a0,d0.w),tmdata(a2)
 	IF SEASON=1
@@ -1082,7 +1091,11 @@ PlayoffScreen_doteam				;Draw team block d1 (team*2) from the TeamBlocks map (Te
 	bne.w	.nohi
 	move.w	#$6000,(printa).w
 .nohi								;the team that won the round highlighted
+	IF EXPANSION
+	jsr	(XPlayoffBlockMap).l		;(the expansion build: a1, and d1 the team's row pair; league94.asm)
+	ELSE
 	movea.l	#Teamblocksmap,a1		;a1 = map header of the team blocks
+	ENDIF
 	adda.l	jimdata(a1),a1
 	movea.w	#null,a2
 	clr.w	d0
@@ -1481,9 +1494,15 @@ TeamIcons							;draw the visitor and home team bitmaps and set colors.
 	rts
 
 DrawTeamBitmap						;dobitmap entry d1 of TeamBitmaps (d4 from the caller)
+	IF EXPANSION
+	jmp	(XDrawTeamBitmap).l			;(the expansion build: the team's own 22 tiles; league94.asm)
+	nop
+	nop
+	ELSE
 	clr.w	d0
 	asl.w	#1,d1
 	movea.l	#TeamBitmaps,a0
+	ENDIF
 	movea.l	a0,a1					;a1 = map header
 	adda.l	(a0),a0					;a0 = tile data
 	adda.l	jimdata(a1),a1			;a1 = map data
@@ -1540,7 +1559,11 @@ PickStartingGoalie					;unreferenced. tmgoalie = 0 if a pad has team a2, else (g
 	bgt.w	.set
 	tst.w	(OptLine).w
 	bne.w	.set					;line changes off
+	IF EXPANSION
+	movea.l	(TeamList_cart).w,a0	;(the expansion build: its first long is LgTeamList)
+	ELSE
 	movea.w	#TeamList,a0
+	ENDIF
 	move.w	(a2),d0
 	asl.w	#2,d0
 	movea.l	0(a0,d0.w),a0			;team block

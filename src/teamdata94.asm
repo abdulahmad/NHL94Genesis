@@ -29,9 +29,18 @@ null								;a zero long, the tile pointer when there is nothing to draw
 									;(no tiles). Not part of TeamList
 	dc.l	0
 
-TeamList							;List Pointer Table Start. Team number = index (ANH 0 ... WPG 25, ASE 26,
+	IF EXPANSION
+TeamList equ LgTeamList
+	ELSE
+TeamList equ TeamList_cart
+	ENDIF
+TeamList_cart							;List Pointer Table Start. Team number = index (ANH 0 ... WPG 25, ASE 26,
 									;ASW 27)
+	IF EXPANSION
+	dc.l	LgTeamList				;(the expansion build: where TeamList is, for movea.l (TeamList_cart).w)
+	ELSE
 	dc.l	Anaheim					;0 ANH
+	ENDIF
 	dc.l	Boston					;1 BOS
 	dc.l	Buffalo					;2 BUF
 	dc.l	Calgary					;3 CGY
@@ -60,9 +69,14 @@ TeamList							;List Pointer Table Start. Team number = index (ANH 0 ... WPG 25,
 	dc.l	AllStarsEast			;26 ASE
 	dc.l	AllStarsWest			;27 ASW
 
-NumofTeams	=	(*-TeamList)/4		;number of teams in TeamList
+NumofTeams	=	(*-TeamList_cart)/4		;number of teams in the cartridge's TeamList
+CartTeams	=	NumofTeams			;(the cartridge's per-team tables are this long)
+	IF EXPANSION
+NumTeams	=	LgTeams				;(the expansion build: the roster set's teams, league.inc)
+	ELSE
 NumTeams	=	NumofTeams			;same count; the rest of the code uses this name. ram94.asm
 									;checks it against ASW+1 once the team numbers are defined.
+	ENDIF
 Playerdata	=	0					;record offset of the word offset to the player data (.pld)
 Palettedata	=	2					;record offset of the word offset to the palettes (.pad)
 Teamname	=	4					;record offset of the word offset to the team name (.tn)
@@ -1851,7 +1865,12 @@ Anaheim								;team record: Anaheim (ANH), team 0
 
 PlayoffRows equ 32					;playoffseats rows (NewPO picks one at random)
 PlayoffRowTeams equ 16				;teams per playoffseats row
-playoffseats						;32 rows of 16 team numbers (PlayoffRows by
+	IF EXPANSION
+playoffseats equ Lgplayoffseats
+	ELSE
+playoffseats equ playoffseats_cart
+	ENDIF
+playoffseats_cart						;32 rows of 16 team numbers (PlayoffRows by
 									;PlayoffRowTeams). Not one entry per team.
 									;NewPO picks a row at random, then finds the chosen team in that row.
 									;All-star teams are not seeded. A new team is inserted into these rows;
@@ -1892,7 +1911,7 @@ playoffseats						;32 rows of 16 team numbers (PlayoffRows by
 	dc.b	NJ,MTL,OTW,BUF, TB,PIT,NYR,NYI, EDM,LA,SJ,CHI, ANH,VAN,DET,STL
 	dc.b	WSH,FLA,NJ,PIT, BOS,MTL,TB,BUF, SJ,STL,DET,CHI, ANH,LA,WPG,VAN
 PlayoffSeatsEnd						;end of playoffseats (size check below)
-	IF (PlayoffSeatsEnd-playoffseats)<>(PlayoffRows*PlayoffRowTeams)
+	IF (PlayoffSeatsEnd-playoffseats_cart)<>(PlayoffRows*PlayoffRowTeams)
 		inform	3,"playoffseats must be 32 rows of 16 teams"
 	ENDIF
 

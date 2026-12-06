@@ -797,7 +797,11 @@ WriteNameRecord						;Write the name record (ReadSRAM / WriteSRAM)
 	beq.w	.9
 	jsr	(WriteSRAM).l
 .9									;next block
+	IF EXPANSION
+	jsr	(XNextCrowdRecord).l		;(the expansion build: on from the cartridge's 28 to XCrowdRecBase)
+	ELSE
 	addi.l	#CrowdRecBytes,d0		;next block
+	ENDIF
 	dbf	d7,.loop2					;next team
 	move.l	#TeamRecBase,d0			;and wipe the new slot's own 16 byte user record
 	move.w	(namelogsel).w,d3

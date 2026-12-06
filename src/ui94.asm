@@ -77,7 +77,12 @@ LoadHomeTeamGfx						;Load the HomeTeam graphics of TeamGfxList to VRAM d4 - $18
 	jsr	(DecompressGraphicsPlain).l
 	move.w	(sp)+,d0
 	rts
-TeamGfxList							;LoadHomeTeamGfx: one address per team (TeamList order) in NHLPALogoMap
+	IF EXPANSION
+TeamGfxList equ LgTeamGfxList
+	ELSE
+TeamGfxList equ TeamGfxList_cart
+	ENDIF
+TeamGfxList_cart							;LoadHomeTeamGfx: one address per team (TeamList order) in NHLPALogoMap
 	dc.l	NHLPALogoMap+$3FB4,NHLPALogoMap+$8BAE,NHLPALogoMap+$42BE,NHLPALogoMap+$45C8
 	dc.l	NHLPALogoMap+$48D2,NHLPALogoMap+$4BDC,NHLPALogoMap+$4EE6,NHLPALogoMap+$51F0
 	dc.l	NHLPALogoMap+$54FA,NHLPALogoMap+$5804,NHLPALogoMap+$5B0E,NHLPALogoMap+$5E18
@@ -86,7 +91,7 @@ TeamGfxList							;LoadHomeTeamGfx: one address per team (TeamList order) in NHL
 	dc.l	NHLPALogoMap+$7972,NHLPALogoMap+$7C7C,NHLPALogoMap+$7F86,NHLPALogoMap+$8290
 	dc.l	NHLPALogoMap+$859A,NHLPALogoMap+$88A4,NHLPALogoMap+$8EB8,NHLPALogoMap+$8EB8
 TeamGfxListEnd						;end of TeamGfxList (size check below)
-	IF (TeamGfxListEnd-TeamGfxList)<>(NumTeams*4)
+	IF (TeamGfxListEnd-TeamGfxList_cart)<>(CartTeams*4)
 		inform	3,"TeamGfxList needs one entry per team"
 	ENDIF
 PrintPlayerAssists					;Print " (n)": tmassists + d0 of team a2, then the next row at x $E.

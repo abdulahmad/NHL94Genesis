@@ -40,6 +40,8 @@ const env = (k) => process.env[k] ?? process.env[k.toUpperCase()] ?? process.env
 const checksum = env('checksum') !== undefined ? (env('checksum') === '0' ? 0 : 1) : ((mode === 'dev' || mode === 'season') && !seg ? 0 : 1);
 // LEAGUE=32: the season's league is 32 teams (the port's build for a roster set of 32 teams; output nhl94-season32.bin)
 const league = env('league') === '32' ? 32 : 0;
+// EXPANSION=1: the expansion branch's ROM, its teams from a roster set (LEAGUE_DIR: the port's --export-rom-league output)
+const expansion = env('expansion') === '1' || args.includes('--expansion') ? 1 : 0;
 const season = env('season') !== undefined ? (env('season') === '0' ? 0 : 1) : (mode === 'season' ? 1 : 0);
 
 let steps = 7;
@@ -274,12 +276,22 @@ const bin = path.join(BUILD, `${name}.raw.bin`);
 const lst = path.join(BUILD, `${name} .lst`);
 const fixed = path.join(BUILD, `modified_${name}.raw.bin`);
 const logPath = path.join(BUILD, `Build_${name}.log`);
-const final = `nhl94${!seg && mode === 'dev' ? '-dev' : !seg && mode === 'season' ? (league ? '-season32' : '-season') : ''}.bin`;
+const final = expansion && !seg ? `nhl94-expansion${season ? '-season' : ''}.bin`
+    : `nhl94${!seg && mode === 'dev' ? '-dev' : !seg && mode === 'season' ? (league ? '-season32' : '-season') : ''}.bin`;
 const mod = path.join(OUT, final);
 
 // output/obj/ is shared by all builds: empty it so this build cannot pick up another build's intermediates.
 fs.rmSync(OBJ, { recursive: true, force: true });
 fs.mkdirSync(OBJ, { recursive: true });
+// EXPANSION=1: the roster set's league (the port's build/romleague ROM SET DIR) from LEAGUE_DIR into output/obj/
+if (expansion) {
+    const dir = env('league_dir');
+    if (!dir || !fs.existsSync(path.join(dir, 'league.inc')) || !fs.existsSync(path.join(dir, 'league.bin'))) {
+        console.error('EXPANSION=1 needs LEAGUE_DIR: a folder with league.inc and league.bin (the port: build/romleague ROM SET DIR)');
+        process.exit(1);
+    }
+    for (const f of ['league.inc', 'league.bin']) fs.copyFileSync(path.join(dir, f), path.join(OBJ, f));
+}
 
 // 1. prebuild: ROM check and Extracted/ assets (and output/obj/teamcounts.inc).
 {
@@ -371,7 +383,7 @@ fs.mkdirSync(OBJ, { recursive: true });
     const o = `..\\output\\obj\\${name}`;
     const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
         '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
-        '/e', `CHECKSUM=${checksum}`, '/e', `SEASON=${season}`, '/e', `LEAGUE=${league}`, `${src},${o}.raw.bin,${o},${o}`];
+        '/e', `CHECKSUM=${checksum}`, '/e', `SEASON=${season}`, '/e', `LEAGUE=${league}`, '/e', `EXPANSION=${expansion}`, `${src},${o}.raw.bin,${o},${o}`];
     const exe = path.join(ROOT, 'assembler', 'Assembler.exe');
     const r = await (WIN ? run(exe, asmArgs, { cwd: path.join(ROOT, 'src') })
         : run('wine', [exe, ...asmArgs], { cwd: path.join(ROOT, 'src'), env: { ...process.env, WINEDEBUG: '-all' } }));

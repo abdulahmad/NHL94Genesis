@@ -1,7 +1,12 @@
 ;	Team logo palettes, then LeadSong, ClearPenalties and the hot/cold icon.
 ;	New in 94. ROM-contiguous from TeamLogoPalettes through HotColdIcon.
 
-TeamLogoPalettes					;Team logo palettes, 16 colors per team. Used by PeriodStatsScreen,
+	IF EXPANSION
+TeamLogoPalettes equ LgTeamLogoPalettes
+	ELSE
+TeamLogoPalettes equ TeamLogoPalettes_cart
+	ENDIF
+TeamLogoPalettes_cart					;Team logo palettes, 16 colors per team. Used by PeriodStatsScreen,
 									;ClearCardText, DrawMatchupLogo and DrawTeamLogo
 									;24 are the matchup logo palettes of TeamPalettes and incbin those files;
 									;BOS, FLA, HFD and SJ differ and have their own
@@ -34,7 +39,7 @@ TeamLogoPalettes					;Team logo palettes, 16 colors per team. Used by PeriodStat
 	incbin	..\Extracted\NHL94\Graphics\Pals\MatchupPalASEA.pal	;ASE, the TeamPalettes matchup logo palette
 	incbin	..\Extracted\NHL94\Graphics\Pals\MatchupPalASWA.pal	;ASW, the TeamPalettes matchup logo palette
 TeamLogoPalettesEnd					;end of TeamLogoPalettes (size check below)
-	IF (TeamLogoPalettesEnd-TeamLogoPalettes)<>(NumTeams*32)
+	IF (TeamLogoPalettesEnd-TeamLogoPalettes_cart)<>(CartTeams*32)
 		inform	3,"TeamLogoPalettes needs one palette per team"
 	ENDIF
 LeadSong							;Not in a shootout (gmode2 bit 1), scores not level: once (sflags2 bit 5),

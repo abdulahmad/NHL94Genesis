@@ -9,6 +9,9 @@
 ;	The two New York full names in optsetup94.asm are included from
 ;	Extracted/NHL94/Text (asm the extractor generates).
 
+	IF EXPANSION
+	include	..\output\obj\league.inc		;the expansion build's league: the roster set's tables and art (docs/EXPANSION.md)
+	ENDIF
 	include	main94.asm				; $000000 header, startup, vectors
 	include	..\output\obj\teamdata94.asm	; $00030A teams, palettes, credits text
 	include	frames94.asm			; $005B1C sprite animation tables
@@ -51,6 +54,16 @@
 	dcb.b	$100000-*,$FF			;fill the retail 1MB image. Includes for a larger ROM go after this line;
 									;tools/fixrom.js pads the image and sets the header ROM end
 									;(docs/EXPANDING_THE_ROM.md)
+	IF EXPANSION
+	IF ValidationRoutine<>$0FFAC0
+		inform	3,"The expansion build moved the cartridge's first 1 MB: the league's tables point into it (patch in place, same size)"
+	ENDIF
+	incbin	..\output\obj\league.bin		;$100000: the roster set's art and tables (league.inc)
+	IF *<>LgEnd
+		inform	3,"league.bin is not where league.inc says"
+	ENDIF
+	include	expansion\league94.asm		;the code for a league of more teams
+	ENDIF
 	include	shortcalls.inc			; checks only: the routines the retail code calls with .w stay below $8000
 	IF SEASON=1
 	include	season\schedule94.asm			;season schedule
