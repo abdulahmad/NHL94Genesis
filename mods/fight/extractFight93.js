@@ -8,9 +8,10 @@
 //   FightFrameTable in addframe2) and the tiles those frames use (Fight93Tiles, placed so that 94's tile numbers from
 //   Spritetiles reach them). Rev B numbers its frames one lower from the holding frames on: the offset is found by the
 //   wall jump frame both have (SPFPen, first entry at -21, -24, size 8). The same reading as the C port's native/fight93.c.
-//   Without the cartridge the file only says FIGHT93 equ 0, and the fighters are drawn with the 94 cartridge's nearest
-//   frames (holding, hooking, stumbling, falling, injured), as the port does without it.
-// Nothing from the ROM is committed: Extracted/ is not in git.
+//   The cartridge is required: without it the build stops.
+//   Also: 93's injured-on-the-ice frames (SPFinjury1, 633-644, bleeding), shown for a player out for the game, and the
+//   fight ratings on NHLPA 93's scale (FightRateTable, the C port's native/fightrate.c without its NHL 96 PC source).
+// Nothing from the ROMs is committed: Extracted/ is not in git.
 const fs = require('fs');
 const path = require('path');
 
@@ -34,6 +35,8 @@ function candidates() {
 
 const be16 = (b, i) => (b[i] << 8) | b[i + 1];
 const be32 = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+const SPFinjury1_93 = 633, SPFinjury1_94 = 641, INJ = 12;
+const TILEBASE = 0x4000;                               // a sprite's tile word from here = Fight93Tiles (FightTileAddr)
 
 // -> { anim (Buffer from the marker), table, shift } or null
 function find(rom) {
@@ -59,28 +62,181 @@ function frame(anim, t, fr) {
     return { at: a, n: (b - a) / 8 };
 }
 
+// ---- fight ratings (native/fightrate.c of the C port, NHLPA 93 and penalty minutes; no NHL 96 PC here) ----
+
+// the teams of a cartridge's TeamList (long pointers to records: +0 word offset to the players, +4 to the name String);
+// each player: 0, a length byte (counting itself, the name and its pad), the name, 8 rating bytes. -> [{ raw (Buffer), r4 }]
+function readTeams(d) {
+    for (let t = 0x200; t + 26 * 4 <= d.length && t < 0x10000; t += 2) {
+        const ps = [];
+        let ok = true;
+        for (let i = 0; ok && i < 26; i++) {
+            const p = be32(d, t + 4 * i);
+            if (p < 0x100 || p + 12 > d.length) { ok = false; break; }
+            const s = p + be16(d, p + 4), len = be16(d, s);
+            if (len <= 2 || len >= 40 || s + len > d.length) { ok = false; break; }
+            for (let k = s + 2; k < s + len; k++) if (d[k] && (d[k] < 32 || d[k] > 126)) { ok = false; break; }
+            ps.push(p);
+        }
+        if (!ok) continue;
+        for (let i = 26; i < 40; i++) {                    // (94's All-Star teams and any more after the 26)
+            const p = be32(d, t + 4 * i);
+            if (p < 0x100 || p + 12 > d.length) break;
+            const s = p + be16(d, p + 4), len = be16(d, s);
+            if (len <= 2 || len >= 40 || s + len > d.length) break;
+            ps.push(p);
+        }
+        const out = [];
+        for (const p of ps) {
+            let a = p + be16(d, p);
+            for (let guard = 0; guard < 40 && a + 2 <= d.length; guard++) {
+                const len = d[a + 1];
+                if (d[a] === 0 && len === 2) break;
+                if (len < 3 || a + len + 8 > d.length) break;
+                let raw = d.subarray(a + 2, a + len);
+                while (raw.length && raw[raw.length - 1] === 0) raw = raw.subarray(0, raw.length - 1);
+                out.push({ raw, r4: d[a + len + 4] });
+                a += len + 8;
+            }
+        }
+        return out;
+    }
+    return [];
+}
+
+const HI = 'aaaaaaaceeeeiiiidnooooo\0ouuuuyts' + 'aaaaaaaceeeeiiiidnooooo\0ouuuuyty';
+function baseLetter(c) {
+    if (c >= 65 && c <= 90) return String.fromCharCode(c + 32);
+    if (c >= 97 && c <= 122) return String.fromCharCode(c);
+    if (c >= 0xC0) { const x = HI[c - 0xC0]; return x === '\0' ? '' : x; }
+    return '';
+}
+function splitName(raw) {
+    let first = '', last = '', word = 0, inw = false;
+    for (const c of raw) {
+        if (!c) break;
+        const b = baseLetter(c);
+        if (b) { if (!inw) { word++; inw = true; } if (word === 1) first += b; else last += b; }
+        else if (c === 32 || c === 45 || c === 46 || c === 95) inw = false;
+    }
+    return first && last ? { first, last } : null;
+}
+const subseq = (a, b) => { let j = 0; for (const ch of a) { while (j < b.length && b[j] !== ch) j++; if (j >= b.length) return false; j++; } return true; };
+function lcs(a, b) {
+    b = b.slice(0, 46);
+    let p = new Array(b.length + 1).fill(0);
+    for (const ca of a) { const q = [0]; for (let j = 0; j < b.length; j++) q.push(ca === b[j] ? p[j] + 1 : Math.max(p[j + 1], q[j])); p = q; }
+    return p[b.length];
+}
+const alike = (a, b, pct) => { const s = a.length + b.length; return s && 200 * lcs(a, b) >= pct * s; };
+const nearLen = (a, b) => 4 * Math.min(a.length, b.length) >= 3 * Math.max(a.length, b.length);
+const lastScore = (a, b) => a === b ? 3 : (subseq(a, b) || subseq(b, a)) && nearLen(a, b) ? 2 : alike(a, b, 85) ? 1 : 0;
+const NICK = [['mike', 'michael', 'mikael', 'mikhail'], ['matt', 'mathieu', 'matthew'], ['dan', 'daniel', 'danny'],
+    ['gord', 'gordon', 'gordie'], ['slava', 'vyacheslav', 'viacheslav', 'vachslav', 'vjateslav'], ['dimitri', 'dmitri', 'dmitry'],
+    ['jim', 'james', 'jimmy'], ['bob', 'robert', 'rob', 'bobby'], ['tom', 'thomas', 'tommy'],
+    ['alex', 'alexander', 'alexandre', 'alexei', 'aleksei'], ['steve', 'steven', 'stephen'], ['chris', 'christopher'],
+    ['greg', 'gregory', 'gregori', 'grigori'], ['joe', 'joseph', 'joey'], ['ken', 'kenneth', 'kenny'], ['andy', 'andrew'],
+    ['jeff', 'jeffrey'], ['pat', 'patrick'], ['ron', 'ronald', 'ronnie'], ['doug', 'douglas'], ['dave', 'david'],
+    ['tony', 'anthony'], ['bill', 'william', 'billy'], ['rick', 'richard', 'ricky', 'rich'], ['nick', 'nicholas', 'nicolas'],
+    ['ed', 'edward', 'eddie'], ['sergei', 'serge', 'sergey'], ['jon', 'john', 'jonathan', 'johnny']];
+function firstScore(a, b) {
+    if (a === b) return 3;
+    if (NICK.some((g) => g.includes(a) && g.includes(b))) return 2;
+    const m = Math.min(a.length, b.length);
+    if (m >= 3 && a.slice(0, m) === b.slice(0, m)) return 2;
+    if ((subseq(a, b) || subseq(b, a)) && nearLen(a, b)) return 2;
+    return alike(a, b, 75) ? 1 : 0;
+}
+function look(list, n) {                               // the entry whose name is n's, or null (none, or two as good)
+    let best = null, bs = 0, two = false;
+    for (const e of list) {
+        const a = lastScore(n.last, e.last); if (!a) continue;
+        const b = firstScore(n.first, e.first); if (!b) continue;
+        const s = a * 4 + b;
+        if (s > bs) { bs = s; best = e; two = false; } else if (s === bs && e.key !== best.key) two = true;
+    }
+    return two ? null : best;
+}
+const CART = [0, 2, 2, 6, 10, 12, 12, 14];             // the cartridge's value (even) on NHL 93's scale
+function fromPim(gp, pim) {
+    if (gp <= 0) return -1;
+    const r = gp >= 20 ? Math.floor(100 * pim / gp) : Math.floor((100 * pim + 100 * (20 - gp)) / 20);
+    return r < 25 ? 0 : r < 100 ? 2 : r < 150 ? 4 : r < 200 ? 6 : r < 300 ? 10 : r < 400 ? 12 : 14;
+}
+function pims() {
+    const t = fs.readFileSync(path.join(__dirname, 'pim.inc'), 'latin1');
+    const out = [];
+    for (const m of t.matchAll(/\{\s*"([^"]+)",\s*(\d+),\s*(\d+)\s*\}/g)) {
+        const n = splitName(Buffer.from(m[1], 'latin1'));
+        if (n) out.push({ ...n, key: m[1], gp: +m[2], pim: +m[3] });
+    }
+    return out;
+}
+// the 16-bit name hash FightRating works out at run time: h = h * 31 + byte, over the name's bytes (no pad)
+const hashOf = (raw) => { let h = 0; for (const c of raw) h = (h * 31 + c) & 0xFFFF; return h; };
+
+function ratings(rom93) {
+    const m93 = readTeams(rom93).map((p) => { const n = splitName(p.raw); return n && { ...n, key: p.raw.toString('latin1'), v: p.r4 & 0xE }; }).filter(Boolean);
+    const pim = pims();
+    const players = [];
+    const r94 = require(path.join(ROOT, 'tools', 'roms.js'));
+    const f = r94.findRom(r94.ROMS.retail);
+    if (f.ok) players.push(...readTeams(fs.readFileSync(f.path)));
+    if (process.env.LEAGUE_DIR) {                       // (the expansion mod's league: its own players)
+        for (const name of fs.existsSync(process.env.LEAGUE_DIR) ? fs.readdirSync(process.env.LEAGUE_DIR) : []) {
+            if (/\.bin$/i.test(name)) try { players.push(...readTeams(fs.readFileSync(path.join(process.env.LEAGUE_DIR, name)))); } catch (e) { /* not a league */ }
+        }
+    }
+    const byHash = new Map(), how = { 93: 0, pim: 0, cart: 0 };
+    for (const p of players) {
+        const cart = p.r4 & 0xE, n = splitName(p.raw);
+        let v = CART[cart >> 1], src = 'cart';
+        if (n) {
+            const a = look(m93, n);
+            if (a) { v = a.v; src = '93'; } else { const c = look(pim, n); const pv = c ? fromPim(c.gp, c.pim) : -1; if (pv >= 0) { v = pv; src = 'pim'; } }
+        }
+        how[src]++;
+        if (v === CART[cart >> 1]) continue;            // (FightRating's own default)
+        const h = hashOf(p.raw), key = p.raw.toString('latin1');
+        const old = byHash.get(h);
+        if (!old) byHash.set(h, { v, key });
+        else if (old.key !== key || old.v !== v) old.bad = true;   // two names on one hash: both keep the default
+    }
+    const rows = [...byHash.entries()].filter(([, e]) => !e.bad).sort((a, b) => a[0] - b[0]);
+    return { rows, how, n93: m93.length, players: players.length };
+}
+
+// the first candidate that is an NHLPA 93 cartridge: { found, from, rom93 } or null
+function find93() {
+    for (const c of candidates()) {
+        try { const b = fs.readFileSync(c); const r = find(b); if (r) return { found: r, from: c, rom93: b }; } catch (e) { /* next */ }
+    }
+    return null;
+}
+
 function main() {
     fs.mkdirSync(OUT, { recursive: true });
     const file = path.join(OUT, 'fight93.asm');
-    let found = null, from = '';
-    for (const c of candidates()) {
-        try { const r = find(fs.readFileSync(c)); if (r) { found = r; from = c; break; } } catch (e) { /* next */ }
+    const got = find93();
+    const { found, from, rom93 } = got || {};
+    if (!got) {
+        fs.rmSync(file, { force: true });
+        console.error('fight: the fight mod needs your NHLPA Hockey 93 cartridge (set NHLPA93_ROM to its file, or put a 512 KB *93*.bin / .md / .gen in ../NHLPA93Genesis or this folder)');
+        process.exit(1);
     }
     const L = [';fight93.asm: written by mods/fight/extractFight93.js from your NHLPA Hockey 93 cartridge. Not in git.'];
-    if (!found) {
-        L.push('FIGHT93\tequ\t0\t\t\t\t;no NHLPA 93 cartridge: the 94 cartridge\'s nearest frames');
-        fs.writeFileSync(file, L.join('\r\n') + '\r\n', 'latin1');
-        console.log('fight: no NHLPA 93 cartridge (NHLPA93_ROM): fighters drawn with the 94 cartridge\'s nearest frames');
-        return;
-    }
     const { anim, table, shift } = found;
-    // the frames' sprite entries, and the tile runs they use (each copied once, in order)
+    // the frames' sprite entries, and the tile runs they use (each copied once, in order): the fight frames, then the
+    // injured-on-the-ice ones
+    const want = [];
+    for (let fr = SPFfight; fr < SPFPen; fr++) want.push(fr);
+    for (let k = 0; k < INJ; k++) want.push(SPFinjury1_93 + k);
     const frames = [];
     const runs = new Map();                            // 93 tile -> count (the longest run asked for from it)
-    for (let fr = SPFfight; fr < SPFPen; fr++) {
+    for (const fr of want) {
         const f = frame(anim, table, fr + shift);
         const ents = [];
-        if (f && f.n <= 8) for (let k = 0; k < f.n; k++) {
+        if (f && f.n <= 12) for (let k = 0; k < f.n; k++) {
             const e = f.at + k * 8;
             const size = anim[e + 7] & 0xF, tiles = ((size >> 2) + 1) * ((size & 3) + 1);
             const tile = be16(anim, e + 4);
@@ -107,34 +263,33 @@ function main() {
         place.set(t, next);
         curFrom = t; curEnd = t + n; curAt = next; next += n;
     }
+    if (next >= TILEBASE) throw new Error('fight: too many NHLPA 93 tiles');
     const tiles = Buffer.concat(chunks);
+    const h = (v) => '$' + (v & 0xFFFF).toString(16).toUpperCase();
     L.push(`;from ${path.basename(from)} (frame shift ${shift}): ${frames.length} frames, ${next} tiles`);
-    L.push('FIGHT93\tequ\t1');
-    L.push('Fight93Frames\t\t\t\t\t;the fight frames SPFfight..SPFPen-1 as frames 1..23 (0 empty), 94\'s frame table format');
+    L.push(`Fight93Inj\tequ\t${SPFPen - SPFfight + 1}\t\t\t\t;Fight93Frames' first injured-on-the-ice frame (94's SPFinjury1)`);
+    L.push('Fight93Frames\t\t\t\t\t;frame 0 empty, the fight frames SPFfight..SPFPen-1 as 1-23, then 93\'s SPFinjury1..+11;');
+    L.push('\t\t\t\t\t\t\t\t;94\'s frame table format, tile words from $4000 = Fight93Tiles (FightTileAddr)');
     const N = frames.length + 1;
     let off = (N + 1) * 2;
     const offs = [off];                                // frame 0: empty
     for (const ents of frames) { offs.push(off); off += ents.length * 8; }
     offs.push(off);
-    // (offs: N+1 words = frame 0 .. N-1 starts, then the end)
-    const words = [offs[0], ...offs.slice(1)];
-    for (let i = 0; i < words.length; i += 12) L.push('\tdc.w\t' + words.slice(i, i + 12).map((w) => '$' + w.toString(16).toUpperCase()).join(','));
-    const h = (v) => '$' + (v & 0xFFFF).toString(16).toUpperCase();
+    for (let i = 0; i < offs.length; i += 12) L.push('\tdc.w\t' + offs.slice(i, i + 12).map(h).join(','));
     frames.forEach((ents, k) => {
-        L.push(`;frame ${SPFfight + k}`);
-        for (const e of ents) L.push(`\tdc.w\t${h(e.x)},${h(e.y)},Fight93Tile+${place.get(e.tile)},${h(e.attr)}`);
+        L.push(`;frame ${want[k]} (93's)`);
+        for (const e of ents) L.push(`\tdc.w\t${h(e.x)},${h(e.y)},${h(TILEBASE + place.get(e.tile))},${h(e.attr)}`);
     });
-    L.push('Fight93TilesEnd_table');
-    L.push('\tIF ((*-Spritetiles+31)/32)*32-(*-Spritetiles)');
-    L.push('\tdcb.b\t((*-Spritetiles+31)/32)*32-(*-Spritetiles),0\t;(94\'s tile numbers count 32 bytes from Spritetiles)');
-    L.push('\tENDIF');
     L.push('Fight93Tiles');
     for (let i = 0; i < tiles.length; i += 32) L.push('\tdc.l\t' + [0, 1, 2, 3, 4, 5, 6, 7].map((j) => '$' + tiles.readUInt32BE(i + j * 4).toString(16).toUpperCase().padStart(8, '0')).join(','));
-    L.push('Fight93Tile\tequ\t(Fight93Tiles-Spritetiles)/32');
-    L.push('\tIF Fight93Tile+' + next + '>$7FFF');
-    L.push('\t\tinform\t3,"The fight mod\'s NHLPA 93 tiles are past the reach of 94\'s sprite tile numbers"');
-    L.push('\tENDIF');
+    // the ratings
+    const R = ratings(rom93);
+    L.push(`;fight ratings: ${R.players} players read (${R.how[93]} from NHLPA 93, ${R.how.pim} from penalty minutes, ${R.how.cart} kept), ${R.rows.length} differ from the cartridge's`);
+    L.push(`FightRateCount\tequ\t${R.rows.length}`);
+    L.push('FightRateTable\t\t\t\t\t;name hash (sorted), rating (even, NHLPA 93\'s scale): 4 bytes each');
+    for (let i = 0; i < R.rows.length; i += 8) L.push('\tdc.w\t' + R.rows.slice(i, i + 8).map(([k, e]) => `${h(k)},${h(e.v)}`).join(','));
     fs.writeFileSync(file, L.join('\r\n') + '\r\n', 'latin1');
-    console.log(`fight: ${frames.length} NHLPA 93 fight frames, ${next} tiles, from ${path.basename(from)}`);
+    console.log(`fight: ${frames.length} NHLPA 93 frames, ${next} tiles, ${R.rows.length} fight ratings (${R.how[93]} from NHLPA 93 of ${R.players}), from ${path.basename(from)}`);
 }
-main();
+if (require.main === module) main();
+module.exports = { readTeams, hashOf, ratings, find93 };

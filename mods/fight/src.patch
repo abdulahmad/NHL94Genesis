@@ -1,5 +1,5 @@
 diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
-index 95bf474..950641e 100644
+index 95bf474..963afab 100644
 --- a/src/engine/collide94.asm
 +++ b/src/engine/collide94.asm
 @@ -644,7 +644,7 @@ FallDown							;player a2 falls down, player a3 is the hitting player. Skips a2
@@ -11,6 +11,15 @@ index 95bf474..950641e 100644
  	bgt.w	rtss2					;exit if not a player struct
  	cmpi.w	#SPAinjuryfall,SPA(a2)	;checks various animations and exits if one of them
  	beq.w	rtss2
+@@ -925,7 +925,7 @@ FallDown							;player a2 falls down, player a3 is the hitting player. Skips a2
+ 	bsr.w	SetSPA
+ 	exg	a2,a3
+ 	bsr.w	setInjuryType
+-	btst	#5,(sflags7).w			;check if game injury
++	jsr	(FightGameInjury).l		;fight mod: check if game injury (and bleed)
+ 	bne.w	.9						;branch if game injury
+ 	exg	a2,a3
+ 	move.w	#SPAinjury1,d1
 @@ -1007,7 +1007,7 @@ setInjuryType						;determines if injury will be for period or game. a2 = player
  
  checkfight							;an rts: there is no fighting (93 looked for the start of a fight between
@@ -20,6 +29,16 @@ index 95bf474..950641e 100644
  checkwallcoll						;d2/d3 = x/y to test, a3 = object, wcradiusx/wcradiusy = radius. Check the
  									;corner circles, the goals (checkgoal with a2 = SortCords+(13*SCstruct)
  									;top, SortCords+(12*SCstruct) bottom) and then the side and end boards.
+@@ -2945,8 +2945,7 @@ setplayer							;bring player onto the ice and set his attributes. d3 = offset o
+ 	bne.w	.attribloadcont
+ 	bset	#3,attribute(a3)		;right handed: attribute bit 3 set (flipped sprite)
+ .attribloadcont						;load the rest of the attributes
+-	move.b	pldcheck(a0),fighting(a3)	;moves Chk/Hnd byte into Fgt byte in player struct
+-	andi.b	#$E,fighting(a3)		;mask the byte with E, ignoring the Hnd bit - will always be even
++	jsr	(FightRating).l			;fight mod: Fgt byte from the Chk/Hnd byte, or NHLPA 93's rating
+ 	move.b	pldstick(a0),d3			;move Stk/ShA byte into d3
+ 	lsr.b	#4,d3
+ 	move.w	#$A,(TempWord2).w
 diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
 index a3249c5..2740d53 100644
 --- a/src/engine/logic94.asm
@@ -63,7 +82,7 @@ index a3249c5..2740d53 100644
  	bclr	#pfna,pflags(a3)		;clear new assignment bit
  	beq.w	.nna					;branch if already cleared
 diff --git a/src/engine/video94.asm b/src/engine/video94.asm
-index dfad2b7..0398838 100644
+index dfad2b7..9a79999 100644
 --- a/src/engine/video94.asm
 +++ b/src/engine/video94.asm
 @@ -872,8 +872,7 @@ addframe2							;d0/d1 = x/y coord on screen, a3 = object, a5 = dma trans, a6 =
@@ -76,6 +95,17 @@ index dfad2b7..0398838 100644
  	add.w	d4,d4					;add d4 to itself
  	cmp.w	2(a2),d4				;entry 1 of the offset table bounds the frame number
  	bge.w	.exit					;branch if greater than or equal
+@@ -921,9 +920,7 @@ addframe2							;d0/d1 = x/y coord on screen, a3 = object, a5 = dma trans, a6 =
+ 	addq.w	#6,sp					;add 6 to stack pointer (moves past old d4 spot on stack)
+ 	movem.w	d0-d4,-(sp)				;push d0-d4 to stack (all new values are on stack)
+ 	add.w	VRchar(a3),d3			;add VRChar of player struct to d3
+-	ext.l	d2						;extend d2 (clears out upper word)
+-	asl.l	#5,d2					;mult d2 by 32
+-	addi.l	#Spritetiles,d2			;tile address
++	jsr	(FightTileAddr).l		;fight mod: tile address (Spritetiles, or NHLPA 93's tiles)
+ 	asl.w	#4,d4					;mult by 16 (# of sprite tiles by 16)
+ 	asl.w	#5,d3					;mult by 32 (# of prev sprite tiles+VrChar by 32)
+ 	move.l	d2,(a5)+
 diff --git a/src/tables94.asm b/src/tables94.asm
 index 56d0e44..91a0ea0 100644
 --- a/src/tables94.asm

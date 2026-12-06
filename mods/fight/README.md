@@ -11,10 +11,21 @@ NHL '94 took fighting out, but its code still has the empty places 93's fight co
 - `FallDown`: a fighter is never knocked down by a check (93's test).
 - The fight animations (93's `frames93.asm` tables) get SPA values from `$7000` up; `updateanim` and `doinput` read
   them through `FightSPAtable`.
-- The fight frames' pictures: the prebuild `extractFight93.js` reads an NHLPA 93 Genesis ROM (`NHLPA93_ROM`, or
-  one in `../NHLPA93Genesis` or the repo root) and writes `Extracted/NHL94/Fight93/fight93.asm`, its 23 fight frames
-  and 222 tiles, which `addframe2` draws through `FightFrameTable`. Without a 93 ROM the fighters show 94's nearest
-  frames (the C port's choice). Nothing from either ROM is committed.
+- The pictures: the prebuild `extractFight93.js` reads your NHLPA 93 Genesis cartridge (`NHLPA93_ROM`, or one in
+  `../NHLPA93Genesis` or the repo root; the build stops without one) and writes `Extracted/NHL94/Fight93/fight93.asm`:
+  its 23 fight frames and its 12 injured-on-the-ice frames (321 tiles), which `addframe2` draws through
+  `FightFrameTable`. Their tile words start at `$4000` and `FightTileAddr` points them at `Fight93Tiles`, so they work
+  wherever the mod's code lands (with `expansion`, past `$1C0000`). Nothing from either ROM is committed.
+- Out for the game: 94 lays a player hurt for the game on his back (`SPAinjuryfall`); with Fighting On he lies
+  bleeding instead, with 93's injury animation and frames (`FightGameInjury` marks him `pf2inj`, `FightSPAtable` gives
+  him `SPAbleedMtab`). Fight injuries keep 93's fight injury frames. Injuries for the period stay as 94 has them.
+- Fighting ratings: 94's own values (bits 1-3 of the Chk/Hnd byte) are a squeezed copy of 93's, so only 19 of its 619
+  skaters can start a fight against 83 in NHLPA 93. With Fighting On, `FightRating` (setplayer) gives each player his
+  NHLPA 93 rating, matched by name at build time as the C port's Fight ratings row does (`native/fightrate.c`: loose
+  name matching, then 1992-93 penalty minutes from `pim.inc`, then the cartridge's value mapped onto 93's scale; the
+  port's NHL 96 PC source is not used here). The build keeps a table of name hashes for the players whose rating
+  differs; at run time the name is the String before the player's ratings. With `expansion` the league's players
+  (`LEAGUE_DIR`) are matched too.
 
 The code follows `hockey93.asm` / `logic93.asm` / `collide93.asm` in
 [NHLPA93Genesis](https://github.com/abdulahmad/NHLPA93Genesis) and the C port's `mods/fight.c`.
