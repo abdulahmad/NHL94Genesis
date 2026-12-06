@@ -76,6 +76,9 @@ SimGameStats	;Fill the team structs for a simulated game a0 (teams, scores, shot
 SimTeamTbl	;Penalty minutes x100 per team: SimGameStats adds random +-$258 and stores /100 at team struct +8
 	dc.w	$73A,$6AE,$834,$8CA,$99C,$8DE,$85C,$8C0,$7A8,$898,$9A6,$712,$820
 	dc.w	$866,$820,$7DA,$7BC,$758,$7B2,$654,$758,$708,$8AC,$910,$956,$A0A
+	IF LeaguePlayoffTeams>26
+	dcb.w	LeaguePlayoffTeams-26,$82C		; teams past the 26th (a bigger league): the 26 teams' average
+	ENDIF
 
 SimGoalieStats	;SimGoalie for the home and the away team
 	movem.l	d0-d7/a0-a6,-(sp)
