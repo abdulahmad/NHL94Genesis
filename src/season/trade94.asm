@@ -66,7 +66,7 @@ DefaultRosters	;Build the default roster tables for the 28 teams in RAM (RosterT
 	adda.l	#$38,a6
 	adda.l	#$20,a4
 	addq.w	#1,d1
-	cmp.w	#NumTeams,d1
+	cmp.w	#LeagueTeams,d1
 	blt.w	.team
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -1996,7 +1996,7 @@ MarkSeasonRosters	;Set bit 15 of every player's goals and shots words in save RA
 	addq.w	#1,d7
 	adda.l	#$68,a0
 	adda.l	#$68,a1
-	cmp.w	#NumPlayoffTeams,d7
+	cmp.w	#LeaguePlayoffTeams,d7
 	blt.s	.loop
 	jsr	(MakeSRAMChecksum).l
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -2532,7 +2532,7 @@ DefaultLineData	;Copy each club's default lines into the save-RAM line block
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#M68K_RAM+SRLines,a0
 	movea.l	#TeamList,a3
-	move.w	#NumTeams-1,d1
+	move.w	#LeagueTeams-1,d1
 	clr.w	d7
 .team
 	move.w	d7,d0

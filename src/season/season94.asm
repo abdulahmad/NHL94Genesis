@@ -1468,7 +1468,7 @@ ReadStandings	;Read playoff teams' standings records (3 bytes: wins, ties, losse
 	move.l	#SRPOStandings,d0
 .0
 	moveq	#3,d1
-	mulu.w	#NumPlayoffTeams,d1
+	mulu.w	#LeaguePlayoffTeams,d1
 	jsr	(ReadSRAM).l
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -2810,10 +2810,10 @@ SimGoalsHome	;26 teams, 10 weights each: home offense
 	dc.b	0,5,9,$D,8,3,4,0,0,0
 	dc.b	2,4,$B,$D,5,2,5,0,0,0
 	dc.b	4,4,6,$B,8,3,3,1,1,1
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	4,4,6,$B,8,3,3,1,1,1
-	ENDM
+	ENDR
 	ENDIF
 
 SimGoalsAwayDef	;26 teams, 10 weights each: away defense
@@ -2843,10 +2843,10 @@ SimGoalsAwayDef	;26 teams, 10 weights each: away defense
 	dc.b	1,5,7,9,9,5,4,1,1,0
 	dc.b	4,9,7,7,7,5,1,0,1,1
 	dc.b	1,5,8,7,$D,5,3,0,0,0
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	1,5,8,7,$D,5,3,0,0,0
-	ENDM
+	ENDR
 	ENDIF
 
 SimGoalsAway	;26 teams, 10 weights each: away offense
@@ -2876,10 +2876,10 @@ SimGoalsAway	;26 teams, 10 weights each: away offense
 	dc.b	2,6,6,$C,7,4,3,1,1,0
 	dc.b	2,4,8,9,6,5,0,6,2,0
 	dc.b	1,6,$A,$B,7,2,4,1,0,0
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	1,6,$A,$B,7,2,4,1,0,0
-	ENDM
+	ENDR
 	ENDIF
 
 SimGoalsHomeDef	;26 teams, 10 weights each: home defense
@@ -2909,10 +2909,10 @@ SimGoalsHomeDef	;26 teams, 10 weights each: home defense
 	dc.b	1,5,$A,$A,5,5,2,3,1,0
 	dc.b	0,2,4,7,7,8,9,4,0,1
 	dc.b	3,7,9,7,4,3,6,2,1,0
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	3,7,9,7,4,3,6,2,1,0
-	ENDM
+	ENDR
 	ENDIF
 
 SimTieTbl	;Tie break weights, 3 a team
@@ -2942,10 +2942,10 @@ SimTieTbl	;Tie break weights, 3 a team
 	dc.b	0,9,1
 	dc.b	2,7,2
 	dc.b	2,7,2
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	2,7,2
-	ENDM
+	ENDR
 	ENDIF
 
 GamesTodayLogoMap

@@ -292,8 +292,17 @@ ASW equ 27							; team number: West all star team
 	ENDIF
 NumPlayoffTeams equ ASE				; number of playoff teams (the all star teams are not in it)
 RosterSlots equ 26					; roster slots per team
-FreeAgentTeam equ NumTeams			; team number of the free agent list (season)
-FreeAgentStatTeam equ NumPlayoffTeams		; the free agents' block in the season player stats (after the playoff teams')
+; The season's league: the cartridge's teams, or (LEAGUE=32, the port's build for a roster set of 32 teams) 32 playoff
+; teams and two all-star teams; the port gives the season their records. The season code sizes everything by these.
+	IF LEAGUE=32
+LeaguePlayoffTeams equ 32			; teams in a season (playoff teams)
+LeagueTeams equ 34					; and the all-star teams
+	ELSE
+LeaguePlayoffTeams equ NumPlayoffTeams
+LeagueTeams equ NumTeams
+	ENDIF
+FreeAgentTeam equ LeagueTeams		; team number of the free agent list (season)
+FreeAgentStatTeam equ LeaguePlayoffTeams	; the free agents' block in the season player stats (after the playoff teams')
 PlayoffRows equ 32					; playoff draw rows (season)
 PlayoffRowTeams equ 16				; playoff teams in a draw (season)
 ; Save RAM layout (retail addresses). Crowd records are NumTeams blocks of CrowdRecBytes at
@@ -327,18 +336,23 @@ LineDataBase equ $1EF6				; offset of the saved line data
 	IF 32<NumPlayoffTeams
 		inform	3,"The playoff draw only keeps 32 team bits"
 	ENDIF
+	IF LEAGUE=32
+EXPANDED_SCHEDULE equ 1				; (LEAGUE=32: the port gives the season its schedule, made for the roster set's teams)
+	ELSE
 EXPANDED_SCHEDULE equ 0				; 1 once the season schedule holds more than the 26 stock teams
+	ENDIF
 	IF SEASON=1
-	IF 26<NumPlayoffTeams
+	IF 26<LeaguePlayoffTeams
 	IF EXPANDED_SCHEDULE=0
 		inform	3,"Season schedule is 26-team stock data; set EXPANDED_SCHEDULE=1 after extending the schedule"
 	ENDIF
 	ENDIF
 	ENDIF
 	IF SEASON=1
-SaveMirrorBytes equ $8000			; bytes of save RAM checked and copied
-SaveChecksumByte equ $7FFE			; offset of the save RAM checksum byte
-SaveChecksumSum equ $7FFF			; offset of the save RAM sum byte
+SaveMirrorBytes equ $8000			; bytes of save RAM checked and copied (the season copies it all to work RAM: it
+									; cannot grow, so a 32-team league needs a tighter season save map)
+SaveChecksumByte equ SaveMirrorBytes-2	; offset of the save RAM checksum byte
+SaveChecksumSum equ SaveMirrorBytes-1	; offset of the save RAM sum byte
 	ELSE
 SaveMirrorBytes equ $2000			; bytes of save RAM checked and copied
 SaveChecksumByte equ $1FFE			; offset of the save RAM checksum byte
