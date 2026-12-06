@@ -49,7 +49,7 @@ index a3249c5..d341f4d 100644
  	bra.w	SetSPA
  fightinput							;controller processing for fighting
 -	rts								;controller processing for fighting
-+	jmp	(FightInput).l			;fight mod: 93's fightinput
++	jmp	(FightPadInput).l			;fight mod: 93's fightinput
  ; initiate line change option if available
  SetLCmode							;Initiate line change option if available (abut
  									;pressed by the puck carrier)

@@ -35,37 +35,46 @@ FightChangeOption					;setuplines: the Fighting line, d2 = the step (0: keep it 
 
 FightSPAlist						;base of the fight animation tables (a SPA value is FIGHTSPA + the offset)
 SPAfightM	equ	FIGHTSPA+(*-FightSPAlist)	;player throwing off gloves
+SPAfightMtab							;(a label of its own: the .t / .r / .l below are local to it)
 .t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
 .r	dc.w	SPFfight,8,SPFfight+1,8,SPFfight+2,8,SPFfight+3,-6
 .l	dc.w	SPFfight,8,SPFfight+1,8,SPFfight+2,8,SPFfight+8,-6
 SPAfgrabM	equ	FIGHTSPA+(*-FightSPAlist)	;fighter grabbing
+SPAfgrabMtab							;(a label of its own: the .t / .r / .l below are local to it)
 .t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
 .r	dc.w	SPFfight+3+1,28,SPFfight+3,-4
 .l	dc.w	SPFfight+3+6,28,SPFfight+3+5,-4
 SPAfheldM	equ	FIGHTSPA+(*-FightSPAlist)	;fighter being held
+SPAfheldMtab							;(a label of its own: the .t / .r / .l below are local to it)
 .t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
 .r	dc.w	SPFfight+3+1,30,SPFfight+3,-4
 .l	dc.w	SPFfight+3+6,30,SPFfight+3+5,-4
 SPAfhighM	equ	FIGHTSPA+(*-FightSPAlist)	;high punch
+SPAfhighMtab							;(a label of its own: the .t / .r / .l below are local to it)
 .t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
 .r	dc.w	SPFfight+3+2,6,SPFfight+3+3,16,SPFfight+3+2,4,SPFfight+3,-16
 .l	dc.w	SPFfight+3+7,6,SPFfight+3+8,16,SPFfight+3+7,4,SPFfight+3+5,-16
 SPAflowM	equ	FIGHTSPA+(*-FightSPAlist)	;low punch
+SPAflowMtab							;(a label of its own: the .t / .r / .l below are local to it)
 .t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
 .r	dc.w	SPFfight+3+2,6,SPFfight+3+4,16,SPFfight+3+2,4,SPFfight+3,-16
 .l	dc.w	SPFfight+3+7,6,SPFfight+3+9,16,SPFfight+3+7,4,SPFfight+3+5,-16
 SPAfhithM	equ	FIGHTSPA+(*-FightSPAlist)	;hit by a high punch
+SPAfhithMtab							;(a label of its own: the .t / .r / .l below are local to it)
 .t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
 .r	dc.w	SPFfight+3+11,16,SPFfight+3,-8
 .l	dc.w	SPFfight+3+11,16,SPFfight+3+5,-8
 SPAfhitlM	equ	FIGHTSPA+(*-FightSPAlist)	;hit by a low punch
+SPAfhitlMtab							;(a label of its own: the .t / .r / .l below are local to it)
 .t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
 .r	dc.w	SPFfight+3+10,16,SPFfight+3,-8
 .l	dc.w	SPFfight+3+10,16,SPFfight+3+5,-8
 SPAffallM	equ	FIGHTSPA+(*-FightSPAlist)	;the loser falls
+SPAffallMtab							;(a label of its own: the .t / .r / .l below are local to it)
 .t	dc.w	.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,0
 .a	dc.w	SPFfight+14,8,SPFfight+15,8,SPFfight+16,200,SPFfight+16,-2
 SPAfinjuryM	equ	FIGHTSPA+(*-FightSPAlist)	;the loser injured
+SPAfinjuryMtab							;(a label of its own: the .t / .r / .l below are local to it)
 .t	dc.w	.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,0
 .a	dc.w	SPFfight+14,8,SPFfight+15,8,SPFfight+16,20,SPFfinjury,8,SPFfinjury+1,8,SPFfinjury+2,8
 	dc.w	SPFfinjury+3,10,SPFfinjury+4,10,SPFfinjury+5,10,SPFfinjury+3,10,SPFfinjury+4,10,SPFfinjury+5,10
@@ -350,7 +359,7 @@ FightSetPlayer						;hockey93.asm setd0player (94 has it as collide94.asm puckgl
 
 ;	---- logic93.asm
 
-FightInput							;fightinput: controller processing for fighting. d0 = the pad's direction bits,
+FightPadInput							;fightinput: controller processing for fighting. d0 = the pad's direction bits,
 									;d1 = its new buttons, a3 = the fighter
 	tst.w	temp3(a3)
 	bmi.w	FightRts				;exit if fight is over
