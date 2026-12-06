@@ -1,0 +1,8 @@
+{
+  "title": "Team banner VRAM",
+  "about": "Loads only the two playing teams' banner tiles instead of copying all 501 to a VRAM scratch area that overruns plane B, the sprite table and plane A. Lifts the 33-40 team limit for adding teams. Costs about 35 KB of ROM for 28 teams. Check: node mods/teamblock/test.js after the build.",
+  "include": [
+    "teambitmapvram.asm"
+  ],
+  "prebuild": "packTeamBitmaps.js"
+}

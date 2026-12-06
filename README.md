@@ -73,9 +73,9 @@ Full ROM builds assemble `src/nhl94.asm`. The listing is `output/obj/nhl94 .lst`
 
 `build:dev` (`checksum=0`): `Start` skips `jsr ValidationRoutine` (3 `nop`s instead) and the header checksum at `$18E` is 0, so changed code still boots. With `checksum=1` the validation routine sums the ROM, and any change turns the screen red. `ValidationRoutine` stays in the ROM but is never called.
 
-## Mod branches
+## Mods
 
-The feature and patch branches (season mode, MSU-MD music, performance overlay, team banner VRAM) are described in [docs/BRANCHES.md](docs/BRANCHES.md): what each does, how to build it, and its status. `main` stays byte-identical to retail.
+`src/` is the stock ROM only. Season mode, a league from a roster set (32 teams and more), MSU-MD music, the realistic organ, the performance overlay and team banner VRAM are mods in `mods/`, on `main`: `npm run mods` opens a menu to tick the ones you want and builds them into one ROM. How it works, and how to make a mod, is [docs/MODS.md](docs/MODS.md). `main` stays byte-identical to retail.
 
 ## Sega CD
 

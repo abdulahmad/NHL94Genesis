@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+// mods.js: pick the ROM mods in mods/ and build them (npm run mods). docs/MODS.md has the details.
+//   npm run mods                     text menu: Up/Down move, Space ticks or unticks, Enter builds, S saves only, Q quits
+//   npm run mods -- organ perf       no menu: build these (and save them as the picks)
+//   npm run mods -- --list           list the mods and the saved picks
+//   npm run mods -- --saved          build the saved picks (mods.config.json) without the menu
+// Add --no-build to only save the picks. The picks are kept in mods.config.json (local, not committed).
+const { spawnSync } = require('child_process');
+const path = require('path');
+const readline = require('readline');
+const lib = require('./mods.lib');
+
+const args = process.argv.slice(2);
+const flags = new Set(args.filter((a) => a.startsWith('--')));
+const names = args.filter((a) => !a.startsWith('--')).flatMap((a) => a.split(',')).filter(Boolean);
+const mods = lib.list();
+const color = process.stdout.isTTY && !('NO_COLOR' in process.env);
+const sgr = (code) => (t) => (color ? `\x1b[${code}m${t}\x1b[0m` : String(t));
+const c = { dim: sgr('2'), green: sgr('32'), yellow: sgr('33'), cyan: sgr('36'), bold: sgr('1'), inv: sgr('7') };
+
+// the needed-by closure of the ticked mods: name -> list of mods that pull it in
+function pulled(ticked) {
+    const by = new Map();
+    const walk = (n, from) => {
+        const m = mods.find((x) => x.name === n);
+        for (const d of (m && m.needs) || []) {
+            if (!by.has(d)) by.set(d, []);
+            if (!by.get(d).includes(from)) by.get(d).push(from);
+            walk(d, from);
+        }
+    };
+    for (const n of ticked) walk(n, n);
+    return by;
+}
+
+// tick or untick mod n; ticking one drops the mods it conflicts with (they do the same job another way)
+function toggle(ticked, n) {
+    if (ticked.has(n)) { ticked.delete(n); return; }
+    ticked.add(n);
+    for (const [a, b] of lib.clashes([...ticked])) ticked.delete(a === n ? b : a);
+}
+
+function build(picks) {
+    lib.writeConfig(picks);
+    if (flags.has('--no-build')) { console.log(`Saved: ${picks.join(', ') || 'none'} (mods.config.json)`); return 0; }
+    if (!picks.length) {
+        console.log('No mods ticked: building the stock ROM (npm run build:retail).');
+        return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), 'retail'], { stdio: 'inherit' }).status;
+    }
+    const order = lib.resolve(picks).map((m) => m.name);
+    console.log(`Building with ${order.join(', ')} -> output/nhl94-${order.join('-')}.bin`);
+    return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', order.join(',')], { stdio: 'inherit' }).status;
+}
+
+function printList() {
+    const saved = lib.readConfig();
+    if (!mods.length) { console.log('No mods in mods/.'); return; }
+    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${m.name.padEnd(12)} ${m.title || ''}${m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}`);
+    console.log(`\nSaved picks: ${saved.join(', ') || 'none'}`);
+}
+
+// a menu for terminals without raw key input: type numbers to toggle, Enter on an empty line builds
+function lineMenu(ticked) {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const show = () => {
+        const by = pulled(ticked);
+        mods.forEach((m, i) => console.log(`${String(i + 1).padStart(2)}. ${ticked.has(m.name) ? '[x]' : by.has(m.name) ? '[+]' : '[ ]'} ${m.name.padEnd(12)} ${m.title || ''}`));
+        rl.question('Numbers to tick/untick (e.g. 1 3), Enter to build, s to save only, q to quit: ', (a) => {
+            a = a.trim().toLowerCase();
+            if (a === 'q') { rl.close(); process.exit(0); }
+            if (a === '' || a === 's') { rl.close(); if (a === 's') flags.add('--no-build'); process.exit(build(mods.filter((m) => ticked.has(m.name)).map((m) => m.name)) || 0); }
+            for (const t of a.split(/[\s,]+/)) { const m = mods[Number(t) - 1]; if (m) toggle(ticked, m.name); }
+            show();
+        });
+    };
+    show();
+}
+
+function keyMenu(ticked) {
+    let at = 0;
+    const out = process.stdout;
+    let drawn = 0;
+    const width = () => (out.columns || 80) - 1;
+    const cut = (s) => (s.length > width() ? s.slice(0, width() - 1) + '…' : s);
+    const draw = () => {
+        if (drawn) out.write(`\x1b[${drawn}A`);
+        const by = pulled(ticked);
+        const lines = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Enter build  S save only  Q quit'), ''];
+        mods.forEach((m, i) => {
+            const box = ticked.has(m.name) ? c.green('[x]') : by.has(m.name) ? c.yellow('[+]') : '[ ]';
+            const row = `${i === at ? '>' : ' '} ${box} ${m.name.padEnd(12)} ${m.title || ''}`;
+            lines.push(i === at ? c.inv(cut(row)) : cut(row));
+        });
+        const m = mods[at];
+        const by2 = by.get(m.name);
+        lines.push('', ...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l)));
+        lines.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`needs ${m.needs.join(', ')} (ticked for you)`) : '');
+        const cl = mods.filter((x) => (m.conflicts || []).includes(x.name) || (x.conflicts || []).includes(m.name)).map((x) => x.name);
+        if (cl.length) lines.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
+        if (m.needsEnv) lines.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
+        const picks = [...ticked];
+        lines.push('', `  Output: ${picks.length ? `output/nhl94-${lib.resolve(picks).map((x) => x.name).join('-')}.bin` : 'output/nhl94.bin (stock)'}`);
+        // pad to the previous height so old lines are cleared
+        while (lines.length < drawn) lines.push('');
+        out.write(lines.map((l) => `\x1b[2K${l}`).join('\n') + '\n');
+        drawn = lines.length;
+    };
+    readline.emitKeypressEvents(process.stdin);
+    process.stdin.setRawMode(true);
+    out.write('\x1b[?25l');
+    const done = (code, run) => {
+        process.stdin.setRawMode(false);
+        process.stdin.pause();
+        out.write('\x1b[?25h');
+        if (run) code = build(mods.filter((m) => ticked.has(m.name)).map((m) => m.name)) || 0;
+        process.exit(code);
+    };
+    process.stdin.on('keypress', (s, k) => {
+        k = k || {};
+        if (k.ctrl && k.name === 'c') done(130);
+        else if (k.name === 'up' || k.name === 'k') at = (at + mods.length - 1) % mods.length;
+        else if (k.name === 'down' || k.name === 'j') at = (at + 1) % mods.length;
+        else if (k.name === 'space') toggle(ticked, mods[at].name);
+        else if (k.name === 'return' || k.name === 'enter') return done(0, true);
+        else if (k.name === 's') { flags.add('--no-build'); return done(0, true); }
+        else if (k.name === 'q' || k.name === 'escape') return done(0);
+        draw();
+    });
+    draw();
+}
+
+function wrapText(t, w) {
+    const out = [];
+    let line = '';
+    for (const word of t.split(/\s+/)) {
+        if (line && (line + ' ' + word).length > w) { out.push(line); line = word; } else line = line ? line + ' ' + word : word;
+    }
+    if (line) out.push(line);
+    return out;
+}
+
+if (flags.has('--list')) printList();
+else if (names.length) {
+    try { lib.resolve(names); } catch (e) { console.error(e.message); process.exit(1); }
+    process.exit(build(names) || 0);
+} else if (flags.has('--saved')) process.exit(build(lib.readConfig()) || 0);
+else if (!mods.length) console.log('No mods in mods/.');
+else {
+    const known = new Set(mods.map((m) => m.name));
+    const ticked = new Set(lib.readConfig().filter((n) => known.has(n)));
+    if (process.stdin.isTTY && process.stdout.isTTY && typeof process.stdin.setRawMode === 'function') keyMenu(ticked);
+    else lineMenu(ticked);
+}

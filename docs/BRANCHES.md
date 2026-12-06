@@ -1,4 +1,18 @@
-# Feature and patch branches
+# Feature and patch branches (retired)
+
+The mod branches below are now mods on `main`, in `mods/` ([MODS.md](MODS.md)), and can be built together:
+
+| Branch | Now |
+| --- | --- |
+| `feature/season-mode` | `mods/season` (`npm run build:season` still works) |
+| `feature/msu-md-music` | `mods/msu` |
+| `patch/perf-stats` | `mods/perf` |
+| `patch/teamblock-vram` | `mods/teamblock` |
+| `claude/rom-expansion` | `mods/expansion` |
+
+The branches are kept for their history only. Do not build from them or add to them. What follows is the page as
+it stood before the move, for that history.
+
 
 `main` is a faithful disassembly: a stock build matches `nhl94retail.bin` byte for byte (`docs/EXPANDING_THE_ROM.md`). Anything that changes the ROM lives on its own branch, branched from `main`, one topic per branch. Each branch below builds a separate mod ROM; `npm run build:retail` on `main` is unaffected. Branches are not merged into `main` because they change the ROM.
 
@@ -17,8 +31,8 @@ Every mod ROM needs the retail ROM in the repo folder and the usual prebuild (RE
 
 Ports 95G's season mode into 94G: New Season and Continue Season, a saved campaign in battery RAM, schedule (192 days, October 5 to April 14), standings, playoffs, awards, and the Trade Players, Create Player, Sign Free Agents, Release Players and Game With Trades lines. It sits behind `SEASON=1`. Practice Mode is out of scope. 94's "Regular Season" menu line is one exhibition game, so the schedule and saved season are new.
 
-- **Docs on the branch:** `docs/season_mode_port_plan.md` (the plan and closed decisions), `docs/SEASON_SMOKE.md` (build and emulator checklist), `docs/SEASON_LARGE_LEAGUE.md` (more than 28 teams, 32+ playoff teams), `docs/PLAN_DYNAMIC_SAVE_SRAM.md`, `docs/ADDING_A_TEAM.md`.
-- **Build:** `npm run build:season`. Assets from NHL 95 are needed: `tools/extractSeasonAssets.js` reads an NHL 95 Genesis ROM (`NHL95_ROM`, or `lst/nhl95.bin` in a clone of NHL95Genesis). Expect `output/nhl94.bin` at 2 MB, header ROM end `$1FFFFF`, checksum word `$0000`. `SEASON_SMOKE.md` has the Linux and Wine steps.
+- **Docs on the branch:** `mods/season/docs/season_mode_port_plan.md` (the plan and closed decisions), `mods/season/docs/SEASON_SMOKE.md` (build and emulator checklist), `mods/season/docs/SEASON_LARGE_LEAGUE.md` (more than 28 teams, 32+ playoff teams), `mods/season/docs/PLAN_DYNAMIC_SAVE_SRAM.md`, `docs/ADDING_A_TEAM.md`.
+- **Build:** `npm run build:season`. Assets from NHL 95 are needed: `mods/season/extractSeasonAssets.js` reads an NHL 95 Genesis ROM (`NHL95_ROM`, or `lst/nhl95.bin` in a clone of NHL95Genesis). Expect `output/nhl94.bin` at 2 MB, header ROM end `$1FFFFF`, checksum word `$0000`. `SEASON_SMOKE.md` has the Linux and Wine steps.
 - **Retail check:** `tools/verify_all.sh` must still print ALL MATCH on this branch. The season image itself is not expected to match retail.
 - **Notes:** the season save map is computed (`src/stubinc/season_save_layout.inc`, `season_work_ram.inc`). An assemble error is raised if the season save would pass `$8000`. Stock 28 teams work; 34 teams (32 playoff plus 2 All-Star) need `EXPANDED_SCHEDULE=1` after the schedule lists every team. `NumTeams` and `NumPlayoffTeams` live in `ram94.asm`.
 - **History:** latest commits are the credit notice (#150), a merge of `main` (RosterSlots, byte-identical) and a long jump to `AttribAdjust` that fixed the season build. Other pieces landed from the earlier `season-integration-edge-cases` branch (PR #12).

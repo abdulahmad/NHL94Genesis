@@ -1,0 +1,147 @@
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..605a3ca 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -214,52 +214,48 @@ ReloadFaceOffMap					;Reload the FaceOffMap+8 tiles at ExtraChars. Called from t
+ 	move.w	(ExtraChars).w,d4
+ 	movea.l	#FaceOffMap+8,a2
+ 	bra.w	DecompressGraphicsPlain
+-setupTeamBlocksMap					;Load the TeamBlocks map tiles (Teamblocksmap) at d4+$2C and copy the home
+-									;and visitor team blocks to vram at basetileoffset and basetileoffset+$16.
+-									;d4 = 1st vram char; return d4 = basetileoffset+$2C. Called from setupice
++setupTeamBlocksMap					;teamblock mod: DMA the home and visitor teams' 22 block chars
++									;each straight from the ROM tiles (Teamblocksmap+jimtiles, unpacked,
++									;32 bytes each) to basetileoffset and basetileoffset+$16. No scratch
++									;load of the whole set. d4 = 1st vram char; return d4 =
++									;basetileoffset+$2C. Map words at TeamBlockMap. Called from setupice
+ 	move.w	d4,(basetileoffset).w
+-	addi.w	#$2C,d4
+-	movea.w	#(TeamBlockMap-M68K_RAM),a1	;map word buffer for CopyTeamBlockMapData
+-	movea.l	#Teamblocksmap,a0
+-	lea	jimtilecount(a0),a2
+-	bsr.w	DecompressGraphicsPlain	;all team block tiles to vram at d4
+-	adda.l	jimdata(a0),a0
+-	move.l	a0,-(sp)
++	movea.w	#(TeamBlockMap-M68K_RAM),a1
+ 	move.w	(HomeTeam).w,d0
+ 	move.w	(basetileoffset).w,d1
+-	asl.w	#5,d1					;vram address of char
+-	bsr.w	CopyTeamBlockMapData	;home blocks at basetileoffset
+-	movea.l	(sp)+,a0
++	bsr.w	CopyTeamBlockMapData
+ 	move.w	(VisTeam).w,d0
+ 	move.w	(basetileoffset).w,d1
+ 	addi.w	#$16,d1					;22 chars ($16) after the home blocks
+-	asl.w	#5,d1					;vram address of char
+ 	bsr.w	CopyTeamBlockMapData
+ 	move.w	(basetileoffset).w,d4	;d4 = first char after both teams' blocks
+ 	addi.w	#$2C,d4
+ 	rts
+-CopyTeamBlockMapData				;Copy one team's 22 block chars from the loaded tile set to vram at d1 by
+-									;vram dma (DoDMA_nd2), and store their map words at (a1)+. a0 = map data,
+-									;d0 = team, d1 = vram address
++CopyTeamBlockMapData				;d0 = team, d1 = 1st vram char, a1 = map word output (+$2C). Per char:
++									;map word = attr bits | $8000 | char, tile DMA'd from ROM (DoDMApro,
++									;vblank protected)
++	movea.l	#Teamblocksmap,a3
++	movea.l	a3,a2
++	adda.l	jimdata(a2),a2
+ 	mulu.w	#$2C,d0
+-	lea	4(a0,d0.w),a0
++	lea	mapwords(a2,d0.w),a2		;team's 22 map words
+ 	move.w	#$15,d3
+ .row								;each row of the block
+-	moveq	#$20,d0					;32 bytes per char
+-	move.w	d1,-(sp)
+-	move.b	(a0),(a1)				;keep the map word flag bits
+-	andi.w	#$F800,(a1)
+-	lsr.w	#5,d1					;vram address back to char number
+-	ori.w	#$8000,d1				;priority
+-	or.w	d1,(a1)+
+-	move.w	(sp)+,d1
+-	move.w	(a0)+,d2
+-	andi.w	#$7FF,d2				;source char in the loaded tile set
+-	add.w	(basetileoffset).w,d2
+-	addi.w	#$2C,d2
+-	asl.w	#5,d2					;source vram address
+-	bsr.w	DoDMA_nd2				;vram to vram copy
+-	addi.w	#$20,d1
++	move.w	(a2)+,d2
++	move.w	d2,d0
++	andi.w	#$7800,d0				;flip/palette bits, priority forced as retail
++	or.w	d1,d0
++	ori.w	#$8000,d0
++	move.w	d0,(a1)+
++	andi.l	#$7FF,d2
++	asl.l	#5,d2
++	lea	jimtiles(a3,d2.l),a0		;ROM tile
++	movem.l	d1/d3/a1-a3,-(sp)
++	asl.w	#5,d1
++	moveq	#$10,d0
++	bsr.w	DoDMApro
++	movem.l	(sp)+,d1/d3/a1-a3
++	addq.w	#1,d1
+ 	dbf	d3,.row
+ 	rts
+ defaultsprites						;allocate vram and assign char area for graphic structures. d4 = char area
+@@ -1421,6 +1417,7 @@ TeamIcons							;draw the visitor and home team bitmaps and set colors.
+ 	movea.l	#TeamPalettes,a0
+ 	move.l	$26(a0,d0.w),(palfadenew+$26).w	;B palette colors into palette 1
+ 	move.w	(teambitmapchars).w,d4
++	jsr	(LoadTeamBitmapRemap).l	;teamblock mod: this team's tiles only
+ 	bsr.w	DrawTeamBitmap
+ 	bsr.w	printz
+ 	String	CC_Font1Pri,$16,1,0
+@@ -1431,16 +1428,18 @@ TeamIcons							;draw the visitor and home team bitmaps and set colors.
+ 	move.l	2(a0,d0.w),(palfadenew+$22).w	;A palette colors into palette 1
+ 	move.w	#$EEE,(palfadenew+$2A).w	;colour 5 white
+ 	move.w	#2,d4					;first bitmap char
++	jsr	(LoadTeamBitmapPlain).l	;teamblock mod
+ 	bsr.w	DrawTeamBitmap			;draw the home team
+ 	bsr.w	setteams				;set up the team structs
+ 	move.w	#$64,(palcount).w		;fade over $64 frames
+ 	movem.l	(sp)+,d0-d7/a0-a2
+ 	rts
+ 
+-DrawTeamBitmap						;dobitmap entry d1 of TeamBitmaps (d4 from the caller)
++DrawTeamBitmap						;dobitmap entry d1 of TBP_Bitmap (per-team rebased TeamBitmaps,
++									;teamblock mod; d4 from the caller)
+ 	clr.w	d0
+ 	asl.w	#1,d1
+-	movea.l	#TeamBitmaps,a0
++	movea.l	#TBP_Bitmap,a0
+ 	movea.l	a0,a1					;a1 = map header
+ 	adda.l	(a0),a0					;a0 = tile data
+ 	adda.l	jimdata(a1),a1			;a1 = map data
+diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
+index 9b51d48..1d322aa 100644
+--- a/src/front/optsetup94.asm
++++ b/src/front/optsetup94.asm
+@@ -1013,17 +1013,16 @@ CheckNOPUnused						;unreferenced. Tests OptNOP for 0, 5, 6, 9 and $A and return
+ 	cmpi.w	#$A,(OptNOP).w			;$A?
+ .x									;exit (also the end of the code above)
+ 	rts
+-LoadSetupTiles						;Load the TeamBitmaps+8 tiles from char 2, then again remapped
+-									;teambitmapchars.
+-									;Called
+-									;from setoptions
+-	moveq	#2,d4
+-	movea.l	#TeamBitmaps+8,a2
+-	jsr	(DecompressGraphicsPlain).l
+-	move.w	d4,(teambitmapchars).w
+-	movea.l	#TeamBitmaps+8,a2
+-	jsr	(DecompressGraphicsWithRemap).l
+-	dc.l	$03412567,$89ABCDEF		;remap table (/ move.l / dc.b)
++LoadSetupTiles						;teamblock mod: no tiles loaded here. TeamIcons loads the home
++									;team's tiles (plain) at char 2 and the visitor's (remapped) at
++									;teambitmapchars = 2+TBP_Max on each draw. d4 returned as retail
++									;(2 + 2 x TeamBitmaps tiles) so the framer and fonts keep their chars.
++									;Called from setoptions
++	move.w	#2+TBP_Max,(teambitmapchars).w
++	move.w	(TeamBitmaps+jimtilecount).l,d4
++	andi.w	#$7FFF,d4
++	add.w	d4,d4
++	addq.w	#2,d4
+ 	rts
+ UpdateRosterPlayers					;An empty routine, called from ReadSetupPads. An unused rts follows
+ 	rts

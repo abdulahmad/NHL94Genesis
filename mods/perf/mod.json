@@ -1,0 +1,7 @@
+{
+  "title": "Performance overlay",
+  "about": "Three lines of frame stats on the window plane at the top of the screen during play (CPU scanline percent, scanlines per loop and the period's maximum, FPS, sprite words, queued DMA, lag, stack depth). The overlay itself costs about 45 scanlines a frame. docs/perf.md in the mod has the fields.",
+  "include": [
+    "perf94.asm"
+  ]
+}

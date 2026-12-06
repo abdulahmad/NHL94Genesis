@@ -955,9 +955,6 @@ setInjuryType						;determines if injury will be for period or game. a2 = player
 									;the away team). a2's tmpdst becomes $FFFD (injured for the period) or,
 									;from a3's Fgt byte (getFgtbyte, chkFgtBit1), $FFFC (injured for the game,
 									;sflags7 bit 5). Called from FallDown
-	IF SEASON=1
-	bclr	#1,(sflags12).w
-	ENDIF
 	move.w	d0,-(sp)
 	bset	#pf2unav,pflags2(a2)
 	addi.w	#$12C,(Crowdlevel).w	;pump up crowd
@@ -979,11 +976,7 @@ setInjuryType						;determines if injury will be for period or game. a2 = player
 	ext.w	d1						;sign extend - in this case just makes upper bye of word 00
 	add.w	d1,d1					;add d1 to itself
 	exg	a2,a3						;swap a2 and a3
-	IF SEASON=1
-	jsr	(SeasonFgtbyte).l			;(after a multi-game injury this game: no fighting byte, as NHL 95)
-	ELSE
 	jsr	(getFgtbyte).l				;get the Fgt byte (divided by 4)
-	ENDIF
 	exg	a2,a3
 	tst.w	d0						;check if d0 is zero
 	bne.w	.not0					;branch if H/F was more than 3
@@ -1000,9 +993,6 @@ setInjuryType						;determines if injury will be for period or game. a2 = player
 .injurygame							;game injury
 	bset	#5,(sflags7).w			;set injury game bit
 	move.w	#$FFFC,tmpdst(a0,d1.w)	;update status of player
-	IF SEASON=1
-	jsr	(SeasonMultiGameInjury).l
-	ENDIF
 .exit								;injury type set: restore d0
 	move.w	(sp)+,d0
 	rts
@@ -2838,9 +2828,6 @@ setplayer							;bring player onto the ice and set his attributes. d3 = offset o
 .nda								;free his slot
 	move.w	#$FFFF,tmpdst(a0,d3.w)	;clear out temp space
 	lsr.w	#1,d3					;shift d3 back to its original value
-	IF SEASON=1
-	move.w	tmteam(a0),(rosterteam).w
-	ENDIF
 	movea.l	tmdata(a0),a0			;tmdata: the address of the team's data
 									;(roster, etc)
 	move.l	a0,-(sp)				;pushes starting position onto the stack
@@ -2891,13 +2878,6 @@ setplayer							;bring player onto the ice and set his attributes. d3 = offset o
 	move.b	#2,(ThirdPBonus).w		;move 2 into 3rd Per Bonus
 .playdatamove						;find the player's data
 	movea.l	(sp)+,a0				;moves Team Data start to a0
-	IF SEASON=1
-	btst	#6,(sflags11).w
-	bne.w	.romroster
-	jsr	(SeasonSetPlayerRecord).l
-	bra.w	.attrs
-.romroster
-	ENDIF
 	adda.w	(a0),a0					;moves to player data offset (byte 0 and 1 of Team Data)
 .skiploop							;skip each player before d3
 	adda.w	(a0),a0					;skips the player's name length (current byte is name length)
@@ -2905,9 +2885,6 @@ setplayer							;bring player onto the ice and set his attributes. d3 = offset o
 	dbf	d3,.skiploop				;loops until current player index is met (which was stored in d3)
 	subq.w	#pldsize,a0				;Jump back to start of players attributes
 	move.b	(a0),rostnum(a3)		;Jersey Number (pldnum)
-	IF SEASON=1
-.attrs
-	ENDIF
 	move.b	pldweight(a0),d3		;move weight / leg power byte to d3
 	andi.w	#$F0,d3					;Mask Wgt nibble
 	lsr.w	#1,d3					;shift d3 1 bit right (This is taking Wgt and mult by 8)
