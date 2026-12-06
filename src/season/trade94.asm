@@ -502,7 +502,7 @@ ExtractTradedPlayer	;Take player TempWord1 out of team TradeFromTeam into the bu
 	move.w	(a3,d0.w),d0
 	subq.b	#1,(a0,d0.w)
 	jsr	(WriteTeamRoster).l
-	cmp.w	#$19,d7
+	cmp.w	#LeaguePlayoffTeams-1,d7
 	bgt.w	.injury
 	jsr	(ReadTeamPlayerStats).l
 	movea.l	#ThreeStars,a3
@@ -624,7 +624,7 @@ InsertTradedPlayer	;Put the player in the buffer a2 into team TradeToTeam at Tem
 	move.w	(a3,d0.w),d0
 	addq.b	#1,(a0,d0.w)
 	jsr	(WriteTeamRoster).l
-	cmp.w	#$19,d7
+	cmp.w	#LeaguePlayoffTeams-1,d7
 	bgt.w	.injury
 	jsr	(ReadTeamPlayerStats).l
 	movea.l	#ThreeStars,a3
