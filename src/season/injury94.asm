@@ -35,7 +35,25 @@ SeasonMultiGameInjury	;Maybe assign multi-game injury after a game-length hurt; 
 	movem.l	(sp)+,d0-d1/d7
 	rts
 
-SetSeasonInjuries	;Players of team a2 with injury games left (SRAM SRInjuries) are out ($FFFC)
+SeasonFgtbyte	;setInjuryType's getFgtbyte (a2 the checker): NHL 95 skips it after a multi-game injury this game
+	;(sflags13 bit 1) and goes on to .not0 with d0 still the caller's random number (setInjuryType's saved d0, 4(sp)).
+	;That number 0 would read as "no fighting byte": 1 stands in for it (also not 3)
+	btst	#1,(sflags13).w
+	bne.w	.skip
+	jmp	(getFgtbyte).l
+.skip
+	move.w	4(sp),d0
+	bne.w	.rts
+	moveq	#1,d0
+.rts
+	rts
+
+SetSeasonInjuries	;Players of team a2 with injury games left (SRAM SRInjuries) are out ($FFFC). Only in a season game
+	;(GameFlags bit 3), as NHL 95's setpersonel calls it: a Regular Game keeps everyone. Called at a game's start
+	;(restoreteams): no multi-game injury yet this game (NHL 95 clears sflags13 with the game's variables)
+	bclr	#1,(sflags13).w
+	btst	#3,(GameFlags).w
+	beq.w	.rts
 	movem.l	d0-d3/a0/a2,-(sp)
 	movea.l	#SaveRAM+2*SRInjuries,a0
 	move.w	Xvel(a2),d0
@@ -62,6 +80,7 @@ SetSeasonInjuries	;Players of team a2 with injury games left (SRAM SRInjuries) a
 	dbf	d3,.loop
 .3
 	movem.l	(sp)+,d0-d3/a0/a2
+.rts
 	rts
 
 TickTeamInjuries	;A game played: one injury game off for teams d0 and d1, then save RAM checksum

@@ -979,7 +979,11 @@ setInjuryType						;determines if injury will be for period or game. a2 = player
 	ext.w	d1						;sign extend - in this case just makes upper bye of word 00
 	add.w	d1,d1					;add d1 to itself
 	exg	a2,a3						;swap a2 and a3
+	IF SEASON=1
+	jsr	(SeasonFgtbyte).l			;(after a multi-game injury this game: no fighting byte, as NHL 95)
+	ELSE
 	jsr	(getFgtbyte).l				;get the Fgt byte (divided by 4)
+	ENDIF
 	exg	a2,a3
 	tst.w	d0						;check if d0 is zero
 	bne.w	.not0					;branch if H/F was more than 3
