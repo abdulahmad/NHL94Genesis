@@ -14,11 +14,11 @@ CalendarScreen	;CALENDAR (team schedule): {} change team, [] change month, start
 	jsr	(printbigz).l
 	String	-TXMAP1,$C,$2,'CALENDAR',$0
 	jsr	(printz).l
-	String	-(TXPRI+TXMAP1),$3,$7,$0	;(column 3: at 2 a stroke of the EA SPORTS background ran between the Month arrows, Abdul 2026-12-06)
+	String	-(TXPRI+TXMAP1),$2,$7,$0
 	jsr	(printsmallz).l
-	String	CC_SetFont,$1,'[ ]',CC_SetX,$3,CC_AddY,$1,'Month',CC_SetX,$3,CC_AddY,$2,'{ }',CC_SetX,$3,CC_AddY,$1,'Team'
+	String	CC_SetFont,$1,'[ ]',CC_SetX,$2,CC_AddY,$1,'Month',CC_SetX,$2,CC_AddY,$2,'{ }',CC_SetX,$2,CC_AddY,$1,'Team'
 	jsr	(printsmallz).l
-	String	CC_SetX,$3,CC_SetY,$15,'START',CC_SetX,$3,CC_AddY,$1,'Exit',CC_SetFont,$0,$0
+	String	CC_SetX,$2,CC_SetY,$15,'START',CC_SetX,$2,CC_AddY,$1,'Exit',CC_SetFont,$0,$0
 	move.w	#$18,(palcount).w
 	bclr	#2,(disflags).w
 .draw
