@@ -64,7 +64,8 @@ A patch hunk is found by its own lines: if an earlier mod moved them, the hunk s
 {
   "title": "Realistic organ",
   "about": "One paragraph: what the mod does, what it needs, what it costs.",
-  "include": ["sound\\organ94.asm"],
+  "include": ["sound\\organmap.asm"],
+  "includeHigh": ["sound\\organ94.asm"],
   "prebuild": "organEcho.js",
   "defines": { "SEASON": 1 },
   "needs": ["other mod"]
@@ -76,7 +77,8 @@ that do the same job another way: the menu unticks one when you tick the other, 
 `needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_DIR`). `includeTop` files go before
 the stock code (expansion's `league.inc`), `first` puts the mod's include files right at `$100000`, and `relocate`
 runs a script between a first assemble and the real one with the stock listing and this build's (expansion: its
-league's pointers into the first 1 MB follow the code the other mods move).
+league's pointers into the first 1 MB follow the code the other mods move). `includeHigh` files are data laid after
+every other mod's code; they may pass 2 MB (see below).
 
 ## Making or changing a mod
 
@@ -95,11 +97,20 @@ change that caused it. Fix the hunk in `mods/<name>/src.patch` in the same pull 
 
 ## What fits
 
-A cartridge has 2 MB below the backup RAM at `$200000` (more needs a mapper). The stock code fills the first 1 MB
-almost to the byte, and every hook a mod adds there pushes it further. Expansion's league must start at `$100000`
-(its tables point into themselves). So with `expansion` and `season` together, adding `msu` fills the first 1 MB,
-and adding `organ` passes 2 MB. `npm run check:mods` lists those combinations as too big rather than broken. Every
-other combination builds.
+A cartridge maps up to 4 MB of ROM. The backup RAM sits at `$200000`, so past 2 MB the Sega mapper register `$A130F1`
+picks ROM or backup RAM there (bit 0 set: backup RAM; the way Phantasy Star IV, emulators, flash carts and MiSTer
+do it). A modded ROM over 2 MB maps the backup RAM in at the first `p_music_vblank` of `Begin`, before
+`InitSaveRAM`, and keeps it mapped like a 2 MB cartridge. So everything the game reads with the backup RAM mapped,
+which is all code and nearly all data, must stay below `$200000`; the build stops if it does not. Only
+`includeHigh` data may pass it, and the mod reads it with the ROM mapped: `organ`'s streams are read by
+`OrganTrack` (each music slot in vblank) and `OrganFirstDelay` (a song's first delay byte, interrupts off), which
+switch `$A130F1` to 0 and back to 1. On a ROM of 2 MB or less (header ROM end below `$200000`) they never touch it.
+
+The stock code fills the first 1 MB almost to the byte (1,264 bytes free), and every hook a mod adds there pushes it
+further. Expansion's league must start at `$100000` (its tables point into themselves), so the hooks of all mods
+together must fit those 1,264 bytes: today season takes 922, msu 116, perf 44, organ 4 (178 left with all of them).
+Keep hooks to a `jsr` or `jmp` into the mod's own file. Every combination builds; with `expansion` and `season`,
+adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination that does not fit as too big.
 
 ## Mods and RAM
 

@@ -269,6 +269,46 @@ MsuRelease	;stop_current_song. A loop pauses. A play-once organ keeps going thro
 	bsr.w	MsuSilence
 .x	rts
 
+MsuKeepSong	;play_sfx_or_music_track, d0 = song id. Z set: this song's loop is already on the CD, so the
+		;FM song is not stopped
+	cmp.w	(MsuLastId).w,d0
+	bne.s	.x			;Z clear
+	tst.w	(MsuMusic).w
+	bne.s	.x			;FM mode still pauses the loop
+	cmpi.w	#$12,(MsuHold).w	;Z set when the loop owns the CD voice
+.x	rts
+
+MsuChooseSong	;StartPer: ChooseSong, unless this period's song is already chosen and on the CD (MsuLatch)
+	tst.w	(MsuLatch).w
+	bne.s	.x
+	jmp	(ChooseSong).l
+.x	rts
+
+MsuShootoutUp	;GameSetUp, moving up: from CD Music (line $12) in Shootout jump back to Goalies (d0 = -8)
+	cmp.w	#$12,d7
+	bne.s	.x
+	cmpi.w	#4,(OptPlayMode).w
+	bne.s	.x
+	move.w	#$FFF8,d0
+.x	rts
+
+MsuMenuScroll	;MoveMenuFrame, moving down: scroll so line d7 shows (at most 5 lines below the first), first
+		;line at most 4 (the CD Music line makes 10 lines). Uses d0
+	bsr.s	.step
+	bsr.s	.step
+	cmpi.w	#4,(setupfirstline).w
+	ble.s	.x
+	move.w	#4,(setupfirstline).w
+.x	rts
+.step	;one line down when line d7 is more than 5 lines below the first
+	move.w	d7,d0
+	asr.w	#1,d0
+	sub.w	(setupfirstline).w,d0
+	cmp.w	#5,d0
+	ble.s	.x
+	addq.w	#1,(setupfirstline).w
+	rts
+
 MsuStreamEnded	;A stream hit its end marker (a0). A loop gives the voice back. A play-once track does not
 	cmpa.l	#fmtune_id_30_cmdstream,a0
 	bcs.s	.x

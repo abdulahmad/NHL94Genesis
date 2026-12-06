@@ -1,7 +1,25 @@
 diff --git a/src/sound/sound94.asm b/src/sound/sound94.asm
-index 15e0930..d515a7a 100644
+index 15e0930..cb3de28 100644
 --- a/src/sound/sound94.asm
 +++ b/src/sound/sound94.asm
+@@ -202,7 +202,7 @@ play_sfx_or_music_track				;Start sound d0 (0-$7A) in the track slot with the lo
+ 	movea.l	0(a0,d0.w),a0			;this sound's stream
+ 	move.l	a0,(a2)
+ 	clr.w	sl_delay(a2)
+-	move.b	(a0),sl_delaybyte(a2)
++	jsr	(OrganFirstDelay).l	;organ mod: move.b (a0),sl_delaybyte(a2), the stream may be past 2 MB
+ 	lea	(fm_voice_usage_table).w,a0
+ 	asl.w	#VoiceShift,d2
+ 	adda.w	d2,a0
+@@ -392,7 +392,7 @@ p_music_vblank						;(vblank handler). Read the pads (ReadJoyData), clear the ch
+ 	lea	(fm_track_slots).w,a5
+ 	moveq	#NumSlots-1,d7
+ .loop2								;each music track
+-	bsr.w	ProcessOneMusicTrack	;run its events
++	jsr	(OrganTrack).l	;organ mod: run its events, with the ROM past 2 MB mapped in
+ 	addq.w	#SlotSize,a5
+ 	dbf	d7,.loop2					;loop
+ 	btst	#0,(PALflag).w			;50 Hz?
 @@ -970,7 +970,7 @@ sfx_puckget_pcm						;raw PCM sample, played through the Z80 (pcm_sample_table)
  	even
  fm_instrument_patches				;32 FM patches x 32 bytes, patch_bendscale = pitch bend scale

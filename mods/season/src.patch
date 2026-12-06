@@ -408,7 +408,7 @@ index 10b71b0..d248bc5 100644
  	move.w	#5,d0					;6 starters
  .player								;each starter
 diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
-index 9b51d48..76f6866 100644
+index 9b51d48..f478310 100644
 --- a/src/front/optsetup94.asm
 +++ b/src/front/optsetup94.asm
 @@ -11,6 +11,8 @@
@@ -572,63 +572,11 @@ index 9b51d48..76f6866 100644
  PlayersValues						;Players: OptNOP 0-7, then the FourWayPlay list (+$B0)
  	String	'Demo                '
  	String	'One - Home          '
-@@ -1000,6 +1049,59 @@ SetupStart							;Start pressed: Copy Goalies to both teams, set pojoy, seed the
+@@ -1000,6 +1049,7 @@ SetupStart							;Start pressed: Copy Goalies to both teams, set pojoy, seed the
  	bset	#0,(gmode2).w			;shootout flag
  	jsr	(ClearShootout).l
  .1									;shootout set up
-+	move.w	(TempOptPlayMode).w,d0
-+	bclr	#3,(GameFlags).w
-+	bclr	#4,(GameFlags).w
-+	bclr	#5,(GameFlags).w
-+	bclr	#2,(sflags10).w
-+	bclr	#4,(sflags10).w
-+	bclr	#5,(sflags10).w
-+	bclr	#6,(sflags10).w
-+	bclr	#6,(sflags11).w
-+	cmp.w	#5,d0
-+	beq.w	.gtrades
-+	blt.w	.teamdata
-+	cmp.w	#6,d0
-+	beq.w	.newseason
-+	cmp.w	#7,d0
-+	beq.w	.contseason
-+	cmp.w	#8,d0
-+	beq.w	.trade
-+	cmp.w	#9,d0
-+	beq.w	.create
-+	cmp.w	#$A,d0
-+	beq.w	.sign
-+	cmp.w	#$B,d0
-+	beq.w	.release
-+	bra.w	.backmenu
-+.newseason
-+	bset	#3,(GameFlags).w
-+	bset	#4,(GameFlags).w
-+	bra.w	.backmenu
-+.contseason
-+	bset	#3,(GameFlags).w
-+	bra.w	.backmenu
-+.trade
-+	bset	#2,(sflags10).w
-+	jmp	(TradePlayers).l
-+.create
-+	cmpi.w	#$14,(createdcount).l
-+	bge.w	.backmenu
-+	bset	#4,(sflags10).w
-+	jmp	(CreatePlayer).l
-+.sign
-+	bset	#5,(sflags10).w
-+	jmp	(SignFreeAgents).l
-+.release
-+	bset	#6,(sflags10).w
-+	jmp	(ReleasePlayers).l
-+.gtrades
-+	clr.w	(OptPlayMode).w
-+	jmp	MakeTree
-+.backmenu
-+	jmp	Opening2
-+.teamdata
-+	bset	#6,(sflags11).w
++	jmp	(SeasonSetupStart).l	;season mod: the play mode picks the season screens
  	jmp	MakeTree					;build the playoff tree
  CheckNOPUnused						;unreferenced. Tests OptNOP for 0, 5, 6, 9 and $A and returns: no effect
  	tst.w	(OptNOP).w				;0?

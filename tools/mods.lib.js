@@ -7,7 +7,9 @@
 //                 mod is not picked), "includeTop": [...] (included before the stock code), "first": true (its include
 //                 files first, at $100000), "relocate": "x.js" (run between a first and the real assemble with the
 //                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs),
-//                 "conflicts": ["other mod"] (never built together)}
+//                 "conflicts": ["other mod"] (never built together), "includeHigh": [...] (data only, laid after
+//                 every other mod's code; it may pass 2 MB, up to 4 MB, and is then read only with the backup RAM
+//                 switched out through the Sega mapper at $A130F1: see docs/MODS.md "Past 2 MB")}
 //   src/         files the mod adds (copied into the build's source tree at the same paths)
 //   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
 // A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each
@@ -166,7 +168,11 @@ function prepare(mods) {
         if (at < 0) throw new Error('nhl94.asm: no include of main94.asm to put the mods\' includeTop before');
         main = main.slice(0, at) + topInc.join(eol) + eol + main.slice(at);
     }
-    lines.push('\tIF $200000<*', '\t\tinform\t3,"The mods\' ROM content overlaps backup RAM at $200000"', '\tENDIF');
+    // code and data the game reads with the backup RAM mapped in must stay below $200000; only "includeHigh"
+    // files (data read with the backup RAM switched out) may pass it, up to the cartridge's 4 MB
+    lines.push('\tIF $200000<*', '\t\tinform\t3,"The mods\' code overlaps backup RAM at $200000 (only includeHigh data may go past 2 MB)"', '\tENDIF');
+    for (const m of order) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
+    lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
     fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');
     return notes;
 }

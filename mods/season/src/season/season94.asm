@@ -3084,3 +3084,61 @@ GamesTodayMap2
 
 GamesTodayMap3
 	incbin	..\Extracted\NHL94\Season\GamesTodayMap3.map.jim
+	even
+SeasonSetupStart	;SetupStart (optsetup94), after the shootout setup: clear the season flags, then by TempOptPlayMode
+		;5 Game With Trades, 6 New Season, 7 Continue Season, 8 Trade, 9 Create, $A Sign, $B Release go to their
+		;screens; 0-4 build the playoff tree as before (MakeTree). Out of the first 1 MB so the mods' hooks fit
+	move.w	(TempOptPlayMode).w,d0
+	bclr	#3,(GameFlags).w
+	bclr	#4,(GameFlags).w
+	bclr	#5,(GameFlags).w
+	bclr	#2,(sflags10).w
+	bclr	#4,(sflags10).w
+	bclr	#5,(sflags10).w
+	bclr	#6,(sflags10).w
+	bclr	#6,(sflags11).w
+	cmp.w	#5,d0
+	beq.w	.gtrades
+	blt.w	.teamdata
+	cmp.w	#6,d0
+	beq.w	.newseason
+	cmp.w	#7,d0
+	beq.w	.contseason
+	cmp.w	#8,d0
+	beq.w	.trade
+	cmp.w	#9,d0
+	beq.w	.create
+	cmp.w	#$A,d0
+	beq.w	.sign
+	cmp.w	#$B,d0
+	beq.w	.release
+	bra.w	.backmenu
+.newseason
+	bset	#3,(GameFlags).w
+	bset	#4,(GameFlags).w
+	bra.w	.backmenu
+.contseason
+	bset	#3,(GameFlags).w
+	bra.w	.backmenu
+.trade
+	bset	#2,(sflags10).w
+	jmp	(TradePlayers).l
+.create
+	cmpi.w	#$14,(createdcount).l
+	bge.w	.backmenu
+	bset	#4,(sflags10).w
+	jmp	(CreatePlayer).l
+.sign
+	bset	#5,(sflags10).w
+	jmp	(SignFreeAgents).l
+.release
+	bset	#6,(sflags10).w
+	jmp	(ReleasePlayers).l
+.gtrades
+	clr.w	(OptPlayMode).w
+	jmp	MakeTree
+.backmenu
+	jmp	Opening2
+.teamdata
+	bset	#6,(sflags11).w
+	jmp	MakeTree	;build the playoff tree

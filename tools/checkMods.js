@@ -76,8 +76,8 @@ for (const s of sets) {
     const why = (out.match(/FAILED[^\n]*\n[^\n]*/) || [''])[0].replace(/\s+/g, ' ').trim();
     // a set that is simply too big for a cartridge (past the backup RAM at $200000, or code pushing the expansion's
     // league off $100000) is a limit of that combination, not a broken mod
-    const big = r.status !== 0 && /overlaps backup RAM|must start at \$100000/.test(out);
-    if (big) { tooBig.push(s.join(' + ')); console.log(`big  ${s.join(' + ')}: does not fit (${/overlaps/.test(out) ? 'past 2 MB' : 'first 1 MB full'})`); continue; }
+    const big = r.status !== 0 && /overlaps backup RAM|past 4 MB|must start at \$100000/.test(out);
+    if (big) { tooBig.push(s.join(' + ')); console.log(`big  ${s.join(' + ')}: does not fit (${/overlaps/.test(out) ? 'code past 2 MB' : /past 4 MB/.test(out) ? 'past 4 MB' : 'first 1 MB full'})`); continue; }
     say(r.status === 0, `build ${s.join(' + ')}${r.status === 0 ? '' : `: ${why}`}`);
 }
 console.log(fails ? `${fails} failed` : `all ${mods.length} mods fit src/ and ${sets.length - tooBig.length} builds passed${tooBig.length ? `; ${tooBig.length} combinations too big for a cartridge` : ''}`);
