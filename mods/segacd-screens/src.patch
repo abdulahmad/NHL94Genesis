@@ -1,0 +1,52 @@
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..9d44cb8 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -797,7 +797,7 @@ ExitToOpening						;Song $78, then restart at Opening2. Also jumped to from demo
+ 	bra.w	Opening2
+ Opening								;title screen (TitleScreen), then into Opening2. Jumped to from Begin
+ 	bsr.w	KillCrowd				;stop the crowd sound
+-	jsr	(TitleScreen).l
++	jsr	(CdTitleScreen).l		;Sega CD: the disc's title, credits and license page (mods/segacd-screens)
+ Opening2							;reset the stack and clear the variables, then options (GameSetUp,
+ 									;UserNameEntry), playoff screen and (not in a shootout) ScoutingReport,
+ 									;then StartGame
+diff --git a/src/ui94.asm b/src/ui94.asm
+index 9ce2a42..8ee36f4 100644
+--- a/src/ui94.asm
++++ b/src/ui94.asm
+@@ -316,33 +316,7 @@ HiScoreScreen						;vb2, the bitmap and HiScoreImg, then wait up to $50 * 4 fram
+ 	clr.l	(a0)+
+ 	dbf	d1,.loop
+ 	jsr	(setVram_0).l
+-	jsr	(printz).l					;map at the top left
+-	String	CC_Font2Pri,$E,3
+-	movea.l	#StanleyCupSprite+$12E0,a2	;the background picture after the playoff sprite tiles
+-	movea.l	a2,a0
+-	movea.l	a2,a1
+-	adda.l	(a2)+,a0
+-	adda.l	(a2)+,a1				;a1 = map data
+-	clr.w	d0
+-	clr.w	d1
+-	move.w	(a1),d2
+-	move.w	mapheight(a1),d3
+-	clr.w	d4
+-	moveq	#$F,d5					;palette lines 0-3
+-	jsr	(dobitmap).l
+-	jsr	(printz).l					;map at the picture
+-	String	CC_Font2Pri,$10,$10
+-	movea.l	#HiScoreImg,a2		;then the high score picture
+-	movea.l	a2,a0
+-	movea.l	a2,a1
+-	adda.l	(a2)+,a0
+-	adda.l	(a2)+,a1				;a1 = map data
+-	clr.w	d0
+-	clr.w	d1
+-	move.w	(a1),d2
+-	move.w	mapheight(a1),d3
+-	moveq	#0,d5					;no palette lines
+-	jsr	(dobitmap).l
++	jsr	(CdHspPicture).l		;Sega CD: the disc's High Score Productions page (mods/segacd-screens)
+ 	move.w	#$18,(palcount).w		;fade in over $18 frames
+ 	move	#$2500,sr
+ 	move.w	#$50,(seed).w			;seed = count of 4 frame waits ($50)
