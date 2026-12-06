@@ -1,4 +1,98 @@
 ;	Playoff seeding, schedule, series tracking, and PlayoffTreeScreen. Ported from NHL 95 awards95.asm.
+	IF LEAGUE=32
+InitPlayoffs	;LEAGUE=32, today's NHL: in each conference (StandingsGroup0 + 1, 2 + 3) the top 3 of each division and 2 wild cards;
+	;the division winner with more points plays the second wild card, the other the first; 2 v 3 in each division
+	movem.l	d0-d7/a0-a6,-(sp)
+	movea.l	#StandingsBuf,a0
+	jsr	(ReadStandings).l
+	bsr.w	CalcSeedPoints
+	movea.l	#SaveRAM+2*SRPOPairings,a3
+	movea.l	#StandingsGroupTbl,a5
+	bsr.w	SeedConference
+	bsr.w	SeedConference
+	jsr	(MakeSRAMChecksum).l
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+SeedConference	;a5 = the conference's two StandingsGroupTbl entries (advanced), a3 = its 4 pairings (advanced). AwardIds: +0 and +8 the
+	;divisions by points, +$10 the wild card pool, +$20 the two division winners, +$22 / +$23 the divisions' counts
+	movea.l	(a5)+,a0
+	movea.l	#AwardIds,a1
+	bsr.w	SeedDivision
+	move.b	d0,(AwardIds+$22).l
+	movea.l	(a5)+,a0
+	movea.l	#AwardIds+8,a1
+	bsr.w	SeedDivision
+	move.b	d0,(AwardIds+$23).l
+	movea.l	#AwardIds+$10,a0			;the wild card pool: the rest of both divisions
+	movea.l	#AwardIds+3,a1
+	clr.w	d0
+	move.b	(AwardIds+$22).l,d0
+	subq.w	#4,d0
+	bmi.w	.1
+	bsr.w	CopyBytes
+.1
+	movea.l	#AwardIds+$B,a1
+	clr.w	d0
+	move.b	(AwardIds+$23).l,d0
+	subq.w	#4,d0
+	bmi.w	.2
+	bsr.w	CopyBytes
+.2
+	clr.w	d0
+	move.b	(AwardIds+$22).l,d0
+	add.b	(AwardIds+$23).l,d0
+	subq.w	#6,d0
+	move.w	d0,(SeedCount).w
+	movea.l	#AwardIds+$10,a0
+	bsr.w	SortSeeds
+	move.b	(AwardIds).l,(AwardIds+$20).l		;the division winners
+	move.b	(AwardIds+8).l,(AwardIds+$21).l
+	move.w	#2,(SeedCount).w
+	movea.l	#AwardIds+$20,a0
+	bsr.w	SortSeeds
+	clr.w	d2
+	clr.w	d3
+	move.b	(AwardIds+$11).l,d2			;the second wild card: the first division's, if its winner has more points
+	move.b	(AwardIds+$10).l,d3
+	move.b	(AwardIds+$20).l,d0
+	cmp.b	(AwardIds).l,d0
+	beq.w	.3
+	exg	d2,d3
+.3
+	movea.l	#AwardIds,a1
+	move.w	d2,d4
+	bsr.w	DivisionPairs
+	movea.l	#AwardIds+8,a1
+	move.w	d3,d4
+	bra.w	DivisionPairs
+
+SeedDivision	;Copy the division a0 (count, teams) to a1 and sort it by points (SortSeeds); d0 = its count
+	clr.w	d0
+	move.b	(a0)+,d0
+	move.w	d0,-(sp)
+	exg	a0,a1
+	subq.w	#1,d0
+	bsr.w	CopyBytes
+	move.w	(sp),d0
+	move.w	d0,(SeedCount).w
+	suba.w	d0,a0
+	bsr.w	SortSeeds
+	move.w	(sp)+,d0
+	rts
+
+DivisionPairs	;The division a1's pairings to a3: its first v d4, its second v its third
+	clr.w	d0
+	move.b	(a1),d0
+	move.w	d0,(a3)+
+	move.w	d4,(a3)+
+	move.b	1(a1),d0
+	move.w	d0,(a3)+
+	move.b	2(a1),d0
+	move.w	d0,(a3)+
+	rts
+
+	ELSE
 InitPlayoffs	;Seed the playoffs: the two conferences (ConferenceTeams1 / 2) sorted by points (SortSeeds), 1 v 8 ... 4 v 5 to save RAM SRPOPairings
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	#$B,d0
@@ -27,6 +121,8 @@ InitPlayoffs	;Seed the playoffs: the two conferences (ConferenceTeams1 / 2) sort
 	jsr	(MakeSRAMChecksum).l
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+
+	ENDIF
 
 SeedPairings	;Write the pairings 1 v 8, 2 v 7, 3 v 6, 4 v 5 of the sorted teams a1 to a0
 	clr.w	d0
