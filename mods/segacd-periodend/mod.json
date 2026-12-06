@@ -1,0 +1,5 @@
+{
+  "title": "Sega CD period end",
+  "about": "PeriodOver_sp goes straight to the end-of-period song, as on the Sega CD: no two vblank waits and no p_turnoff between them. On the cartridge this can leave a sound effect playing into the intermission, so it is not in the Sega CD set by default.",
+  "group": "segacd"
+}

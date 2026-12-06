@@ -1,0 +1,13 @@
+diff --git a/src/front/crowd94.asm b/src/front/crowd94.asm
+index 10b71b0..7194e96 100644
+--- a/src/front/crowd94.asm
++++ b/src/front/crowd94.asm
+@@ -146,7 +146,7 @@ checkcornercoll						;210 = blue line to the end of the rink, corner radius 64.
+ 	muls.w	d3,d3
+ 	muls.w	d2,d2
+ 	add.l	d2,d3					;dist from dot
+-	cmp.l	#$1000,d3				;.radius^2 = $1000
++	cmp.l	#$42,d3					;Sega CD: $42 (radius about 8), not $1000
+ 	bls.w	.exit					;inside the radius: no corner hit
+ 	exg	d0,d3						;r = sqrt(dx^2 + dy^2)
+ 	jsr	(Sroot).l

@@ -1,0 +1,31 @@
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..49db5d6 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -1571,8 +1571,8 @@ ContinuePlayoffs					;Continue playoffs:
+ .0									;pad layouts: 8, or $C with the adaptor
+ 	tst.w	(FourWayPlay).w			;4-way play?
+ 	bne.w	.1
+-	cmpi.w	#2,(pojoy).w			;layout 2 or more?
+-	blt.w	.set
++	cmpi.w	#2,(pojoy).w			;layout more than 2? (Sega CD: ble)
++	ble.w	.set
+ 	subq.w	#2,(pojoy).w
+ 	bra.w	.set
+ .1									;FourWayPlay <> 0
+@@ -1902,14 +1902,7 @@ ReadPassBits						;Translate the saved bits at a3 (5 words) to the playoff varia
+ 	move.w	#8,d0					;8 layouts
+ 	bsr.w	SuperDiv
+ 	move.w	d0,(pojoy).w
+-	tst.w	(FourWayPlay).w			;4-way play?
+-	bne.w	.1
+-	cmpi.w	#1,(pojoy).w			;layout 1?
+-	beq.w	.0
+-	cmpi.w	#2,(pojoy).w			;layout 2?
+-	bne.w	.1
+-.0									;without the adaptor pojoy 1 or 2 becomes 4
+-	move.w	#4,(pojoy).w
++	jsr	(CdPassLayout).l		;Sega CD: remap only with the adaptor (mods/segacd-password)
+ .1									;pojoy fixed
+ 	moveq	#$10,d0					;set POTreeTeam
+ 	bsr.w	SuperDiv

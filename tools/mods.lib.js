@@ -9,8 +9,11 @@
 //                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs),
 //                 "conflicts": ["other mod"] (never built together), "includeHigh": [...] (data only, laid after
 //                 every other mod's code; it may pass 2 MB, up to 4 MB, and is then read only with the backup RAM
-//                 switched out through the Sega mapper at $A130F1: see docs/MODS.md "Past 2 MB"), "hidden": true (a part
-//                 that other mods list in "needs", left out of the menu and of check:mods' own combinations)}
+//                 switched out through the Sega mapper at $A130F1: see docs/MODS.md "Past 2 MB"), "group": "x" (shown
+//                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
+//                 are its sub-mods, and the ROM is named after it), "needsFiles": [...] (Sega CD disc files its
+//                 prebuild reads from SEGACD_DIR, else cdbin/), "hidden": true (a part that other mods list in
+//                 "needs", left out of the menu and of check:mods' own combinations)}
 //   src/         files the mod adds (copied into the build's source tree at the same paths)
 //   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
 // A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each
@@ -54,6 +57,13 @@ function clashes(names) {
     const out = [];
     for (const n of names) for (const c of (all.get(n) && all.get(n).conflicts) || []) if (names.includes(c)) out.push([n, c]);
     return out;
+}
+
+// the names a ROM is called by (output/nhl94-<names>.bin): a parent mod ("parent": true) stands for the mods it
+// needs, so they are left out of the name when it is there
+function romNames(mods) {
+    const covered = new Set(mods.filter((m) => m.parent).flatMap((m) => m.needs || []));
+    return mods.filter((m) => !covered.has(m.name)).map((m) => m.name);
 }
 
 function readConfig() {
@@ -179,4 +189,4 @@ function prepare(mods) {
 }
 function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, list, resolve, clashes, readConfig, writeConfig, applyPatch, prepare };
+module.exports = { ROOT, MODS, MODSRC, CONFIG, list, resolve, clashes, romNames, readConfig, writeConfig, applyPatch, prepare };

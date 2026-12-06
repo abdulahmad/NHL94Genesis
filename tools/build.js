@@ -292,7 +292,7 @@ const bin = path.join(BUILD, `${name}.raw.bin`);
 const lst = path.join(BUILD, `${name} .lst`);
 const fixed = path.join(BUILD, `modified_${name}.raw.bin`);
 const logPath = path.join(BUILD, `Build_${name}.log`);
-const final = `nhl94${!seg && mode === 'dev' ? '-dev' : ''}${modded ? modList.map((m) => '-' + m.name + (m.name === 'season' && league ? '32' : '')).join('') : ''}.bin`;
+const final = `nhl94${!seg && mode === 'dev' ? '-dev' : ''}${modded ? modsLib.romNames(modList).map((n) => '-' + n + (n === 'season' && league ? '32' : '')).join('') : ''}.bin`;
 const mod = path.join(OUT, final);
 
 // output/obj/ is shared by all builds: empty it so this build cannot pick up another build's intermediates.
@@ -358,18 +358,25 @@ fs.mkdirSync(OBJ, { recursive: true });
     const read = (f) => { const l = fs.readFileSync(path.join(ROOT, 'Extracted', f), 'latin1').split('\n'); if (l[l.length - 1] === '') l.pop(); return l; };
     const players = read('PlayerNames.txt'), nicks = read('TeamNicknames.txt');
     const cards = require('./playerCards').playerCards();
-    let p = 0;
-    const used = new Set();
+    let p = 0, unnumbered = 0;
+    const used = new Set(), seen = new Set();
     const nickRe = /'(N(\d\d)_*)'/g;
     const put = (name, dir = SRCDIR, outName = name) => {
         const src = path.join(dir, name);
         const out = fs.readFileSync(src, 'latin1')
             .replace(/^([ \t]*Player[ \t]+')((?:[^']|'')*)(')([^\r\n]*)/gm, (m, a, ph, z, rest) => {
-                const real = players[p++];
+                // a placeholder P<n> is the n-th name, so a mod may drop Player rows (segacd-rosters); else the next in order
+                const id = /^P(\d+)_*$/.exec(ph);
+                const k = id ? Number(id[1]) - 1 : p;
+                if (!id) unnumbered++;
+                if (seen.has(k)) fail('names', `${rel(src)}: player ${k + 1} has two Player rows`);
+                seen.add(k);
+                p++;
+                const real = players[k];
                 if (real === undefined) fail('names', `${rel(src)} has more Player rows than PlayerNames.txt has names (${players.length})`);
                 const want = ph.replace(/''/g, "'").length;
                 if (real.length !== want) fail('names', `Player row ${p}: the name '${real}' has ${real.length} characters, its placeholder '${ph}' has ${want}`);
-                return a + real.replace(/'/g, "''") + z + idNote(rest, ph, cards[p - 1] && cards[p - 1].card);
+                return a + real.replace(/'/g, "''") + z + idNote(rest, ph, cards[k] && cards[k].card);
             })
             .replace(nickRe, (m, ph, id) => {
                 const real = nicks[Number(id) - 1];
@@ -383,8 +390,9 @@ fs.mkdirSync(OBJ, { recursive: true });
     fs.mkdirSync(BUILD, { recursive: true });
     put('teamdata94.asm');
     fs.writeFileSync(path.join(BUILD, 'PlayerCards.txt'), cards.map((r, i) => `P${String(i + 1).padStart(3, '0')}\t${r.team}\t${r.slot}\t${r.card || '-'}`).join('\n') + '\n');   // every player with his team, roster index and card (- when none)
-    if (p !== players.length) fail('names', `PlayerNames.txt has ${players.length} names, src/teamdata94.asm has ${p} Player rows`);
-    if (modList.some((m) => m.relocate)) { p = 0; put('teamdata94.asm', path.join(ROOT, 'src'), 'teamdata94.stock.asm'); }   // for the stock reference assemble
+    // every name used once, unless the rows are all numbered placeholders (a mod may drop players: segacd-rosters)
+    if (p !== players.length && (unnumbered || p > players.length)) fail('names', `PlayerNames.txt has ${players.length} names, src/teamdata94.asm has ${p} Player rows`);
+    if (modList.some((m) => m.relocate)) { p = 0; unnumbered = 0; seen.clear(); put('teamdata94.asm', path.join(ROOT, 'src'), 'teamdata94.stock.asm'); }   // for the stock reference assemble
     step('names', `${p} player names, ${nicks.length} team nicknames, ${cards.filter((r) => r.card).length} player cards -> ${rel(path.join(BUILD, 'teamdata94.asm'))}`);
 }
 

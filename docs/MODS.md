@@ -6,12 +6,14 @@ build lays the mods you pick over a copy of `src/`.
 
 | Mod | What it does |
 | --- | --- |
+| `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Takes the fight frames from an NHLPA 93 ROM (`NHLPA93_ROM`) if it has one. [mods/fight/README.md](../mods/fight/README.md) |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
+| `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
 Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu` and `fight`
@@ -74,8 +76,10 @@ A patch hunk is found by its own lines: if an earlier mod moved them, the hunk s
 }
 ```
 
-Only `title` and `about` are required. `hidden` keeps a mod out of the menu and out of check:mods' own
-combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
+Only `title` and `about` are required. `"parent": true` makes a mod that only ticks the mods in its `needs` (its
+sub-mods); each sub-mod says `"group": "<parent>"` and is shown indented under it in the menu, and a ROM with the
+parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
+out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
 `needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_DIR`). `includeTop` files go before
 the stock code (expansion's `league.inc`), `first` puts the mod's include files right at `$100000`, and `relocate`
@@ -119,5 +123,35 @@ adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination t
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too). A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes). A new mod
 takes its own range, clear of these.
+
+## Sega CD
+
+The NHL '94 Sega CD plays the cartridge's game with a few changes (docs/segacd_differences.md lists every one, with
+the code in both builds). Each change that can live on a cartridge is a mod of its own, and `segacd` ticks them all:
+
+| Mod | The Sega CD's way | ROM |
+| --- | --- | --- |
+| `segacd-rosters` | 31 players fewer, the disc's lines, goalie and forward counts, scouting bytes and featured pictures (without the disc's two picture slips: Vanbiesbrouck's card goes with him to Florida, Doug Weight keeps his). Not with `expansion`. | less |
+| `segacd-skating` | `playeracc` adds the crowd meter boost twice (+4): every player accelerates 2-6% faster | 0 |
+| `segacd-corners` | `checkcornercoll` radius squared `$42`: corner bounces on a checked player almost anywhere in a corner | 0 |
+| `segacd-psbox` | the pad does nothing while the penalty-shot box is up (a d-pad press shortens the box) | 18 bytes less in the first MB, 46 after it |
+| `segacd-password` | the playoff password's pad layout read as the disc reads it | 28 bytes less in the first MB, 44 after it |
+| `segacd-colours` | HFD home and OTW away uniforms in the disc's colours | 0 |
+| `segacd-sounds` | the breakaway "ding" is `SFXbeep2`; a pass always plays `SFXpass` | 0 |
+| `segacd-songs` | the home goal song and the second-half faceoff song start at once | 4 bytes less in the first MB, 16 after it |
+| `segacd-photos` | the disc's photos for Rick Tocchet and Jari Kurri, who have a generic picture on the cartridge (needs your disc's GRAPH2.BIN and GTABLE.BIN in `cdbin/` or `SEGACD_DIR`) | about 2 KB |
+| `segacd-clearshot` | `ClearShotData` stops at the end of its buffer (a cartridge bug the disc fixed) | 0 |
+| `segacd-periodend` | no vblank waits or `p_turnoff` at the end of a period. Not in `segacd`: on a cartridge a sound effect can play on into the intermission | less |
+
+The CD music is the `msu` mod (MSU-MD hardware). The disc's random numbers come from the main CPU's beam counter and
+its frame timing from the sub CPU; those are the Sega CD's hardware, not changes to the game, and have no mod.
+
+`segacd-rosters` is written from `src/segacd/hockey/teamdata94cd.asm` (the disc's team data, transcribed) and the
+disc's featured picture lists: it keeps the cartridge's player rows (placeholders, so the build fills in the names by
+placeholder number) and takes the disc's `.sr`, `.godds` and `.ls` rows.
+
+The Sega CD hooks into stock code that other mods also move are `jsr` calls into the mod's own file, so the stock code
+never grows: `logic94.asm` has `bne.w rtss2` branches to `collide94.asm` within a few bytes of the 32 KB branch limit,
+and `segacd` + `season` + `perf` once pushed one 2 bytes past it.

@@ -1,0 +1,19 @@
+{
+  "title": "Sega CD (the disc's differences)",
+  "about": "Ticks every Sega CD difference below that suits a cartridge: the EA SPORTS logo with its voice, the opening pages, the disc's rosters, skating, corner bounces, penalty-shot box, playoff password layout, team colours, sound choices, song timing, the disc's player photos and the ClearShotData fix. Each one is also a mod of its own (segacd-...), so you can pick only some. Period end is left out because on a cartridge it can leave a sound playing. The CD music is the msu mod (MSU-MD).",
+  "needs": [
+    "segacd-clearshot",
+    "segacd-colours",
+    "segacd-corners",
+    "segacd-ealogo",
+    "segacd-password",
+    "segacd-photos",
+    "segacd-psbox",
+    "segacd-rosters",
+    "segacd-screens",
+    "segacd-skating",
+    "segacd-songs",
+    "segacd-sounds"
+  ],
+  "parent": true
+}

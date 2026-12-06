@@ -1,0 +1,5 @@
+{
+  "title": "Sega CD sound choices",
+  "about": "The disc's sound ids: the breakaway \"ding\" is SFXbeep2 (not SFXbeep1) in breakaway, asspuckc and assnearest, and a pass always plays SFXpass (not one of four by the puck's height). No ROM space.",
+  "group": "segacd"
+}

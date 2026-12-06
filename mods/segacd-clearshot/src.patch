@@ -1,0 +1,13 @@
+diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+index 61009d2..59f694f 100644
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -73,7 +73,7 @@ StartGame							;reset game state for a new game, then start the first period
+ 	jmp	PeriodOver_sp				;on to period start
+ 
+ ClearShotData						;Clear $E4 words of outputbuffer
+-	move.w	#$E3,d0
++	move.w	#$71,d0				;Sega CD: $72 words, the buffer only (not $E4 into the FM driver's tables)
+ 	movea.w	#(outputbuffer-M68K_RAM),a0	;shot data buffer
+ .0	clr.w	(a0)+					;clear one word
+ 	dbf	d0,.0
