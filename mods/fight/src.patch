@@ -21,7 +21,7 @@ index 95bf474..950641e 100644
  									;corner circles, the goals (checkgoal with a2 = SortCords+(13*SCstruct)
  									;top, SortCords+(12*SCstruct) bottom) and then the side and end boards.
 diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
-index a3249c5..d341f4d 100644
+index a3249c5..2740d53 100644
 --- a/src/engine/logic94.asm
 +++ b/src/engine/logic94.asm
 @@ -363,8 +363,7 @@ updateanim							;frame switch control on struct a3
@@ -53,6 +53,15 @@ index a3249c5..d341f4d 100644
  ; initiate line change option if available
  SetLCmode							;Initiate line change option if available (abut
  									;pressed by the puck carrier)
+@@ -3289,7 +3287,7 @@ assgoaliectrl						;joypad controlled goalie control: a3 = goalie; a goalie not
+ 	bne.w	checkanim				;branch if set
+ .na									;no new assignment
+ 	btst	#pfalock,pflags(a3)		;check if anim lock
+-	bne.w	rtss2					;exit if so
++	bne.w	rtss21					;exit if so (fight mod: the rts at rtss21, as rtss2 is out of a .w branch's reach with the mods)
+ 	bsr.w	check4bench
+ 	bclr	#pfna,pflags(a3)		;clear new assignment bit
+ 	beq.w	.nna					;branch if already cleared
 diff --git a/src/engine/video94.asm b/src/engine/video94.asm
 index dfad2b7..0398838 100644
 --- a/src/engine/video94.asm
