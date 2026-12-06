@@ -1,0 +1,94 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..950641e 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -644,7 +644,7 @@ FallDown							;player a2 falls down, player a3 is the hitting player. Skips a2
+ 									;(setInjuryType) adds penalty $12 (or $14) and stops play. Then the crowd
+ 									;and a check sound (newcheck). Called from checkint (.ci), CCStart and
+ 									;Bcheck
+-	cmpi.w	#$B,SCnum(a2)			;0-11 are player structs
++	jsr	(FightFallDown).l		;fight mod: 0-11 are player structs, a fighter is never knocked down
+ 	bgt.w	rtss2					;exit if not a player struct
+ 	cmpi.w	#SPAinjuryfall,SPA(a2)	;checks various animations and exits if one of them
+ 	beq.w	rtss2
+@@ -1007,7 +1007,7 @@ setInjuryType						;determines if injury will be for period or game. a2 = player
+ 
+ checkfight							;an rts: there is no fighting (93 looked for the start of a fight between
+ 									;a2 and a3 here). Called from checkcx
+-	rts
++	jmp	(FightCheck).l			;fight mod: 93's checkfight
+ checkwallcoll						;d2/d3 = x/y to test, a3 = object, wcradiusx/wcradiusy = radius. Check the
+ 									;corner circles, the goals (checkgoal with a2 = SortCords+(13*SCstruct)
+ 									;top, SortCords+(12*SCstruct) bottom) and then the side and end boards.
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..2740d53 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -363,8 +363,7 @@ updateanim							;frame switch control on struct a3
+ 	bclr	#pf2aip,pflags2(a3)		;clear anim in progress
+ 	rts
+ .ia									;an animation is set
+-	movea.l	#SPAlist,a0				;animation data tables
+-	adda.w	SPA(a3),a0				;add SPA to a0 address
++	jsr	(FightSPAtable).l		;fight mod: animation data table of SPA(a3) (SPAlist or the fight's)
+ 	move.w	SPAattr(a0),d1			;16 dec - attributes for anim
+ 	move.w	facedir(a3),d0
+ 	btst	#sfhor,(sflags).w		;check if horizontal mode
+@@ -782,8 +781,7 @@ doinput_cbut						;C button (bit 5): hold / release handling for a3, then doinpu
+ 	btst	#7,pflags2(a3)
+ 	beq.w	doinput_chkanim
+ 	movem.l	d0-d3/a0-a3,-(sp)
+-	movea.l	#SPAlist,a0
+-	adda.w	SPA(a3),a0
++	jsr	(FightSPAtable).l		;fight mod: animation data table of SPA(a3)
+ 	move.w	facedir(a3),d0
+ 	btst	#3,attribute(a3)
+ 	beq.w	.1
+@@ -1106,7 +1104,7 @@ faceoffinput						;controller processing for faceoff
+ 	move.w	#SPAfaceoffr,d1			;#SPAfaceoffr anim
+ 	bra.w	SetSPA
+ fightinput							;controller processing for fighting
+-	rts								;controller processing for fighting
++	jmp	(FightPadInput).l			;fight mod: 93's fightinput
+ ; initiate line change option if available
+ SetLCmode							;Initiate line change option if available (abut
+ 									;pressed by the puck carrier)
+@@ -3289,7 +3287,7 @@ assgoaliectrl						;joypad controlled goalie control: a3 = goalie; a goalie not
+ 	bne.w	checkanim				;branch if set
+ .na									;no new assignment
+ 	btst	#pfalock,pflags(a3)		;check if anim lock
+-	bne.w	rtss2					;exit if so
++	bne.w	rtss21					;exit if so (fight mod: the rts at rtss21, as rtss2 is out of a .w branch's reach with the mods)
+ 	bsr.w	check4bench
+ 	bclr	#pfna,pflags(a3)		;clear new assignment bit
+ 	beq.w	.nna					;branch if already cleared
+diff --git a/src/engine/video94.asm b/src/engine/video94.asm
+index dfad2b7..0398838 100644
+--- a/src/engine/video94.asm
++++ b/src/engine/video94.asm
+@@ -872,8 +872,7 @@ addframe2							;d0/d1 = x/y coord on screen, a3 = object, a5 = dma trans, a6 =
+ 	eor.w	d4,attribute(a3)		;EOR d4 with attribute
+ 	move.w	frame(a3),d4			;move frame back into d4
+ 	andi.w	#$7FF,d4				;pass first 11 bits
+-	movea.l	#Sprites,a2				;sprite frame list
+-	adda.l	jimdata(a2),a2			;add long word at offset 4 to a2 address. a2 now
++	jsr	(FightFrameTable).l		;fight mod: sprite frame list (93's fight frames). a2 now
+ 	add.w	d4,d4					;add d4 to itself
+ 	cmp.w	2(a2),d4				;entry 1 of the offset table bounds the frame number
+ 	bge.w	.exit					;branch if greater than or equal
+diff --git a/src/tables94.asm b/src/tables94.asm
+index 56d0e44..91a0ea0 100644
+--- a/src/tables94.asm
++++ b/src/tables94.asm
+@@ -67,9 +67,9 @@ ashoot	=	(*-asstab)/4			;computer shooting
+ apassrec	=	(*-asstab)/4		;catching a pass
+ 	dc.l	asspassrec
+ afight	=	(*-asstab)/4			;fighting
+-	dc.l	assfight
++	dc.l	FightAss
+ afwatch	=	(*-asstab)/4			;watching a fight
+-	dc.l	assfwatch
++	dc.l	FightWatch
+ afaceoff	=	(*-asstab)/4		;wait until the faceoff is over
+ 	dc.l	assfaceoff
+ afaceoffpl	=	(*-asstab)/4		;players taking part in the faceoff

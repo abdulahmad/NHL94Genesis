@@ -52,9 +52,9 @@ for (const m of mods) {
 // 2. builds
 if (applyOnly) { console.log(fails ? `${fails} failed` : `all ${mods.length} mods apply to src/`); process.exit(fails ? 1 : 0); }
 const skip = new Set();
-if (!process.env.NHL95_ROM && !fs.existsSync(path.join(lib.ROOT, '..', 'NHL95Genesis', 'lst', 'nhl95.bin'))) {
+if (!process.env.NHL95_ROM && !require('./roms').romPath('nhl95') && !fs.existsSync(path.join(lib.ROOT, '..', 'NHL95Genesis', 'lst', 'nhl95.bin'))) {
     skip.add('season');
-    console.log('note season: skipped in builds (set NHL95_ROM to the NHL 95 Genesis ROM)');
+    console.log('note season: skipped in builds (put the NHL 95 Genesis ROM in the repo folder, any file name, or set NHL95_ROM)');
 }
 // "needsFiles": Sega CD disc files the mod's prebuild reads from SEGACD_DIR, else cdbin/
 const discDir = process.env.SEGACD_DIR || path.join(lib.ROOT, 'cdbin');
@@ -66,7 +66,7 @@ for (const m of mods) for (const e of m.needsEnv || []) if (!process.env[e] && !
     skip.add(m.name);
     console.log(`note ${m.name}: skipped in builds (set ${e})`);
 }
-const usable = mods.filter((m) => !skip.has(m.name)).map((m) => m.name);
+const usable = mods.filter((m) => !skip.has(m.name) && !m.hidden).map((m) => m.name);   // (a hidden mod comes in through "needs")
 const sets = [];
 const fine = (s) => !lib.clashes(s).length;
 if (quick) {

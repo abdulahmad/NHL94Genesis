@@ -1,5 +1,6 @@
 // Season-image graphics, copied out of the NHL 95 ROM. The retail prebuild does not run this.
-// Looks for the ROM at NHL95_ROM, then next to this repo, then the local clone.
+// Looks for the ROM at NHL95_ROM, then in the repo's root folder by its content (any file name: tools/roms.js), then in
+// an NHL95Genesis clone beside this repo.
 const fs = require('fs');
 const path = require('path');
 
@@ -7,6 +8,7 @@ const root = path.join(__dirname, '..', '..');
 const outDir = path.join(root, 'Extracted', 'NHL94', 'Season');
 const candidates = [
   process.env.NHL95_ROM,
+  require('../../tools/roms').romPath('nhl95'),
   path.join(root, '..', 'NHL95Genesis', 'lst', 'nhl95.bin'),
   '/tmp/NHL95Genesis/lst/nhl95.bin',
 ].filter(Boolean);
@@ -59,7 +61,7 @@ const spans = [
 
 const romPath = candidates.find((p) => fs.existsSync(p));
 if (!romPath) {
-  console.error('NHL 95 ROM not found. Set NHL95_ROM to lst/nhl95.bin');
+  console.error('NHL 95 ROM not found. Put your NHL 95 Genesis ROM (2 MB, any file name) in the repo folder, or set NHL95_ROM to it.');
   process.exit(1);
 }
 const rom = fs.readFileSync(romPath);

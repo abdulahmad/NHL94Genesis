@@ -8,7 +8,7 @@
 //                                                      output/nhl94-<a>-<b>.bin; `npm run mods` picks them
 // --no-color (or NO_COLOR) turns the colors off; they are also off when the output is not a terminal.
 // retail: CHECKSUM=1 and verified against nhl94retail.bin. dev: CHECKSUM=0, not verified.
-// season: the same as --mods season (mods/season; its prebuild needs the NHL 95 ROM, NHL95_ROM), not verified.
+// season: the same as --mods season (mods/season; its prebuild needs the NHL 95 ROM: in the repo folder under any name, or NHL95_ROM), not verified.
 // The checksum environment variable (set checksum=0 on Windows, checksum=0 node ... on Linux) overrides the default.
 const fs = require('fs');
 const path = require('path');

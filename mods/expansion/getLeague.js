@@ -5,7 +5,8 @@ const path = require('path');
 const dir = process.env.LEAGUE_DIR || process.env.league_dir;
 const obj = path.join(__dirname, '..', '..', 'output', 'obj');
 if (!dir || !['league.inc', 'league.bin'].every((f) => fs.existsSync(path.join(dir, f)))) {
-    console.error('the expansion mod needs LEAGUE_DIR: a folder with league.inc and league.bin (the C port: build/romleague ROM SET DIR)');
+    console.error('the expansion mod needs LEAGUE_DIR: a folder with league.inc and league.bin (the C port: build/romleague ROM SET DIR).\n' +
+        'New to this? `npm run league:sample` makes a sample 32-team league and prints the build command (mods/expansion/sample/README.md).');
     process.exit(1);
 }
 fs.mkdirSync(obj, { recursive: true });

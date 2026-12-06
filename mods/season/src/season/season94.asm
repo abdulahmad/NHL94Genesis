@@ -86,6 +86,8 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	move.b	(SeasonPen).w,(OptPen+1).w
 	clr.w	(OptLine).w
 	move.b	(SeasonLine).w,(OptLine+1).w
+	clr.w	(SFightOpt).w			;the fight mod (or the port's fighting): the season's Fighting line
+	move.b	(SeasonFight).w,(SFightOpt+1).w
 	clr.w	(OptNOP).w
 	move.w	#1,(OptUserRec).w	;season human games: user records on, auto goalies (see SEASON_SMOKE E5)
 	move.w	#1,(OptGoalie).w
@@ -305,11 +307,16 @@ InitSeasonStats	;New season: clear the player stat blocks, the extra team block,
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-SeasonSetup	;SEASON SETUP screen: period length, penalties, line changes, playoffs, injuries, schedule
+SFightAvail	equ	PALflag+$680	;word set by the fight mod (or the port's fighting): nonzero = the setup menus
+SFightOpt	equ	PALflag+$682	;have a Fighting line; the game's Fighting, 0 On, 1 Off
+SeasonFight	equ	SeasonLine+1	;the season's Fighting (the header's pad byte: 0 = On in older saves)
+
+SeasonSetup	;SEASON SETUP screen: period length, penalties, line changes, playoffs, injuries, (Fighting,) schedule
 	movem.l	d0-d7/a0-a6,-(sp)
 	clr.l	(setupvalues).w
 	clr.l	(setupvalues+4).w
 	clr.l	(setupvalues+8).w
+	move.b	(SFightOpt+1).w,(setupvalues+5).w	;Fighting starts as the game setup's
 	bclr	#6,(GameFlags).w
 	clr.b	(SeasonFlags).w
 	bsr.w	SeasonSetupGfx
@@ -320,7 +327,8 @@ SeasonSetup	;SEASON SETUP screen: period length, penalties, line changes, playof
 	clr.w	(SelectedPlayerIdx).w
 	clr.w	(setupprevline).w
 	clr.w	(DispAttribCtr).w
-	move.w	#4,(VertLineScrolling).w
+	bsr.w	SeasonSetupLast
+	move.w	d0,(VertLineScrolling).w
 	move.w	#$FFFF,(setupdir).w
 	move.w	#$18,(palcount).w
 	bclr	#2,(disflags).w
@@ -371,7 +379,8 @@ SeasonSetup	;SEASON SETUP screen: period length, penalties, line changes, playof
 	bra.w	.loop
 .down
 	move.w	#$FFFF,(setupdir).w
-	cmpi.w	#4,(SelectedPlayerIdx).w
+	bsr.w	SeasonSetupLast
+	cmp.w	(SelectedPlayerIdx).w,d0
 	beq.w	.loop
 	move.w	#1,(setupdir).w
 	addq.w	#1,(SelectedPlayerIdx).w
@@ -446,15 +455,24 @@ StoreSeasonSetup	;Copy the setup values into the season header and flags
 	bclr	#2,(SeasonFlags).w
 .1
 	bclr	#6,(GameFlags).w
-	tst.b	5(a0)
+	tst.b	6(a0)
 	beq.w	.2
 	bset	#6,(GameFlags).w
 .2
+	move.b	5(a0),(SeasonFight).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
 SeasonSetupCounts	;Number of values of each setup line
-	dc.b	3,3,3,2,2,2
+	dc.b	3,3,3,2,2,2,2
+	even
+
+SeasonSetupLast	;d0 = the last setup line shown: Injuries, or Fighting when the game has it
+	moveq	#4,d0
+	tst.w	(SFightAvail).w
+	beq.s	.x
+	moveq	#5,d0
+.x	rts
 
 WrapSetupUp	;Wrap setup value d0 to 0 past its last value
 	movea.l	#SeasonSetupCounts,a1
@@ -609,7 +627,7 @@ PrintOptionHi	;Print String a1 at printx / printy in the highlight font
 	rts
 
 SetupValueText	;Offsets of the value lists of each setup line, then the value Strings
-	dc.w	.0-SetupValueText,.1-SetupValueText,.2-SetupValueText,.3-SetupValueText,.4-SetupValueText,.5-SetupValueText
+	dc.w	.0-SetupValueText,.1-SetupValueText,.2-SetupValueText,.3-SetupValueText,.4-SetupValueText,.5-SetupValueText,.6-SetupValueText
 .0
 	String	'5 Minutes     '
 	String	'10 Minutes    '
@@ -630,6 +648,9 @@ SetupValueText	;Offsets of the value lists of each setup line, then the value St
 	String	'Multi-game    '
 	String	'One Game Only '
 .5
+	String	'On            '
+	String	'Off           '
+.6
 	String	'Normal        '
 	String	'Random        '
 
@@ -639,6 +660,7 @@ SetupNameText	;Setup line names
 	String	'Line Changes ',$0
 	String	'Playoffs     ',$0
 	String	'Injuries     ',$0
+	String	'Fighting     ',$0
 	String	'Season Schedule     '
 
 SeasonSetupHelp	;Season setup help line
