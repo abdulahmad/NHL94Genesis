@@ -238,6 +238,7 @@ SeasonStatsListDraw	;Draw the season player stats screen for team d7 (SeasonStat
 	clr.w	(VertLineScrolling).w
 .team
 	jsr	(ReadTeamPlayerStats).l
+	andi.w	#$FFF0,(VertLineScrolling).w	;(a step stops on a whole row: map 2 holds only whole rows)
 	clr.w	(PlayerScrollCtr).w
 	jsr	(printz).l
 	String	-(TXPRI+TXMAP3),$5,$1,$0
@@ -296,6 +297,8 @@ SeasonStatsListDraw	;Draw the season player stats screen for team d7 (SeasonStat
 	cmp.w	#2,d0
 	bgt.s	.scroll
 	move.w	d0,(DispAttribCtr).w
+	andi.w	#$FFF0,(VertLineScrolling).w	;(as for a team)
+	clr.w	(PlayerScrollCtr).w
 	bsr.w	DrawSeasonStatsList
 	bsr.w	SeasonScrollArrows
 	bra.s	.scroll
@@ -311,7 +314,9 @@ SeasonStatsListDraw	;Draw the season player stats screen for team d7 (SeasonStat
 	clr.w	d7
 	bra.w	.team
 
-SeasonStatsListScroll	;Per-frame scroll of the player list
+SeasonStatsListScroll	;Per-frame scroll of the player list. Map 2 holds only the rows inside the list's gap (NHL 95 hid the
+	;rest under its art; the 94 look's window has see-through cells): a step drops the row leaving as it starts and
+	;draws the row coming in once the list is in place
 	move.w	(PlayerScrollCtr).w,d0
 	beq.w	rtsSeasonStats
 	add.w	(VertLineScrolling).w,d0
@@ -320,22 +325,43 @@ SeasonStatsListScroll	;Per-frame scroll of the player list
 	bgt.w	rtsSeasonStats
 	move.w	(VertLineScrolling).w,d1
 	move.w	d0,(VertLineScrolling).w
-	andi.w	#$F,d0
+	move.w	d1,d3
+	andi.w	#$F,d3
 	bne.w	.0
-	bsr.w	SeasonScrollArrows
-	clr.w	(PlayerScrollCtr).w
-.0
-	andi.w	#$F,d1
-	bne.w	SeasonStatsListScrollReg
-	move.w	d0,-(sp)
-	cmp.w	#$E,d0
-	bne.w	.1
-	bsr.w	SeasonStatsRowUp
+	move.w	d1,d3					;a step starts: the row leaving goes
+	lsr.w	#4,d3
+	tst.w	(PlayerScrollCtr).w
+	bpl.w	.1
+	addq.w	#5,d3
 .1
-	move.w	(sp)+,d0
-	cmp.w	#2,d0
+	bsr.w	EraseSeasonStatsRow
+.0
+	andi.w	#$F,d0
 	bne.w	SeasonStatsListScrollReg
-	bsr.w	SeasonStatsRowDown
+	bsr.w	SeasonScrollArrows		;the step is done: the row coming in
+	move.w	(VertLineScrolling).w,d3
+	lsr.w	#4,d3
+	tst.w	(PlayerScrollCtr).w
+	bmi.w	.2
+	addq.w	#5,d3
+.2
+	clr.w	(PlayerScrollCtr).w
+	bsr.w	DrawSeasonStatsRow
+	bra.w	SeasonStatsListScrollReg
+
+EraseSeasonStatsRow	;Clear list row d3's line on map 2
+	movem.l	d0-d7/a0-a6,-(sp)
+	jsr	(printz).l
+	String	-(TXPRI+TXMAP2),$0,$0,$0
+	add.w	d3,d3
+	andi.w	#$1F,d3
+	move.w	d3,(printy).w
+	moveq	#$28,d0
+	moveq	#1,d1
+	move.w	#$7FF,d2
+	jsr	(eraser).l
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
 
 SeasonStatsListScrollReg	;VSRAM = VertLineScrolling - $68
 	move.w	(disflags).w,-(sp)
@@ -349,17 +375,6 @@ SeasonStatsListScrollReg	;VSRAM = VertLineScrolling - $68
 
 rtsSeasonStats	;rts (shared exit of the SeasonAttribute routines)
 	rts
-
-SeasonStatsRowUp	;Draw the season stats row at the top of the view
-	move.w	(VertLineScrolling).w,d3
-	lsr.w	#4,d3
-	bra.w	DrawSeasonStatsRow
-
-SeasonStatsRowDown	;Draw the season stats row at the bottom of the view
-	move.w	(VertLineScrolling).w,d3
-	lsr.w	#4,d3
-	addq.w	#6,d3
-	bra.w	DrawSeasonStatsRow
 
 DrawSeasonStatsList	;Headers, sort title, sorted player list at Satt, draws 6 rows
 	jsr	(printsmallz).l
