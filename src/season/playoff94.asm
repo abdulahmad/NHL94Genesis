@@ -530,6 +530,8 @@ PlayoffTreeScreen	;Playoff tree: the series (gstruct), bosgames, gamelevel and t
 	move.w	(a0)+,d1
 	move.b	d1,(a1)+
 	dbf	d0,.pairs
+	move.b	#$FF,(potree+$1F).w			;no team highlighted as the user's (95: none with sflags11 bit 2): potreeteam on
+	move.w	#$1F,(potreeteam).w			;the tree's unused last entry, which matches no team
 	jsr	(PlayoffScreen).l
 	bclr	#2,(sflags11).w
 	movem.l	(sp)+,d0-d7/a0-a6
