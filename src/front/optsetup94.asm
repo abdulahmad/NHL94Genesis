@@ -784,7 +784,11 @@ OptionValueOffsets					;Offsets of each option's value Strings. Team 1 / 2 are n
 	dc.w	PlayModeValues-OptionValueOffsets,PlayersValues-OptionValueOffsets,UserRecValues-OptionValueOffsets,UserRecValues-OptionValueOffsets,PerLengthValues-OptionValueOffsets
 	dc.w	GoaliesValues-OptionValueOffsets,UserRecValues-OptionValueOffsets,PenaltiesValues-OptionValueOffsets,LineChangeValues-OptionValueOffsets
 PlayModeValues						;Play Mode: OptPlayMode 0-4
+	IF SEASON=1
+	String	'Regular Game        '	;(the season has its own modes now: one game is not a season)
+	ELSE
 	String	'Regular Season      '
+	ENDIF
 	String	'Continue Playoffs   '
 	String	'New Playoffs        '
 	String	'New Playoffs/7 game '

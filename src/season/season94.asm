@@ -189,9 +189,16 @@ FindDayGames	;a0 = the schedule entry of SeasonDay (count byte, then 2 bytes a g
 	clr.w	d5
 	move.b	(SeasonDay).w,d5
 	add.w	d4,d5
+	IF LEAGUE=32
+	move.b	(SeasonSchedule).l,d4			;(the schedule's days)
+	cmp.w	d4,d5
+	blt.w	.3
+	sub.w	d4,d5
+	ELSE
 	cmp.w	#$C0,d5
 	blt.w	.3
 	subi.w	#$C0,d5
+	ENDIF
 .3
 	movea.l	#SeasonSchedule+1,a0
 	bra.w	.5
@@ -210,7 +217,7 @@ FindDayGames	;a0 = the schedule entry of SeasonDay (count byte, then 2 bytes a g
 ClearSeasonData	;New season: clear the game results, standings and the header-save area. Rosters and created players stay
 	movem.l	d0-d7/a0-a6,-(sp)
 	lea	(M68K_RAM).l,a0
-	move.w	#$CCB,d0
+	move.w	#SRGameResultsBytes-1,d0
 	clr.l	d1
 .loop
 	move.b	d1,(a0)+
@@ -220,7 +227,7 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 	lea	(M68K_RAM).l,a0
 	jsr	(WriteSRAM).l
 	lea	(M68K_RAM).l,a0
-	move.w	#$4D,d0
+	move.w	#SRStandingsBytes-1,d0
 	clr.l	d1
 .loop2
 	move.b	d1,(a0)+
@@ -235,7 +242,7 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 	moveq	#6,d1
 	lea	(M68K_RAM).l,a0
 	jsr	(WriteSRAM).l
-	move.w	#$1113,d1
+	move.w	#SeasonHeaderSaveClear+3,d1
 	lsr.w	#2,d1
 	clr.l	d0
 	lea	(M68K_RAM).l,a0
@@ -243,7 +250,7 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 	move.l	d0,(a0)+
 	dbf	d1,.loop3
 	move.l	#SRSeasonHeaderSave,d0
-	move.l	#$1110,d1
+	move.l	#SeasonHeaderSaveClear,d1
 	lea	(M68K_RAM).l,a0
 	jsr	(WriteSRAM).l
 	jsr	(MakeSRAMChecksum).l
@@ -253,7 +260,7 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 InitSeasonStats	;New season: clear the player stat blocks, the extra team block, team stats and injuries. Rosters stay
 	movem.l	d0-d7/a0-a6,-(sp)
 	lea	(M68K_RAM).l,a0
-	move.w	#$6DC,d0
+	move.w	#SeasonPlayerStatsClear/4+1,d0
 	clr.l	d1
 .loop
 	move.l	d1,(a0)+
@@ -263,7 +270,7 @@ InitSeasonStats	;New season: clear the player stat blocks, the extra team block,
 	movea.l	#M68K_RAM,a0
 	jsr	(WriteSRAM).l
 	lea	(LeaderValues).w,a0
-	move.w	#$42,d0
+	move.w	#SRTeamStatsBytes/4+1,d0
 	clr.l	d1
 .loop2
 	move.l	d1,(a0)+
@@ -273,7 +280,7 @@ InitSeasonStats	;New season: clear the player stat blocks, the extra team block,
 	movea.l	#LeaderValues,a0
 	jsr	(WriteSRAM).l
 	lea	(M68K_RAM).l,a0
-	move.w	#$103,d0
+	move.w	#SRTeamStatsBytes-1,d0
 	clr.l	d1
 .loop3
 	move.b	d1,(a0)+
@@ -284,13 +291,13 @@ InitSeasonStats	;New season: clear the player stat blocks, the extra team block,
 	jsr	(WriteSRAM).l
 	jsr	(MakeSRAMChecksum).l
 	lea	(M68K_RAM).l,a0
-	move.w	#$179,d0
+	move.w	#SRInjuryBytes-1,d0
 	clr.l	d1
 .loop4
 	move.b	d1,(a0)+
 	dbf	d0,.loop4
 	move.l	#SRInjuries,d0
-	move.l	#$17A,d1
+	move.l	#SRInjuryBytes,d1
 	movea.l	#M68K_RAM,a0
 	jsr	(WriteSRAM).l
 	jsr	(MakeSRAMChecksum).l
@@ -418,7 +425,12 @@ ReadAnyPad	;Wait for a pad press, d1 = buttons
 StoreSeasonSetup	;Copy the setup values into the season header and flags
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#setupvalues,a0
+	IF LEAGUE=32
+	clr.w	d0
+	move.b	(SeasonSchedule).l,d0			;(the schedule's days)
+	ELSE
 	move.w	#$C0,d0
+	ENDIF
 	move.b	d0,(SeasonLength).w
 	move.b	(a0),(SeasonPerlen).w
 	move.b	1(a0),(SeasonPen).w
@@ -989,10 +1001,6 @@ SeasonGameOver	;After a human season game, copy the score into today's list and 
 	bset	#1,4(a0)
 	jsr	(RecordPlayoffGame).l
 	bset	#7,(GameFlags).w
-	movea.l	#tmstruct,a2
-	jsr	(SaveTeamLines).l
-	movea.l	#AwShots,a2
-	jsr	(SaveTeamLines).l
 	bsr.w	AddSeasonGoals
 	bsr.w	WriteDayGames
 	bsr.w	RecordGameResult
@@ -1054,10 +1062,6 @@ SaveSimGame	;Save the player lines and the team lines of the game just finished
 	movea.l	#AwShots,a1
 	movea.l	#tmstruct,a2
 	bsr.w	AddTeamSeasonStats
-	movea.l	#tmstruct,a2
-	jsr	(SaveTeamLines).l
-	movea.l	#AwShots,a2
-	jsr	(SaveTeamLines).l
 	move.w	(tmstruct+$28).w,d0
 	move.w	(AwShots+$28).w,d1
 	jsr	(TickTeamInjuries).l
@@ -1315,7 +1319,13 @@ MakeDateString	;a1 = "Month day" for SeasonDay, built in DateStringBuf
 	movem.l	d0-d7/a0/a2-a6,-(sp)
 	clr.w	d0
 	move.b	(SeasonDay).w,d0
+	IF LEAGUE=32
+	clr.w	d2
+	move.b	(SeasonDayBase).l,d2
+	add.w	d2,d0
+	ELSE
 	addq.w	#4,d0
+	ENDIF
 	clr.w	d1
 	movea.l	#MonthDays,a0
 	clr.w	d2
@@ -1357,7 +1367,10 @@ MakeDateString	;a1 = "Month day" for SeasonDay, built in DateStringBuf
 	movem.l	(sp)+,d0-d7/a0/a2-a6
 	rts
 
-MonthNames	;October through April
+MonthNames	;October through April (LEAGUE=32: September through June)
+	IF LEAGUE=32
+	String	'September',$0
+	ENDIF
 	String	'October',$0
 	String	'November'
 	String	'December'
@@ -1365,12 +1378,22 @@ MonthNames	;October through April
 	String	'February'
 	String	'March',$0
 	String	'April',$0
+	IF LEAGUE=32
+	String	'May',$0
+	String	'June'
+	ENDIF
 
 DayToDate	;d1 = month, d0 = day for SeasonDay
 	movem.l	d2-d7/a0,-(sp)
 	clr.w	d0
 	move.b	(SeasonDay).w,d0
+	IF LEAGUE=32
+	clr.w	d2
+	move.b	(SeasonDayBase).l,d2
+	add.w	d2,d0
+	ELSE
 	addq.w	#4,d0
+	ENDIF
 	clr.w	d1
 	movea.l	#MonthDays,a0
 	clr.w	d2
@@ -1422,8 +1445,16 @@ DateToDay	;d2 = schedule day of month d1, day d0, clamped to the season
 	movem.l	(sp)+,d0-d1/d4
 	rts
 
+	IF LEAGUE=32
+SeasonCalendar	;LEAGUE=32: the season's dates, month 0 = September (the port fills them from a roster set's schedule.csv)
+SeasonDayBase	dc.b	34	;schedule day 0, counted from September 1 (as the cartridge's: October 5)
+SeasonFirstMonth	dc.b	1	;its month
+MonthDays	;Days - 1 of September through June, then $FF (1993-94)
+	dc.b	$1D,$1E,$1D,$1E,$1E,$1B,$1E,$1D,$1E,$1D,$FF,$0
+	ELSE
 MonthDays	;Days - 1 of October through April, then $FF
 	dc.b	$1E,$1D,$1E,$1E,$1B,$1E,$1D,$FF
+	ENDIF
 
 CountTeamGames	;d1 = number of season games of team d0
 	movem.l	d2-d7/a0-a6,-(sp)
@@ -1457,7 +1488,11 @@ CountTeamGames	;d1 = number of season games of team d0
 .3
 	addq.w	#2,a0
 .4
+	IF LEAGUE=32
+	cmpa.l	(SeasonScheduleEndAt).l,a0
+	ELSE
 	cmpa.l	#SeasonScheduleEnd,a0
+	ENDIF
 	blt.w	.5
 	movea.l	#SeasonSchedule+1,a0
 .5
@@ -1476,7 +1511,7 @@ ReadStandings	;Read playoff teams' standings records (3 bytes: wins, ties, losse
 	move.l	#SRPOStandings,d0
 .0
 	moveq	#3,d1
-	mulu.w	#NumPlayoffTeams,d1
+	mulu.w	#LeaguePlayoffTeams,d1
 	jsr	(ReadSRAM).l
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -2236,15 +2271,15 @@ GamesTodayGfx	;Games today video setup and graphics
 	move.w	d4,(gamestoday1chars).w
 	movea.l	#GamesTodayMap1+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$97,$54,$CF,$F9,$AB,$CD,$E1
+	dc.b	$02,$46,$89,$A3,$34,$32,$AA,$A3	;(95's colours on the 94 EA background palette: black, greys, white, yellow check)
 	move.w	d4,(padcursorchars).w
 	movea.l	#GamesTodayMap2+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$97,$54,$CF,$F9,$AB,$CD,$E1
+	dc.b	$02,$46,$89,$A3,$34,$32,$AA,$A3	;(95's colours on the 94 EA background palette: black, greys, white, yellow check)
 	move.w	d4,(gamestoday3chars).w
 	movea.l	#GamesTodayMap3+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$97,$54,$CF,$F9,$AB,$CD,$E1
+	dc.b	$02,$46,$89,$A3,$34,$32,$AA,$A3	;(95's colours on the 94 EA background palette: black, greys, white, yellow check)
 	move.w	d4,(teamblocksmapptr).w
 	movea.l	#Teamblocksmap+8,a2
 	jsr	(DecompressGraphicsPlain).l
@@ -2374,11 +2409,42 @@ PlayoffMenuJumps	;Playoff menu
 	dc.l	MenuPlayGames,MenuGamesToday,MenuTeamStats,MenuPlayerStats,MenuPlayoffTeamStats
 	dc.l	MenuPlayoffPlayerStats,MenuPlayoffTree
 
-MenuEndSeason	;End the regular season after today
+MenuEndSeason	;End the regular season after today (asked first: NHL 95 ends it without a word, and a slip cut a season short)
+	bsr.w	EndSeasonAsk
+	bne.w	MenuStay
 	move.b	(SeasonDay).w,(SeasonLength).w
 	addq.b	#1,(SeasonLength).w
 	jsr	(WriteSeasonHeader).l
 	bra.w	MenuStay
+
+EndSeasonAsk	;"End the season after today?" box over the menu: Z set = A (yes), clear = B (no). The menu is drawn again after
+	movem.l	d0-d7/a0-a6,-(sp)
+	jsr	(printz).l
+	String	-(TXPRI+TXMAP1),$5,$A,$0
+	move.w	#$1E,d0
+	move.w	#$B,d1
+	jsr	(Framer).l
+	jsr	(printz).l
+	String	-(TXPRI+TXMAP1),$7,$C,$0
+	jsr	(printsmallz).l
+	String	CC_SetFont,$2,'End the regular season',CC_SetX,$7,CC_SetY,$E,'after today',$27,'s games?',CC_SetX,$7,CC_SetY,$11,'A = Yes',CC_SetX,$13,CC_SetY,$11,'B = No',$0
+.loop
+	move.w	(vcount).w,d0
+.loop2
+	cmp.w	(vcount).w,d0
+	beq.s	.loop2
+	jsr	(orjoy).l
+	btst	#6,d1
+	bne.w	.yes
+	btst	#4,d1
+	beq.s	.loop
+	movem.l	(sp)+,d0-d7/a0-a6
+	andi	#$FB,ccr			;no
+	rts
+.yes
+	movem.l	(sp)+,d0-d7/a0-a6
+	ori	#4,ccr				;yes
+	rts
 
 MenuLeagueLeaders	;League Leaders
 	jsr	(LeagueLeadersScreen).l
@@ -2494,13 +2560,56 @@ MenuPlayUntil	;Pick a day. A changes the month, B the day, C cancels, start auto
 	btst	#5,d1
 	bne.w	AutoplayCancel
 	btst	#6,d1
+	IF LEAGUE=32
+	bne.w	.month32
+	ELSE
 	bne.w	.month
+	ENDIF
 	btst	#4,d1
 	bne.w	.day
 	btst	#7,d1
 	bne.w	AutoplayMessage
 	bra.s	.input
 .day
+	IF LEAGUE=32						;(by schedule day: the season's dates are the roster set's)
+	clr.w	d2
+	move.b	(AutoplayDay).w,d2
+	addq.w	#1,d2
+	clr.w	d5
+	move.b	(SeasonLength).w,d5
+	cmp.w	d5,d2					;(SeasonLength: to the season's end)
+	ble.w	.d1
+.wrap
+	move.b	(SeasonDay).w,d2
+	andi.w	#$FF,d2
+	addq.w	#1,d2
+.d1
+	move.b	d2,(AutoplayDay).w
+	bsr.w	PrintAutoplayDay
+	bra.w	.input
+.month32
+	move.b	(SeasonDay).w,-(sp)
+	move.b	(AutoplayDay).w,(SeasonDay).w
+	jsr	(DayToDate).l
+	move.b	(sp)+,(SeasonDay).w
+	clr.w	d5
+	move.b	(SeasonLength).w,d5
+	move.w	d5,d2
+	addq.w	#1,d1
+	cmp.w	#10,d1
+	bge.w	.m1
+	add.w	d1,d1
+	movea.l	#CalendarFirstDayTbl,a0
+	cmp.w	(a0,d1.w),d5
+	ble.w	.m1
+	move.w	(a0,d1.w),d2				;(the 1st of the next month)
+.m1
+	clr.w	d5
+	move.b	(AutoplayDay).w,d5
+	cmp.w	d5,d2
+	ble.s	.wrap
+	bra.s	.d1
+	ELSE
 	move.b	(SeasonDay).w,-(sp)
 	move.b	(AutoplayDay).w,(SeasonDay).w
 	jsr	(DayToDate).l
@@ -2566,6 +2675,7 @@ MenuPlayUntil	;Pick a day. A changes the month, B the day, C cancels, start auto
 	jsr	(DayToDate).l
 	move.b	(sp)+,(SeasonDay).w
 	bra.s	.nextmonth
+	ENDIF
 
 AutoplayCancel	;Cancel: the target day is today, the window is erased, d0 = -1
 	move.b	(SeasonDay).w,(AutoplayDay).w
@@ -2818,10 +2928,10 @@ SimGoalsHome	;26 teams, 10 weights each: home offense
 	dc.b	0,5,9,$D,8,3,4,0,0,0
 	dc.b	2,4,$B,$D,5,2,5,0,0,0
 	dc.b	4,4,6,$B,8,3,3,1,1,1
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	4,4,6,$B,8,3,3,1,1,1
-	ENDM
+	ENDR
 	ENDIF
 
 SimGoalsAwayDef	;26 teams, 10 weights each: away defense
@@ -2851,10 +2961,10 @@ SimGoalsAwayDef	;26 teams, 10 weights each: away defense
 	dc.b	1,5,7,9,9,5,4,1,1,0
 	dc.b	4,9,7,7,7,5,1,0,1,1
 	dc.b	1,5,8,7,$D,5,3,0,0,0
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	1,5,8,7,$D,5,3,0,0,0
-	ENDM
+	ENDR
 	ENDIF
 
 SimGoalsAway	;26 teams, 10 weights each: away offense
@@ -2884,10 +2994,10 @@ SimGoalsAway	;26 teams, 10 weights each: away offense
 	dc.b	2,6,6,$C,7,4,3,1,1,0
 	dc.b	2,4,8,9,6,5,0,6,2,0
 	dc.b	1,6,$A,$B,7,2,4,1,0,0
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	1,6,$A,$B,7,2,4,1,0,0
-	ENDM
+	ENDR
 	ENDIF
 
 SimGoalsHomeDef	;26 teams, 10 weights each: home defense
@@ -2917,10 +3027,10 @@ SimGoalsHomeDef	;26 teams, 10 weights each: home defense
 	dc.b	1,5,$A,$A,5,5,2,3,1,0
 	dc.b	0,2,4,7,7,8,9,4,0,1
 	dc.b	3,7,9,7,4,3,6,2,1,0
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	3,7,9,7,4,3,6,2,1,0
-	ENDM
+	ENDR
 	ENDIF
 
 SimTieTbl	;Tie break weights, 3 a team
@@ -2950,10 +3060,10 @@ SimTieTbl	;Tie break weights, 3 a team
 	dc.b	0,9,1
 	dc.b	2,7,2
 	dc.b	2,7,2
-	IF 26<NumPlayoffTeams
-	REPT	NumPlayoffTeams-26
+	IF 26<LeaguePlayoffTeams
+	REPT	LeaguePlayoffTeams-26
 	dc.b	2,7,2
-	ENDM
+	ENDR
 	ENDIF
 
 GamesTodayLogoMap

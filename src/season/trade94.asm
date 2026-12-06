@@ -27,8 +27,22 @@ DefaultRosters	;Build the default roster tables for the 28 teams in RAM (RosterT
 	beq.w	.counts
 	addq.w	#1,d2
 .store
+	IF LeagueTeams>30
+	move.w	d2,d3				;(a league past 30 teams: teams 30 on as $1F, see RosterIdTeam)
+	move.w	d1,d6
+	cmpi.w	#$1E,d6
+	blt.s	.idbytes
+	subi.w	#$1D,d6
+	lsl.w	#5,d6
+	or.w	d6,d3
+	moveq	#$1F,d6
+.idbytes
+	move.b	d6,(a0)+
+	move.b	d3,(a0)+
+	ELSE
 	move.b	d1,(a0)+
 	move.b	d2,(a0)+
+	ENDIF
 	adda.w	(a1),a1
 	move.b	(a1),d4
 	move.b	d4,(a2)+
@@ -66,7 +80,7 @@ DefaultRosters	;Build the default roster tables for the 28 teams in RAM (RosterT
 	adda.l	#$38,a6
 	adda.l	#$20,a4
 	addq.w	#1,d1
-	cmp.w	#NumTeams,d1
+	cmp.w	#LeagueTeams,d1
 	blt.w	.team
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -75,6 +89,16 @@ GetRosterId	;d0 = roster id word of player d0 of team d7 (season roster in save 
 	movem.l	d1/d6-d7/a0,-(sp)
 	btst	#6,(sflags11).w
 	beq.w	.season
+	IF LeagueTeams>30
+	andi.w	#$FF,d0
+	cmpi.w	#$1E,d7				;(teams 30 on as $1F: RosterIdTeam)
+	blt.s	.idteam
+	subi.w	#$1D,d7
+	lsl.w	#5,d7
+	or.w	d7,d0
+	moveq	#$1F,d7
+.idteam
+	ENDIF
 	asl.w	#8,d7
 	andi.w	#$FF,d0
 	or.w	d7,d0
@@ -155,8 +179,13 @@ GetRosterNameTail	;GetCreatedName / GetRosterName: a1 = the player record of ros
 	move.w	(sp)+,d0
 	move.w	d0,d6
 	lsr.w	#8,d6
+	IF LeagueTeams>30
+	bsr.w	RosterIdTeam
+	move.w	d1,d6
+	ELSE
 	andi.w	#$1F,d6
 	andi.w	#$FF,d0
+	ENDIF
 	movea.l	#TeamList,a1
 	asl.w	#2,d6
 	movea.l	(a1,d6.w),a1
@@ -188,15 +217,40 @@ SeasonPictureRef	;DrawPlayerPicture: with saved rosters (sflags11 bit 6 clear) p
 	jsr	(ReadSRAM).l
 	move.w	(a0),d0
 	movem.l	(sp)+,d5-d7/a0
+	IF LeagueTeams>30
+	bra.w	RosterIdTeam
+	ELSE
 	move.w	d0,d1
 	lsr.w	#8,d1
 	andi.w	#$1F,d1
 	andi.w	#$FF,d0
 	cmpi.w	#$1E,d1
 	rts
+	ENDIF
 .keep
 	andi	#$FB,ccr
 	rts
+
+	IF LeagueTeams>30
+RosterIdTeam	;Roster id d0: d1 = its team, d0 = its slot, Z set: a created player. A roster id is the team (high byte; $1E
+	;in its 5 low bits: a created player, its type in the 3 high bits) and the slot. With more than 30 teams, teams 30 on
+	;are high byte $1F, the team - $1D in the slot byte's 3 high bits
+	move.w	d0,d1
+	lsr.w	#8,d1
+	andi.w	#$1F,d1
+	andi.w	#$FF,d0
+	cmpi.w	#$1F,d1
+	beq.s	.high
+	cmpi.w	#$1E,d1
+	rts
+.high
+	move.w	d0,d1
+	lsr.w	#5,d1
+	addi.w	#$1D,d1
+	andi.w	#$1F,d0
+	andi	#$FB,ccr			;(Z clear)
+	rts
+	ENDIF
 
 ReadTeamRoster	;Read team d7's $38 byte season roster from save RAM SRRosters into a0
 	movem.l	d0-d1,-(sp)
@@ -502,7 +556,7 @@ ExtractTradedPlayer	;Take player TempWord1 out of team TradeFromTeam into the bu
 	move.w	(a3,d0.w),d0
 	subq.b	#1,(a0,d0.w)
 	jsr	(WriteTeamRoster).l
-	cmp.w	#$19,d7
+	cmp.w	#LeaguePlayoffTeams-1,d7
 	bgt.w	.injury
 	jsr	(ReadTeamPlayerStats).l
 	movea.l	#ThreeStars,a3
@@ -624,7 +678,7 @@ InsertTradedPlayer	;Put the player in the buffer a2 into team TradeToTeam at Tem
 	move.w	(a3,d0.w),d0
 	addq.b	#1,(a0,d0.w)
 	jsr	(WriteTeamRoster).l
-	cmp.w	#$19,d7
+	cmp.w	#LeaguePlayoffTeams-1,d7
 	bgt.w	.injury
 	jsr	(ReadTeamPlayerStats).l
 	movea.l	#ThreeStars,a3
@@ -1996,7 +2050,7 @@ MarkSeasonRosters	;Set bit 15 of every player's goals and shots words in save RA
 	addq.w	#1,d7
 	adda.l	#$68,a0
 	adda.l	#$68,a1
-	cmp.w	#$1A,d7
+	cmp.w	#LeaguePlayoffTeams,d7
 	blt.s	.loop
 	jsr	(MakeSRAMChecksum).l
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -2392,32 +2446,6 @@ LoadTeamLines	;Line sets of team struct a2 ($16A) from save RAM (SRLines + team 
 	dbf	d0,.loop2
 	rts
 
-SaveTeamLines	;Write team a2's line sets at $16A to save RAM SRLines (season games with saved rosters)
-	btst	#3,(GameFlags).w
-	beq.w	.rts
-	btst	#6,(sflags11).w
-	bne.w	.rts
-	tst.w	(ValidSRAM).w
-	bmi.w	.rts
-	movem.l	d0-d2/a0-a1,-(sp)
-	lea	$16A(a2),a0
-	movea.l	#ThreeStars,a1
-	move.w	#$40,d0
-.copy
-	move.b	(a0)+,(a1)+
-	dbf	d0,.copy
-	move.l	#SRLines,d0
-	move.w	Xvel(a2),d2
-	mulu.w	#$41,d2
-	add.l	d2,d0
-	moveq	#$41,d1
-	movea.l	#ThreeStars,a0
-	jsr	(WriteSRAM).l
-	jsr	(MakeSRAMChecksum).l
-	movem.l	(sp)+,d0-d2/a0-a1
-.rts
-	rts
-
 SeasonAttribAdjust	;d0 = rating, d1 = player index, d7 = team; AttribAdjust unless the player is out
 	btst	#3,(GameFlags).w
 	beq.w	.adj
@@ -2451,12 +2479,23 @@ SeasonSetPlayerRecord	;setplayer, saved roster: a0 = the attribute bytes of play
 	movem.w	(sp)+,d0/d7
 	rts
 
-SeasonStarterListPtr	;a0 = team struct, a0 = pointer to the 6 starter slots (SRLines copy at $172 or ROM lines)
+SeasonStarterListPtr	;a0 = team struct, a0 = pointer to the 6 starter slots: the first line set (the no-line-change line) of the
+	;team's saved lines (save RAM SRLines record, copied to starterbuf) in a season / Game With Trades, else of the team data.
+	;NHL 95 reads that record straight from save RAM (scout95 GetMatchupPlayer / SortHotColdStarters)
 	btst	#3,(GameFlags).w
 	beq.w	.rom
 	btst	#6,(sflags11).w
 	bne.w	.rom
-	lea	$172(a0),a0
+	tst.w	(ValidSRAM).w
+	bmi.w	.rom
+	movem.l	d0-d1,-(sp)
+	move.w	tmteam(a0),d0
+	mulu.w	#$41,d0
+	addi.l	#SRLines,d0
+	moveq	#8,d1
+	movea.l	#starterbuf,a0
+	jsr	(ReadSRAM).l
+	movem.l	(sp)+,d0-d1
 	rts
 .rom
 	movea.l	$1E(a0),a0
@@ -2547,7 +2586,7 @@ DefaultLineData	;Copy each club's default lines into the save-RAM line block
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#M68K_RAM+SRLines,a0
 	movea.l	#TeamList,a3
-	move.w	#$1B,d1
+	move.w	#LeagueTeams-1,d1
 	clr.w	d7
 .team
 	move.w	d7,d0

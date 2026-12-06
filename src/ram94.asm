@@ -292,7 +292,18 @@ ASW equ 27							; team number: West all star team
 	ENDIF
 NumPlayoffTeams equ ASE				; number of playoff teams (the all star teams are not in it)
 RosterSlots equ 26					; roster slots per team
-FreeAgentTeam equ NumTeams			; team number of the free agent list (season)
+; The season's league: the cartridge's teams, or (LEAGUE=32, the port's build for a roster set of 32 teams) 32 playoff
+; teams and two all-star teams; the port gives the season their records. The season code sizes everything by these.
+	IF LEAGUE=32
+LeaguePlayoffTeams equ 32			; teams in a season (playoff teams)
+LeagueTeams equ 34					; and the all-star teams
+	ELSE
+LeaguePlayoffTeams equ NumPlayoffTeams
+LeagueTeams equ NumTeams
+	ENDIF
+LeagueGames equ 84					; games a team plays at most in a season (the 1993-94 NHL's and 2026-27's)
+FreeAgentTeam equ LeagueTeams		; team number of the free agent list (season)
+FreeAgentStatTeam equ LeaguePlayoffTeams	; the free agents' block in the season player stats (after the playoff teams')
 PlayoffRows equ 32					; playoff draw rows (season)
 PlayoffRowTeams equ 16				; playoff teams in a draw (season)
 ; Save RAM layout (retail addresses). Crowd records are NumTeams blocks of CrowdRecBytes at
@@ -326,18 +337,27 @@ LineDataBase equ $1EF6				; offset of the saved line data
 	IF 32<NumPlayoffTeams
 		inform	3,"The playoff draw only keeps 32 team bits"
 	ENDIF
+	IF LEAGUE=32
+EXPANDED_SCHEDULE equ 1				; (LEAGUE=32: the port gives the season its schedule, made for the roster set's teams)
+	ELSE
 EXPANDED_SCHEDULE equ 0				; 1 once the season schedule holds more than the 26 stock teams
+	ENDIF
 	IF SEASON=1
-	IF 26<NumPlayoffTeams
+	IF 26<LeaguePlayoffTeams
 	IF EXPANDED_SCHEDULE=0
 		inform	3,"Season schedule is 26-team stock data; set EXPANDED_SCHEDULE=1 after extending the schedule"
 	ENDIF
 	ENDIF
 	ENDIF
 	IF SEASON=1
+	IF LEAGUE=32
+SaveMirrorBytes equ $10000			; (LEAGUE=32: the port's 64 KB season save; the port's own save code keeps it apart from
+									; work RAM, which a cartridge's 64 KB could not be copied to)
+	ELSE
 SaveMirrorBytes equ $8000			; bytes of save RAM checked and copied
-SaveChecksumByte equ $7FFE			; offset of the save RAM checksum byte
-SaveChecksumSum equ $7FFF			; offset of the save RAM sum byte
+	ENDIF
+SaveChecksumByte equ SaveMirrorBytes-2	; offset of the save RAM checksum byte
+SaveChecksumSum equ SaveMirrorBytes-1	; offset of the save RAM sum byte
 	ELSE
 SaveMirrorBytes equ $2000			; bytes of save RAM checked and copied
 SaveChecksumByte equ $1FFE			; offset of the save RAM checksum byte
@@ -1073,7 +1093,6 @@ AwShots equ awtmstruct				;away team struct
 AwardIds equ M68K_RAM	;award candidates, over the replay frames while the award screen is up
 AwardScores equ $FFFF0548	;award scores, paired with AwardIds
 TradeBuf equ $FFFF1388	;trade work buffer, menu only
-RosterTable equ $FFFF1B4C	;roster image ($38 bytes a team) written with the save RAM
 TradeData equ $FFFF2710	;trade screen counts and cursors
 TradeWork equ $FFFF2AF8	;trade screen work words
 TradeRoster1 equ $FFFF3A98	;home trade rows
@@ -1083,8 +1102,6 @@ CreateListTop equ $FFFF55F4	;first create-player row shown
 CreateListSel equ $FFFF55F8	;selected create-player row
 CreateWork equ $FFFF55FC	;create-player name count
 CreateIndex equ $FFFF55FE	;created record being edited
-RosterRatings equ $FFFF5700	;default roster ratings ($20 bytes a team)
-CreatedList equ $FFFF5D22	;free-agent list ($36 bytes)
 CreateCursorX equ $FFFF7530	;rating cursor column
 CreateCursorY equ $FFFF7532	;rating cursor row
 CreateType equ $FFFF7534	;0 goalie, else skater
@@ -1128,6 +1145,7 @@ tradeteam2 equ $FFFF807A	;second trade club
 TradeRoster2 equ $FFFF88B8	;visitor trade rows
 LeaderPlayers equ $FFFF9C60	;leader player ids
 LeaderValues equ $FFFFA1AA	;leader values, paired with LeaderPlayers
+TeamStatsBuf equ LeaderPlayers	;League Leaders team pages: the $104 byte team stats (StatBuf is $100: NHL 95 read them there, over StatWork)
 ;	Season state. On the season image Begin clears this block. The retail image stops at PALflag.
 ;	Opening2 stops at $D03E, so the block is still here when a game returns to the menu.
 GameFlags equ $FFFFDEF4	;bit 3 season, bit 4 new season, bit 5 human season game, bit 6 random schedule, bit 7 checksum batch
@@ -1135,7 +1153,7 @@ sflags9 equ $FFFFDEF6	;left clear
 sflags10 equ $FFFFDEF8	;bit 2 Trade Players, bit 4 Create Player, bit 5 Sign Free Agents, bit 6 Release Players
 sflags11 equ $FFFFDEFA	;bit 0 games-today end view, bit 1 previous day, bit 6 set: use team data. Clear: saved rosters (Game With Trades and a season game)
 sflags12 equ $FFFFDEFC	;bit 1 multi-game injury just set, bit 5 end-of-season menu select
-sflags13 equ $FFFFDEFE	;bit 2 Stanley Cup won
+sflags13 equ $FFFFDEFE	;bit 1 a multi-game injury this game (SeasonMultiGameInjury), bit 2 Stanley Cup won
 cupwinner equ $FFFFDF00	;champion team number
 SimFlags equ $FFFFDF02	;bit 0 a user club won the cup, bit 1 this game was simulated
 seasonsetupreq equ $FFFFDF04	;nonzero: the next menu open is Continue Season

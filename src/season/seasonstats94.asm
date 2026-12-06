@@ -238,6 +238,7 @@ SeasonStatsListDraw	;Draw the season player stats screen for team d7 (SeasonStat
 	clr.w	(VertLineScrolling).w
 .team
 	jsr	(ReadTeamPlayerStats).l
+	andi.w	#$FFF0,(VertLineScrolling).w	;(a step stops on a whole row: map 2 holds only whole rows)
 	clr.w	(PlayerScrollCtr).w
 	jsr	(printz).l
 	String	-(TXPRI+TXMAP3),$5,$1,$0
@@ -296,22 +297,26 @@ SeasonStatsListDraw	;Draw the season player stats screen for team d7 (SeasonStat
 	cmp.w	#2,d0
 	bgt.s	.scroll
 	move.w	d0,(DispAttribCtr).w
+	andi.w	#$FFF0,(VertLineScrolling).w	;(as for a team)
+	clr.w	(PlayerScrollCtr).w
 	bsr.w	DrawSeasonStatsList
 	bsr.w	SeasonScrollArrows
 	bra.s	.scroll
 .prev
 	subq.w	#1,d7
 	bpl.w	.team
-	move.w	#NumPlayoffTeams-1,d7
+	move.w	#LeaguePlayoffTeams-1,d7
 	bra.w	.team
 .next
 	addq.w	#1,d7
-	cmp.w	#NumPlayoffTeams,d7
+	cmp.w	#LeaguePlayoffTeams,d7
 	bne.w	.team
 	clr.w	d7
 	bra.w	.team
 
-SeasonStatsListScroll	;Per-frame scroll of the player list
+SeasonStatsListScroll	;Per-frame scroll of the player list. Map 2 holds only the rows inside the list's gap (NHL 95 hid the
+	;rest under its art; the 94 look's window has see-through cells): a step drops the row leaving as it starts and
+	;draws the row coming in once the list is in place
 	move.w	(PlayerScrollCtr).w,d0
 	beq.w	rtsSeasonStats
 	add.w	(VertLineScrolling).w,d0
@@ -320,22 +325,43 @@ SeasonStatsListScroll	;Per-frame scroll of the player list
 	bgt.w	rtsSeasonStats
 	move.w	(VertLineScrolling).w,d1
 	move.w	d0,(VertLineScrolling).w
-	andi.w	#$F,d0
+	move.w	d1,d3
+	andi.w	#$F,d3
 	bne.w	.0
-	bsr.w	SeasonScrollArrows
-	clr.w	(PlayerScrollCtr).w
-.0
-	andi.w	#$F,d1
-	bne.w	SeasonStatsListScrollReg
-	move.w	d0,-(sp)
-	cmp.w	#$E,d0
-	bne.w	.1
-	bsr.w	SeasonStatsRowUp
+	move.w	d1,d3					;a step starts: the row leaving goes
+	lsr.w	#4,d3
+	tst.w	(PlayerScrollCtr).w
+	bpl.w	.1
+	addq.w	#5,d3
 .1
-	move.w	(sp)+,d0
-	cmp.w	#2,d0
+	bsr.w	EraseSeasonStatsRow
+.0
+	andi.w	#$F,d0
 	bne.w	SeasonStatsListScrollReg
-	bsr.w	SeasonStatsRowDown
+	bsr.w	SeasonScrollArrows		;the step is done: the row coming in
+	move.w	(VertLineScrolling).w,d3
+	lsr.w	#4,d3
+	tst.w	(PlayerScrollCtr).w
+	bmi.w	.2
+	addq.w	#5,d3
+.2
+	clr.w	(PlayerScrollCtr).w
+	bsr.w	DrawSeasonStatsRow
+	bra.w	SeasonStatsListScrollReg
+
+EraseSeasonStatsRow	;Clear list row d3's line on map 2
+	movem.l	d0-d7/a0-a6,-(sp)
+	jsr	(printz).l
+	String	-(TXPRI+TXMAP2),$0,$0,$0
+	add.w	d3,d3
+	andi.w	#$1F,d3
+	move.w	d3,(printy).w
+	moveq	#$28,d0
+	moveq	#1,d1
+	move.w	#$7FF,d2
+	jsr	(eraser).l
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
 
 SeasonStatsListScrollReg	;VSRAM = VertLineScrolling - $68
 	move.w	(disflags).w,-(sp)
@@ -349,17 +375,6 @@ SeasonStatsListScrollReg	;VSRAM = VertLineScrolling - $68
 
 rtsSeasonStats	;rts (shared exit of the SeasonAttribute routines)
 	rts
-
-SeasonStatsRowUp	;Draw the season stats row at the top of the view
-	move.w	(VertLineScrolling).w,d3
-	lsr.w	#4,d3
-	bra.w	DrawSeasonStatsRow
-
-SeasonStatsRowDown	;Draw the season stats row at the bottom of the view
-	move.w	(VertLineScrolling).w,d3
-	lsr.w	#4,d3
-	addq.w	#6,d3
-	bra.w	DrawSeasonStatsRow
 
 DrawSeasonStatsList	;Headers, sort title, sorted player list at Satt, draws 6 rows
 	jsr	(printsmallz).l
@@ -710,14 +725,14 @@ SeasonTeamStatsRun	;Season (or playoff, sflags11 bit 3) team stats screen: team 
 	bra.s	.wait
 .next
 	addq.w	#1,d7
-	cmp.w	#NumPlayoffTeams,d7
+	cmp.w	#LeaguePlayoffTeams,d7
 	bne.s	.team
 	clr.w	d7
 	bra.s	.team
 .prev
 	subq.w	#1,d7
 	bpl.w	.team
-	move.w	#NumPlayoffTeams-1,d7
+	move.w	#LeaguePlayoffTeams-1,d7
 	bra.w	.team
 
 PrintSeasonTeamStats	;print the team stat rows from the record at StatBuf (a6): W,L,T,Pts, then per-game / percentage stats
@@ -1183,7 +1198,7 @@ TeamLeaderJumps
 LeadersPoints	;Points: 2*wins+ties per team, sort descending
 	movea.l	#StatBuf,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#picturebuf,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1205,15 +1220,15 @@ LeadersPoints	;Points: 2*wins+ties per team, sort descending
 LeadersGoalsAvg	;Goals Avg: goals*100/games per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+
@@ -1238,15 +1253,15 @@ LeadersGoalsAvg	;Goals Avg: goals*100/games per team, sort descending
 LeadersGoalsAllowed	;Goals Allowed Avg: goals against*100/games per team, sort ascending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+2*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+
@@ -1271,15 +1286,15 @@ LeadersGoalsAllowed	;Goals Allowed Avg: goals against*100/games per team, sort a
 LeadersPenMinAvg	;Unreferenced: penalty minutes*100/games per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+3*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+
@@ -1304,13 +1319,13 @@ LeadersPenMinAvg	;Unreferenced: penalty minutes*100/games per team, sort descend
 LeadersSavePct	;Save Percentage: (shots against - goals against)*100/shots against per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+4*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 .loop
 	move.b	d4,(a0)+
 	move.w	8(a2),d0
@@ -1334,13 +1349,13 @@ LeadersSavePct	;Save Percentage: (shots against - goals against)*100/shots again
 LeadersShootPct	;Shooting Percentage: goals*100/shots per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+5*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 .loop
 	move.b	d4,(a0)+
 	clr.w	d1
@@ -1365,15 +1380,15 @@ LeadersShootPct	;Shooting Percentage: goals*100/shots per team, sort descending
 LeadersShotsAvg	;Shots Avg: shots*100/games per team, sort descending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+6*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+
@@ -1398,15 +1413,15 @@ LeadersShotsAvg	;Shots Avg: shots*100/games per team, sort descending
 LeadersShotsAllowed	;Shots Allowed Avg: shots against*100/games per team, sort ascending
 	move.l	#SRTeamStats,d0
 	move.l	#SRTeamStatsBytes,d1
-	movea.l	#StatBuf,a0
+	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+7*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
-	movea.l	#StatBuf,a2
+	movea.l	#TeamStatsBuf,a2
 	movea.l	#StandingsRecs,a3
 .loop
 	move.b	d4,(a0)+
@@ -1584,7 +1599,7 @@ BuildLeaderListPct	;Goalie GAA from goals against and minutes
 	clr.w	d3
 	move.b	(SeasonLength).w,d3
 	mulu.w	#$19,d6
-	mulu.w	#$54,d3
+	mulu.w	#LeagueGames,d3
 	divu.w	d3,d6
 	clr.l	d3
 .loop

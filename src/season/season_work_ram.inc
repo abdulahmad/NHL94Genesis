@@ -1,17 +1,17 @@
-;	Season-only work RAM that scales with NumPlayoffTeams (league leaders / standings scratch).
+;	Season-only work RAM that scales with LeaguePlayoffTeams (league leaders / standings scratch).
 
-LeaderTeamTblStride equ NumPlayoffTeams
+LeaderTeamTblStride equ LeaguePlayoffTeams
 LeaderTeamTblBytes equ 7*LeaderTeamTblStride
 LeaderTeamTbls equ $FFFFDA1E
 TeamLeaderValues equ LeaderTeamTbls+LeaderTeamTblBytes
-TeamLeaderValuesBytes equ 7*NumPlayoffTeams*2
-StandingsBufBytes equ NumPlayoffTeams*3
+TeamLeaderValuesBytes equ 7*LeaguePlayoffTeams*2
+StandingsBufBytes equ LeaguePlayoffTeams*3
 StandingsBuf equ TeamLeaderValues+TeamLeaderValuesBytes
 StandingsRecs equ StandingsBuf
 CreatedPlayerBufMin equ $FFFFE0FA
 
 	IF StandingsBuf+StandingsBufBytes>CreatedPlayerBufMin
-		inform	3,"StandingsBuf overlaps CreatedPlayerBuf; reduce NumPlayoffTeams or move season work RAM"
+		inform	3,"StandingsBuf overlaps CreatedPlayerBuf; reduce LeaguePlayoffTeams or move season work RAM"
 	ENDIF
 
 CreatedPlayerBuf equ CreatedPlayerBufMin
@@ -27,3 +27,4 @@ TXPRI equ $40
 seasonbgchars equ $FFFFE0B0			;first char of the EA SPORTS background tiles
 seasonpanel equ $FFFFE0B2			;x, y, width, height of the panel behind the text (words); width 0 = none
 seasongap equ $FFFFE0BA				;first and last row left clear in the window plane (word -1: none)
+starterbuf equ $FFFFE0BC			;8 bytes: SeasonStarterListPtr's copy of a team's saved first line set
