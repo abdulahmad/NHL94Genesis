@@ -1,4 +1,17 @@
-# Feature and patch branches
+# Feature and patch branches (retired)
+
+The four mod branches below are now mods on `main`, in `mods/` ([MODS.md](MODS.md)), and can be built together:
+
+| Branch | Now |
+| --- | --- |
+| `feature/season-mode` | `mods/season` (`npm run build:season` still works) |
+| `feature/msu-md-music` | `mods/msu` |
+| `patch/perf-stats` | `mods/perf` |
+| `patch/teamblock-vram` | `mods/teamblock` |
+
+The branches are kept for their history only. Do not build from them or add to them. What follows is the page as
+it stood before the move, for that history.
+
 
 `main` is a faithful disassembly: a stock build matches `nhl94retail.bin` byte for byte (`docs/EXPANDING_THE_ROM.md`). Anything that changes the ROM lives on its own branch, branched from `main`, one topic per branch. Each branch below builds a separate mod ROM; `npm run build:retail` on `main` is unaffected. Branches are not merged into `main` because they change the ROM.
 

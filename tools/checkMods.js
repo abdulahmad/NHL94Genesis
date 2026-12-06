@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+// checkMods.js: every mod in mods/ still fits today's src/ (npm run check:mods).
+//   1. each mod's src.patch applies to src/ exactly (no offset searching around other mods, no fuzz)
+//   2. each mod builds on its own, and every combination of mods builds (--quick: each alone and all together;
+//      --apply-only: no builds, for CI without the retail ROM)
+//   0. first: src/ holds no mod code (no assembler switch named after a mod)
+// Mods whose prebuild needs a file that is not here (season: the NHL 95 ROM) are skipped with a note.
+// Exit 1 on any failure. Run it after changing src/ or a mod.
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const lib = require('./mods.lib');
+
+const quick = process.argv.includes('--quick');
+const applyOnly = process.argv.includes('--apply-only');
+const mods = lib.list();
+let fails = 0;
+const say = (ok, text) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); if (!ok) fails++; };
+
+// 0. src/ is the stock ROM: no IF on a mod's switch (mod.json defines, or the mod's own name)
+{
+    const names = new Set(mods.flatMap((m) => [m.name.toUpperCase(), ...Object.keys(m.defines || {})]).concat(['LEAGUE']));
+    const bad = [];
+    const walk = (d) => {
+        for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+            const p = path.join(d, e.name);
+            if (e.isDirectory()) { if (e.name !== 'segacd') walk(p); continue; }
+            if (!/\.(asm|inc)$/i.test(e.name)) continue;
+            fs.readFileSync(p, 'latin1').split(/\r?\n/).forEach((l, i) => {
+                const m = /^\S*\s+IF\w*\s+([A-Za-z_]\w*)/i.exec(l.split(';')[0]);
+                if (m && names.has(m[1].toUpperCase())) bad.push(`${path.relative(lib.ROOT, p)}:${i + 1}: ${l.trim()}`);
+            });
+        }
+    };
+    walk(path.join(lib.ROOT, 'src'));
+    say(!bad.length, bad.length ? `src/ has mod switches (move them into the mod's src.patch):\n  ${bad.slice(0, 20).join('\n  ')}` : 'src/ has no mod switches');
+}
+
+// 1. strict apply, one mod at a time, into a scratch copy of src/
+for (const m of mods) {
+    const p = path.join(m.dir, 'src.patch');
+    if (!fs.existsSync(p)) { say(true, `${m.name}: no src.patch`); continue; }
+    const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'mod-'));
+    try {
+        fs.cpSync(path.join(lib.ROOT, 'src'), tmp, { recursive: true });
+        const files = lib.applyPatch(fs.readFileSync(p, 'latin1'), tmp, `mods/${m.name}/src.patch`);
+        say(true, `${m.name}: src.patch applies to src/ (${files.length} files)`);
+    } catch (e) { say(false, e.message); }
+    fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+// 2. builds
+if (applyOnly) { console.log(fails ? `${fails} failed` : `all ${mods.length} mods apply to src/`); process.exit(fails ? 1 : 0); }
+const skip = new Set();
+if (!process.env.NHL95_ROM && !fs.existsSync(path.join(lib.ROOT, '..', 'NHL95Genesis', 'lst', 'nhl95.bin'))) {
+    skip.add('season');
+    console.log('note season: skipped in builds (set NHL95_ROM to the NHL 95 Genesis ROM)');
+}
+const usable = mods.filter((m) => !skip.has(m.name)).map((m) => m.name);
+const sets = [];
+if (quick) { for (const n of usable) sets.push([n]); if (usable.length > 1) sets.push(usable); }
+else for (let k = 1; k < 1 << usable.length; k++) sets.push(usable.filter((_, i) => k & (1 << i)));
+for (const s of sets) {
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', s.join(','), '--no-color'], { encoding: 'latin1' });
+    const out = (r.stdout || '') + (r.stderr || '');
+    const why = (out.match(/FAILED[^\n]*\n[^\n]*/) || [''])[0].replace(/\s+/g, ' ').trim();
+    say(r.status === 0, `build ${s.join(' + ')}${r.status === 0 ? '' : `: ${why}`}`);
+}
+console.log(fails ? `${fails} failed` : `all ${mods.length} mods fit src/ and ${sets.length} builds passed`);
+process.exit(fails ? 1 : 0);

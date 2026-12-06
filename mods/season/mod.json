@@ -1,6 +1,21 @@
 {
   "title": "Season mode",
   "about": "NHL 95's season mode in NHL 94: New Season and Continue Season, a saved campaign in battery RAM, schedule, standings, stats, playoffs, awards, trades, create and sign players, in the 94 look. Needs an NHL 95 Genesis ROM for its art (NHL95_ROM, or ../NHL95Genesis/lst/nhl95.bin). LEAGUE=32 makes the port's 32-team league build.",
+  "include": [
+    "season\\schedule94.asm",
+    "season\\create94.asm",
+    "season\\injury94.asm",
+    "season\\highlights94.asm",
+    "season\\trade94.asm",
+    "season\\season94.asm",
+    "season\\controller94.asm",
+    "season\\playoff94.asm",
+    "season\\awards94.asm",
+    "season\\cup94.asm",
+    "season\\look94.asm"
+  ],
   "prebuild": "extractSeasonAssets.js",
-  "defines": { "SEASON": 1 }
+  "defines": {
+    "SEASON": 1
+  }
 }

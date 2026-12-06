@@ -1,12 +1,3 @@
-diff --git a/src/nhl94.asm b/src/nhl94.asm
-index c9343d2..85a555a 100644
---- a/src/nhl94.asm
-+++ b/src/nhl94.asm
-@@ -52,3 +52,4 @@
- 									;tools/fixrom.js pads the image and sets the header ROM end
- 									;(docs/EXPANDING_THE_ROM.md)
- 	include	shortcalls.inc			; checks only: the routines the retail code calls with .w stay below $8000
-+	include	sound\organ94.asm		;organ mod: Hammond + echo tunes (mods/organ)
 diff --git a/src/sound/sound94.asm b/src/sound/sound94.asm
 index 15e0930..d515a7a 100644
 --- a/src/sound/sound94.asm

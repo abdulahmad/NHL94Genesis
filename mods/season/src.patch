@@ -785,28 +785,6 @@ index e9fa978..cca4d1c 100644
  	movem.l	a0,-(sp)
  	movea.l	tmdata(a2),a0
  	adda.w	(a0),a0					;a0 = first player record
-diff --git a/src/nhl94.asm b/src/nhl94.asm
-index c9343d2..c0cfdac 100644
---- a/src/nhl94.asm
-+++ b/src/nhl94.asm
-@@ -52,3 +52,17 @@
- 									;tools/fixrom.js pads the image and sets the header ROM end
- 									;(docs/EXPANDING_THE_ROM.md)
- 	include	shortcalls.inc			; checks only: the routines the retail code calls with .w stay below $8000
-+	include	season\schedule94.asm			;season schedule
-+	include	season\create94.asm			;create player, sign and release
-+	include	season\injury94.asm			;multi-game injuries
-+	include	season\highlights94.asm		;game highlights save and screen
-+	include	season\trade94.asm				;rosters, trades, sign and release helpers
-+	include	season\season94.asm			;season setup and header
-+	include	season\controller94.asm		;controller setup before a game
-+	include	season\playoff94.asm			;playoff seeding, schedule, and tree
-+	include	season\awards94.asm			;end-of-season awards
-+	include	season\cup94.asm				;Stanley Cup screen
-+	include	season\look94.asm				;the 94 look for the season screens
-+		IF $200000<*
-+		inform	3,"Season ROM content overlaps backup RAM at $200000"
-+		ENDIF
 diff --git a/src/print94.asm b/src/print94.asm
 index cd2fb45..be2052c 100644
 --- a/src/print94.asm

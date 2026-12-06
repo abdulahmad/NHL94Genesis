@@ -1,8 +1,9 @@
 // mods.lib.js: the ROM mods in mods/<name>/ and how a build applies them.
 //
 // src/ is the stock ROM and nothing else. A mod lives in mods/<name>/:
-//   mod.json     {"title": "...", "about": "...", "prebuild": "x.js" (optional, run from mods/<name>/),
-//                 "needs": ["other mod"] (optional), "env": {"NAME": "what it is"} (optional, documentation)}
+//   mod.json     {"title": "...", "about": "...", "include": ["file.asm"] (its new code: included at the end of
+//                 nhl94.asm, after the 1 MB fill), "prebuild": "x.js" (optional, run from mods/<name>/),
+//                 "needs": ["other mod"] (optional), "defines": {"NAME": 1} (optional: assembler /e defines)}
 //   src/         files the mod adds (copied into the build's source tree at the same paths)
 //   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
 // A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each
@@ -45,10 +46,11 @@ function writeConfig(names) { fs.writeFileSync(CONFIG, JSON.stringify({ mods: na
 
 // Apply a unified diff to the tree at dir. Every hunk's context must match exactly (no fuzz); line endings in the patch and the
 // file do not matter, the file keeps its own. A hunk moved by an earlier mod is found by its old lines. Throws with the file and hunk on any mismatch.
-function applyPatch(patchText, dir, label) {
+function applyPatch(patchText, dir, label, opts = {}) {
     const lines = patchText.split(/\r?\n/);
     let i = 0;
     const done = [];
+    const fuzzed = [];
     while (i < lines.length) {
         if (!lines[i].startsWith('--- ')) { i++; continue; }
         const to = lines[i + 1] && lines[i + 1].startsWith('+++ ') ? lines[i + 1].slice(4).split('\t')[0].trim() : null;
@@ -67,23 +69,33 @@ function applyPatch(patchText, dir, label) {
             if (!m) throw new Error(`${label}: bad hunk header '${lines[i]}'`);
             const hunkAt = lines[i];
             i++;
-            const oldL = [], newL = [];
+            const ops = [];   // [type, text]: ' ' context, '-' old only, '+' new only
             while (i < lines.length && /^[ +\-\\]/.test(lines[i]) && !lines[i].startsWith('--- ')) {
-                const t = lines[i][0], s = lines[i].slice(1);
-                if (t === ' ') { oldL.push(s); newL.push(s); } else if (t === '-') oldL.push(s); else if (t === '+') newL.push(s);
+                if (lines[i][0] !== '\\') ops.push([lines[i][0], lines[i].slice(1)]);
                 i++;
             }
             // an empty context line can lose its leading space in some editors
-            while (i < lines.length && lines[i] === '' && i + 1 < lines.length && /^[ +\-@]/.test(lines[i + 1]) && !lines[i + 1].startsWith('--- ')) { oldL.push(''); newL.push(''); i++; }
-            // where the hunk should be, or else the nearest place its old lines match (another mod applied
-            // before this one can move lines: the same as patch's offset, never fuzz)
-            const want = (oldL.length === 0 ? Number(m[1]) : Number(m[1]) - 1) + shift;
-            const fits = (at) => at >= 0 && at + oldL.length <= body.length && oldL.every((t, k) => body[at + k] === t);
-            let start = -1;
-            for (let d = 0; d <= body.length && start < 0; d++) {
-                if (fits(want - d)) start = want - d; else if (fits(want + d)) start = want + d;
+            while (i < lines.length && lines[i] === '' && i + 1 < lines.length && /^[ +\-@]/.test(lines[i + 1]) && !lines[i + 1].startsWith('--- ')) { ops.push([' ', '']); i++; }
+            let lead = 0; while (lead < ops.length && ops[lead][0] === ' ') lead++;
+            let trail = 0; while (trail < ops.length - lead && ops[ops.length - 1 - trail][0] === ' ') trail++;
+            // where the hunk should be, or else the nearest place its old lines match (another mod applied before
+            // this one can move lines: patch's offset). Only when a mod is laid over another may it drop up to 2
+            // outer context lines (patch's fuzz), never a line it changes.
+            let start = -1, oldL, newL, cut = 0;
+            for (let f = 0; f <= (opts.fuzz ? 2 : 0) && start < 0; f++) {
+                const a = Math.min(f, lead), b = Math.min(f, trail);
+                const core = ops.slice(a, ops.length - b);
+                oldL = core.filter((o) => o[0] !== '+').map((o) => o[1]);
+                newL = core.filter((o) => o[0] !== '-').map((o) => o[1]);
+                const want = (oldL.length === 0 ? Number(m[1]) : Number(m[1]) - 1) + shift + a;
+                const fits = (at) => at >= 0 && at + oldL.length <= body.length && oldL.every((t, k) => body[at + k] === t);
+                for (let d = 0; d <= body.length && start < 0; d++) {
+                    if (fits(want - d)) start = want - d; else if (fits(want + d)) start = want + d;
+                }
+                cut = f;
             }
-            if (start < 0) throw new Error(`${label}: ${rel}: hunk ${hunkAt} does not match src/ (the stock code changed: update the mod's src.patch)`);
+            if (start < 0) throw new Error(`${label}: ${rel}: hunk ${hunkAt} does not match ${opts.fuzz ? 'src/ with the mods before it' : 'src/ (the stock code changed: update the mod\'s src.patch)'}`);
+            if (cut) fuzzed.push(`${rel} ${hunkAt.replace(/ @@.*/, ' @@')}`);
             body.splice(start, oldL.length, ...newL);
             shift += newL.length - oldL.length;
         }
@@ -91,6 +103,7 @@ function applyPatch(patchText, dir, label) {
         fs.writeFileSync(file, body.join(eol) + (endsNl ? eol : ''), 'latin1');
         done.push(rel);
     }
+    if (opts.fuzzed) opts.fuzzed.push(...fuzzed);
     return done;
 }
 
@@ -112,9 +125,27 @@ function prepare(mods) {
         const extra = path.join(m.dir, 'src');
         if (fs.existsSync(extra)) { const n0 = count(extra); copyTree(extra, MODSRC); added = n0; }
         const p = path.join(m.dir, 'src.patch');
-        if (fs.existsSync(p)) changed = applyPatch(fs.readFileSync(p, 'latin1'), MODSRC, `mods/${m.name}/src.patch`);
-        notes.push(`${m.name}: ${added} files added, ${changed.length} stock files patched`);
+        const fuzzed = [];
+        if (fs.existsSync(p)) changed = applyPatch(fs.readFileSync(p, 'latin1'), MODSRC, `mods/${m.name}/src.patch`, { fuzz: mods.indexOf(m) > 0, fuzzed });
+        if (fuzzed.length) changed.fuzz = fuzzed;
+        notes.push(`${m.name}: ${added} files added, ${changed.length} stock files patched${changed.fuzz ? ` (${changed.fuzz.length} hunks fitted around earlier mods)` : ''}${(m.include || []).length ? `, ${m.include.length} includes` : ''}`);
     }
+    // each mod's new code goes after the 1 MB fill: its "include" files, in mod order, at the end of nhl94.asm
+    // (so no mod has to patch the same lines of nhl94.asm as another), then a check that it all stays below the
+    // cartridge's backup RAM at $200000
+    const top = path.join(MODSRC, 'nhl94.asm');
+    let main = fs.readFileSync(top, 'latin1');
+    const eol = /\r\n/.test(main) ? '\r\n' : '\n';
+    if (!/\n$/.test(main)) main += eol;
+    // the stock code fills the first 1 MB almost to the byte; the hooks of several mods together can pass it.
+    // A modded ROM keeps no retail addresses, so the fill only pads when there is room.
+    const fill = /^(\s+)dcb\.b\s+\$100000-\*,\$FF.*$/m;
+    if (!fill.test(main)) throw new Error('nhl94.asm: the 1 MB fill line (dcb.b $100000-*,$FF) is missing');
+    main = main.replace(fill, (l, ws) => `${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
+    const lines = [];
+    for (const m of mods) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
+    lines.push('\tIF $200000<*', '\t\tinform\t3,"The mods\' ROM content overlaps backup RAM at $200000"', '\tENDIF');
+    fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');
     return notes;
 }
 function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); }

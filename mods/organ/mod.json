@@ -1,5 +1,8 @@
 {
   "title": "Realistic organ",
   "about": "In-game organ tunes on a Hammond-style FM patch with a hardware FM echo (each note again 18 frames later at 45% velocity, only on a free FM voice). About 66 KB of new sound data.",
+  "include": [
+    "sound\\organ94.asm"
+  ],
   "prebuild": "organEcho.js"
 }

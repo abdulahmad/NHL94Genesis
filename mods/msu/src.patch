@@ -1,0 +1,253 @@
+diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+index 61009d2..012509e 100644
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -21,6 +21,7 @@ Begin								;cold start, entered from Start. Clear RAM, init sound and menus, g
+ 	beq.w	.ntsc
+ 	bset	#0,(PALflag).w			;PAL
+ .ntsc	jsr	(p_initialZ80).l		;sound stuff
++	jsr	(MsuInit).l				;msu mod: load the MSU-MD driver, before p_turnoff uses it
+ 	jsr	(p_turnoff).l
+ 	jsr	(p_music_vblank).l
+ 	jsr	(KillCrowd).l
+@@ -123,6 +124,7 @@ StartPer							;start a period: reset stack, rink and clock, face off, run the g
+ .reg	st	(faceoffanim).w			;start the faceoff
+ 	movea.w	#(Stack-M68K_RAM),sp
+ 	jsr	(p_turnoff).l				;sound off
++		jsr	(MsuPrimeFaceoff).l	;CD organ before the fade; the seek runs while the rink is drawn
+ 	jsr	(setupice).l
+ 	bsr.s	ResetClock
+ 	ori.w	#$F000,(PadControlBits).w
+@@ -153,7 +155,10 @@ StartPer							;start a period: reset stack, rink and clock, face off, run the g
+ 	clr.w	(CurCrowdMeter).w
+ 	move.w	(HomeTeam).w,(HmTeam).w
+ 	move.w	#SngPeriodStart,(SongIndex).w
++		tst.w	(MsuLatch).w
++		bne.s	.hassong		;already chosen, and already on the CD
+ 	jsr	(ChooseSong).l
++.hassong
+ 	move.w	(SongNum).w,-(sp)		;period start tune
+ 	jsr	(song).l
+ 	cmpi.w	#2,(gsp).w
+diff --git a/src/engine/video94.asm b/src/engine/video94.asm
+index dfad2b7..95ff072 100644
+--- a/src/engine/video94.asm
++++ b/src/engine/video94.asm
+@@ -1041,6 +1041,7 @@ updatesound							;move the crowd noise volume (psg noise channel, asv) toward C
+ 	eori.b	#$F,d0
+ 	ori.b	#$F0,d0					;noise channel attenuation
+ 	move.b	d0,(Asound).l
++		jsr	(MsuCrowdBed).l	;PSG crowd above, CD crowd when no song owns the voice
+ 	rts
+ KillCrowd							;silence the crowd noise (psg). Called from Begin, Pausemode_pall,
+ 									;StartHL2, ...
+diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
+index 9b51d48..9c01d24 100644
+--- a/src/front/optsetup94.asm
++++ b/src/front/optsetup94.asm
+@@ -110,7 +110,7 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
+ 	bne.w	.8						;not the goalie line
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	bne.w	.6
+-	clr.w	d0						;shootout: stay
++		move.w	#8,d0	;Shootout stops at Goalies; step down to CD Music
+ 	bra.w	.8
+ .6									;OptPlayMode <> 4
+ 	tst.w	(ValidSRAM).w			;save RAM?
+@@ -155,6 +155,12 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
+ .13									;shootout or no save RAM: skip the line
+ 	move.w	#$FFFC,d0				;skip a line
+ .14									;move the frame
++		cmp.w	#$12,d7
++		bne.w	.msuup
++		cmpi.w	#4,(OptPlayMode).w
++		bne.w	.msuup
++		move.w	#$FFF8,d0	;CD Music back to Goalies in Shootout
++.msuup
+ 	bsr.w	MoveMenuFrame
+ 	bsr.w	FixModeOptions			;print the options
+ 	bra.w	.loop
+@@ -287,9 +293,22 @@ MoveMenuFrame						;Move the menu frame by d0 (+2 / -2 lines). Shows 6 of the 9
+ 	ble.w	.1
+ 	addq.w	#1,(setupfirstline).w	;scroll once more
+ .1									;first line moved down when needed
+-	cmpi.w	#3,(setupfirstline).w	;past line 3?
+-	ble.w	.2
+-	move.w	#3,(setupfirstline).w	;at most 3
++		move.w	d7,d0
++		asr.w	#1,d0
++		sub.w	(setupfirstline).w,d0
++		cmp.w	#5,d0
++		ble.w	.msu1
++		addq.w	#1,(setupfirstline).w
++		move.w	d7,d0
++		asr.w	#1,d0
++		sub.w	(setupfirstline).w,d0
++		cmp.w	#5,d0
++		ble.w	.msu1
++		addq.w	#1,(setupfirstline).w
++.msu1
++		cmpi.w	#4,(setupfirstline).w
++		ble.w	.2
++		move.w	#4,(setupfirstline).w
+ .2									;first line clamped
+ 	move.w	(sp)+,d0
+ .3									;moving up, or the scroll is done
+@@ -297,7 +316,7 @@ MoveMenuFrame						;Move the menu frame by d0 (+2 / -2 lines). Shows 6 of the 9
+ 	bne.w	.4
+ 	move.w	(setupfirstline).w,(setupprevline).w	;no scroll: same first line
+ .4									;previous line kept for the redraw check
+-	cmp.w	#$12,d7					;past the last line (Line Changes)
++		cmp.w	#$14,d7	;past CD Music
+ 	blt.w	.contplayoffs
+ 	sub.w	d0,d7
+ .contplayoffs						;line clamped at the bottom
+@@ -431,6 +450,11 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
+ 									;playoffs has NumPlayoffTeams teams; the Players range depends on the mode
+ 									;and FourWayPlay. A new play mode starts the playoffs (ContinuePlayoffs /
+ 									;GoNewPlayoffs). Called from GameSetUp and PrintOptions
++		cmp.w	#$12,d7
++		bne.w	.msuline
++		jsr	(MsuChangeOption).l	;CD Music is not in the OptPlayMode array
++		rts
++.msuline
+ 	tst.w	d7						;mode line?
+ 	bne.w	.2
+ 	movem.w	d0/d2,-(sp)
+@@ -595,7 +619,7 @@ PrintOptions						;Limit each option (ChangeOption with d2 = 0) and print the li
+ 	blt.w	.0
+ 	bsr.w	PrintOptionValue		;print it
+ .0									;value printed when on screen
+-	cmp.w	#$10,d7					;all done?
++		cmp.w	#$12,d7
+ 	bne.s	.loop
+ 	bsr.w	PrintScrollMarks
+ 	move.w	d6,d7
+@@ -619,6 +643,12 @@ PrintOptionValue					;print the value of option d7 at x $11 on its line (past ro
+ 	bgt.w	rtsSetup				;yes: off screen
+ 	subq.w	#1,(printy).w
+ 	move.w	#$11,(printx).w
++		cmp.w	#$12,d7
++		bne.w	.nomsu
++		move.w	(MsuMusic).w,d3	;0 On (CD), 1 Off (FM), same list as User Records
++		movea.l	#UserRecValues,a0
++		bra.w	.loop
++.nomsu
+ 	cmp.w	#4,d7					;home team line?
+ 	beq.w	PrintOptTeamName		;print the team
+ 	cmp.w	#6,d7					;visitors line?
+@@ -649,7 +679,7 @@ PrintScrollMarks					;Print the scroll marks at x 2: '}' at row $19 when more li
+ 									;else a space
+ 	move.w	#$19,(printy).w
+ 	movea.l	#ScrollClearTxt,a1
+-	cmpi.w	#3,(setupfirstline).w	;at the last first line?
++		cmpi.w	#4,(setupfirstline).w
+ 	beq.w	.0
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	beq.w	.0
+@@ -792,6 +822,7 @@ OptionNames							;Option names; the last entry is an empty String (dc.w 4,0)
+ 	String	'User Records '
+ 	String	'Penalties    '
+ 	String	'Line Changes '
++		String	'CD Music     '
+ 	dc.w	4,0
+ setoptions							;options screen display: build the game setup screen only: vblank vram
+ 									;maps, the TeamBitmaps+8 tiles (LoadSetupTiles), framer, small font and
+diff --git a/src/front/title94.asm b/src/front/title94.asm
+index 7b581b4..1ea87e9 100644
+--- a/src/front/title94.asm
++++ b/src/front/title94.asm
+@@ -5,6 +5,7 @@ TitleScreen							;the title screen (TitleScreenImg, NHLShieldImg, PAlogoImg, Ti
+ 									;scrolling credits (Credits, CreditsPages text; CreditsPrintRow,
+ 									;CreditsWait) until start. Called from Opening
+ 	move	#$2700,sr				;interrupts off
++		jsr	(MsuPrimeTitle).l	;CD track 4 while the pictures are drawn, before the fade
+ 	move.w	(HVcount).l,(seed).w	;seed the random numbers from the beam position
+ 	move.w	(HVcount).l,(seed+2).w
+ 	move.l	#VBlank_TitleScreen,(VBint).l
+diff --git a/src/ram94.asm b/src/ram94.asm
+index 060fdb0..76f78f9 100644
+--- a/src/ram94.asm
++++ b/src/ram94.asm
+@@ -1047,6 +1047,15 @@ iconx	rs.w	1					; icon x position
+ scoutwait	rs.l	1				; scouting report wait
+ replaydelay	rs.w	1				; replay delay
+ PALflag	rs.w	4230				; nonzero on a PAL console
++;msu mod: its words, in the stack's far end (the season mod keeps its state at PALflag+2 to $E11C)
++MsuMusic equ PALflag+$600		;0 CD music, 1 FM
++MsuReady equ PALflag+$602		;1 after the MSU-MD driver loads
++MsuHold equ PALflag+$604		;$11 play once or $12 loop while a song owns the CD voice; 0 free
++MsuMuteFm equ PALflag+$606		;1: song events advance but do not touch the FM chip
++MsuTrack equ PALflag+$608		;CD track now playing, 0 if none
++MsuLastId equ PALflag+$60A		;last song id $30-$7A
++MsuLeft equ PALflag+$60C		;NTSC frames left in a play-once track; 0 if none
++MsuLatch equ PALflag+$60E		;song id already started for this period; 0 if none
+ 	rs.w	1						;the word at Stack
+ 
+ ; ----------------------------------
+diff --git a/src/sound/sound94.asm b/src/sound/sound94.asm
+index 15e0930..aa8f0bf 100644
+--- a/src/sound/sound94.asm
++++ b/src/sound/sound94.asm
+@@ -168,6 +168,7 @@ p_turnoff							;(audio stop). Silence everything: free all slots, key off and m
+ 	dbf	d0,.loop
+ 	bsr.w	UploadCommandBufferToZ80
+ 	bsr.w	StopPCMChannel			;stop the PCM channel
++		jsr	(MsuSilence).l
+ 	movem.l	(sp)+,d0-d7/a0-a2
+ rtsfx								;The shared rts; play_sfx_or_music_track and
+ 									;ProcessOneMusicTrack branch to it
+@@ -182,7 +183,16 @@ play_sfx_or_music_track				;Start sound d0 (0-$7A) in the track slot with the lo
+ 	movem.l	d0-d3/a0-a2,-(sp)
+ 	cmp.w	#FirstSong,d0			;a song?
+ 	blt.w	.0
++		cmp.w	(MsuLastId).w,d0
++		bne.s	.stopcd
++		tst.w	(MsuMusic).w
++		bne.s	.stopcd		;FM mode still pauses the loop
++		cmpi.w	#$12,(MsuHold).w
++		beq.s	.cdon		;this loop is already on the CD
++.stopcd
+ 	bsr.w	stop_current_song		;song: stop the current song
++.cdon
++		jsr	(MsuHandleSong).l	;CD music, or leave d0 for the FM stream
+ .0									;sound effects keep the song playing
+ 	lea	(fm_track_slots).w,a1		;8 x 6 bytes
+ 	moveq	#NumSlots-1,d3
+@@ -252,6 +262,7 @@ stop_current_song					;Stop the song in progress: free the first slot whose poin
+ 	dbf	d1,.kill
+ 	bsr.w	UploadCommandBufferToZ80
+ .0									;no song slot found
++		jsr	(MsuRelease).l	;pause a looping song; a play-once track keeps the voice
+ 	move	(sp)+,sr				;restore the status register
+ 	movem.l	(sp)+,d0-d3/a0-a3
+ 	rts
+@@ -415,6 +426,7 @@ p_music_vblank						;(vblank handler). Read the pads (ReadJoyData), clear the ch
+ .next								;next channel
+ 	addq.w	#ChanSize,a0
+ 	dbf	d0,.loop3					;loop
++		jsr	(MsuTryReady).l	;splash vblank does not call updatesound, so finish CD init here
+ 	rts
+ z80_bus_release_delay				;Z80 busy: give the bus back, wait, then falls into
+ 									;UploadCommandBufferToZ80 to retry
+@@ -460,15 +472,19 @@ ProcessOneMusicTrack				;Count down track slot a5 (track d7) and run every event
+ 	bne.w	.cmd
+ 	st	(a5)						;status 0: end of stream
+ 	tst.w	ev_data(a0)				;loop pointer?
+-	bmi.w	rtsfx					;no: the stream ends
++		bmi.w	.streamend
+ 	move.l	ev_data(a0),(a5)
+ 	bra.s	.event
++.streamend
++		jsr	(MsuStreamEnded).l
++		bra.w	rtsfx
+ .cmd								;d0 <> 0
+ 	move.b	ev_status(a0),d0		;dispatch on the command number in status bits 6-4
+ 	andi.w	#EvCmdMask,d0			;status bits 6-4
+ 	lsr.w	#3,d0
+ 	lea	command_jump_table(pc),a2
+ 	adda.w	0(a2,d0.w),a2			;this command's handler
++		jsr	(MsuFilterCmd).l	;muted song: a2 becomes an rts
+ 	jsr	(a2)
+ 	bra.s	ProcessOneMusicTrack	;the next event may be due now (delay 0)
+ command_jump_table					;Event handlers by status bits 6-4, as offsets from the table, including
