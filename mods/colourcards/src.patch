@@ -1,0 +1,65 @@
+diff --git a/src/front/cards94.asm b/src/front/cards94.asm
+index de7b1a8..0e834bd 100644
+--- a/src/front/cards94.asm
++++ b/src/front/cards94.asm
+@@ -129,12 +129,7 @@ PlayerCardScreen					;Draw a player card on one side. setupcardflags bit 1 set:
+ 	move.w	#6,d2
+ 	clr.w	d0
+ 	clr.w	d1
+-	move.l	(palfadenew+$22).w,-(sp)	;keep palette colors $22-$29: dobitmap overwrites them
+-	move.l	(palfadenew+$26).w,-(sp)
+-	move.w	#2,d5
+-	jsr	(dobitmap).l
+-	move.l	(sp)+,(palfadenew+$26).w
+-	move.l	(sp)+,(palfadenew+$22).w
++	jsr	(CcSetupBitmap).l		;colourcards: the photo on palette line 2 in its colours (mods/colourcards)
+ 	jsr	(printz).l
+ 	String	CC_Font1Pri,0,0			;(the routine here)
+ 	move.w	#$6000,(printa).w
+@@ -2639,14 +2634,7 @@ DrawPictureBox						;Player card picture box (DrawPlayerPicture, UnpackPicture)
+ 	move.w	#6,d2
+ 	clr.w	d0
+ 	clr.w	d1
+-	movem.l	d0/a0-a1,-(sp)
+-	adda.w	#$20,a0					;the picture's 16 colors into palette 3
+-	movea.l	#palfadenew+$40,a1
+-	move.w	#7,d0					;8 longs
+-.loop								;copy 8 longs
+-	move.l	(a0)+,(a1)+
+-	dbf	d0,.loop					;next long
+-	movem.l	(sp)+,d0/a0-a1
++	jsr	(CcCardPal).l			;colourcards: the picture's colours into palette 3, a colour photo's too (mods/colourcards)
+ 	move.w	#0,d5
+ 	jsr	(dobitmap).l
+ 	movem.l	(sp)+,d0-d7/a0-a6
+diff --git a/src/front/scout94.asm b/src/front/scout94.asm
+index e05bc37..30c294d 100644
+--- a/src/front/scout94.asm
++++ b/src/front/scout94.asm
+@@ -350,9 +350,9 @@ DrawMatchupPictures					;Draw the matchup's 6 x 6 pictures, visitors at x 2, hom
+ 	move.w	#$F,(printy).w
+ 	move.w	(homepicchars).w,d4
+ 	move.w	#0,d5					;palette line 0
+-	move.w	#0,(printa).w
++	move.w	#$6000,(printa).w		;colourcards: home's photo on palette line 2 (mods/colourcards)
+ 	bsr.w	DrawMatchupPicture
+-	move.w	#$64,(palcount).w
++	jsr	(CcMatchupPal).l		;colourcards: both photos' colours, then palcount $64
+ .x									;exit: restore the registers
+ 	movem.l	(sp)+,d0-d7/a0-a6
+ 	rts
+diff --git a/src/ui94.asm b/src/ui94.asm
+index 9ce2a42..4a929f7 100644
+--- a/src/ui94.asm
++++ b/src/ui94.asm
+@@ -5,6 +5,10 @@
+ UnpackPicture						;Unpack a picture a2: count.w, then 3 bytes per row of 8 pixels to 4 bit
+ 									;pixels + 5 at picturebuf (count first). Called from DrawPictureBox,
+ 									;DrawMatchupPicture and PlayerCardScreen
++	jsr	(CcUnpack).l				;colourcards: a colour photo for it? (mods/colourcards)
++	beq.s	.grey
++	rts
++.grey
+ 	movem.l	d0-d7/a0-a6,-(sp)
+ 	movea.l	#picturebuf,a0
+ 	movea.l	#picturebits,a1

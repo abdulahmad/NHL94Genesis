@@ -6,6 +6,7 @@ build lays the mods you pick over a copy of `src/`.
 
 | Mod | What it does |
 | --- | --- |
+| `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Takes the fight frames from an NHLPA 93 ROM (`NHLPA93_ROM`) if it has one. [mods/fight/README.md](../mods/fight/README.md) |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
@@ -122,7 +123,7 @@ adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination t
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too). A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes). A new mod
 takes its own range, clear of these.
 
 ## Sega CD
