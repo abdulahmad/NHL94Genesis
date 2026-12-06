@@ -10,7 +10,7 @@ build lays the mods you pick over a copy of `src/`.
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
-| `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art (`NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
+| `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
 Each mod's own `mod.json` has the full description.

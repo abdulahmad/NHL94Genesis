@@ -12,6 +12,7 @@
     "build": "node tools/build.js",
     "mods": "node tools/mods.js",
     "check:mods": "node tools/checkMods.js",
+    "league:sample": "node mods/expansion/sample/makeSampleLeague.js",
     "build:segacd": "node tools/build.js --segacd",
     "sync": "node tools/sync.js",
     "seg": "node tools/build.js --seg",
