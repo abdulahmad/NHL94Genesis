@@ -2236,15 +2236,15 @@ GamesTodayGfx	;Games today video setup and graphics
 	move.w	d4,(gamestoday1chars).w
 	movea.l	#GamesTodayMap1+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$97,$54,$CF,$F9,$AB,$CD,$E1
+	dc.b	$02,$46,$89,$A3,$34,$32,$AA,$A3	;(95's colours on the 94 EA background palette: black, greys, white, yellow check)
 	move.w	d4,(padcursorchars).w
 	movea.l	#GamesTodayMap2+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$97,$54,$CF,$F9,$AB,$CD,$E1
+	dc.b	$02,$46,$89,$A3,$34,$32,$AA,$A3	;(95's colours on the 94 EA background palette: black, greys, white, yellow check)
 	move.w	d4,(gamestoday3chars).w
 	movea.l	#GamesTodayMap3+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$0B,$97,$54,$CF,$F9,$AB,$CD,$E1
+	dc.b	$02,$46,$89,$A3,$34,$32,$AA,$A3	;(95's colours on the 94 EA background palette: black, greys, white, yellow check)
 	move.w	d4,(teamblocksmapptr).w
 	movea.l	#Teamblocksmap+8,a2
 	jsr	(DecompressGraphicsPlain).l
