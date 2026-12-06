@@ -13,7 +13,7 @@ const lib = require('./mods.lib');
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const names = args.filter((a) => !a.startsWith('--')).flatMap((a) => a.split(',')).filter(Boolean);
-const mods = lib.list();
+const mods = lib.list().filter((m) => !m.hidden);   // (a hidden mod is a part other mods need: ticked through their "needs")
 const color = process.stdout.isTTY && !('NO_COLOR' in process.env);
 const sgr = (code) => (t) => (color ? `\x1b[${code}m${t}\x1b[0m` : String(t));
 const c = { dim: sgr('2'), green: sgr('32'), yellow: sgr('33'), cyan: sgr('36'), bold: sgr('1'), inv: sgr('7') };

@@ -1,0 +1,667 @@
+;	fight mod: NHL Hockey 93's fighting in NHL 94, from NHLPA93Genesis (hockey93.asm checkfight / SetInst / FallDown,
+;	logic93.asm fightinput / assfight / chkhit / assfwatch, frames93.asm the fight animations). The 94 cartridge kept
+;	the fight's pieces (the pf2fight flag, the afight / afwatch assignments, the Fighting penalties $26 / $28 and the
+;	instigator's $2A, the punch sounds, the fight frame numbers) and left rts in place of the code: the hooks in
+;	src.patch put the 93 code back behind them. Not put back, as in the C port (mods/fight.c): the fighters' name
+;	banner and the gloves on the ice (94 gave 93's glove object to the 4 Way Play arrow).
+;	The game setup menu's Fighting line (the setuplines mod) turns it off for a game: FightOpt 1.
+;	The fight frames are NHLPA 93's own when the build found the cartridge (extractFight93.js), else the 94
+;	cartridge's nearest frames (its own fight frames are a blank tile).
+
+;	RAM, in the stack's far end (shared with the C port and the season mod's SEASON SETUP: docs in mods/fight/README.md)
+FightAvail	equ	PALflag+$680		;word: nonzero = this game has fighting (the menus show a Fighting line)
+FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 On, 1 Off
+
+	include	..\Extracted\NHL94\Fight93\fight93.asm
+
+FIGHTSPA	equ	$7000				;fight animations' SPA values from here (94's own SPA values stay below)
+
+FightRts							;the mod's shared rts
+	rts
+
+FightChangeOption					;setuplines: the Fighting line, d2 = the step (0: keep it in range). Keeps every
+									;register. Also marks the game as one with fighting (FightAvail) for SEASON SETUP
+	move.w	#1,(FightAvail).w
+	move.w	d0,-(sp)
+	move.w	(FightOpt).w,d0
+	add.w	d2,d0
+	andi.w	#1,d0					;On / Off: either way wraps
+	move.w	d0,(FightOpt).w
+	move.w	(sp)+,d0
+	rts
+
+;	---- the animations (frames93.asm), each: 8 direction offsets, the attribute word (0), the frame / time lists.
+;	Directions 0-2 take the first list, 3-7 the second (one list: all of them)
+
+FightSPAlist						;base of the fight animation tables (a SPA value is FIGHTSPA + the offset)
+SPAfightM	equ	FIGHTSPA+(*-FightSPAlist)	;player throwing off gloves
+.t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
+.r	dc.w	SPFfight,8,SPFfight+1,8,SPFfight+2,8,SPFfight+3,-6
+.l	dc.w	SPFfight,8,SPFfight+1,8,SPFfight+2,8,SPFfight+8,-6
+SPAfgrabM	equ	FIGHTSPA+(*-FightSPAlist)	;fighter grabbing
+.t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
+.r	dc.w	SPFfight+3+1,28,SPFfight+3,-4
+.l	dc.w	SPFfight+3+6,28,SPFfight+3+5,-4
+SPAfheldM	equ	FIGHTSPA+(*-FightSPAlist)	;fighter being held
+.t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
+.r	dc.w	SPFfight+3+1,30,SPFfight+3,-4
+.l	dc.w	SPFfight+3+6,30,SPFfight+3+5,-4
+SPAfhighM	equ	FIGHTSPA+(*-FightSPAlist)	;high punch
+.t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
+.r	dc.w	SPFfight+3+2,6,SPFfight+3+3,16,SPFfight+3+2,4,SPFfight+3,-16
+.l	dc.w	SPFfight+3+7,6,SPFfight+3+8,16,SPFfight+3+7,4,SPFfight+3+5,-16
+SPAflowM	equ	FIGHTSPA+(*-FightSPAlist)	;low punch
+.t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
+.r	dc.w	SPFfight+3+2,6,SPFfight+3+4,16,SPFfight+3+2,4,SPFfight+3,-16
+.l	dc.w	SPFfight+3+7,6,SPFfight+3+9,16,SPFfight+3+7,4,SPFfight+3+5,-16
+SPAfhithM	equ	FIGHTSPA+(*-FightSPAlist)	;hit by a high punch
+.t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
+.r	dc.w	SPFfight+3+11,16,SPFfight+3,-8
+.l	dc.w	SPFfight+3+11,16,SPFfight+3+5,-8
+SPAfhitlM	equ	FIGHTSPA+(*-FightSPAlist)	;hit by a low punch
+.t	dc.w	.r-.t,.r-.t,.r-.t,.l-.t,.l-.t,.l-.t,.l-.t,.l-.t,0
+.r	dc.w	SPFfight+3+10,16,SPFfight+3,-8
+.l	dc.w	SPFfight+3+10,16,SPFfight+3+5,-8
+SPAffallM	equ	FIGHTSPA+(*-FightSPAlist)	;the loser falls
+.t	dc.w	.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,0
+.a	dc.w	SPFfight+14,8,SPFfight+15,8,SPFfight+16,200,SPFfight+16,-2
+SPAfinjuryM	equ	FIGHTSPA+(*-FightSPAlist)	;the loser injured
+.t	dc.w	.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,.a-.t,0
+.a	dc.w	SPFfight+14,8,SPFfight+15,8,SPFfight+16,20,SPFfinjury,8,SPFfinjury+1,8,SPFfinjury+2,8
+	dc.w	SPFfinjury+3,10,SPFfinjury+4,10,SPFfinjury+5,10,SPFfinjury+3,10,SPFfinjury+4,10,SPFfinjury+5,10
+	dc.w	SPFfinjury+3,10,SPFfinjury+4,10,SPFfinjury+5,10,SPFfinjury+3,10,SPFfinjury+4,10,SPFfinjury+5,-400
+	even
+
+FightSPAtable						;updateanim / doinput .held: a0 = the animation table of SPA(a3) (94's SPAlist,
+									;or the fight's above). Keeps every other register
+	cmpi.w	#FIGHTSPA,SPA(a3)
+	bhs.s	.f
+	movea.l	#SPAlist,a0
+	adda.w	SPA(a3),a0
+	rts
+.f	movea.l	#FightSPAlist-FIGHTSPA,a0
+	adda.w	SPA(a3),a0
+	rts
+
+;	---- the fight frames' pictures (addframe2)
+
+FightFrameTable						;addframe2: d4 = the frame (11 bits) -> a2 = its frame table, d4 its number there.
+									;A fight frame (SPFfight..SPFPen-1) comes from NHLPA 93's (Fight93Frames, as frames
+									;1-23), or without it is shown as the 94 cartridge's nearest
+	movea.l	#Sprites,a2
+	adda.l	jimdata(a2),a2
+	cmpi.w	#SPFfight,d4
+	blo.s	.x
+	cmpi.w	#SPFPen,d4
+	bhs.s	.x
+	IF FIGHT93
+	subi.w	#SPFfight-1,d4
+	movea.l	#Fight93Frames,a2
+	ELSE
+	move.l	a0,-(sp)
+	subi.w	#SPFfight,d4
+	add.w	d4,d4
+	lea	FightNearR(pc),a0
+	cmpi.w	#2,facedir(a3)			;facing 0-2: the right hand list (93's tables' first)
+	bls.s	.r
+	lea	FightNearL(pc),a0
+.r	move.w	0(a0,d4.w),d4
+	movea.l	(sp)+,a0
+	ENDIF
+.x	rts
+	IF FIGHT93=0
+FightNearR							;the 94 frame shown for each fight frame facing right (the C port's fight_frame_shown):
+									;holding for the gloves off, stance, grab and held; hooking for the punches;
+									;stumbling for a hit; falling backward for the fall; injured on the ice
+	dc.w	SPFduck+8+2,SPFduck+8+2,SPFduck+8+2,SPFduck+8+2,SPFduck+8+2,SPFhook+4,SPFhook+5,SPFhook+5
+	dc.w	SPFduck+8+6,SPFduck+8+6,SPFhook+12,SPFhook+13,SPFhook+13,SPFstumble+7,SPFstumble+8,SPFfallback+9
+	dc.w	SPFfallback+10,SPFinjury1+0,SPFinjury1+1,SPFinjury1+2,SPFinjury1+3,SPFinjury1+4,SPFinjury1+5
+FightNearL							;facing left
+	dc.w	SPFduck+8+6,SPFduck+8+6,SPFduck+8+6,SPFduck+8+2,SPFduck+8+2,SPFhook+4,SPFhook+5,SPFhook+5
+	dc.w	SPFduck+8+6,SPFduck+8+6,SPFhook+12,SPFhook+13,SPFhook+13,SPFstumble+19,SPFstumble+20,SPFfallback+25
+	dc.w	SPFfallback+26,SPFinjury1+6,SPFinjury1+7,SPFinjury1+8,SPFinjury1+9,SPFinjury1+10,SPFinjury1+11
+	ENDIF
+
+;	---- hockey93.asm
+
+FightFallDown						;FallDown's first test: Z / N as 'cmpi.w #$B,SCnum(a2)' (bgt: not a player), and a
+									;fighter is never knocked down (93's FallDown: btst #pf2fight / bne rtss): gt then too
+	btst	#pf2fight,pflags2(a2)
+	bne.s	.gt
+	cmpi.w	#$B,SCnum(a2)
+	rts
+.gt	andi	#$F0,ccr				;N Z V C clear: gt
+	rts
+
+FightCheck							;checkfight: look for the start of a fight between players a2 & a3 (from checkcx).
+									;Needs impact >= 10 on both, no anim lock, no penalty, no goalie, clock running, no
+									;highlight and the puck not fighting or on a faceoff. FightSetInst (both ways)
+									;decides, with d0 = 10 + max(0, 40 - ChkCnt)/4. If a3 then has pf2fight, both
+									;players start fighting and everyone else watches. Not with the Fighting line Off
+	tst.w	(FightOpt).w
+	bne.w	FightRts
+	cmpi.w	#$A,impact(a3)
+	blt.w	FightRts				;a3 impact < 10
+	cmpi.w	#$A,impact(a2)
+	blt.w	FightRts				;a2 impact < 10
+	btst	#pfalock,pflags(a3)
+	bne.w	FightRts
+	btst	#pfalock,pflags(a2)
+	bne.w	FightRts
+	btst	#pf2pen,pflags2(a3)		;caused a penalty
+	bne.w	FightRts
+	btst	#pf2pen,pflags2(a2)
+	bne.w	FightRts
+	tst.w	position(a3)
+	beq.w	FightRts				;no fights with goalies
+	tst.w	position(a2)
+	beq.w	FightRts
+	btst	#gmclock,(gmode).w
+	bne.w	FightRts
+	btst	#gmhl,(gmode).w
+	bne.w	FightRts
+	btst	#pf2fight,(puckx+pflags2).w
+	bne.w	FightRts
+	movem.l	d0-d4/a0-a3,-(sp)
+	movea.w	#(puckx-M68K_RAM),a0
+	move.w	assnum(a0),d0
+	cmpi.b	#pfaceoff,asslist(a0,d0.w)
+	beq.w	.ex
+	moveq	#$28,d0					;40 - ChkCnt
+	sub.w	(ChkCnt).w,d0
+	bpl.w	.pos
+	clr.w	d0
+.pos	lsr.w	#2,d0				;d0 = (40 - ChkCnt)/4
+	addi.w	#$A,d0					;d0 = fight rating needed by FightSetInst
+	bsr.w	FightSetInst
+	exg	a2,a3
+	bsr.w	FightSetInst
+	exg	a2,a3
+	btst	#pf2fight,pflags2(a3)	;set by FightSetInst?
+	beq.w	.ex						;no fight
+	clr.w	(ChkCnt).w
+	moveq	#$19,d0					;26 players per team
+	movea.w	#(tmstruct+pchecks-M68K_RAM),a0	;check count per player
+.clr	clr.b	tmsize(a0)			;away team
+	clr.b	(a0)+					;home team
+	dbf	d0,.clr
+	addi.w	#$3E8,(Crowdlevel).w	;add 1000
+	addi.w	#$23,(CwdExciteLvl).w
+	bclr	#sfspdir,(sflags).w
+	bclr	#sfssdir,(sflags).w
+	move.w	SCnum(a3),(puckc).w
+	move.w	Ypos(a3),d1				;sets only yc1
+	add.w	Ypos(a2),d1
+	asr.w	#1,d1
+	move.w	d1,(yc1).w
+	bset	#sfslock,(sflags).w
+	moveq	#2,d1					;make the players face each other
+	move.w	(a3),d0
+	cmp.w	(a2),d0
+	blt.w	.1
+	eori.w	#7,d1					;d1 = 5
+.1	move.w	d1,facedir(a3)			;a3 faces d1, a2 the opposite way
+	eori.w	#7,d1
+	move.w	d1,facedir(a2)
+	move.l	a3,-(sp)
+	bsr.w	.sf
+	exg	a2,a3
+	bsr.w	.sf
+	movea.w	#(SortCords-M68K_RAM),a3
+	move.l	#afight+1,d0			;(afwatch: the assignment after afight, as asstab has them)
+	moveq	#$B,d1
+.0	btst	#pf2fight,pflags2(a3)	;loop over the 12 players
+	bne.w	.next
+	tst.w	position(a3)			;goalie
+	beq.w	.next
+	btst	#pf2unav,pflags2(a3)	;unavailable
+	bne.w	.next
+	jsr	(assinsert).l
+.next	adda.w	#SCstruct,a3		;next player
+	dbf	d1,.0
+	movea.w	#(puckx-M68K_RAM),a3
+	bset	#pf2fight,pflags2(a3)
+	move.l	#pnothing,d0
+	jsr	(assinsert).l
+	st	(collflag).w
+	movea.l	(sp)+,a3
+.ex	movem.l	(sp)+,d0-d4/a0-a3		;restore registers
+	rts
+
+.sf	move.w	SCnum(a2),impactp(a3)	;start fight for a3 against a2
+	move.l	#PenFighting,d0			;penalty $26
+	jsr	(AddPenalty2).l
+	move.w	SCnum(a3),d0
+	bsr.w	FightSetPlayer
+	move.l	#afight,d0
+	jsr	(assinsert).l
+	bclr	#3,attribute(a3)
+	move.w	#$FC00,d1				;Xvel -$400
+	cmpi.w	#2,facedir(a3)			;facedir 2?
+	beq.w	.sf2
+	bset	#3,attribute(a3)		;flip the other way
+	neg.w	d1
+.sf2	move.w	d1,Xvel(a3)			;store the Xvel
+	bset	#pf2unav,pflags2(a3)	;unavailable
+	bset	#pf2aip,pflags2(a3)
+	bset	#pf2npc,pflags2(a3)		;no player coll
+	bclr	#pfalock,pflags(a3)
+	move.w	#SPAfightM,d1
+	jmp	(SetSPA).l
+
+FightSetInst						;hockey93.asm SetInst. d0 = fight rating a3 needs. Returns unless a3's fighting
+									;rating >= d0, a2's >= 2 and a2's >= $10 - 2 * a2's pchecks. Then sets pf2fight on
+									;a2 and a3. If a3 was not already fighting, OptPen is not 0 and HV counter & 3 is 0,
+									;penalty $2A (instigator) to the first skater on a3's team (not a3) that has no
+									;penalty and is available. a3 is restored
+	cmp.b	fighting(a3),d0
+	bhi.w	FightRts				;a3 fight rating < d0
+	cmpi.b	#2,fighting(a2)
+	blt.w	FightRts				;a2 fight rating < 2
+	clr.w	d1
+	move.b	pnum(a2),d1
+	movea.w	#(tmstruct-M68K_RAM),a0
+	btst	#pfteam,pflags(a2)
+	beq.w	.tm
+	adda.w	#tmsize,a0
+.tm	adda.w	d1,a0					;a0 = a2's slot in its team struct
+	move.b	pchecks(a0),d1			;a2 check count
+	asl.b	#1,d1
+	neg.b	d1
+	addi.b	#$10,d1					;d1 = $10 - 2 * check count
+	cmp.b	fighting(a2),d1
+	bgt.w	FightRts				;a2 fight rating < d1
+	bset	#pf2fight,pflags2(a2)
+	bset	#pf2fight,pflags2(a3)
+	bne.w	FightRts				;a3 was already fighting
+	tst.w	(OptPen).w
+	beq.w	FightRts
+	move.w	(HVcount).l,d0			;HV counter
+	andi.w	#3,d0
+	bne.w	FightRts				;3 of 4 times no penalty
+	movea.l	a3,a4
+	moveq	#5,d0
+	movea.w	#(SortCords-M68K_RAM),a3
+	btst	#pfteam,pflags(a4)
+	beq.w	.1
+	adda.w	#6*SCstruct,a3
+.1	cmpa.w	a3,a4					;loop: skater on a3's team that is not a4
+	beq.w	.next
+	tst.w	position(a3)
+	ble.w	.next
+	btst	#pf2pen,pflags2(a3)		;caused a penalty
+	bne.w	.next
+	btst	#pf2unav,pflags2(a3)	;unavailable
+	bne.w	.next
+	move.l	#$2A,d0					;penalty $2A
+	jsr	(AddPenalty2).l
+	movea.l	a4,a3
+	rts
+.next	adda.w	#SCstruct,a3		;next skater
+	dbf	d0,.1
+	movea.l	a4,a3
+	rts
+
+FightSetPlayer						;hockey93.asm setd0player (94 has it as collide94.asm puckglue's .setd0player): give
+									;control of player d0 to a controller if his team is controlled (pads 3 and 4 too)
+	cmp.w	(c1playernum).w,d0
+	beq.w	FightRts
+	cmp.w	(c2playernum).w,d0
+	beq.w	FightRts
+	tst.w	(cont3team).w
+	beq.w	.cont4chk
+	cmp.w	(c3playernum).w,d0
+	beq.w	FightRts
+.cont4chk
+	tst.w	(cont4team).w
+	beq.w	.0
+	cmp.w	(c4playernum).w,d0
+	beq.w	FightRts
+.0	tst.w	(cont3team).w
+	bne.w	.1
+	tst.w	(cont4team).w
+	beq.w	.2
+.1	movem.l	d0/a3,-(sp)
+	asl.w	#7,d0
+	movea.l	#SortCords,a3
+	tst.w	position(a3,d0.w)
+	bne.w	.n
+	btst	#pfjoycon,pflags(a3,d0.w)
+	beq.w	.n
+	movem.l	(sp)+,d0/a3				;a goalie a pad plays: leave him
+	rts
+.n	movem.l	(sp)+,d0/a3
+.2	cmp.w	#6,d0
+	slt	d1
+	ext.w	d1
+	addq.w	#2,d1					;d1 = 1 home (SCnum < 6), 2 visitors
+	move.w	(lastplayer).w,d2
+	cmp.w	(c2playernum).w,d2
+	beq.w	.3
+	cmp.w	(cont1team).w,d1
+	bne.w	.3
+	jmp	(setc1player).l
+.3	cmp.w	(cont2team).w,d1
+	bne.w	.4
+	jmp	(setc2player).l
+.4	cmp.w	(cont1team).w,d1
+	bne.w	FightRts
+	jmp	(setc1player).l
+
+;	---- logic93.asm
+
+FightInput							;fightinput: controller processing for fighting. d0 = the pad's direction bits,
+									;d1 = its new buttons, a3 = the fighter
+	tst.w	temp3(a3)
+	bmi.w	FightRts				;exit if fight is over
+	tst.w	(PenCntDwn).w
+	bmi.w	FightRts				;exit if fight is over
+	cmpi.w	#SPAfightM,SPA(a3)
+	beq.w	FightRts				;exit if this player is not in ready position
+	move.w	d0,d2					;dpad input
+	move.w	d1,-(sp)				;new button presses
+	btst	#3,d2
+	bne.w	.noa
+	andi.w	#7,d2
+	jsr	(playeracc).l				;move player
+.noa	move.w	(xc1).w,d0			;keep the players face to face and in range of xc1
+	addi.w	#$C,d0
+	cmpi.w	#2,facedir(a3)
+	bne.w	.0
+	subi.w	#$18,d0					;xc1 - 12
+.0	sub.w	(a3),d0					;d0 = target x - own x
+	move.w	Xvel(a3),d1
+	eor.w	d0,d1
+	bpl.w	.ind
+	tst.w	d0
+	bpl.w	.1
+	neg.w	d0
+.1	muls.w	Xvel(a3),d0				;opposite signs: Xvel -= |dx| * Xvel / 16
+	asr.l	#4,d0
+	sub.w	d0,Xvel(a3)
+.ind	move.w	(sp)+,d1			;d1 = new button presses again
+	bset	#pf2aip,pflags2(a3)		;start a punch if none is running: C high, B low, A grab
+	bne.w	FightRts
+	move.w	d1,d2
+	move.w	#SPAfhighM,d1
+	btst	#cbut,d2
+	bne.w	.spa
+	move.w	#SPAflowM,d1
+	btst	#bbut,d2
+	bne.w	.spa
+	move.w	#SPAfgrabM,d1
+	btst	#abut,d2
+	bne.w	.spa
+	bclr	#pf2aip,pflags2(a3)		;clear anim in prog if none
+	rts
+.spa	jmp	(SetSPA).l
+
+FightAss							;assfight (asstab afight): fighting logic. a3 = player, d7 = frames elapsed
+	btst	#pfalock,pflags(a3)		;check if animation lock
+	bne.w	FightRts
+	tst.w	(PenCntDwn).w			;fight over?
+	bmi.w	.nothing
+	bclr	#pfna,pflags(a3)		;clear new assignment
+	beq.w	.nna					;not first time through
+	jsr	(getpde).l					;strength = energy * fighting / 4096, min 5
+	move.b	fighting(a3),d1
+	ext.w	d1
+	mulu.w	d1,d0
+	lsr.w	#8,d0
+	lsr.w	#4,d0
+	cmp.w	#5,d0
+	bgt.w	.s
+	moveq	#5,d0					;min strength is 5
+.s	move.w	d0,temp3(a3)			;temp3 = strength
+	clr.w	temp2(a3)
+	move.w	#$FFFF,temp4(a3)		;temp4 = banner timer (no banner in 94)
+	cmpi.w	#2,facedir(a3)
+	bne.w	.nna
+	move.w	#$5A,temp4(a3)
+.nna	sub.w	d7,temp4(a3)		;frames elapsed from temp4
+	tst.w	temp3(a3)				;temp3 < 0: fight over for this player
+	bmi.w	FightRts
+	move.w	impactp(a3),d0			;a0 = opponent; scroll lock x = midpoint of both
+	asl.w	#scsize,d0
+	movea.w	#(SortCords-M68K_RAM),a0
+	adda.w	d0,a0
+	move.w	(a3),d0
+	add.w	(a0),d0
+	asr.w	#1,d0
+	move.w	d0,(xc1).w
+	btst	#pfjoycon,pflags(a3)	;computer fighter: punch when the opponent is within 20 px
+	bne.w	.j
+	bset	#pf2aip,pflags2(a3)
+	bne.w	.j
+	move.w	(a3),d0
+	sub.w	(a0),d0
+	move.w	Xvel(a3),d1
+	asr.w	#8,d1
+	add.w	d1,d0
+	move.w	Xvel(a0),d1
+	asr.w	#8,d1
+	sub.w	d1,d0
+	cmp.w	#20,d0
+	bgt.w	.j
+	cmp.w	#-20,d0
+	blt.w	.j
+	moveq	#8,d0					;random: grab 1/8, else high or low punch
+	jsr	(randomd0).l
+	cmp.w	#2,d0
+	bls.w	.p
+	andi.w	#1,d0
+.p	asl.w	#1,d0
+	lea	.al(pc),a1
+	move.w	(a1,d0.w),d1
+	jsr	(SetSPA).l
+.j	bsr.w	FightChkHit				;check whether this punch connected
+	cmpi.w	#SPAfheldM,SPA(a3)		;pull toward the fight x unless in ready stance or human (held: always)
+	beq.w	.njc
+	cmpi.w	#SPAfightM,SPA(a3)
+	beq.w	.jc
+	btst	#pfjoycon,pflags(a3)
+	bne.w	.jc
+.njc	move.w	(xc1).w,d0			;target x = xc1 + 10 (-10 when facing 2); Xvel += dx * 32
+	addi.w	#$A,d0
+	cmpi.w	#2,facedir(a3)
+	bne.w	.0
+	subi.w	#$14,d0
+.0	sub.w	(a3),d0
+	asl.w	#5,d0
+	add.w	d0,Xvel(a3)
+.jc	move.w	(yc1).w,d1				;Yvel = (yc1 - Ypos) * 256, clamped +-$1000
+	sub.w	Ypos(a3),d1
+	asl.w	#8,d1
+	cmp.w	#$1000,d1
+	blt.w	.y1
+	move.w	#$1000,d1
+.y1	cmp.w	#-$1000,d1
+	bgt.w	.y2
+	move.w	#$F000,d1
+.y2	move.w	d1,Yvel(a3)
+	rts
+.nothing	jmp	(donothing).l
+.al	dc.w	SPAfhighM				;punch animations: high, low, grab
+	dc.w	SPAflowM
+	dc.w	SPAfgrabM
+
+FightChkHit							;chkhit: a3 = player, a0 = opponent. When a3's frame changed: the gloves dropped, or
+									;a punch frame with the opponent in reach hits
+	movem.l	d0/a0-a3,-(sp)
+	move.w	frame(a3),d0
+	cmp.w	oldframe(a3),d0
+	beq.w	.ex
+	cmp.w	#SPFfight+2,d0			;gloves dropped
+	beq.w	.dropped
+	move.w	(a3),d0					;opponent within 22 px in x and 8 px in y
+	sub.w	(a0),d0
+	cmp.w	#22,d0
+	bgt.w	.ex
+	cmp.w	#-22,d0
+	blt.w	.ex
+	move.w	Ypos(a3),d0
+	sub.w	Ypos(a0),d0
+	cmp.w	#8,d0
+	bgt.w	.ex
+	cmp.w	#-8,d0
+	blt.w	.ex
+	move.w	frame(a3),d0			;+6 (+11) high hit, +7 (+12) low hit, +4 (+9) grab
+	cmp.w	#SPFfight+6,d0
+	beq.w	.hithigh
+	cmp.w	#SPFfight+6+5,d0
+	beq.w	.hithigh
+	cmp.w	#SPFfight+7,d0
+	beq.w	.hitlow
+	cmp.w	#SPFfight+7+5,d0
+	beq.w	.hitlow
+	cmp.w	#SPFfight+4,d0
+	beq.w	.grab
+	cmp.w	#SPFfight+4+5,d0
+	beq.w	.grab
+.ex	movem.l	(sp)+,d0/a0-a3
+	rts
+.dropped	bclr	#pf2npc,pflags2(a3)	;gloves dropped: player collisions again
+	move.w	(xc1).w,d0				;glovecords = (xc1 clamped to +-90, /4, never 0 ; yc1/4)
+	cmp.w	#90,d0
+	blt.w	.chkneg
+	moveq	#$5A,d0
+.chkneg	cmp.w	#-90,d0
+	bgt.w	.drcont
+	moveq	#-$5A,d0
+.drcont	asr.w	#2,d0
+	bne.w	.dr0
+	addq.w	#1,d0
+.dr0	move.b	d0,(glovecords).w
+	move.w	(yc1).w,d0
+	asr.w	#2,d0
+	move.b	d0,(glovecords+1).w
+	bra.s	.ex
+.grab	exg	a0,a3					;a3 = victim: held
+	bset	#pf2aip,pflags2(a3)
+	move.w	#SPAfheldM,d1
+	jsr	(SetSPA).l
+	bra.s	.ex
+.hithigh	exg	a0,a3				;a3 = victim; crowd + knock back; temp3 -1 (<0: lost the fight)
+	bsr.w	.cwd
+	bset	#pf2aip,pflags2(a3)
+	subq.w	#1,temp3(a3)
+	bmi.w	.fall
+	move.w	#SPAfhithM,d1
+	jsr	(SetSPA).l
+	move.w	#SFXhithigh,-(sp)
+	jsr	(sfx).l
+	bra.w	.ex
+.hitlow	exg	a0,a3
+	bsr.w	.cwd
+	bset	#pf2aip,pflags2(a3)
+	subq.w	#1,temp3(a3)
+	bmi.w	.fall
+	move.w	#SPAfhitlM,d1
+	jsr	(SetSPA).l
+	move.w	#SFXhitlow,-(sp)
+	jsr	(sfx).l
+	bra.w	.ex
+.cwd	addi.w	#$50,(Crowdlevel).w		;crowd reacts; push the hit player (a3) back by the puncher's (a0) strength
+	addi.w	#$A,(CwdExciteLvl).w
+	moveq	#5,d0
+	add.w	temp3(a0),d0
+	mulu.w	#$1F4,d0				;500
+	cmpi.w	#2,facedir(a3)
+	bne.w	.xveladj
+	neg.w	d0
+.xveladj	add.w	d0,Xvel(a3)
+	rts
+.fall	movem.l	a1,-(sp)			;a3 lost: the puncher's (a0) penalty becomes the fighting major, maybe an injury
+	movea.w	#(PenBuf-2-M68K_RAM),a1	;(93 searched on from the scoring summary's end, the word before PenBuf)
+.loop	addq.w	#2,a1
+	cmpa.w	#(PenBuf+2*MaxPen-M68K_RAM),a1	;(not found: none to change)
+	bhi.s	.nf
+	cmpi.b	#PenFighting,(a1)
+	bne.s	.loop
+	move.b	1(a1),d0
+	andi.w	#$F,d0
+	cmp.w	SCnum(a0),d0
+	bne.s	.loop
+	move.b	#PenFighting2,(a1)
+.nf	movem.l	(sp)+,a1
+	move.w	#$3C,(PenCntDwn).w		;60
+	move.w	#$FFFF,temp3(a0)
+	addi.w	#$258,(Crowdlevel).w	;600
+	addi.w	#$1E,(CwdExciteLvl).w
+	moveq	#$3C,d0
+	jsr	(randomd0).l
+	cmp.b	checking(a0),d0
+	bgt.w	.noinj
+	move.w	#$B4,(PenCntDwn).w		;180: player is injured
+	bset	#pf2inj,pflags2(a3)
+	move.w	#SPAfinjuryM,d1
+	jsr	(SetSPA).l
+	bsr.w	FightClearMessageLine
+	movea.w	a3,a2
+	jsr	(setInjuryType).l
+	move.w	#$112C,tmpdst(a0,d1.w)	;over setInjuryType's result
+	move.w	#3,(InjCntDown).w
+	bra.w	.ex
+.noinj	move.w	#SPAffallM,d1		;no injury: loser falls, crowd cheers if loser is visitors, boos if home
+	jsr	(SetSPA).l
+	move.w	#SFXcrowdcheer,-(sp)
+	btst	#pfteam,pflags(a3)
+	bne.w	.snd
+	move.w	#SFXcrowdboo,(sp)
+.snd	jsr	(song).l
+	bra.w	.ex
+
+FightClearMessageLine				;logic93.asm ClearMessageLine
+	jsr	(printz).l
+	String	CC_Font1Pri,0,1,0
+	moveq	#$28,d0
+	moveq	#5,d1
+	move.w	#$7FF,d2
+	jmp	(eraser).l
+
+FightWatch							;assfwatch (asstab afwatch): a player watching the fight skates to a spot 80 px
+									;from it, a new one every second. a3 = player, d7 = frames elapsed
+	btst	#pfalock,pflags(a3)
+	bne.w	FightRts
+	btst	#pfjoycon,pflags(a3)
+	bne.w	FightRts
+	bclr	#pfna,pflags(a3)
+	beq.w	.nna
+	clr.w	temp1(a3)
+.nna	sub.w	d7,temp1(a3)		;every 60 frames pick a new spot
+	bpl.w	.go
+	addi.w	#$3C,temp1(a3)
+	move.w	(a3),d0					;spot = 80 px from the fight (xc1,yc1) along the line to the player
+	sub.w	(xc1).w,d0
+	move.w	Ypos(a3),d1
+	sub.w	(yc1).w,d1
+	movem.w	d0-d1,-(sp)
+	muls.w	d0,d0
+	muls.w	d1,d1
+	add.l	d1,d0
+	jsr	(Sroot).l
+	move.w	d0,d2
+	bne.w	.d
+	moveq	#1,d2
+.d	movem.w	(sp)+,d0-d1
+	muls.w	#$50,d0
+	divs.w	d2,d0
+	add.w	(xc1).w,d0
+	move.w	#$7E,d3
+	cmp.w	d3,d0
+	blt.w	.x0
+	move.w	d3,d0
+.x0	neg.w	d3
+	cmp.w	d3,d0
+	bgt.w	.x1
+	move.w	d3,d0
+.x1	move.w	d0,temp3(a3)			;temp3 = target x
+	muls.w	#$50,d1
+	divs.w	d2,d1
+	add.w	(yc1).w,d1
+	move.w	d1,temp4(a3)
+.go	move.w	temp3(a3),d0			;skate to the spot
+	move.w	temp4(a3),d1
+	lea	FightRts(pc),a0
+	jsr	(skateto).l
+	jmp	(check4check).l

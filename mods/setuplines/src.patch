@@ -1,0 +1,95 @@
+diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
+index 9b51d48..7584671 100644
+--- a/src/front/optsetup94.asm
++++ b/src/front/optsetup94.asm
+@@ -110,7 +110,7 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
+ 	bne.w	.8						;not the goalie line
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	bne.w	.6
+-	clr.w	d0						;shootout: stay
++		move.w	#SXShootDown,d0	;setuplines: Shootout stops at Goalies, or steps down to the extra lines
+ 	bra.w	.8
+ .6									;OptPlayMode <> 4
+ 	tst.w	(ValidSRAM).w			;save RAM?
+@@ -155,6 +155,7 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
+ .13									;shootout or no save RAM: skip the line
+ 	move.w	#$FFFC,d0				;skip a line
+ .14									;move the frame
++		jsr	(SXShootoutUp).l	;setuplines: the first extra line back to Goalies in Shootout
+ 	bsr.w	MoveMenuFrame
+ 	bsr.w	FixModeOptions			;print the options
+ 	bra.w	.loop
+@@ -287,9 +288,7 @@ MoveMenuFrame						;Move the menu frame by d0 (+2 / -2 lines). Shows 6 of the 9
+ 	ble.w	.1
+ 	addq.w	#1,(setupfirstline).w	;scroll once more
+ .1									;first line moved down when needed
+-	cmpi.w	#3,(setupfirstline).w	;past line 3?
+-	ble.w	.2
+-	move.w	#3,(setupfirstline).w	;at most 3
++		jsr	(SXMenuScroll).l	;setuplines: keep line d7 on screen, first line at most 3 + the extra lines
+ .2									;first line clamped
+ 	move.w	(sp)+,d0
+ .3									;moving up, or the scroll is done
+@@ -297,7 +296,7 @@ MoveMenuFrame						;Move the menu frame by d0 (+2 / -2 lines). Shows 6 of the 9
+ 	bne.w	.4
+ 	move.w	(setupfirstline).w,(setupprevline).w	;no scroll: same first line
+ .4									;previous line kept for the redraw check
+-	cmp.w	#$12,d7					;past the last line (Line Changes)
++		cmp.w	#SXEnd,d7	;setuplines: past the last line
+ 	blt.w	.contplayoffs
+ 	sub.w	d0,d7
+ .contplayoffs						;line clamped at the bottom
+@@ -431,6 +430,10 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
+ 									;playoffs has NumPlayoffTeams teams; the Players range depends on the mode
+ 									;and FourWayPlay. A new play mode starts the playoffs (ContinuePlayoffs /
+ 									;GoNewPlayoffs). Called from GameSetUp and PrintOptions
++		cmp.w	#$12,d7
++		blt.s	.sxline
++		jmp	(SXChangeOption).l	;setuplines: an extra line is not in the OptPlayMode array
++.sxline
+ 	tst.w	d7						;mode line?
+ 	bne.w	.2
+ 	movem.w	d0/d2,-(sp)
+@@ -595,7 +598,7 @@ PrintOptions						;Limit each option (ChangeOption with d2 = 0) and print the li
+ 	blt.w	.0
+ 	bsr.w	PrintOptionValue		;print it
+ .0									;value printed when on screen
+-	cmp.w	#$10,d7					;all done?
++		cmp.w	#SXEnd-2,d7	;setuplines: all done?
+ 	bne.s	.loop
+ 	bsr.w	PrintScrollMarks
+ 	move.w	d6,d7
+@@ -619,6 +622,11 @@ PrintOptionValue					;print the value of option d7 at x $11 on its line (past ro
+ 	bgt.w	rtsSetup				;yes: off screen
+ 	subq.w	#1,(printy).w
+ 	move.w	#$11,(printx).w
++		cmp.w	#$12,d7
++		blt.w	.nosx
++		jsr	(SXValue).l	;setuplines: an extra line's value d3 and its Strings a0
++		bra.w	.loop
++.nosx
+ 	cmp.w	#4,d7					;home team line?
+ 	beq.w	PrintOptTeamName		;print the team
+ 	cmp.w	#6,d7					;visitors line?
+@@ -649,7 +657,7 @@ PrintScrollMarks					;Print the scroll marks at x 2: '}' at row $19 when more li
+ 									;else a space
+ 	move.w	#$19,(printy).w
+ 	movea.l	#ScrollClearTxt,a1
+-	cmpi.w	#3,(setupfirstline).w	;at the last first line?
++		cmpi.w	#SXFirstMax,(setupfirstline).w	;setuplines: at the last first line?
+ 	beq.w	.0
+ 	cmpi.w	#4,(OptPlayMode).w		;shootout?
+ 	beq.w	.0
+@@ -792,6 +800,12 @@ OptionNames							;Option names; the last entry is an empty String (dc.w 4,0)
+ 	String	'User Records '
+ 	String	'Penalties    '
+ 	String	'Line Changes '
++		IF MSU
++		String	'CD Music     '
++		ENDIF
++		IF FIGHT
++		String	'Fighting     '
++		ENDIF
+ 	dc.w	4,0
+ setoptions							;options screen display: build the game setup screen only: vblank vram
+ 									;maps, the TeamBitmaps+8 tiles (LoadSetupTiles), framer, small font and
