@@ -123,7 +123,7 @@ adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination t
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes). A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes). A new mod
 takes its own range, clear of these.
 
 ## Sega CD
@@ -142,6 +142,9 @@ the code in both builds). Each change that can live on a cartridge is a mod of i
 | `segacd-sounds` | the breakaway "ding" is `SFXbeep2`; a pass always plays `SFXpass` | 0 |
 | `segacd-songs` | the home goal song and the second-half faceoff song start at once | 4 bytes less in the first MB, 16 after it |
 | `segacd-photos` | the disc's photos for Rick Tocchet and Jari Kurri, who have a generic picture on the cartridge (needs your disc's GRAPH2.BIN and GTABLE.BIN in `cdbin/` or `SEGACD_DIR`) | about 2 KB |
+| `segacd-ealogo` | the disc's EA SPORTS logo, built piece by piece in sprites, with its "EA Sports, it's in the game" voice on the DAC (needs STARTER.BIN) | about 70 KB |
+| `segacd-screens` | the disc's High Score Productions page, title with the scrolling credits, and license page (needs STARTER.BIN and GRAPH2.BIN) | about 50 KB |
+| `segacd-script` | the MATCHUPS screen types the disc's Ron Barr script (text only: the voice is 52 MB), and the page follows it to each home player's position; brings in `segacd-rosters` (needs GRAPH2.BIN) | about 60 KB |
 | `segacd-clearshot` | `ClearShotData` stops at the end of its buffer (a cartridge bug the disc fixed) | 0 |
 | `segacd-periodend` | no vblank waits or `p_turnoff` at the end of a period. Not in `segacd`: on a cartridge a sound effect can play on into the intermission | less |
 

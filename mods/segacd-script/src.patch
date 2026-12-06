@@ -1,0 +1,75 @@
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..22cbfdb 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -1122,7 +1122,7 @@ UpdateScoutingDisplay				;Text player for ScoutingReport: prints the ScoutingRep
+ 	subq.w	#1,(ScoutingReportTimer).w	;count down the delay
+ 	bpl.w	rtss2
+ .0									;time for the next letter
+-	movea.l	#ScoutingReportText,a1
++	movea.l	(CdScoutBase).l,a1		;segacd-script: the paragraph being typed (mods/segacd-script)
+ 	move.w	(PlayerScrollCtr).w,d0	;offset into the script
+ 	bpl.w	.3						;inside a paragraph
+ 	clr.w	(scoutcolumn).w
+@@ -1136,15 +1136,7 @@ UpdateScoutingDisplay				;Text player for ScoutingReport: prints the ScoutingRep
+ 	rts
+ .1									;d0 >= 0
+ 	bsr.w	ScrollDisplayUp
+-	movea.l	a1,a2					;start of the script
+-	bra.w	.2
+-.loop								;skip one line
+-	cmpi.b	#$D,(a2)+
+-	bne.s	.loop
+-.2									;loop d0 lines
+-	dbf	d0,.loop
+-	suba.l	a1,a2					;offset of the paragraph
+-	move.w	a2,d0					;d0 = paragraph offset
++	jsr	(CdScoutPara).l			;segacd-script: a1 = the disc's paragraph d0, d0 = 0 (mods/segacd-script)
+ .3									;line start found
+ 	lea	0(a1,d0.w),a2				;a2 = next character
+ 	move.w	#$A,(ScoutingReportTimer).w	;typing delay
+diff --git a/src/front/scout94.asm b/src/front/scout94.asm
+index e05bc37..ebaeeaf 100644
+--- a/src/front/scout94.asm
++++ b/src/front/scout94.asm
+@@ -176,38 +176,14 @@ ScoutingReport						;pregame MATCHUPS screen, called from Opening2. Draws the Ro
+ 	move.l	#vb2,(VBint).w			;vblank routine
+ 	move	#$2500,sr				;interrupts on
+ 	jsr	(InitScoutingDisplay).l		;a0 = the paragraph list
+-	move.w	#$1B,(a0)+				;paragraph numbers in ScoutingReportText: 'Hi, I'm Ron Barr ...'
+-	move.w	#$1D,(a0)+				;empty paragraph: a blank line
+-	move.w	#$1A,(a0)+				;'Welcome to a sold out ^ ...'
+-	move.w	#$1D,(a0)+				;blank line
+-	jsr	(CompareHotColdTotals).l	;d0 = $22 / $23 ('Lately $ has been playing (extremely) well.') when the
+-									;team totals (GetHotColdTotal) differ by $5E / $BD or more, else -1
+-	tst.w	d0						;any?
+-	bmi.w	.0
+-	move.w	d0,(a0)+
+-	move.w	#$1D,(a0)+				;blank line
+-.0									;hot / cold paragraphs
+-	move.w	(HomeTeam).w,d0
+-	move.w	#$1E,(a0)+				;home hot / cold player
+-	move.w	#$1D,(a0)+
+-	cmp.w	(VisTeam).w,d0
+-	beq.w	.1						;same team: one hot / cold paragraph
+-	move.w	#$1F,(a0)+				;visitors hot / cold player
+-.1									;crowd record paragraph
+-	move.w	#$1D,(a0)+				;blank line
+-	move.w	#$20,(a0)+				;'The ^ crowd record is @ dB.'
+-	move.w	#$1D,(a0)+				;blank line
+-	move.w	#$21,(a0)+				;'Hit the start button ...'
+-	move.w	#$FFFF,(a0)
++	jsr	(CdScoutList).l			;segacd-script: the disc's paragraph list (mods/segacd-script)
+ 	clr.w	(asv).w
+ 	move.w	#$7FFF,(screentimer).w	;frames left on the screen
+ 	move.l	#$8CA0,(scoutwait).w	;then 36000 more when OptNOP is not 0
+ .top								;loop
+ 	moveq	#0,d0					;one frame
+ 	jsr	(waitx).l					;d1 = new presses
+-	subq.w	#1,(matchuptimer).w
+-	bpl.w	.2						;not run out
+-	move.w	#$10E,(matchuptimer).l	;restart
++	jsr	(CdScoutTimer).l		;segacd-script: the page follows the script (mods/segacd-script)
+ .2									;timer counted
+ 	bsr.w	PrintAdvantageMarks
+ 	btst	#sbut,d1				;Start?
