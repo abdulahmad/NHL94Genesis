@@ -465,6 +465,7 @@ StoreSeasonSetup	;Copy the setup values into the season header and flags
 
 SeasonSetupCounts	;Number of values of each setup line
 	dc.b	3,3,3,2,2,2,2
+	even
 
 SeasonSetupLast	;d0 = the last setup line shown: Injuries, or Fighting when the game has it
 	moveq	#4,d0
