@@ -2,6 +2,15 @@
 
 This mod builds a cartridge ROM whose league comes from a **roster set**, the same folders the C port plays (`teams.csv`, `players.csv`, `art/` …): for example the 32 NHL clubs of today plus national teams, 37 teams in all. `src/` stays the stock ROM; this mod is laid over a copy of it (docs/MODS.md).
 
+## Start here: the sample league
+
+```
+npm run league:sample
+LEAGUE_DIR=output/league-sample/league npm run build -- --mods expansion
+```
+
+The first command writes a made-up 32-team league (plus two all-star teams) as a roster set, and turns it into `league.inc` and `league.bin` with the C port (cloned beside this repo, or `PORT_DIR`). The second builds `output/nhl94-expansion.bin` with it. Add `,season` to the mods for a 32-team season (needs your NHL 95 Genesis ROM in the repo folder too). [sample/README.md](sample/README.md) explains every file, line by line, and how to make your own league from it.
+
 ## Build
 
 1. In the C port, build its league tool and write the roster set as a cartridge league:
