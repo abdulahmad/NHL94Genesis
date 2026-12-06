@@ -9,7 +9,7 @@ SRSeasonHeader equ SeasonHeaderMin
 SRSeasonHeader equ NameLogEnd
 	ENDIF
 
-SRGameResultsBytes equ $CCC
+SRGameResultsBytes equ LeaguePlayoffTeams*LeagueGames/2*3	; (3 bytes a game)
 SRStandingsBytes equ LeaguePlayoffTeams*3
 SRGoalTotalBytes equ 8
 SRRosterBytes equ LeagueTeams*$38
@@ -42,7 +42,8 @@ SRFreeAgentList equ SRCreateCount+1
 SRFreeAgentCount equ SRFreeAgentList+$35
 SRTeamBlock2 equ SRFreeAgentCount+1
 SRInjuries equ SRTeamBlock2+LeaguePlayoffTeams*10
-SRSeasonHeaderSave equ SRInjuries+(LeaguePlayoffTeams+1)*14
+SRInjuryBytes equ (LeaguePlayoffTeams+1)*14
+SRSeasonHeaderSave equ SRInjuries+SRInjuryBytes
 SRHighlights equ SRSeasonHeaderSave
 SRPOPairings equ SRSeasonHeaderSave+$A
 SRPORound equ SRPOPairings+$20
@@ -65,4 +66,12 @@ SeasonSaveEnd equ SRChecksum+2
 
 	IF SeasonSaveEnd>SaveMirrorBytes
 		inform	3,"Season save map exceeds SaveMirrorBytes; shrink the league or repack fixed SR tail"
+	ENDIF
+
+;	ClearSeasonData's clear from SRSeasonHeaderSave: NHL 95's $1110 bytes with its 26 teams; a bigger league clears all its
+;	playoff data, to SRSeasonMark
+	IF LeaguePlayoffTeams=26
+SeasonHeaderSaveClear equ $1110
+	ELSE
+SeasonHeaderSaveClear equ SRSeasonMark-SRSeasonHeaderSave
 	ENDIF
