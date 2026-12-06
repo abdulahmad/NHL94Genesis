@@ -2392,32 +2392,6 @@ LoadTeamLines	;Line sets of team struct a2 ($16A) from save RAM (SRLines + team 
 	dbf	d0,.loop2
 	rts
 
-SaveTeamLines	;Write team a2's line sets at $16A to save RAM SRLines (season games with saved rosters)
-	btst	#3,(GameFlags).w
-	beq.w	.rts
-	btst	#6,(sflags11).w
-	bne.w	.rts
-	tst.w	(ValidSRAM).w
-	bmi.w	.rts
-	movem.l	d0-d2/a0-a1,-(sp)
-	lea	$16A(a2),a0
-	movea.l	#ThreeStars,a1
-	move.w	#$40,d0
-.copy
-	move.b	(a0)+,(a1)+
-	dbf	d0,.copy
-	move.l	#SRLines,d0
-	move.w	Xvel(a2),d2
-	mulu.w	#$41,d2
-	add.l	d2,d0
-	moveq	#$41,d1
-	movea.l	#ThreeStars,a0
-	jsr	(WriteSRAM).l
-	jsr	(MakeSRAMChecksum).l
-	movem.l	(sp)+,d0-d2/a0-a1
-.rts
-	rts
-
 SeasonAttribAdjust	;d0 = rating, d1 = player index, d7 = team; AttribAdjust unless the player is out
 	btst	#3,(GameFlags).w
 	beq.w	.adj
@@ -2451,12 +2425,23 @@ SeasonSetPlayerRecord	;setplayer, saved roster: a0 = the attribute bytes of play
 	movem.w	(sp)+,d0/d7
 	rts
 
-SeasonStarterListPtr	;a0 = team struct, a0 = pointer to the 6 starter slots (SRLines copy at $172 or ROM lines)
+SeasonStarterListPtr	;a0 = team struct, a0 = pointer to the 6 starter slots: the first line set (the no-line-change line) of the
+	;team's saved lines (save RAM SRLines record, copied to starterbuf) in a season / Game With Trades, else of the team data.
+	;NHL 95 reads that record straight from save RAM (scout95 GetMatchupPlayer / SortHotColdStarters)
 	btst	#3,(GameFlags).w
 	beq.w	.rom
 	btst	#6,(sflags11).w
 	bne.w	.rom
-	lea	$172(a0),a0
+	tst.w	(ValidSRAM).w
+	bmi.w	.rom
+	movem.l	d0-d1,-(sp)
+	move.w	tmteam(a0),d0
+	mulu.w	#$41,d0
+	addi.l	#SRLines,d0
+	moveq	#8,d1
+	movea.l	#starterbuf,a0
+	jsr	(ReadSRAM).l
+	movem.l	(sp)+,d0-d1
 	rts
 .rom
 	movea.l	$1E(a0),a0

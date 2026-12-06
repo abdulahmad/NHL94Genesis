@@ -27,3 +27,4 @@ TXPRI equ $40
 seasonbgchars equ $FFFFE0B0			;first char of the EA SPORTS background tiles
 seasonpanel equ $FFFFE0B2			;x, y, width, height of the panel behind the text (words); width 0 = none
 seasongap equ $FFFFE0BA				;first and last row left clear in the window plane (word -1: none)
+starterbuf equ $FFFFE0BC			;8 bytes: SeasonStarterListPtr's copy of a team's saved first line set
