@@ -132,10 +132,10 @@ the code in both builds). Each change that can live on a cartridge is a mod of i
 | `segacd-skating` | `playeracc` adds the crowd meter boost twice (+4): every player accelerates 2-6% faster | 0 |
 | `segacd-corners` | `checkcornercoll` radius squared `$42`: corner bounces on a checked player almost anywhere in a corner | 0 |
 | `segacd-psbox` | the pad does nothing while the penalty-shot box is up (a d-pad press shortens the box) | 18 bytes less in the first MB, 46 after it |
-| `segacd-password` | the playoff password's pad layout read as the disc reads it | +10 |
+| `segacd-password` | the playoff password's pad layout read as the disc reads it | 28 bytes less in the first MB, 44 after it |
 | `segacd-colours` | HFD home and OTW away uniforms in the disc's colours | 0 |
 | `segacd-sounds` | the breakaway "ding" is `SFXbeep2`; a pass always plays `SFXpass` | 0 |
-| `segacd-songs` | the home goal song and the second-half faceoff song start at once | +4 |
+| `segacd-songs` | the home goal song and the second-half faceoff song start at once | 4 bytes less in the first MB, 16 after it |
 | `segacd-clearshot` | `ClearShotData` stops at the end of its buffer (a cartridge bug the disc fixed) | 0 |
 | `segacd-periodend` | no vblank waits or `p_turnoff` at the end of a period. Not in `segacd`: on a cartridge a sound effect can play on into the intermission | less |
 
@@ -145,3 +145,7 @@ its frame timing from the sub CPU; those are the Sega CD's hardware, not changes
 `segacd-rosters` is written from `src/segacd/hockey/teamdata94cd.asm` (the disc's team data, transcribed) and the
 disc's featured picture lists: it keeps the cartridge's player rows (placeholders, so the build fills in the names by
 placeholder number) and takes the disc's `.sr`, `.godds` and `.ls` rows.
+
+The Sega CD hooks into stock code that other mods also move are `jsr` calls into the mod's own file, so the stock code
+never grows: `logic94.asm` has `bne.w rtss2` branches to `collide94.asm` within a few bytes of the 32 KB branch limit,
+and `segacd` + `season` + `perf` once pushed one 2 bytes past it.
