@@ -1136,7 +1136,7 @@ sflags9 equ $FFFFDEF6	;left clear
 sflags10 equ $FFFFDEF8	;bit 2 Trade Players, bit 4 Create Player, bit 5 Sign Free Agents, bit 6 Release Players
 sflags11 equ $FFFFDEFA	;bit 0 games-today end view, bit 1 previous day, bit 6 set: use team data. Clear: saved rosters (Game With Trades and a season game)
 sflags12 equ $FFFFDEFC	;bit 1 multi-game injury just set, bit 5 end-of-season menu select
-sflags13 equ $FFFFDEFE	;bit 2 Stanley Cup won
+sflags13 equ $FFFFDEFE	;bit 1 a multi-game injury this game (SeasonMultiGameInjury), bit 2 Stanley Cup won
 cupwinner equ $FFFFDF00	;champion team number
 SimFlags equ $FFFFDF02	;bit 0 a user club won the cup, bit 1 this game was simulated
 seasonsetupreq equ $FFFFDF04	;nonzero: the next menu open is Continue Season
