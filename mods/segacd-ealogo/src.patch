@@ -1,0 +1,13 @@
+diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+index 61009d2..06eb420 100644
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -26,7 +26,7 @@ Begin								;cold start, entered from Start. Clear RAM, init sound and menus, g
+ 	jsr	(KillCrowd).l
+ 	jsr	(Detect4WayPlay).l
+ 	move.w	#$FFFF,(PadControlBits34).w
+-	jsr	(EASportsScreen).l
++	jsr	(CdEASportsScreen).l		;Sega CD: the disc's EA SPORTS screen (mods/segacd-ealogo)
+ 	jsr	(InitSaveRAM).l
+ 	jsr	(ReadLineData).l
+ 	jsr	(HiScoreScreen).l
