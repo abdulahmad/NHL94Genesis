@@ -301,6 +301,7 @@ LeagueTeams equ 34					; and the all-star teams
 LeaguePlayoffTeams equ NumPlayoffTeams
 LeagueTeams equ NumTeams
 	ENDIF
+LeagueGames equ 84					; games a team plays at most in a season (the 1993-94 NHL's and 2026-27's)
 FreeAgentTeam equ LeagueTeams		; team number of the free agent list (season)
 FreeAgentStatTeam equ LeaguePlayoffTeams	; the free agents' block in the season player stats (after the playoff teams')
 PlayoffRows equ 32					; playoff draw rows (season)
@@ -349,8 +350,12 @@ EXPANDED_SCHEDULE equ 0				; 1 once the season schedule holds more than the 26 s
 	ENDIF
 	ENDIF
 	IF SEASON=1
-SaveMirrorBytes equ $8000			; bytes of save RAM checked and copied (the season copies it all to work RAM: it
-									; cannot grow, so a 32-team league needs a tighter season save map)
+	IF LEAGUE=32
+SaveMirrorBytes equ $10000			; (LEAGUE=32: the port's 64 KB season save; the port's own save code keeps it apart from
+									; work RAM, which a cartridge's 64 KB could not be copied to)
+	ELSE
+SaveMirrorBytes equ $8000			; bytes of save RAM checked and copied
+	ENDIF
 SaveChecksumByte equ SaveMirrorBytes-2	; offset of the save RAM checksum byte
 SaveChecksumSum equ SaveMirrorBytes-1	; offset of the save RAM sum byte
 	ELSE

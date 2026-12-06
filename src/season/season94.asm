@@ -210,7 +210,7 @@ FindDayGames	;a0 = the schedule entry of SeasonDay (count byte, then 2 bytes a g
 ClearSeasonData	;New season: clear the game results, standings and the header-save area. Rosters and created players stay
 	movem.l	d0-d7/a0-a6,-(sp)
 	lea	(M68K_RAM).l,a0
-	move.w	#$CCB,d0
+	move.w	#SRGameResultsBytes-1,d0
 	clr.l	d1
 .loop
 	move.b	d1,(a0)+
@@ -220,7 +220,7 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 	lea	(M68K_RAM).l,a0
 	jsr	(WriteSRAM).l
 	lea	(M68K_RAM).l,a0
-	move.w	#$4D,d0
+	move.w	#SRStandingsBytes-1,d0
 	clr.l	d1
 .loop2
 	move.b	d1,(a0)+
@@ -235,7 +235,7 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 	moveq	#6,d1
 	lea	(M68K_RAM).l,a0
 	jsr	(WriteSRAM).l
-	move.w	#$1113,d1
+	move.w	#SeasonHeaderSaveClear+3,d1
 	lsr.w	#2,d1
 	clr.l	d0
 	lea	(M68K_RAM).l,a0
@@ -243,7 +243,7 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 	move.l	d0,(a0)+
 	dbf	d1,.loop3
 	move.l	#SRSeasonHeaderSave,d0
-	move.l	#$1110,d1
+	move.l	#SeasonHeaderSaveClear,d1
 	lea	(M68K_RAM).l,a0
 	jsr	(WriteSRAM).l
 	jsr	(MakeSRAMChecksum).l
@@ -253,7 +253,7 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 InitSeasonStats	;New season: clear the player stat blocks, the extra team block, team stats and injuries. Rosters stay
 	movem.l	d0-d7/a0-a6,-(sp)
 	lea	(M68K_RAM).l,a0
-	move.w	#$6DC,d0
+	move.w	#SeasonPlayerStatsClear/4+1,d0
 	clr.l	d1
 .loop
 	move.l	d1,(a0)+
@@ -263,7 +263,7 @@ InitSeasonStats	;New season: clear the player stat blocks, the extra team block,
 	movea.l	#M68K_RAM,a0
 	jsr	(WriteSRAM).l
 	lea	(LeaderValues).w,a0
-	move.w	#$42,d0
+	move.w	#SRTeamStatsBytes/4+1,d0
 	clr.l	d1
 .loop2
 	move.l	d1,(a0)+
@@ -273,7 +273,7 @@ InitSeasonStats	;New season: clear the player stat blocks, the extra team block,
 	movea.l	#LeaderValues,a0
 	jsr	(WriteSRAM).l
 	lea	(M68K_RAM).l,a0
-	move.w	#$103,d0
+	move.w	#SRTeamStatsBytes-1,d0
 	clr.l	d1
 .loop3
 	move.b	d1,(a0)+
@@ -284,13 +284,13 @@ InitSeasonStats	;New season: clear the player stat blocks, the extra team block,
 	jsr	(WriteSRAM).l
 	jsr	(MakeSRAMChecksum).l
 	lea	(M68K_RAM).l,a0
-	move.w	#$179,d0
+	move.w	#SRInjuryBytes-1,d0
 	clr.l	d1
 .loop4
 	move.b	d1,(a0)+
 	dbf	d0,.loop4
 	move.l	#SRInjuries,d0
-	move.l	#$17A,d1
+	move.l	#SRInjuryBytes,d1
 	movea.l	#M68K_RAM,a0
 	jsr	(WriteSRAM).l
 	jsr	(MakeSRAMChecksum).l
