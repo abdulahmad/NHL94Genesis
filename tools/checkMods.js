@@ -60,7 +60,7 @@ for (const m of mods) for (const e of m.needsEnv || []) if (!process.env[e] && !
     skip.add(m.name);
     console.log(`note ${m.name}: skipped in builds (set ${e})`);
 }
-const usable = mods.filter((m) => !skip.has(m.name)).map((m) => m.name);
+const usable = mods.filter((m) => !skip.has(m.name) && !m.hidden).map((m) => m.name);   // (a hidden mod comes in through "needs")
 const sets = [];
 const fine = (s) => !lib.clashes(s).length;
 if (quick) {

@@ -9,7 +9,8 @@
 //                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs),
 //                 "conflicts": ["other mod"] (never built together), "includeHigh": [...] (data only, laid after
 //                 every other mod's code; it may pass 2 MB, up to 4 MB, and is then read only with the backup RAM
-//                 switched out through the Sega mapper at $A130F1: see docs/MODS.md "Past 2 MB")}
+//                 switched out through the Sega mapper at $A130F1: see docs/MODS.md "Past 2 MB"), "hidden": true (a part
+//                 that other mods list in "needs", left out of the menu and of check:mods' own combinations)}
 //   src/         files the mod adds (copied into the build's source tree at the same paths)
 //   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
 // A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each

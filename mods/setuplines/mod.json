@@ -1,0 +1,8 @@
+{
+  "title": "Setup menu extra lines",
+  "about": "A part of other mods, ticked with them: the game setup menu's lines after Line Changes, one for each mod that adds one (msu's CD Music, fight's Fighting), with the menu's scrolling, Shootout's skips and the values. Each line is On / Off (User Records' Strings).",
+  "hidden": true,
+  "include": [
+    "front\\setuplines94.asm"
+  ]
+}
