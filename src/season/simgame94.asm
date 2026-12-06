@@ -376,22 +376,22 @@ TeamScoringTbls	;Per team: the goal / assist weights (2 bytes a player) used by 
 	dc.l	TeamScoring16,TeamScoring17,TeamScoring18,TeamScoring19
 	dc.l	TeamScoring20,TeamScoring21,TeamScoring22,TeamScoring23
 	dc.l	TeamScoring24,TeamScoring25
-	IF 26<NumPlayoffTeams
+	IF 26<LeaguePlayoffTeams
 	dc.l	TeamScoring26
 	ENDIF
-	IF 27<NumPlayoffTeams
+	IF 27<LeaguePlayoffTeams
 	dc.l	TeamScoring27
 	ENDIF
-	IF 28<NumPlayoffTeams
+	IF 28<LeaguePlayoffTeams
 	dc.l	TeamScoring28
 	ENDIF
-	IF 29<NumPlayoffTeams
+	IF 29<LeaguePlayoffTeams
 	dc.l	TeamScoring29
 	ENDIF
-	IF 30<NumPlayoffTeams
+	IF 30<LeaguePlayoffTeams
 	dc.l	TeamScoring30
 	ENDIF
-	IF 31<NumPlayoffTeams
+	IF 31<LeaguePlayoffTeams
 	dc.l	TeamScoring31
 	ENDIF
 

@@ -302,11 +302,11 @@ SeasonStatsListDraw	;Draw the season player stats screen for team d7 (SeasonStat
 .prev
 	subq.w	#1,d7
 	bpl.w	.team
-	move.w	#NumPlayoffTeams-1,d7
+	move.w	#LeaguePlayoffTeams-1,d7
 	bra.w	.team
 .next
 	addq.w	#1,d7
-	cmp.w	#NumPlayoffTeams,d7
+	cmp.w	#LeaguePlayoffTeams,d7
 	bne.w	.team
 	clr.w	d7
 	bra.w	.team
@@ -710,14 +710,14 @@ SeasonTeamStatsRun	;Season (or playoff, sflags11 bit 3) team stats screen: team 
 	bra.s	.wait
 .next
 	addq.w	#1,d7
-	cmp.w	#NumPlayoffTeams,d7
+	cmp.w	#LeaguePlayoffTeams,d7
 	bne.s	.team
 	clr.w	d7
 	bra.s	.team
 .prev
 	subq.w	#1,d7
 	bpl.w	.team
-	move.w	#NumPlayoffTeams-1,d7
+	move.w	#LeaguePlayoffTeams-1,d7
 	bra.w	.team
 
 PrintSeasonTeamStats	;print the team stat rows from the record at StatBuf (a6): W,L,T,Pts, then per-game / percentage stats
@@ -1183,7 +1183,7 @@ TeamLeaderJumps
 LeadersPoints	;Points: 2*wins+ties per team, sort descending
 	movea.l	#StatBuf,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#picturebuf,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1209,7 +1209,7 @@ LeadersGoalsAvg	;Goals Avg: goals*100/games per team, sort descending
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1242,7 +1242,7 @@ LeadersGoalsAllowed	;Goals Allowed Avg: goals against*100/games per team, sort a
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+2*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1275,7 +1275,7 @@ LeadersPenMinAvg	;Unreferenced: penalty minutes*100/games per team, sort descend
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+3*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1306,7 +1306,7 @@ LeadersSavePct	;Save Percentage: (shots against - goals against)*100/shots again
 	move.l	#SRTeamStatsBytes,d1
 	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+4*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1336,7 +1336,7 @@ LeadersShootPct	;Shooting Percentage: goals*100/shots per team, sort descending
 	move.l	#SRTeamStatsBytes,d1
 	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+5*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1369,7 +1369,7 @@ LeadersShotsAvg	;Shots Avg: shots*100/games per team, sort descending
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+6*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1402,7 +1402,7 @@ LeadersShotsAllowed	;Shots Allowed Avg: shots against*100/games per team, sort a
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#NumPlayoffTeams-1,d3
+	move.w	#LeaguePlayoffTeams-1,d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+7*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1

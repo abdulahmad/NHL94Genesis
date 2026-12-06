@@ -1,17 +1,17 @@
-;	Season-only work RAM that scales with NumPlayoffTeams (league leaders / standings scratch).
+;	Season-only work RAM that scales with LeaguePlayoffTeams (league leaders / standings scratch).
 
-LeaderTeamTblStride equ NumPlayoffTeams
+LeaderTeamTblStride equ LeaguePlayoffTeams
 LeaderTeamTblBytes equ 7*LeaderTeamTblStride
 LeaderTeamTbls equ $FFFFDA1E
 TeamLeaderValues equ LeaderTeamTbls+LeaderTeamTblBytes
-TeamLeaderValuesBytes equ 7*NumPlayoffTeams*2
-StandingsBufBytes equ NumPlayoffTeams*3
+TeamLeaderValuesBytes equ 7*LeaguePlayoffTeams*2
+StandingsBufBytes equ LeaguePlayoffTeams*3
 StandingsBuf equ TeamLeaderValues+TeamLeaderValuesBytes
 StandingsRecs equ StandingsBuf
 CreatedPlayerBufMin equ $FFFFE0FA
 
 	IF StandingsBuf+StandingsBufBytes>CreatedPlayerBufMin
-		inform	3,"StandingsBuf overlaps CreatedPlayerBuf; reduce NumPlayoffTeams or move season work RAM"
+		inform	3,"StandingsBuf overlaps CreatedPlayerBuf; reduce LeaguePlayoffTeams or move season work RAM"
 	ENDIF
 
 CreatedPlayerBuf equ CreatedPlayerBufMin

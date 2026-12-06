@@ -624,7 +624,7 @@ ScanAllPlayers	;Every player d1 of the 26 teams (d7): when the score routine a6 
 .nextteam
 	tst.w	(sp)+
 	addq.w	#1,d7
-	cmp.w	#NumPlayoffTeams,d7
+	cmp.w	#LeaguePlayoffTeams,d7
 	bge.w	.exit
 	move.w	d7,d1
 	mulu.w	#RosterSlots,d1
