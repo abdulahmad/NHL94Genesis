@@ -52,6 +52,9 @@
 									;tools/fixrom.js pads the image and sets the header ROM end
 									;(docs/EXPANDING_THE_ROM.md)
 	include	shortcalls.inc			; checks only: the routines the retail code calls with .w stay below $8000
+	IF ORGAN=1
+	include	sound\organ94.asm		;organ build: Hammond + echo tunes
+	ENDIF
 	IF SEASON=1
 	include	season\schedule94.asm			;season schedule
 	include	season\create94.asm			;create player, sign and release
