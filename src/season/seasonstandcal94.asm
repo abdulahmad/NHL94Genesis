@@ -591,7 +591,11 @@ StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; st
 	jsr	(printbigz).l
 	String	-(TXPRI+TXMAP1),$8,$2,'NHL STANDINGS'
 	jsr	(printz).l
+	IF LEAGUE=32						;(8 teams a division: a row higher, the help a row lower)
+	String	-(TXPRI+TXMAP1),$10,$8,'W  L  T  Pts  GP  GR',$0
+	ELSE
 	String	-(TXPRI+TXMAP1),$10,$9,'W  L  T  Pts  GP  GR',$0
+	ENDIF
 	clr.w	(StandingsMode).w
 .draw
 	bsr.w	StandingsGroups
@@ -810,7 +814,11 @@ DrawStandings	;Draw the group title and the standings lines
 	clr.w	d6
 	movea.l	#StandingsList,a4
 	jsr	(printz).l
+	IF LEAGUE=32						;(8 teams a division: a row higher, the help a row lower)
+	String	-TXMAP1,$2,$9,$0
+	ELSE
 	String	-TXMAP1,$2,$A,$0
+	ENDIF
 	bra.w	.1
 .loop
 	clr.w	d1
@@ -829,7 +837,11 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	move.w	(printy).w,-(sp)
 	move.w	d1,d2
 	jsr	(printz).l
+	IF LEAGUE=32						;(8 teams a division: a row higher, the help a row lower)
+	String	-TXMAP1,$0,$A,$0
+	ELSE
 	String	-TXMAP1,$0,$B,$0
+	ENDIF
 	move.w	d6,d1
 	add.w	d1,d1
 	add.w	d1,(printy).w
@@ -904,12 +916,14 @@ DrawStandingsLogo	;Draw team d1's block
 	rts
 
 StandingsTitles	;Conference / division titles
+	IF LEAGUE=32						;(today's NHL, a row higher: 8 teams a division)
+	String	$FF,$3,$6,'WESTERN CONFERENCE',$FF,$17,$6,'PACIFIC DIV.  '
+	String	$FF,$3,$6,'WESTERN CONFERENCE',$FF,$17,$6,'CENTRAL DIV.  '
+	String	$FF,$3,$6,'EASTERN CONFERENCE',$FF,$17,$6,'ATLANTIC DIV. '
+	String	$FF,$3,$6,'EASTERN CONFERENCE',$FF,$17,$6,'METROPOLITAN  '
+	ELSE
 	String	$FF,$3,$7,'WESTERN CONFERENCE',$FF,$17,$7,'PACIFIC DIV.  '
 	String	$FF,$3,$7,'WESTERN CONFERENCE',$FF,$17,$7,'CENTRAL DIV.  '
-	IF LEAGUE=32
-	String	$FF,$3,$7,'EASTERN CONFERENCE',$FF,$17,$7,'ATLANTIC DIV. '	;(today's NHL: StandingsGroup2 Atlantic, 3 Metropolitan)
-	String	$FF,$3,$7,'EASTERN CONFERENCE',$FF,$17,$7,'METROPOLITAN  '
-	ELSE
 	String	$FF,$3,$7,'EASTERN CONFERENCE',$FF,$17,$7,'NORTHEAST DIV.'
 	String	$FF,$3,$7,'EASTERN CONFERENCE',$FF,$17,$7,'ATLANTIC DIV. '
 	ENDIF
@@ -919,7 +933,11 @@ PrintStandingsHelp	;Standings help line
 	move.w	(smallfontchars).w,-(sp)
 	move.w	(smallfont2chars).w,(smallfontchars).w
 	jsr	(printz).l
+	IF LEAGUE=32						;(8 teams a division: a row higher, the help a row lower)
+	String	-TXMAP1,$2,$1A,'{} For Conference',-TXMAP1,$18,$1A,'[] For Division'
+	ELSE
 	String	-TXMAP1,$2,$19,'{} For Conference',-TXMAP1,$18,$19,'[] For Division'
+	ENDIF
 	move.w	(sp)+,(smallfontchars).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
