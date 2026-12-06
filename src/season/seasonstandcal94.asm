@@ -843,8 +843,13 @@ DrawStandingsLogo	;Draw team d1's block
 StandingsTitles	;Conference / division titles
 	String	$FF,$3,$7,'WESTERN CONFERENCE',$FF,$17,$7,'PACIFIC DIV.  '
 	String	$FF,$3,$7,'WESTERN CONFERENCE',$FF,$17,$7,'CENTRAL DIV.  '
+	IF LEAGUE=32
+	String	$FF,$3,$7,'EASTERN CONFERENCE',$FF,$17,$7,'ATLANTIC DIV. '	;(today's NHL: StandingsGroup2 Atlantic, 3 Metropolitan)
+	String	$FF,$3,$7,'EASTERN CONFERENCE',$FF,$17,$7,'METROPOLITAN  '
+	ELSE
 	String	$FF,$3,$7,'EASTERN CONFERENCE',$FF,$17,$7,'NORTHEAST DIV.'
 	String	$FF,$3,$7,'EASTERN CONFERENCE',$FF,$17,$7,'ATLANTIC DIV. '
+	ENDIF
 
 PrintStandingsHelp	;Standings help line
 	movem.l	d0-d7/a0-a6,-(sp)
