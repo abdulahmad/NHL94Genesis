@@ -1449,7 +1449,11 @@ CountTeamGames	;d1 = number of season games of team d0
 .3
 	addq.w	#2,a0
 .4
+	IF LEAGUE=32
+	cmpa.l	(SeasonScheduleEndAt).l,a0
+	ELSE
 	cmpa.l	#SeasonScheduleEnd,a0
+	ENDIF
 	blt.w	.5
 	movea.l	#SeasonSchedule+1,a0
 .5

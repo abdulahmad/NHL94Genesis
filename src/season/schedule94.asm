@@ -206,4 +206,12 @@ SeasonSchedule	;The season schedule (read by PickSeasonStartDay, BuildSeasonTeam
 	Day	OTW,BOS,  TB, NYI,  DET,MTL,  SJ, EDM,  LA, CGY,  ANH,VAN                                                              ;day 191
 	Day	BOS,HFD,  BUF,WSH,  NYR,PHI,  NJ, OTW,  TB, QUE,  FLA,NYI,  CHI,TOR,  STL,WPG,  DAL,DET,  LA, EDM                      ;day 192
 SeasonScheduleEnd	;CountTeamGames stops its scan here (cmpa.l #x,a0)
+	IF LEAGUE=32
+;	LEAGUE=32: room for a 32-team league's schedule (the port gives the season its roster set's: 1344 games over 194 days
+;	fit), and where it ends (CountTeamGames: cmpa.l (SeasonScheduleEndAt).l,a0)
+	dcb.b	SeasonSchedule+$1000-SeasonScheduleEnd,0
+SeasonScheduleEndAt
+	dc.l	SeasonScheduleEnd
+	ELSE
 	dc.b	$FF	;pad so the next address is even
+	ENDIF
