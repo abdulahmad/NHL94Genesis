@@ -1,7 +1,16 @@
 diff --git a/src/front/cards94.asm b/src/front/cards94.asm
-index de7b1a8..0264ef2 100644
+index de7b1a8..b37e328 100644
 --- a/src/front/cards94.asm
 +++ b/src/front/cards94.asm
+@@ -355,7 +355,7 @@ FeaturedPictures					;The featured player pictures
+ 	ENDIF
+ .FLA								;FLA featured pictures: picture and roster index pairs, goalie first, 0
+ 									;ends
+-	dc.l	NoPicGoalie2
++	dc.l	Card073
+ 	dc.w	0
+ 	dc.l	NoPicSkater2
+ 	dc.w	13
 @@ -405,9 +405,9 @@ FeaturedPictures					;The featured player pictures
  	dc.l	Card011
  	dc.w	0
@@ -83,7 +92,8 @@ index de7b1a8..0264ef2 100644
 -	dc.w	8
 +	dc.w	7
  	dc.l	Card035
- 	dc.w	2
+-	dc.w	2
++	dc.w	1
  	dc.l	Card036
 -	dc.w	14
 +	dc.w	13
@@ -152,9 +162,8 @@ index de7b1a8..0264ef2 100644
  .NYR								;NYR featured pictures: picture and roster index pairs, goalie first, 0
  									;ends
 -	dc.l	Card073
--	dc.w	0
-+	dc.l	NoPicSkater2
-+	dc.w	6
++	dc.l	NoPicGoalie2
+ 	dc.w	0
  	dc.l	Card075
 -	dc.w	18
 +	dc.w	16

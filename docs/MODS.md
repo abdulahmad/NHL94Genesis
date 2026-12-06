@@ -128,7 +128,7 @@ the code in both builds). Each change that can live on a cartridge is a mod of i
 
 | Mod | The Sega CD's way | ROM |
 | --- | --- | --- |
-| `segacd-rosters` | 31 players fewer, the disc's lines, goalie and forward counts, scouting bytes and featured pictures. Not with `expansion`. | less |
+| `segacd-rosters` | 31 players fewer, the disc's lines, goalie and forward counts, scouting bytes and featured pictures (without the disc's two picture slips: Vanbiesbrouck's card goes with him to Florida, Doug Weight keeps his). Not with `expansion`. | less |
 | `segacd-skating` | `playeracc` adds the crowd meter boost twice (+4): every player accelerates 2-6% faster | 0 |
 | `segacd-corners` | `checkcornercoll` radius squared `$42`: corner bounces on a checked player almost anywhere in a corner | 0 |
 | `segacd-psbox` | the pad does nothing while the penalty-shot box is up (a d-pad press shortens the box) | 18 bytes less in the first MB, 46 after it |
@@ -136,6 +136,7 @@ the code in both builds). Each change that can live on a cartridge is a mod of i
 | `segacd-colours` | HFD home and OTW away uniforms in the disc's colours | 0 |
 | `segacd-sounds` | the breakaway "ding" is `SFXbeep2`; a pass always plays `SFXpass` | 0 |
 | `segacd-songs` | the home goal song and the second-half faceoff song start at once | 4 bytes less in the first MB, 16 after it |
+| `segacd-photos` | the disc's photos for Rick Tocchet and Jari Kurri, who have a generic picture on the cartridge (needs your disc's GRAPH2.BIN and GTABLE.BIN in `cdbin/` or `SEGACD_DIR`) | about 2 KB |
 | `segacd-clearshot` | `ClearShotData` stops at the end of its buffer (a cartridge bug the disc fixed) | 0 |
 | `segacd-periodend` | no vblank waits or `p_turnoff` at the end of a period. Not in `segacd`: on a cartridge a sound effect can play on into the intermission | less |
 

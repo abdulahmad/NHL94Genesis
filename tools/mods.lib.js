@@ -11,7 +11,8 @@
 //                 every other mod's code; it may pass 2 MB, up to 4 MB, and is then read only with the backup RAM
 //                 switched out through the Sega mapper at $A130F1: see docs/MODS.md "Past 2 MB"), "group": "x" (shown
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
-//                 are its sub-mods, and the ROM is named after it)}
+//                 are its sub-mods, and the ROM is named after it), "needsFiles": [...] (Sega CD disc files its
+//                 prebuild reads from SEGACD_DIR, else cdbin/)}
 //   src/         files the mod adds (copied into the build's source tree at the same paths)
 //   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
 // A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each

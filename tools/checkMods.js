@@ -56,6 +56,12 @@ if (!process.env.NHL95_ROM && !fs.existsSync(path.join(lib.ROOT, '..', 'NHL95Gen
     skip.add('season');
     console.log('note season: skipped in builds (set NHL95_ROM to the NHL 95 Genesis ROM)');
 }
+// "needsFiles": Sega CD disc files the mod's prebuild reads from SEGACD_DIR, else cdbin/
+const discDir = process.env.SEGACD_DIR || path.join(lib.ROOT, 'cdbin');
+for (const m of mods) for (const f of m.needsFiles || []) if (!fs.existsSync(path.join(discDir, f)) && !skip.has(m.name)) {
+    skip.add(m.name);
+    console.log(`note ${m.name}: skipped in builds (${f} is not in ${discDir})`);
+}
 for (const m of mods) for (const e of m.needsEnv || []) if (!process.env[e] && !skip.has(m.name)) {
     skip.add(m.name);
     console.log(`note ${m.name}: skipped in builds (set ${e})`);

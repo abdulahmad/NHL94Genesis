@@ -32,6 +32,12 @@ for n in names:
     if [(e[0]) for e in cart[n]]!=[next(iter(m[p])) for p,i in disc[n]][:len(cart[n])] or len(cart[n])!=len(disc[n]) or [e[1] for e in cart[n]]!=[i for p,i in disc[n]]:
         print(n,'cart',cart[n],'\n   disc',[(sorted(m.get(p,{'?'})),i) for p,i in disc[n]],file=sys.stderr)
 lab={0xd76:'NoPicSkater2'}
+# Abdul (2026-12-06): no generic picture in place of John Vanbiesbrouck's card, and the disc's slips are not copied.
+# The disc's NYR list put a generic skater picture (on Adam Graves) where his card was: here Mike Richter, the
+# Rangers' goalie now (roster index 0), heads the list with the cartridge's generic goalie picture (he has no card),
+# and Vanbiesbrouck's card goes with him to Florida, the cartridge's FLA goalie (index 0, a generic picture there).
+# The disc left Doug Weight's card (Card035) at EDM index 2, Todd Elik once Ron Tugnutt is gone: it is index 1.
+fix={('NYR',0):('NoPicGoalie2',0),('FLA',0):('Card073',0),('EDM',4):('Card035',1)}
 for k,v in m.items(): lab.setdefault(k,next(iter(v)))
 out=[];team=None;pos=0
 for l in cards:
@@ -40,8 +46,8 @@ for l in cards:
     p=re.match(r'^(\s*dc\.l\s+)(\w+)(.*)$',l)
     if team and p:
         if p.group(2)=='0': team=None; out.append(l); continue
-        l=p.group(1)+lab[disc[team][pos][0]]+p.group(3)
+        l=p.group(1)+fix.get((team,pos),(lab[disc[team][pos][0]],))[0]+p.group(3)
     w=re.match(r'^(\s*dc\.w\s+)(\d+)(.*)$',l)
-    if team and w: l=w.group(1)+str(disc[team][pos][1])+w.group(3); pos+=1
+    if team and w: l=w.group(1)+str(fix[(team,pos)][1] if (team,pos) in fix else disc[team][pos][1])+w.group(3); pos+=1
     out.append(l)
 open(sys.argv[3],'w',encoding='latin1',newline='').write('\n'.join(out))

@@ -1,6 +1,6 @@
 {
   "title": "Sega CD rosters",
-  "about": "The Sega CD's rosters: 31 players fewer (28 the cartridge also lists on Florida or Anaheim, plus Bobby Smith, Dan Marois and Rick Wamsley), with the disc's lines, goalie counts, forward counts and scouting bytes, and the disc's featured player pictures. Every other player and rating is the same. Saves a little ROM. Not with expansion, which brings its own league.",
+  "about": "The Sega CD's rosters: 31 players fewer (28 the cartridge also lists on Florida or Anaheim, plus Bobby Smith, Dan Marois and Rick Wamsley), with the disc's lines, goalie counts, forward counts and scouting bytes, and the disc's featured player pictures. Two of the disc's picture slips are not copied: John Vanbiesbrouck's card goes with him to Florida (the disc put a generic picture in the Rangers' list), and Doug Weight keeps his card (the disc left it on Todd Elik). Every other player and rating is the same. Saves a little ROM. Not with expansion, which brings its own league.",
   "group": "segacd",
   "conflicts": [
     "expansion"
