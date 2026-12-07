@@ -280,6 +280,7 @@ PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, 
 .cv	move.l	(a0)+,(a1)+
 	dbf	d1,.cv
 	movem.l	(sp)+,d0-d3/a0-a2
+	bsr.w	PcsBoxLoad				;the penalty box men in the two templates
 	bra.w	PcsRomOut
 
 PcsCLutOf							;d3 = jersey, d2 = bank (0 = base template) -> a1 = its crest cell table
@@ -401,6 +402,104 @@ PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): 
 	jsr	(DecompressGraphics).l
 	clr.l	(remapTablePtr).w
 	bra.w	PcsRomOut
+
+;	---- the penalty box men (crowd frames 1Ah-1Fh side view, 39h-3Eh front view on the penalty screens): the PC-style
+;	pictures (NHL94Genesis-C-Port mods/pc-sprite-gaps XBOX.PPV) in each team's template, the front view with the
+;	jersey's crest. Home at PcsBoxVram (side 0-7, front 8-13), visitors 14 chars later: VRAM $D000-$D37F, free
+;	under plane B (64 x 32 at $C000) on the rink screens
+
+PcsBoxVram	equ	$680
+
+PcsBoxLoad							;both teams' box men into VRAM (setplayercolors, ReloadCrowdTiles)
+	bsr.w	PcsRomIn
+	movem.l	d0-d6/a0-a4,-(sp)
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
+	move.w	#PcsBoxVram*32,d0
+	jsr	(Vmaddr).l				;a0 = Vdata
+	move.w	(HomeTeam).w,d0
+	moveq	#0,d1
+	bsr.s	.team
+	move.w	(VisTeam).w,d0
+	moveq	#1,d1
+	bsr.s	.team
+	move.w	(sp)+,(disflags).w
+	movem.l	(sp)+,d0-d6/a0-a4
+	bra.w	PcsRomOut
+.team								;d0 = team, d1 = 0 home / 1 away; a0 = Vdata (kept)
+	move.l	a0,-(sp)
+	bsr.w	PcsPick					;d2 = bank (0 = base template), d3 = jersey
+	bsr.w	PcsCLutOf
+	movea.l	a1,a4					;a4 = its crest cell -> slot table
+	lea	PcsTeams,a1
+	move.w	d3,d1
+	mulu.w	#68,d1
+	adda.l	d1,a1
+	tst.w	d2
+	bne.s	.f
+	lea	34(a1),a1				;the base template's word
+.f	move.w	(a1),d1					;template number
+	mulu.w	#14*32,d1
+	movea.l	#PcsBox,a1
+	adda.l	d1,a1
+	movea.l	(sp)+,a0
+	moveq	#8*8-1,d1				;side view: 8 chars as they are
+.s	move.l	(a1)+,(a0)
+	dbf	d1,.s
+	movea.l	#PcsBoxC,a2				;front view: 6 chars, the crest's pixels through the jersey's table
+	moveq	#6*16-1,d1
+.w	move.w	(a1)+,d4
+	moveq	#3,d5
+.p	rol.w	#4,d4					;each pixel, left first, into the low nibble
+	moveq	#0,d6
+	move.b	(a2)+,d6
+	beq.s	.k
+	andi.w	#$FFF0,d4
+	or.b	0(a4,d6.w),d4
+.k	dbf	d5,.p
+	move.w	d4,(a0)
+	dbf	d1,.w
+	rts
+
+PcsCrowdReload						;ReloadCrowdTiles: the crowd tiles, then the box men's
+	move.w	(crowdvrcset).w,d4
+	movea.l	#CrowdSprites+8,a2
+	jsr	(DecompressGraphicsPlain).l
+	bra.w	PcsBoxLoad
+
+PcsCrowdFr							;showcrowd, for 'add.w d0,d0 / movea.l a1,a0 / move.w 2(a0,d0.w),d1': d0 = frame;
+									;the box men's frames from PcsBoxFT (one piece each, PC-style), others the cartridge's
+	movea.l	a1,a0
+	cmpi.w	#$1A,d0
+	blo.s	.c
+	cmpi.w	#$1F,d0
+	bls.s	.b
+	cmpi.w	#$39,d0
+	blo.s	.c
+	cmpi.w	#$3E,d0
+	bhi.s	.c
+.b	movea.l	#PcsBoxFT,a0
+.c	add.w	d0,d0
+	move.w	2(a0,d0.w),d1
+	rts
+
+PcsCrowdTile						;showcrowd, for 'andi.w #$F800,d5 / add.w seTile(a0),d5 / add.w (crowdvrcset).w,d5':
+									;d5 = the piece's attribute word. A tile word with bit 15 set is a box man's char
+	andi.w	#$F800,d5
+	move.w	d0,-(sp)
+	move.w	seTile(a0),d0
+	bpl.s	.c
+	andi.w	#$7FF,d0
+	addi.w	#PcsBoxVram,d0
+	bra.s	.a
+.c	add.w	(crowdvrcset).w,d0
+.a	add.w	d0,d5
+	move.w	(sp)+,d0
+	rts
+
+PcsBoxFT							;Crowd.anim-shaped frame table with only the box men's frames (output/pcs, made from
+	incbin	..\output\pcs\pcscrowd.bin	;the cartridge's Crowd.anim by the data scripts)
+	even
 
 ;	---- addframe2
 

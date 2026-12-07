@@ -8,6 +8,11 @@ PcsPool
 	if	*>$300000
 	inform	3,"pcsprites: the tile pool passes $300000 (the SSF2 windows): fewer base templates (PCS_NBASE)"
 	endif
+PcsBox								;the penalty box men: per template 14 chars (side view 2 x 4, front view 2 x 3)
+	incbin	..\output\pcs\pcsbox.bin
+PcsBoxC								;the front view's crest map: crest cell + 1 a pixel (0 = the template's pixel)
+	incbin	..\output\pcs\pcsboxc.bin
+	even
 	if	PcsTabHigh				;the jersey tables past the pool (a league cartridge: room below 2 MB is short)
 	include	pcsprites\pcstables.asm
 	if	*>$300000
