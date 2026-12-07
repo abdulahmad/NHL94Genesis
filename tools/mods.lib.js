@@ -13,7 +13,10 @@
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
 //                 are its sub-mods, and the ROM is named after it), "needsFiles": [...] (Sega CD disc files its
 //                 prebuild reads from SEGACD_DIR, else cdbin/), "hidden": true (a part that other mods list in
-//                 "needs", left out of the menu and of check:mods' own combinations)}
+//                 "needs", left out of the menu and of check:mods' own combinations), "settings": [{"env": "VAR",
+//                 "title": "...", "choices": [{"value": "", "title": "..."}, ...]}] (a choice the mod's build reads
+//                 from the environment: the menu cycles it, mods.config.json keeps it, the build sets VAR; the first
+//                 choice is the default)}
 //   src/         files the mod adds (copied into the build's source tree at the same paths)
 //   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
 // A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each
@@ -69,7 +72,25 @@ function romNames(mods) {
 function readConfig() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).mods || []; } catch (e) { return []; }
 }
-function writeConfig(names) { fs.writeFileSync(CONFIG, JSON.stringify({ mods: names }, null, 2) + '\n'); }
+// the saved settings (mods.config.json "settings": { VAR: value })
+function readSettings() {
+    try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).settings || {}; } catch (e) { return {}; }
+}
+function writeConfig(names, settings) {
+    const s = Object.fromEntries(Object.entries(settings || {}).filter(([, v]) => v !== '' && v != null));
+    fs.writeFileSync(CONFIG, JSON.stringify(Object.keys(s).length ? { mods: names, settings: s } : { mods: names }, null, 2) + '\n');
+}
+// the settings of these mods (resolved: with their needs) -> the environment to build with: the given (saved) value,
+// else one already in the environment, else the first choice; throws on a value no choice has
+function settingsEnv(mods, given, env = process.env) {
+    const out = {};
+    for (const m of mods) for (const st of m.settings || []) {
+        const v = given[st.env] != null ? String(given[st.env]) : env[st.env] != null ? env[st.env] : st.choices[0].value;
+        if (!st.choices.some((c) => c.value === v)) throw new Error(`${m.name}: ${st.env}=${v} is not one of ${st.choices.map((c) => c.value || '(none)').join(', ')}`);
+        out[st.env] = v;
+    }
+    return out;
+}
 
 // Apply a unified diff to the tree at dir. Every hunk's context must match exactly (no fuzz); line endings in the patch and the
 // file do not matter, the file keeps its own. A hunk moved by an earlier mod is found by its old lines. Throws with the file and hunk on any mismatch.
@@ -200,4 +221,4 @@ function preset(name) {
     return p;
 }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, presets, preset, list, resolve, clashes, romNames, readConfig, writeConfig, applyPatch, prepare };
+module.exports = { ROOT, MODS, MODSRC, CONFIG, presets, preset, list, resolve, clashes, romNames, readConfig, readSettings, writeConfig, settingsEnv, applyPatch, prepare };

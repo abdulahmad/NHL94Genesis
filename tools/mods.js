@@ -5,6 +5,7 @@
 //   npm run mods -- --list           list the mods and the saved picks
 //   npm run mods -- --saved          build the saved picks (mods.config.json) without the menu
 //   npm run mods -- --preset NAME    build a preset's mods (mods/presets.json: cartridge, all-mods, ...)
+//   npm run mods -- --set LEAGUE_CREST=turned ...   a mod's setting ("settings" in its mod.json), kept with the picks
 // Add --no-build to only save the picks. The picks are kept in mods.config.json (local, not committed).
 const { spawnSync } = require('child_process');
 const path = require('path');
@@ -16,6 +17,15 @@ const flags = new Set(args.filter((a) => a.startsWith('--')));
 const pi = args.findIndex((a) => a === '--preset' || a.startsWith('--preset='));
 const presetName = pi < 0 ? null : args[pi].includes('=') ? args[pi].split('=')[1] : args[pi + 1];
 if (pi >= 0 && !args[pi].includes('=')) args.splice(pi + 1, 1);
+// --set VAR=value (or --set=VAR=value): a mod setting; saved settings fill the rest
+const settings = lib.readSettings();
+for (let i = 0; i < args.length; i++) {
+    if (args[i] !== '--set' && !args[i].startsWith('--set=')) continue;
+    const kv = args[i].includes('=') && args[i] !== '--set' ? args[i].slice(6) : args[i + 1];
+    if (!kv || !kv.includes('=')) { console.error('--set wants VAR=value'); process.exit(1); }
+    settings[kv.split('=')[0]] = kv.slice(kv.indexOf('=') + 1);
+    args.splice(i, args[i] === '--set' ? 2 : 1); i--;
+}
 const names = args.filter((a) => !a.startsWith('--')).flatMap((a) => a.split(',')).filter(Boolean);
 const mods = lib.list().filter((m) => !m.hidden);   // (a hidden mod is a part other mods need: ticked through their "needs")
 const color = process.stdout.isTTY && !('NO_COLOR' in process.env);
@@ -61,23 +71,39 @@ function toggle(ticked, n) {
     ticked.add(n);
 }
 
+// a mod's settings as one line: "Centre ice crest: Turned as arena"
+function settingText(m) {
+    return (m.settings || []).map((st) => {
+        const v = settings[st.env] != null ? settings[st.env] : process.env[st.env] != null ? process.env[st.env] : st.choices[0].value;
+        return `${st.title}: ${(st.choices.find((x) => x.value === v) || { title: v }).title}`;
+    }).join(', ');
+}
+function cycleSetting(m, step) {
+    const st = (m.settings || [])[0]; if (!st) return;
+    const v = settings[st.env] != null ? settings[st.env] : process.env[st.env] != null ? process.env[st.env] : st.choices[0].value;
+    const i = Math.max(0, st.choices.findIndex((x) => x.value === v));
+    settings[st.env] = st.choices[(i + step + st.choices.length) % st.choices.length].value;
+}
+
 function build(picks) {
-    lib.writeConfig(picks);
+    try { if (picks.length) lib.settingsEnv(lib.resolve(picks), settings); } catch (e) { console.error(e.message); return 1; }
+    lib.writeConfig(picks, settings);
     if (flags.has('--no-build')) { console.log(`Saved: ${picks.join(', ') || 'none'} (mods.config.json)`); return 0; }
     if (!picks.length) {
         console.log('No mods ticked: building the stock ROM (npm run build:retail).');
         return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), 'retail'], { stdio: 'inherit' }).status;
     }
-    let order;
-    try { order = lib.resolve(picks).map((m) => m.name); } catch (e) { console.error(e.message); return 1; }
+    let order, env;
+    try { const r = lib.resolve(picks); order = r.map((m) => m.name); env = lib.settingsEnv(r, settings); } catch (e) { console.error(e.message); return 1; }
     console.log(`Building with ${order.join(', ')} -> output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin`);
-    return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', order.join(',')], { stdio: 'inherit' }).status;
+    for (const m of lib.resolve(picks)) if (m.settings) console.log(`  ${m.name}: ${settingText(m)}`);
+    return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', order.join(',')], { stdio: 'inherit', env: { ...process.env, ...env } }).status;
 }
 
 function printList() {
     const saved = lib.readConfig();
     if (!mods.length) { console.log('No mods in mods/.'); return; }
-    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}`);
+    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
     console.log(`\nSaved picks: ${saved.join(', ') || 'none'}`);
     const ps = lib.presets();
     if (ps.length) console.log(`\nPresets (--preset NAME):\n${ps.map((p) => `  ${p.name.padEnd(12)} ${p.title}: ${p.mods.join(', ') || 'no mods'}`).join('\n')}`);
@@ -109,7 +135,7 @@ function keyMenu(ticked) {
     // drawing taller than the window scrolled it, and moving the cursor back up then started each redraw lower down)
     const draw = () => {
         const by = pulled(ticked);
-        const head = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Enter build  S save only  Q quit'), ''];
+        const head = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Left/Right setting  Enter build  S save only  Q quit'), ''];
         const rows = mods.map((m, i) => {
             const box = ticked.has(m.name) ? c.green('[x]') : by.has(m.name) ? c.yellow('[+]') : '[ ]';
             const row = `${i === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}`;
@@ -121,6 +147,7 @@ function keyMenu(ticked) {
         foot.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`needs ${m.needs.join(', ')} (ticked for you)`) : '');
         const cl = mods.filter((x) => (m.conflicts || []).includes(x.name) || (x.conflicts || []).includes(m.name)).map((x) => x.name);
         if (cl.length) foot.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
+        if (m.settings) foot.push('  ' + c.cyan(settingText(m)) + c.dim('  (Left/Right to change)'));
         if (m.needsEnv) foot.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
         if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with ${mods[at].name}`));
         const picks = [...ticked];
@@ -151,6 +178,7 @@ function keyMenu(ticked) {
         else if (k.name === 'up' || k.name === 'k') { at = (at + mods.length - 1) % mods.length; dropped = []; }
         else if (k.name === 'down' || k.name === 'j') { at = (at + 1) % mods.length; dropped = []; }
         else if (k.name === 'space') toggle(ticked, mods[at].name);
+        else if (k.name === 'left' || k.name === 'right') cycleSetting(mods[at], k.name === 'left' ? -1 : 1);
         else if (k.name === 'return' || k.name === 'enter') return done(0, true);
         else if (k.name === 's') { flags.add('--no-build'); return done(0, true); }
         else if (k.name === 'q' || k.name === 'escape') return done(0);
@@ -173,6 +201,7 @@ if (flags.has('--list')) printList();
 else if (presetName != null) {
     let p;
     try { p = lib.preset(presetName); lib.resolve(p.mods); } catch (e) { console.error(e.message); process.exit(1); }
+    Object.assign(settings, p.settings || {});
     console.log(`Preset ${p.title}: ${p.mods.join(', ') || 'no mods'}`);
     process.exit(build(p.mods) || 0);
 }

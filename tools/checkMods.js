@@ -49,10 +49,16 @@ for (const m of mods) {
     fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+// every mod setting ("settings") names an environment variable and its choices; the first is the default
+for (const m of lib.list()) for (const st of m.settings || []) {
+    const ok = /^[A-Z][A-Z0-9_]*$/.test(st.env || '') && st.title && Array.isArray(st.choices) && st.choices.length >= 2 && st.choices.every((x) => typeof x.value === 'string' && x.title) && new Set(st.choices.map((x) => x.value)).size === st.choices.length;
+    say(ok, `${m.name}: setting ${st.env} (${(st.choices || []).map((x) => x.title).join(' / ')})`);
+}
+
 // 2. builds
 // every preset (mods/presets.json) names mods that exist and can be built together
 for (const p of lib.presets()) {
-    try { lib.resolve(p.mods); say(true, `preset ${p.name}: ${p.mods.join(', ') || 'no mods'}`); } catch (e) { say(false, `preset ${p.name}: ${e.message}`); }
+    try { const r = lib.resolve(p.mods); lib.settingsEnv(r, p.settings || {}, {}); say(true, `preset ${p.name}: ${p.mods.join(', ') || 'no mods'}`); } catch (e) { say(false, `preset ${p.name}: ${e.message}`); }
 }
 if (applyOnly) { console.log(fails ? `${fails} failed` : `all ${mods.length} mods apply to src/`); process.exit(fails ? 1 : 0); }
 const skip = new Set();
