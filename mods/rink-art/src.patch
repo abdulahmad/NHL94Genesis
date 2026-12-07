@@ -1,0 +1,20 @@
+--- a/src/graphics94.asm
++++ b/src/graphics94.asm
+@@ -36,7 +36,7 @@
+ ;FaceOffMap+8: the tiles (puckfaceoff2, ReloadFaceOffMap)
+ Rinktilelist						;the ice rink (updatescroll, setupIceRinkPal,
+ 									;ShowReplayIcon, ShowThreeStars, crash)
+-	incbin	..\Extracted\NHL94\Graphics\IceRink94.map.jim
++	incbin	..\Extracted\NHL94\Graphics\IceRink94mod.map.jim
+ 	even
+ Rinktiles	equ	Rinktilelist+8		;the rink tiles (setupice, ClrHor)
+ RefsMap								;: the ref (PushRef)
+@@ -119,7 +119,7 @@
+ 	incbin	..\Extracted\NHL94\Graphics\EASportsSplash.map.jim
+ 	even
+ RevRinkTilelist						;the reversed ice rink (updatescroll, ShowReplayIcon)
+-	incbin	..\Extracted\NHL94\Graphics\IceRink94Reverse.map.jim
++	incbin	..\Extracted\NHL94\Graphics\IceRink94Reversemod.map.jim
+ 	even
+ RevRinkTiles	equ	RevRinkTilelist+8	;the tiles (setupice)
+ ReplayMap							;the replay map ShowReplayBanner shows at 0,0 (16 x 11)

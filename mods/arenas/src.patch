@@ -1,0 +1,151 @@
+diff -ru -U2 a/src/engine/logic94.asm b/src/engine/logic94.asm
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -188,8 +188,7 @@
+ .x3									;X moved
+ 	move.w	Yvel(a3),d0
+ 	beq.w	.y3						;branch if d0 is 0
+-	muls.w	d4,d0					;mult d0 by d4
+-	add.l	d0,Ypos(a3)
++	jsr	(ArenaMoveY).l		;arenas mod: mult d0 by d4, add to Ypos, over the left-out ice
+ .y3									;Y moved
+ 	tst.w	Zpos(a3)
+ 	bmi.w	.done
+@@ -478,8 +477,7 @@
+ .2									;scroll target set
+ 	sub.w	(Vpos).w,d1				;d1 = distance to scroll
+ 	beq.w	.2x
+-	asr.w	#4,d1
+-	bne.w	.v2
++	jsr	(ArenaCam).l			;arenas mod: asr.w #4,d1, at least 1 (less the addq below), over the left-out ice
+ 	addq.w	#1,d1					;at least 1
+ .v2									;at least 1 pixel
+ 	add.w	d1,(Vpos).w
+diff -ru -U2 a/src/engine/period94.asm b/src/engine/period94.asm
+--- a/src/engine/period94.asm
++++ b/src/engine/period94.asm
+@@ -125,8 +125,8 @@
+ 	bne.w	.x2						;horizontal mode: none
+ 	movea.l	(arenaspritelist).w,a1
+ 	adda.l	jimdata(a1),a1
+-	move.w	(Hpos).w,d4
+-	move.w	(Vpos).w,d5
++	jsr	(ArenaCrowdView).l		;arenas mod: d4 = Hpos, d5 = Vpos where it is drawn
++	nop
+ 	move.w	(arenaframe).w,d0		;current frame
+ 	bra.w	.spr					;draw the current frame
+ 	andi.w	#$F,d2					;nothing branches here: draw d2 + 1 (4 at most) frames from d3 (.2)
+@@ -168,15 +168,15 @@
+ 	addi.w	#$70,d3					;Y bottom limit
+ 	move.w	(sp)+,d4
+ .loop2								;each sprite of the frame
+-	cmp.w	seY(a0),d2
+-	bgt.w	.next					;above the view: skip
+-	cmp.w	seY(a0),d3
++	jsr	(ArenaCrowdY).l		;arenas mod: cmp.w seY(a0),d2 with the sprite's y where it is drawn (ArenaTmp)
++	bgt.s	.next
++	cmp.w	(ArenaTmp).w,d3
+ 	blt.w	.next					;below the view: skip
+ 	cmp.w	(a0),d0
+ 	bgt.w	.next					;left of the view: skip
+ 	cmp.w	(a0),d1
+ 	blt.w	.next					;right of the view: skip
+-	move.w	seY(a0),d5
++	move.w	(ArenaTmp).w,d5
+ 	addi.w	#$70,d5
+ 	sub.w	d2,d5
+ 	move.w	d5,(a6)+
+diff -ru -U2 a/src/engine/setup94.asm b/src/engine/setup94.asm
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -26,8 +26,8 @@
+ 	clr.w	(Hpos).w
+ 	clr.w	(Vpos).w
+ 	move.w	#$7D0,(Oldrow).w
+-	st	(Zamx).w
+-	move.w	#$800,d0				;$800 cells
++	jsr	(ArenaSetup).l			;arenas mod: st (Zamx).w, d0 = $800 cells, and the home team's arena
++	nop
+ 	move.w	(VmMAP1).w,d1
+ 	move.w	#$7FF,d2				;blank char
+ 	bsr.w	DoFill
+diff -ru -U2 a/src/engine/video94.asm b/src/engine/video94.asm
+--- a/src/engine/video94.asm
++++ b/src/engine/video94.asm
+@@ -138,8 +138,8 @@
+ 	bne.w	rtss2
+ 	moveq	#-$40,d0				;-192+128 (#$FFFFFFC0)
+ 	sub.w	(Hpos).w,d0
+-	move.w	(Vpos).w,d1
+-	move.w	d0,(Hscroll).w
++	jsr	(ArenaScrollY).l		;arenas mod: d1 = Vpos where it is drawn, d0 to Hscroll
++	nop
+ 	move.w	d1,(Vscroll).w
+ 	neg.w	(Vscroll).w
+ 	move.w	(Oldrow).w,d4
+@@ -148,10 +148,10 @@
+ 	moveq	#$1F,d3					;max lines to update
+ 	cmp.w	d4,d1
+ 	beq.w	rtss2					;same row as last frame
+-	movea.l	#Rinktilelist,a0
++	jsr	(ArenaMap).l			;arenas mod: a0 = Rinktilelist or the arena's map
+ 	btst	#4,(sflags4).w			;reverse angle replay
+ 	beq.w	.0
+-	movea.l	#RevRinkTilelist,a0
++	jsr	(ArenaMapRev).l			;arenas mod: a0 = RevRinkTilelist or the arena's reverse map
+ .0									;normal or reverse rink map chosen
+ 	adda.l	jimdata(a0),a0			;a0 = map header: (a0) = chars per row, data at 4(a0) (the move / adda
+ 									;leave the cmp flags)
+@@ -360,8 +360,8 @@
+ 	bne.w	.x						;branch if so
+ 	movea.l	#CrowdSprites,a1
+ 	adda.l	jimdata(a1),a1			;a1 = frame offset table
+-	move.w	(Hpos).w,d4
+-	move.w	(Vpos).w,d5
++	jsr	(ArenaCrowdView).l		;arenas mod: d4 = Hpos, d5 = Vpos where it is drawn
++	nop
+ 	btst	#sfhor,(sflags).w
+ 	beq.w	.v
+ 	moveq	#-$40,d4				;(#$FFFFFFC0)
+@@ -423,15 +423,15 @@
+ 	addi.w	#$70,d3					;112
+ 	move.w	(sp)+,d4
+ .loop								;each sprite of the frame
+-	cmp.w	seY(a0),d2				;per sprite: skip it if outside the window d0-d3
+-	bgt.w	.next
+-	cmp.w	seY(a0),d3
++	jsr	(ArenaCrowdY).l		;arenas mod: cmp.w seY(a0),d2 with the sprite's y where it is drawn (ArenaTmp)
++	bgt.s	.next
++	cmp.w	(ArenaTmp).w,d3
+ 	blt.w	.next
+ 	cmp.w	(a0),d0
+ 	bgt.w	.next
+ 	cmp.w	(a0),d1
+ 	blt.w	.next
+-	move.w	seY(a0),d5
++	move.w	(ArenaTmp).w,d5
+ 	addi.w	#$70,d5					;128-16
+ 	sub.w	d2,d5
+ 	move.w	d5,(a6)+
+@@ -651,8 +651,8 @@
+ 	subi.w	#horoff,d1				;horoff
+ 	bra.w	.hord
+ .nhor								;sfhor clear
+-	sub.w	(Hpos).w,d0
+-	sub.w	(Vpos).w,d1
++	jsr	(ArenaView).l			;arenas mod: sub Hpos from d0, Vpos from d1, both where they are drawn
++	nop
+ .hord								;position relative to the view
+ 	clr.w	d2
+ 	cmp.w	#$74,d0					;.xoff = 116
+@@ -993,8 +993,8 @@
+ 	subi.w	#horoff,d1
+ 	bra.w	.crange
+ .nhor								;sfhor clear
+-	sub.w	(Hpos).w,d0
+-	sub.w	(Vpos).w,d1
++	jsr	(ArenaView).l			;arenas mod: sub Hpos from d0, Vpos from d1, both where they are drawn
++	nop
+ .crange								;check the screen range
+ 	cmp.w	#$90,d0
+ 	bgt.w	.offscr
