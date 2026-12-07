@@ -126,6 +126,12 @@ bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `pe
 (`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes). A new mod
 takes its own range, clear of these.
 
+## Presets
+
+`mods/presets.json` names sets of mods picked together: `npm run mods -- --preset all-mods` builds one, `npm run mods -- --list`
+lists them, and `npm run check:mods` checks that each names mods that can be built together. The NHL9X Studio's ROM mods page
+reads the same file and shows a picture of what the look mods change. Add a preset there when a set of mods is asked for often.
+
 ## The all-mods ROM
 
 "All mods" (a ROM with everything for play) means every mod that can share a ROM, except `perf` (its overlay is for

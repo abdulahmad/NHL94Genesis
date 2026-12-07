@@ -50,6 +50,10 @@ for (const m of mods) {
 }
 
 // 2. builds
+// every preset (mods/presets.json) names mods that exist and can be built together
+for (const p of lib.presets()) {
+    try { lib.resolve(p.mods); say(true, `preset ${p.name}: ${p.mods.join(', ') || 'no mods'}`); } catch (e) { say(false, `preset ${p.name}: ${e.message}`); }
+}
 if (applyOnly) { console.log(fails ? `${fails} failed` : `all ${mods.length} mods apply to src/`); process.exit(fails ? 1 : 0); }
 const skip = new Set();
 if (!process.env.NHL95_ROM && !require('./roms').romPath('nhl95') && !fs.existsSync(path.join(lib.ROOT, '..', 'NHL95Genesis', 'lst', 'nhl95.bin'))) {
