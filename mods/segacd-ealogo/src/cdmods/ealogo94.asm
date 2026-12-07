@@ -36,6 +36,11 @@ CdEASportsScreen					;Called from Begin in place of EASportsScreen
 	dbf	d1,.pal
 	move.w	#$18,(palcount).w
 	move	#$2500,sr				;vblank on
+	move.w	#-1,(Vcount).w			;a frame, then take the pads as they are: a Start still held
+.wv0	tst.w	(Vcount).w				;from the screen before is not a new press
+	bmi.s	.wv0
+	jsr	(ReadJoy1).l
+	jsr	(ReadJoy2).l
 	moveq	#0,d7					;d7 = pieces up
 	moveq	#10,d6					;d6 = frames to the next piece
 	lea	CdEaScript(pc),a3			;a3 = the piece script
