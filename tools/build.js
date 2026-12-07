@@ -312,6 +312,7 @@ fs.mkdirSync(OBJ, { recursive: true });
         begin('mods');
         let notes;
         try { notes = modsLib.prepare(modList); } catch (e) { fail('mods', 'mods', e.message); }
+        fs.writeFileSync(path.join(OBJ, 'modinfo.inc'), modsLib.modInfo(modList), 'latin1');   // (the boot screen's league, mods, date)
         for (const m of modList) {
             if (!m.prebuild) continue;
             // (NHL94_MODS: the mods of this build, for a prebuild whose checks depend on them: the expansion's league with the season)

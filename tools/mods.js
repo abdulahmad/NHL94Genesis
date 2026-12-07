@@ -6,6 +6,7 @@
 //   npm run mods -- --saved          build the saved picks (mods.config.json) without the menu
 //   npm run mods -- --preset NAME    build a preset's mods (mods/presets.json: cartridge, all-mods, ...)
 //   npm run mods -- --set LEAGUE_CREST=turned ...   a mod's setting ("settings" in its mod.json), kept with the picks
+//   npm run mods -- --league NAME    the league: a folder in leagues/ (or a path) built in with the expansion mod; cartridge = its own
 // Add --no-build to only save the picks. The picks are kept in mods.config.json (local, not committed).
 const { spawnSync } = require('child_process');
 const path = require('path');
@@ -19,6 +20,13 @@ const presetName = pi < 0 ? null : args[pi].includes('=') ? args[pi].split('=')[
 if (pi >= 0 && !args[pi].includes('=')) args.splice(pi + 1, 1);
 // --set VAR=value (or --set=VAR=value): a mod setting; saved settings fill the rest
 const settings = lib.readSettings();
+// --league NAME (or --league=NAME): the league; the saved one otherwise ('' = the cartridge's)
+let leagueName = lib.readLeague();
+{
+    const li = args.findIndex((a) => a === '--league' || a.startsWith('--league='));
+    if (li >= 0) { leagueName = args[li].includes('=') ? args[li].slice(9) : args[li + 1] || ''; args.splice(li, args[li].includes('=') ? 1 : 2); }
+    try { leagueName = lib.league(leagueName).name; } catch (e) { console.error(e.message); process.exit(1); }
+}
 for (let i = 0; i < args.length; i++) {
     if (args[i] !== '--set' && !args[i].startsWith('--set=')) continue;
     const kv = args[i].includes('=') && args[i] !== '--set' ? args[i].slice(6) : args[i + 1];
@@ -69,6 +77,7 @@ function toggle(ticked, n) {
     const mine = [...closure(n)];
     for (const t of [...ticked]) if (lib.clashes([...mine, ...closure(t)]).length) { ticked.delete(t); dropped.push(t); }
     ticked.add(n);
+    if (n === 'expansion' && !leagueName && lib.leagues().length > 1) leagueName = lib.leagues()[1].name;   // (a league to build in: the first)
 }
 
 // a mod's settings as one line: "Centre ice crest: Turned as arena"
@@ -85,9 +94,26 @@ function cycleSetting(m, step) {
     settings[st.env] = st.choices[(i + step + st.choices.length) % st.choices.length].value;
 }
 
+// the league row: picking a league ticks the expansion mod (which builds it in), the cartridge's unticks it
+function setLeague(ticked, name) {
+    leagueName = name;
+    if (name && !ticked.has('expansion')) toggle(ticked, 'expansion');
+    if (!name && ticked.has('expansion')) ticked.delete('expansion');
+}
+function cycleLeague(ticked, step) {
+    const all = lib.leagues(), i = Math.max(0, all.findIndex((l) => l.name === leagueName));
+    setLeague(ticked, all[(i + step + all.length) % all.length].name);
+}
+const leagueText = () => `League: ${lib.league(leagueName).title}`;
+
 function build(picks) {
+    if (leagueName && !picks.includes('expansion')) picks = [...picks, 'expansion'];
+    if (!leagueName && picks.includes('expansion') && !process.env.LEAGUE_SET && !process.env.LEAGUE_DIR) {
+        console.error(`the expansion mod builds a league in: pick one (--league NAME; leagues: ${lib.leagues().slice(1).map((l) => l.name).join(', ') || 'none yet, npm run league:new -- NAME makes one'})`);
+        return 1;
+    }
     try { if (picks.length) lib.settingsEnv(lib.resolve(picks), settings); } catch (e) { console.error(e.message); return 1; }
-    lib.writeConfig(picks, settings);
+    lib.writeConfig(picks, settings, leagueName);
     if (flags.has('--no-build')) { console.log(`Saved: ${picks.join(', ') || 'none'} (mods.config.json)`); return 0; }
     if (!picks.length) {
         console.log('No mods ticked: building the stock ROM (npm run build:retail).');
@@ -95,7 +121,9 @@ function build(picks) {
     }
     let order, env;
     try { const r = lib.resolve(picks); order = r.map((m) => m.name); env = lib.settingsEnv(r, settings); } catch (e) { console.error(e.message); return 1; }
+    if (leagueName) env.LEAGUE_SET = lib.league(leagueName).dir;
     console.log(`Building with ${order.join(', ')} -> output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin`);
+    console.log(`  ${leagueText()}`);
     for (const m of lib.resolve(picks)) if (m.settings) console.log(`  ${m.name}: ${settingText(m)}`);
     return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', order.join(',')], { stdio: 'inherit', env: { ...process.env, ...env } }).status;
 }
@@ -105,6 +133,7 @@ function printList() {
     if (!mods.length) { console.log('No mods in mods/.'); return; }
     for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
     console.log(`\nSaved picks: ${saved.join(', ') || 'none'}`);
+    console.log(`${leagueText()}${c.dim(`  (--league NAME: ${lib.leagues().map((l) => l.name || 'cartridge').join(', ')})`)}`);
     const ps = lib.presets();
     if (ps.length) console.log(`\nPresets (--preset NAME):\n${ps.map((p) => `  ${p.name.padEnd(12)} ${p.title}: ${p.mods.join(', ') || 'no mods'}`).join('\n')}`);
 }
@@ -115,11 +144,12 @@ function lineMenu(ticked) {
     const show = () => {
         const by = pulled(ticked);
         mods.forEach((m, i) => console.log(`${String(i + 1).padStart(2)}. ${ticked.has(m.name) ? '[x]' : by.has(m.name) ? '[+]' : '[ ]'} ${label(m)} ${m.title || ''}`));
-        rl.question('Numbers to tick/untick (e.g. 1 3), Enter to build, s to save only, q to quit: ', (a) => {
+        console.log(`    ${leagueText()}`);
+        rl.question('Numbers to tick/untick (e.g. 1 3), l for the next league, Enter to build, s to save only, q to quit: ', (a) => {
             a = a.trim().toLowerCase();
             if (a === 'q') { rl.close(); process.exit(0); }
             if (a === '' || a === 's') { rl.close(); if (a === 's') flags.add('--no-build'); process.exit(build(mods.filter((m) => ticked.has(m.name)).map((m) => m.name)) || 0); }
-            for (const t of a.split(/[\s,]+/)) { const m = mods[Number(t) - 1]; if (m) toggle(ticked, m.name); }
+            for (const t of a.split(/[\s,]+/)) { if (t === 'l') { cycleLeague(ticked, 1); continue; } const m = mods[Number(t) - 1]; if (m) { toggle(ticked, m.name); if (m.name === 'expansion' && !ticked.has('expansion')) leagueName = ''; } }
             show();
         });
     };
@@ -136,12 +166,22 @@ function keyMenu(ticked) {
     const draw = () => {
         const by = pulled(ticked);
         const head = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Left/Right setting  Enter build  S save only  Q quit'), ''];
-        const rows = mods.map((m, i) => {
+        // row 0: the league (Left/Right or Space picks the next); then the mods
+        const lrow = `${at === 0 ? '>' : ' '}     ${c.cyan(leagueText())}`;
+        const rows = [at === 0 ? c.inv(cut(lrow)) : cut(lrow), ...mods.map((m, i) => {
             const box = ticked.has(m.name) ? c.green('[x]') : by.has(m.name) ? c.yellow('[+]') : '[ ]';
-            const row = `${i === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}`;
-            return i === at ? c.inv(cut(row)) : cut(row);
-        });
-        const m = mods[at];
+            const row = `${i + 1 === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}`;
+            return i + 1 === at ? c.inv(cut(row)) : cut(row);
+        })];
+        if (at === 0) {
+            const ls = lib.leagues();
+            const foot0 = ['', ...wrapText('The league the ROM is built with: its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos. ' +
+                `The cartridge's own, or a league folder in leagues/ (npm run league:new -- NAME makes one) built in with the expansion mod. Leagues: ${ls.map((l) => l.title).join(', ')}.`, width() - 2).map((l) => '  ' + c.dim(l))];
+            const room0 = Math.max(3, (out.rows || 40) - head.length - foot0.length);
+            out.write('\x1b[H' + [...head, ...rows.slice(0, room0), ...foot0].slice(0, Math.max(1, (out.rows || 40))).map((l) => `\x1b[2K${l}`).join('\n') + '\x1b[J');
+            return;
+        }
+        const m = mods[at - 1];
         const by2 = by.get(m.name);
         const foot = ['', ...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l))];
         foot.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`needs ${m.needs.join(', ')} (ticked for you)`) : '');
@@ -149,7 +189,7 @@ function keyMenu(ticked) {
         if (cl.length) foot.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
         if (m.settings) foot.push('  ' + c.cyan(settingText(m)) + c.dim('  (Left/Right to change)'));
         if (m.needsEnv) foot.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
-        if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with ${mods[at].name}`));
+        if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with ${m.name}`));
         const picks = [...ticked];
         let name;
         try { name = picks.length ? `output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin` : 'output/nhl94.bin (stock)'; }
@@ -175,10 +215,11 @@ function keyMenu(ticked) {
     process.stdin.on('keypress', (s, k) => {
         k = k || {};
         if (k.ctrl && k.name === 'c') done(130);
-        else if (k.name === 'up' || k.name === 'k') { at = (at + mods.length - 1) % mods.length; dropped = []; }
-        else if (k.name === 'down' || k.name === 'j') { at = (at + 1) % mods.length; dropped = []; }
-        else if (k.name === 'space') toggle(ticked, mods[at].name);
-        else if (k.name === 'left' || k.name === 'right') cycleSetting(mods[at], k.name === 'left' ? -1 : 1);
+        else if (k.name === 'up' || k.name === 'k') { at = (at + mods.length) % (mods.length + 1); dropped = []; }
+        else if (k.name === 'down' || k.name === 'j') { at = (at + 1) % (mods.length + 1); dropped = []; }
+        else if (at === 0 && (k.name === 'space' || k.name === 'left' || k.name === 'right')) cycleLeague(ticked, k.name === 'left' ? -1 : 1);
+        else if (k.name === 'space') { toggle(ticked, mods[at - 1].name); if (mods[at - 1].name === 'expansion' && !ticked.has('expansion')) leagueName = ''; }
+        else if (k.name === 'left' || k.name === 'right') cycleSetting(mods[at - 1], k.name === 'left' ? -1 : 1);
         else if (k.name === 'return' || k.name === 'enter') return done(0, true);
         else if (k.name === 's') { flags.add('--no-build'); return done(0, true); }
         else if (k.name === 'q' || k.name === 'escape') return done(0);

@@ -68,6 +68,15 @@ npm run build -- --mods organ,season  the same build, straight through tools/bui
 npm run mods -- expansion --set LEAGUE_CREST=turned   a mod's setting (kept with the picks)
 ```
 
+**League.** The menu's first row picks the league the ROM is built with: the cartridge's own (the default), or a league
+folder in `leagues/` (its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos; `npm run league:new`
+makes one, leagues/README.md). Picking a folder ticks the `expansion` mod, which builds it in, and the build gets it as
+`LEAGUE_SET`; picking the cartridge's unticks it. Without the menu: `npm run mods -- season --league my-league` (a folder in
+`leagues/`, or any league folder's path; `--league cartridge` for the stock one). The pick is kept in `mods.config.json`
+(`"league": "leagues/my-league"`), and `--list` shows the leagues there are. Every modded build writes `output/obj/modinfo.inc` for the boot
+screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (the mods, a parent's name for its
+sub-mods), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
+
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
 and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (the roster set's
 `art/ice/` crests, the default) or Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`, the logo turned the way the
