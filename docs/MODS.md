@@ -65,7 +65,14 @@ npm run mods -- organ season          build these (and keep them as the picks)
 npm run mods -- --saved               build the saved picks
 npm run mods -- --list                list the mods and the saved picks
 npm run build -- --mods organ,season  the same build, straight through tools/build.js
+npm run mods -- expansion --set LEAGUE_CREST=turned   a mod's setting (kept with the picks)
 ```
+
+Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
+and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (the roster set's
+`art/ice/` crests, the default) or Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`, the logo turned the way the
+team's arena paints it). A setting is kept in `mods.config.json` with the picks and given to the build as its
+environment variable; one already set in the environment is used when nothing was saved.
 
 The ROM is `output/nhl94-<mods>.bin`, with the mods in name order, for example `output/nhl94-organ-season.bin`.
 A set of mods always gives the same ROM, whatever order you name them in. Modded ROMs have checksum validation
@@ -110,7 +117,9 @@ sub-mods); each sub-mod says `"group": "<parent>"` and is shown indented under i
 parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
-`needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). A prebuild gets the build's mods in `NHL94_MODS` (a,b,...), and its output lines that start with `warning ` are always shown. `includeTop` files go before
+`needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `settings` lists choices the build reads from the environment
+(`[{"env": "LEAGUE_CREST", "title": "Centre ice crest", "choices": [{"value": "", "title": "Upright"}, ...]}]`, the first
+choice the default): the menu, `--set`, presets (`"settings": {...}`) and the NHL9X Studio's ROM mods page offer them. A prebuild gets the build's mods in `NHL94_MODS` (a,b,...), and its output lines that start with `warning ` are always shown. `includeTop` files go before
 the stock code (expansion's `league.inc`), `first` puts the mod's include files right at `$100000`, and `relocate`
 runs a script between a first assemble and the real one with the stock listing and this build's (expansion: its
 league's pointers into the first 1 MB follow the code the other mods move). `includeHigh` files are data laid after
