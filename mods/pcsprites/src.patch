@@ -57,6 +57,14 @@ diff -ru a/src/engine/video94.asm b/src/engine/video94.asm
 +	jsr	(PcsTileFix).l			;pcsprites mod: a template's tile address; mult d4 by 16 (# of sprite tiles by 16)
  	asl.w	#5,d3					;mult by 32 (# of prev sprite tiles+VrChar by 32)
  	move.l	d2,(a5)+
+@@ -983,6 +985,5 @@
+ .exit								;pop the d0-d5/a0-a2 saved above
+ 	movem.l	(sp)+,d0-d5/a0-a2		;also reached when frame is 0, negative or past the table
+-	move.w	(sp)+,attribute(a3)		;restore attribute
+-	rts
++	jmp	(PcsAF2Exit).l			;pcsprites mod: the backup RAM back if PcsFrameTable mapped the ROM; restore attribute, rts
+ find3d								;input: d0 = xfield, d1 = yfield, d2 = height off field. Output: d0 =
+ 									;xscreen, d1 = yscreen, or d1 = $4E20 when off screen
 diff -ru a/src/ui94.asm b/src/ui94.asm
 --- a/src/ui94.asm	2026-12-07 12:54:03.997050983 +0000
 +++ b/src/ui94.asm	2026-12-07 12:54:04.083083985 +0000

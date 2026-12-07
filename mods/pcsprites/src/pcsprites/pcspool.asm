@@ -8,3 +8,9 @@ PcsPool
 	if	*>$300000
 	inform	3,"pcsprites: the tile pool passes $300000 (the SSF2 windows): fewer base templates (PCS_NBASE)"
 	endif
+	if	PcsTabHigh				;the jersey tables past the pool (a league cartridge: room below 2 MB is short)
+	include	pcsprites\pcstables.asm
+	if	*>$300000
+	inform	3,"pcsprites: the jersey tables pass $300000 (the SSF2 windows): fewer base templates (PCS_NBASE)"
+	endif
+	endif

@@ -7,13 +7,21 @@
 ;	(header ROM end below $200000) nothing touches the mapper.
 OrganMapper	equ	$A130F1		;Sega mapper: bit 0 = backup RAM at $200000, bit 1 = write protect
 OrganRomEnd	equ	$1A4		;header: ROM end address (tools/fixrom.js)
+MapRomWanted	=	lognametext	;byte: nonzero = the main code wants the ROM at $200000 (an unused stock variable, so cleared at
+				;Begin; pcsprites sets it): interrupt code that maps the backup RAM back leaves the ROM then
+OrganMapBack	;the backup RAM back at $200000, unless the main code has the ROM mapped for itself (MapRomWanted
+		;nonzero: pcsprites reads its tables past 2 MB between interrupts). Keeps every register
+	tst.b	(MapRomWanted).w
+	bne.s	.r
+	move.b	#1,(OrganMapper).l
+.r	rts
 OrganTrack	;ProcessOneMusicTrack (slot a5, track d7) with the ROM mapped at $200000, then the backup RAM again.
 		;Called from p_music_vblank
 	cmpi.l	#$200000,(OrganRomEnd).w
 	blo.s	.small				;ROM of 2 MB or less: no mapper
 	move.b	#0,(OrganMapper).l	;ROM at $200000-$3FFFFF
 	jsr	(ProcessOneMusicTrack).l
-	move.b	#1,(OrganMapper).l	;backup RAM back, writable
+	bsr.s	OrganMapBack		;backup RAM back, writable (unless the main code has the ROM mapped)
 	rts
 .small
 	jmp	(ProcessOneMusicTrack).l
@@ -25,7 +33,7 @@ OrganFirstDelay	;move.b (a0),sl_delaybyte(a2) for play_sfx_or_music_track: the f
 	move	#$2700,sr
 	move.b	#0,(OrganMapper).l
 	move.b	(a0),sl_delaybyte(a2)
-	move.b	#1,(OrganMapper).l
+	bsr.s	OrganMapBack
 	move	(sp)+,sr
 	rts
 .small

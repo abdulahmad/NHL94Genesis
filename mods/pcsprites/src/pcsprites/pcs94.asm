@@ -25,6 +25,10 @@ PcsBuf		equ	PALflag+$6D4		;16 bytes: a String built for the boot screen
 PcsCLutH	equ	PALflag+$6E4		;long: the home jersey's crest cell -> colour slot table
 PcsCLutV	equ	PALflag+$6E8		;long: the visitors'
 PcsCrestBuf	equ	PALflag+$700		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
+MapRomWanted	=	lognametext		;byte: how many of the main code's reads want the ROM at $200000 (an unused stock
+									;variable, cleared at Begin): VBlank code that maps the backup RAM back (organ,
+									;PcsDoDMAlist) leaves the ROM mapped while it is nonzero
+PcsAF2		=	lognametext+1		;byte: addframe2 has the ROM mapped (PcsFrameTable -> PcsAF2Exit)
 PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
 	include	..\output\pcs\pcsnum.inc		;PcsNumBase: the base templates (7, or 4 for a cart shared with other mods)
 PcsNumExtra	equ	12					;SSF2 templates
@@ -243,6 +247,7 @@ PcsPick								;d0 = team, d1 = 0 home / 1 away -> a0 = its 16 colours, a2 = fra
 	rts
 
 PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, its frame table
+	bsr.w	PcsRomIn
 	movem.l	d0-d3/a0-a2,-(sp)
 	move.w	(HomeTeam).w,d0
 	moveq	#0,d1
@@ -275,7 +280,7 @@ PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, 
 .cv	move.l	(a0)+,(a1)+
 	dbf	d1,.cv
 	movem.l	(sp)+,d0-d3/a0-a2
-	rts
+	bra.w	PcsRomOut
 
 PcsCLutOf							;d3 = jersey, d2 = bank (0 = base template) -> a1 = its crest cell table
 	lea	PcsCLut,a1
@@ -317,6 +322,7 @@ PcsNib								;d0 = team, d1 = 0 home / 1 away, a1 = 8 bytes: its slot table pac
 
 PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first char. Decompressed
 									;through the home jersey's slot table (DecompressGraphics' remap)
+	bsr.w	PcsRomIn
 	bsr.w	PcsBenchFix
 	movem.l	d0-d1/a1,-(sp)
 	move.w	(HomeTeam).w,d0
@@ -327,7 +333,7 @@ PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first
 	jsr	(DecompressGraphics).l
 	clr.l	(remapTablePtr).w
 	movem.l	(sp)+,d0-d1/a1
-	rts
+	bra.w	PcsRomOut
 
 PcsBenchFix							;the team-line rink tiles (benches, box doors, bench ends: one copy drawn in line 2 for
 									;the home bench and line 3 for the visitors') through the pair's joint slot table,
@@ -387,13 +393,14 @@ PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 
 PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): one copy, drawn in line 2
 									;(home) and line 3 (visitors), so through the pair's joint slot table (PcsFoLut: best for
 									;both palettes)
+	bsr.w	PcsRomIn
 	move.l	a1,-(sp)
 	bsr.w	PcsFoTab
 	move.l	a1,(remapTablePtr).w
 	movea.l	(sp)+,a1
 	jsr	(DecompressGraphics).l
 	clr.l	(remapTablePtr).w
-	rts
+	bra.w	PcsRomOut
 
 ;	---- addframe2
 
@@ -429,6 +436,10 @@ PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartr
 	andi.w	#$FF,d4
 	addi.w	#857,d4
 .m	movea.l	d5,a2
+	tst.b	(PcsAF2).w				;the template's tables may sit past 2 MB: the ROM, until addframe2 ends
+	bne.s	.x
+	st	(PcsAF2).w
+	bsr.w	PcsRomIn
 .x	add.w	d4,d4
 	rts
 PcsBlockMap	dc.b	32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,50,52,53,54,55	;PC frame - 1072 of each
@@ -507,6 +518,26 @@ PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, f
 	movem.l	(sp)+,d0-d1/a0-a1/a4
 	rts
 
+PcsRomIn							;the ROM at $200000 for the main code (the tables may sit past 2 MB). Interrupts stay
+									;on: VBlank maps the backup RAM back only when nobody wants the ROM. Keeps all
+	addq.b	#1,(MapRomWanted).w
+	move.b	#0,(PcsMapper).l
+	rts
+PcsRomOut							;the backup RAM back when no other reader wants the ROM. Keeps all but the flags
+	subq.b	#1,(MapRomWanted).w
+	bne.s	.r
+	move.b	#1,(PcsMapper).l
+.r	rts
+
+PcsAF2Exit							;addframe2's end, in place of 'move.w (sp)+,attribute(a3) / rts': the backup RAM back
+									;if PcsFrameTable mapped the ROM
+	tst.b	(PcsAF2).w
+	beq.s	.r
+	clr.b	(PcsAF2).w
+	bsr.s	PcsRomOut
+.r	move.w	(sp)+,attribute(a3)
+	rts
+
 PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool sits there)
 	cmpi.l	#$200000,(PcsRomEnd).w
 	blo.s	.small
@@ -514,35 +545,14 @@ PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool sits the
 	move	#$2700,sr
 	move.b	#0,(PcsMapper).l
 	jsr	(dodmalist_0).l
+	tst.b	(MapRomWanted).w		;the main code was reading past 2 MB: keep the ROM
+	bne.s	.k
 	move.b	#1,(PcsMapper).l
-	move	(sp)+,sr
+.k	move	(sp)+,sr
 	rts
 .small
 	jmp	(dodmalist_0).l
 
-PcsTeams							;PcsNumTeams teams x (home, away): SSF2 template word (-1 none) + 16 colours, base template
-	incbin	..\output\pcs\pcsteams.bin	;word + 16 colours
-	even
-PcsTpl								;per template: its bank (0 = base)
-	incbin	..\output\pcs\pcstpl.bin
-	even
-PcsLut								;per jersey: 16 bytes stock slot -> SSF2 template slot, 16 -> base template slot
-	incbin	..\output\pcs\pcslut.bin
-	even
-PcsFoLut							;home team x visitors x (home SSF2/base, visitors SSF2/base): 8 byte nibble remap table
-	incbin	..\output\pcs\pcsfolut.bin
-PcsCLut								;per jersey: 32 bytes crest cell + 1 -> SSF2 template slot, 32 -> base template slot
-	incbin	..\output\pcs\pcsclut.bin
-	even
-PcsCrest							;crest maps, 8 x 8 bytes: crest cell + 1 (0 = clear). A frame's crest is its first
-	incbin	..\output\pcs\pcscrest.bin	;piece, tile word $C000 + the map's number
-	even
-PcsGeom								;the base templates' frames: tile word = 16 x the piece's place in its frame (so
-	incbin	..\output\pcs\pcsgeom.bin	;addframe2's shared-tiles test never pairs two pieces)
-PcsGeomEnd
-	even
-PcsLists
-	incbin	..\output\pcs\pcslst.bin
-PcsListsEnd
-	even
-PcsPieces	equ	(PcsListsEnd-PcsLists)/(2*PcsNumBase)
+	if	PcsTabHigh=0				;the tables: here, or with the pool past 2 MB (pcspool.asm) when the code
+	include	pcsprites\pcstables.asm	;must leave room below 2 MB (PcsTabHigh, pcsnum.inc: a league cartridge)
+	endif
