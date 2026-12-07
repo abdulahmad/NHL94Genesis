@@ -374,7 +374,7 @@ PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 
 	bne.s	.hf
 	addq.w	#2,d3					;home on its base template
 .hf	move.w	(HomeTeam).w,d0
-	mulu.w	#28,d0
+	mulu.w	#PcsNumTeams,d0
 	add.w	(VisTeam).w,d0
 	lsl.w	#2,d0
 	add.w	d3,d0
@@ -510,7 +510,7 @@ PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool sits the
 .small
 	jmp	(dodmalist_0).l
 
-PcsTeams							;28 teams x (home, away): SSF2 template word (-1 none) + 16 colours, base template
+PcsTeams							;PcsNumTeams teams x (home, away): SSF2 template word (-1 none) + 16 colours, base template
 	incbin	..\output\pcs\pcsteams.bin	;word + 16 colours
 	even
 PcsTpl								;per template: its bank (0 = base)
