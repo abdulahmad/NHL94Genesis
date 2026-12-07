@@ -1,5 +1,0 @@
-{
-  "title": "Sega CD ClearShotData fix",
-  "about": "ClearShotData clears only its own 114 words as on the Sega CD; the cartridge clears 228, running into tpassbits and the FM driver's channel tables. A bug fix. No ROM space.",
-  "group": "segacd"
-}
