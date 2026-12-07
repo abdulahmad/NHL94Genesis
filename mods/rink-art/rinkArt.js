@@ -29,6 +29,8 @@ const GFX = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
 const SCALED = (process.env.RINK_CIRCLES || 'scale') !== 'cart';
 const OPTS = (process.env.RINK_OPTS || process.env.NHL94_MODS || '').split(',');
 const MODERN = OPTS.includes('rink-modern');
+const LINES = MODERN || OPTS.includes('rink-solid');
+const ARENAS = OPTS.includes('arenas');
 const CREASE_DARK = process.env.RINK_CREASE === 'dark';
 
 const RINK_ROWS = 85;                   // map rows 0..84 are the rink (680 px); the rows below are other pictures
@@ -89,6 +91,7 @@ function inPoly(pts, x, y) {
 }
 
 function redraw(name) {
+    if (!LINES) { fs.copyFileSync(path.join(GFX, `${name}.map.jim`), path.join(GFX, `${name}${process.env.RINK_OUT || 'mod'}.map.jim`)); return `${name}: as the cartridge`; }
     const J = load(path.join(GFX, `${name}.map.jim`));
     const { w, tiles, pal, map, nt } = J;
     const W = w * 8, H = RINK_ROWS * 8;
@@ -247,4 +250,51 @@ function redraw(name) {
     return `${name}: ${changed.size} cells redrawn, ${added + grow} new tiles (${grow} more than the cartridge's ${nt})`;
 }
 
-console.log(`rink-art (${MODERN ? "today's markings" : 'solid lines'}): ` + ['IceRink94', 'IceRink94Reverse'].map(redraw).join('; ') + (SCALED ? '' : ' (cartridge-size circles)'));
+console.log(`rink-art (${MODERN ? "today's markings" : LINES ? 'solid lines' : 'no line changes'}): ` + ['IceRink94', 'IceRink94Reverse'].map(redraw).join('; ') + (SCALED ? '' : ' (cartridge-size circles)'));
+
+// The arenas mod's shorter rinks: the rink's map with whole tile rows left out and the rest moved toward the red
+// line, so no new tiles. The ice columns (with the boards and the end stands) lose `ice` rows, the side stands lose
+// `stands` rows (clear of the benches and penalty boxes, rows 30-58); as many each side of centre in both. The rows
+// that fall off the ends are filled with the first / last row (the camera never reaches them). Written as raw maps
+// (word columns, word rows, the cells) with Arenas.asm, the records arenas94.asm reads: the game's own y where the
+// left-out ice starts (cut), how much is left out toward the far end and the near end, and the stands' cut lines.
+const ARENA = {
+    BOS: { team: 1, name: 'Boston Garden', ice: [34, 57, 58], stands: [29, 62, 63] },       // 191 ft: 8.2 ft out
+    BUF: { team: 2, name: 'Buffalo Memorial Auditorium', ice: [39, 52], stands: [29, 62] }, // 196 ft: 5.4 ft out
+    CHI: { team: 4, name: 'Chicago Stadium', ice: [38, 39, 52, 53], stands: [28, 29, 62, 63] }, // 188 ft: 10.9 ft out
+};
+const ICE_COLS = [6, 41], MID_ROW = 45, OUT_ROWS = RINK_ROWS + 2;   // (updatescroll queues a row or two past the view)
+function arenas() {
+    const asm = [';\tArenas.asm: written by mods/rink-art/rinkArt.js for the arenas mod (arenas94.asm includes it)', ''];
+    for (const [abbr, A] of Object.entries(ARENA)) {
+        const top = (rows) => rows.filter((r) => r < MID_ROW), bot = (rows) => rows.filter((r) => r > MID_ROW);
+        if (top(A.ice).length !== top(A.stands).length || bot(A.ice).length !== bot(A.stands).length) throw new Error(`${abbr}: the ice and the stands must lose as many rows each side`);
+        const kT = top(A.ice).length, kB = bot(A.ice).length;
+        const cut = 361 - 8 * Math.max(...top(A.ice));
+        if (367 + cut !== 8 * Math.min(...bot(A.ice))) throw new Error(`${abbr}: the ice rows must start as far from the red line both sides`);
+        for (const [file, tag] of [['IceRink94', ''], ['IceRink94Reverse', 'Rev']]) {
+            const J = load(path.join(GFX, `${file}mod.map.jim`));
+            const out = Buffer.alloc(4 + 2 * J.w * OUT_ROWS);
+            out.writeUInt16BE(J.w, 0); out.writeUInt16BE(OUT_ROWS, 2);
+            for (let c = 0; c < J.w; c++) {
+                const gone = new Set(c >= ICE_COLS[0] && c <= ICE_COLS[1] ? A.ice : A.stands);
+                const kept = []; for (let r = 0; r < RINK_ROWS; r++) if (!gone.has(r)) kept.push(r);
+                for (let r = 0; r < OUT_ROWS; r++) {
+                    const from = r >= RINK_ROWS ? r : kept[Math.max(0, Math.min(kept.length - 1, r - kT))];
+                    out.writeUInt16BE(J.map[from * J.w + c], 4 + 2 * (r * J.w + c));
+                }
+            }
+            fs.writeFileSync(path.join(GFX, `Arena${abbr}${tag}.map`), out);
+        }
+        asm.push(`Arena${abbr}\t\t\t\t\t\t\t;${A.name}: ${8 * kT} + ${8 * kB} px of ice left out`,
+            `\tdc.l\t0,Arena${abbr}map-Arena${abbr},0,Arena${abbr}rev-(Arena${abbr}+8)`,
+            `\tdc.w\t${cut},${8 * kT},${8 * kB},${8 * (Math.max(...top(A.stands)) + 1)},${8 * Math.min(...bot(A.stands))}`,
+            `Arena${abbr}map\tincbin\t..\\Extracted\\NHL94\\Graphics\\Arena${abbr}.map`,
+            `Arena${abbr}rev\tincbin\t..\\Extracted\\NHL94\\Graphics\\Arena${abbr}Rev.map`, '\teven', '');
+    }
+    asm.push('ArenaTeams\t\t\t\t\t\t;home team number, its arena; ends with -1',
+        ...Object.entries(ARENA).map(([abbr, A]) => `\tdc.w\t${A.team}\n\tdc.l\tArena${abbr}`), '\tdc.w\t-1', '');
+    fs.writeFileSync(path.join(GFX, 'Arenas.asm'), asm.join('\r\n'));
+    console.log(`rink-art: arena rinks ${Object.keys(ARENA).join(', ')}`);
+}
+if (ARENAS) arenas();
