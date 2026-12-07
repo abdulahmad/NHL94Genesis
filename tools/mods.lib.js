@@ -13,7 +13,10 @@
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
 //                 are its sub-mods, and the ROM is named after it), "needsFiles": [...] (Sega CD disc files its
 //                 prebuild reads from SEGACD_DIR, else cdbin/), "hidden": true (a part that other mods list in
-//                 "needs", left out of the menu and of check:mods' own combinations)}
+//                 "needs", left out of the menu and of check:mods' own combinations), "settings": [{"env": "VAR",
+//                 "title": "...", "choices": [{"value": "", "title": "..."}, ...]}] (a choice the mod's build reads
+//                 from the environment: the menu cycles it, mods.config.json keeps it, the build sets VAR; the first
+//                 choice is the default)}
 //   src/         files the mod adds (copied into the build's source tree at the same paths)
 //   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
 // A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each
@@ -69,7 +72,81 @@ function romNames(mods) {
 function readConfig() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).mods || []; } catch (e) { return []; }
 }
-function writeConfig(names) { fs.writeFileSync(CONFIG, JSON.stringify({ mods: names }, null, 2) + '\n'); }
+// ---- the league: the cartridge's own (the default) or a league folder (leagues/NAME, or any folder), built in with the
+// expansion mod (LEAGUE_SET) ----
+const LEAGUES = path.join(ROOT, 'leagues');
+const STOCK_LEAGUE = "NHL '94";
+// a league folder's name as its rosters.ini names it (else the folder's)
+function leagueTitle(dir) {
+    try { const m = /^\s*name\s*=\s*(.+?)\s*$/m.exec(fs.readFileSync(path.join(dir, 'rosters.ini'), 'latin1')); if (m) return m[1]; } catch (e) { /* none */ }
+    return path.basename(dir);
+}
+// the leagues to pick from: { name: '' (the cartridge's) or the folder as given, dir, title }
+function leagues(env = process.env) {
+    const out = [{ name: '', dir: null, title: STOCK_LEAGUE + ' (the cartridge\'s)' }];
+    if (fs.existsSync(LEAGUES)) for (const d of fs.readdirSync(LEAGUES, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)))
+        if (d.isDirectory() && fs.existsSync(path.join(LEAGUES, d.name, 'teams.csv'))) out.push({ name: 'leagues/' + d.name, dir: path.join(LEAGUES, d.name), title: leagueTitle(path.join(LEAGUES, d.name)) });
+    const set = env.LEAGUE_SET;
+    if (set && fs.existsSync(path.join(set, 'teams.csv')) && !out.some((l) => l.dir && path.resolve(l.dir) === path.resolve(set))) out.push({ name: set, dir: path.resolve(set), title: leagueTitle(set) });
+    return out;
+}
+// a league by its name ('' or 'cartridge': the cartridge's; 'leagues/x', 'x' or a folder) -> leagues() entry; throws
+function league(name) {
+    if (!name || /^(cartridge|stock|nhl94)$/i.test(name)) return leagues()[0];
+    const all = leagues();
+    const hit = all.find((l) => l.name === name) || all.find((l) => l.name === 'leagues/' + name)
+        || (fs.existsSync(path.join(name, 'teams.csv')) ? { name, dir: path.resolve(name), title: leagueTitle(name) } : null);
+    if (!hit) throw new Error(`no league '${name}': a folder in leagues/ (npm run league:new -- NAME makes one) or a league folder's path; leagues: ${all.slice(1).map((l) => l.name).join(', ') || 'none yet'}`);
+    return hit;
+}
+function readLeague() {
+    try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).league || ''; } catch (e) { return ''; }
+}
+
+// output/obj/modinfo.inc, written by every modded build for the boot screen (the pcsprites mod's): the league
+// (ModLeague: rosters.ini's name, else the folder's; the cartridge's "NHL 94"), the mods (ModList: their names, a parent's for its sub-mods), the
+// build date (ModDate, YYYY-MM-DD) and ModTeams, the league's team count. Strings upper-case ASCII, no quotes.
+function modInfo(mods, env = process.env, date = new Date()) {
+    const txt = (s, n = 64) => String(s).toUpperCase().replace(/[^ -~]|['"]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const exp = mods.some((m) => m.name === 'expansion');
+    let name = 'NHL 94', teams = 28;
+    if (exp && env.LEAGUE_SET) {
+        name = leagueTitle(env.LEAGUE_SET);
+        try {
+            const rows = fs.readFileSync(path.join(env.LEAGUE_SET, 'teams.csv'), 'latin1').replace(/\r/g, '').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+            teams = Math.max(0, rows.length - 1);
+        } catch (e) { teams = 0; }
+    } else if (exp && env.LEAGUE_DIR) { name = path.basename(env.LEAGUE_DIR); teams = 0; }
+    const d = date.toISOString().slice(0, 10);
+    return [';\tmodinfo.inc: written by tools/build.js for a modded build (the boot screen shows it)',
+        `ModLeague\tdc.b\t'${txt(name) || 'LEAGUE'}',0`, '\teven',
+        `ModList\tdc.b\t'${txt(romNames(mods).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
+        `ModDate\tdc.b\t'${d}',0`, '\teven',
+        `ModTeams\tequ\t${teams}`, ''].join('\r\n');
+}
+
+// the saved settings (mods.config.json "settings": { VAR: value })
+function readSettings() {
+    try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).settings || {}; } catch (e) { return {}; }
+}
+function writeConfig(names, settings, leagueName) {
+    const s = Object.fromEntries(Object.entries(settings || {}).filter(([, v]) => v !== '' && v != null));
+    const o = { mods: names };
+    if (leagueName) o.league = leagueName;
+    if (Object.keys(s).length) o.settings = s;
+    fs.writeFileSync(CONFIG, JSON.stringify(o, null, 2) + '\n');
+}
+// the settings of these mods (resolved: with their needs) -> the environment to build with: the given (saved) value,
+// else one already in the environment, else the first choice; throws on a value no choice has
+function settingsEnv(mods, given, env = process.env) {
+    const out = {};
+    for (const m of mods) for (const st of m.settings || []) {
+        const v = given[st.env] != null ? String(given[st.env]) : env[st.env] != null ? env[st.env] : st.choices[0].value;
+        if (!st.choices.some((c) => c.value === v)) throw new Error(`${m.name}: ${st.env}=${v} is not one of ${st.choices.map((c) => c.value || '(none)').join(', ')}`);
+        out[st.env] = v;
+    }
+    return out;
+}
 
 // Apply a unified diff to the tree at dir. Every hunk's context must match exactly (no fuzz); line endings in the patch and the
 // file do not matter, the file keeps its own. A hunk moved by an earlier mod is found by its old lines. Throws with the file and hunk on any mismatch.
@@ -189,4 +266,15 @@ function prepare(mods) {
 }
 function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, list, resolve, clashes, romNames, readConfig, writeConfig, applyPatch, prepare };
+// the presets (mods/presets.json): [{ name, title, about, mods }]
+function presets() {
+    const f = path.join(MODS, 'presets.json');
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).presets || [] : [];
+}
+function preset(name) {
+    const p = presets().find((x) => x.name === String(name).toLowerCase());
+    if (!p) throw new Error(`no preset '${name}'; presets: ${presets().map((x) => x.name).join(', ') || 'none'}`);
+    return p;
+}
+
+module.exports = { ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, readConfig, readSettings, readLeague, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

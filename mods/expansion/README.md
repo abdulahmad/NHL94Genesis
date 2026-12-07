@@ -18,6 +18,10 @@ the native port's `build/romleague` write it as the cartridge's tables, and buil
 `,season` to the mods for a 32-team season (`--season` on the check; needs your NHL 95 Genesis ROM in the repo folder
 too). [leagues/README.md](../../leagues/README.md) lists every rule.
 
+Centre ice: each team's crest in the ROM is the folder's `art/ice/TEAM.png` (48 x 32, the home palette). A folder can also hold
+`art/ice/turned/TEAM.png`, the team's logo turned the way its arena paints it. Build with `LEAGUE_CREST=turned` to use those
+(teams without one keep `art/ice/`).
+
 `npm run league:sample` makes a made-up 32-team league with divisions and a schedule ([sample/README.md](sample/README.md)
 explains every file, line by line).
 

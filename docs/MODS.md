@@ -6,16 +6,21 @@ build lays the mods you pick over a copy of `src/`.
 
 | Mod | What it does |
 | --- | --- |
+| `arenas` | The shorter rinks of 1993 for their home teams: Boston Garden, Buffalo's Memorial Auditorium and Chicago Stadium. Whole tile rows of ice are left out and play skips over them, so no game constant, tile or line moves. Not with `expansion`. About 50 KB. See "Rink" below. |
+| `bench-floor` | The floors of the benches, the penalty boxes and the timekeeper's stall in a near-black grey instead of clear (the ice colour). See "Rink" below. |
 | `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_SET` (a league folder: `npm run league:new` makes one, `npm run league:check` lists every rule it breaks; [leagues/README.md](../leagues/README.md)) or `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
-| `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
 | `droppass` | NHL 95's drop pass: pull the pad back and press A, and the carrier leaves the puck behind him (to a team-mate there, or loose on the ice), with no pass sound (95 Genesis code). |
-| `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
+| `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
+| `ice-white` | The ice near white instead of pale blue, with white glimmer and starbursts. Two palette words. See "Rink" below. |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
+| `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
+| `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
+| `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
 | `speed` | Faster versions of the busiest routines, same results bit for bit (first: addframe2's sprite loop). [mods/speed/README.md](../mods/speed/README.md) |
 | `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
@@ -23,6 +28,30 @@ build lays the mods you pick over a copy of `src/`.
 
 Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu` and `fight`
 (their lines after Line Changes on the setup menu) and comes with either (`"hidden": true` in its `mod.json`). `moves` (the shared part of `fakeshot`, `droppass` and `shotblock`: 95's move flags and the moves' animations) is hidden the same way.
+
+## Rink
+
+The rink mods (`rink-solid`, `rink-modern`, `ice-white`, `bench-floor`, `arenas`) share one part, `rink-art` (hidden,
+like `setuplines`): its `rinkArt.js` reads the rink picture from your ROM at build time, redraws it in the cartridge's
+own colours and writes the copy the build uses. Nothing of the picture is in the repo. Its drawing is two pure
+functions (`redraw`, `arenaMaps`), so a tool can preview a set of mods from a ROM's own rink.
+
+- `rink-solid` and `rink-modern` only change what is painted on the ice. Boards, nets, dots, circles and every line
+  the rules use stay where they are, so the game plays exactly the same. Lines keep their shape and lose only their
+  dithers. Redrawn tiles take the place of tiles the new picture no longer uses; what does not fit goes in before the
+  centre ice crest's tiles, at most 17 more VRAM tiles with every rink mod on (the build stops past 40: the
+  cartridge leaves 58 unused at its fullest). `RINK_CREASE=dark` uses the darker crease blue.
+- `ice-white` changes two words of the rink's palette: the ice takes the cartridge's pale glimmer colour (`$EEC`,
+  the nearest step to white that leaves a white above it) and the glimmer goes white (`$EEE`).
+- `bench-floor` fills the clear floors with `$222`, the one dark grey every team palette has (the bench players are
+  drawn in the teams' palette lines).
+- `arenas` makes the rink shorter when Boston, Buffalo or Chicago is the home team: about 8 ft for Boston Garden
+  (out of the end zones), 5 ft for the Aud and 11 ft for Chicago Stadium (out of the neutral zone). The cut is in
+  whole tile rows, 2 to 4 of the rink's 85. The game's own numbers do not change: a strip of ice each side of the
+  red line is left out of the picture, and anything that moves onto it lands on its far side
+  (`mods/arenas/src/engine/arenas94.asm`). Known small effects: two players either side of a strip are that much
+  further apart to the game than drawn, and the bench doors past a strip are drawn 8 or 16 pixels from where
+  players step on.
 
 ## Building
 
@@ -41,7 +70,23 @@ npm run mods -- organ season          build these (and keep them as the picks)
 npm run mods -- --saved               build the saved picks
 npm run mods -- --list                list the mods and the saved picks
 npm run build -- --mods organ,season  the same build, straight through tools/build.js
+npm run mods -- expansion --set LEAGUE_CREST=turned   a mod's setting (kept with the picks)
 ```
+
+**League.** The menu's first row picks the league the ROM is built with: the cartridge's own (the default), or a league
+folder in `leagues/` (its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos; `npm run league:new`
+makes one, leagues/README.md). Picking a folder ticks the `expansion` mod, which builds it in, and the build gets it as
+`LEAGUE_SET`; picking the cartridge's unticks it. Without the menu: `npm run mods -- season --league my-league` (a folder in
+`leagues/`, or any league folder's path; `--league cartridge` for the stock one). The pick is kept in `mods.config.json`
+(`"league": "leagues/my-league"`), and `--list` shows the leagues there are. Every modded build writes `output/obj/modinfo.inc` for the boot
+screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (the mods, a parent's name for its
+sub-mods), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
+
+Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
+and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (the roster set's
+`art/ice/` crests, the default) or Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`, the logo turned the way the
+team's arena paints it). A setting is kept in `mods.config.json` with the picks and given to the build as its
+environment variable; one already set in the environment is used when nothing was saved.
 
 The ROM is `output/nhl94-<mods>.bin`, with the mods in name order, for example `output/nhl94-organ-season.bin`.
 A set of mods always gives the same ROM, whatever order you name them in. Modded ROMs have checksum validation
@@ -86,7 +131,9 @@ sub-mods); each sub-mod says `"group": "<parent>"` and is shown indented under i
 parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
-`needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). A prebuild gets the build's mods in `NHL94_MODS` (a,b,...), and its output lines that start with `warning ` are always shown. `includeTop` files go before
+`needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `settings` lists choices the build reads from the environment
+(`[{"env": "LEAGUE_CREST", "title": "Centre ice crest", "choices": [{"value": "", "title": "Upright"}, ...]}]`, the first
+choice the default): the menu, `--set`, presets (`"settings": {...}`) and the NHL9X Studio's ROM mods page offer them. A prebuild gets the build's mods in `NHL94_MODS` (a,b,...), and its output lines that start with `warning ` are always shown. `includeTop` files go before
 the stock code (expansion's `league.inc`), `first` puts the mod's include files right at `$100000`, and `relocate`
 runs a script between a first assemble and the real one with the stock listing and this build's (expansion: its
 league's pointers into the first 1 MB follow the code the other mods move). `includeHigh` files are data laid after
@@ -130,6 +177,12 @@ The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the to
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
 (`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `pcsprites` at `PALflag+$6C0`-`$87F`, `moves` at `PALflag+$890`-`$893`, `shotblock` at `PALflag+$900`-`$917`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`. A new mod
 takes its own range, clear of these.
+
+## Presets
+
+`mods/presets.json` names sets of mods picked together: `npm run mods -- --preset all-mods` builds one, `npm run mods -- --list`
+lists them, and `npm run check:mods` checks that each names mods that can be built together. The NHL9X Studio's ROM mods page
+reads the same file and shows a picture of what the look mods change. Add a preset there when a set of mods is asked for often.
 
 ## The all-mods ROM
 

@@ -41,7 +41,8 @@ function checkFolder(dir, opts = {}) {
         else {
             league = opts.out || fs.mkdtempSync(path.join(os.tmpdir(), 'league-'));
             fs.mkdirSync(league, { recursive: true });
-            const r = spawnSync(exe, [rom, path.resolve(dir), league], { encoding: 'utf8' });
+            const crest = process.env.LEAGUE_CREST || opts.crest;   // (LEAGUE_CREST=turned: the folder's art/ice/turned crests, romleague --ice)
+            const r = spawnSync(exe, [...(crest ? ['--ice', crest] : []), rom, path.resolve(dir), league], { encoding: 'utf8' });
             if (r.status !== 0) {
                 errors++;
                 lines.unshift(`ERROR   ${(r.stderr || r.stdout || 'romleague failed').trim().split('\n').join('\n        ')}`);
