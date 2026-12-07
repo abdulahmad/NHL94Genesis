@@ -287,58 +287,77 @@ PcsCLutOf							;d3 = jersey, d2 = bank (0 = base template) -> a1 = its crest ce
 	lea	32(a1),a1
 .r	rts
 
-;	---- the centre ice crest (the home team's TeamGfx tiles): its colours moved to the template's slots
+;	---- graphics drawn in a team's palette line with the cartridge's colour order: moved to the template's slots
 
-PcsHomeGfx							;LoadHomeTeamGfx: DecompressGraphicsPlain (a2 = tiles, d4 = first char), then
-									;each pixel of those chars through the home jersey's slot table (PcsLut)
-	move.w	d4,-(sp)
-	jsr	(DecompressGraphicsPlain).l
-	movem.l	d0-d7/a0-a4,-(sp)
-	move.w	(HomeTeam).w,d0
-	moveq	#0,d1
+PcsLutOf							;d0 = team, d1 = 0 home / 1 away -> a4 = its slot table (stock slot -> template slot)
+	movem.l	d2-d3/a0-a2,-(sp)
 	bsr.w	PcsPick					;d3 = jersey, d2 = bank (0 = base template)
 	lsl.w	#5,d3
 	lea	PcsLut,a4
 	adda.w	d3,a4
 	tst.w	d2
-	bne.s	.full
+	bne.s	.r
 	lea	16(a4),a4
-.full
-	move.w	13*4(sp),d5			;first char (saved d4)
-	move.w	d4,d6
-	sub.w	d5,d6					;chars
-	ble.s	.x
-	lsl.w	#4,d6					;words
-	subq.w	#1,d6
-	lsl.w	#5,d5					;vram address
-	move	sr,-(sp)
-	move	#$2700,sr
-	moveq	#0,d0
-	move.w	d5,d0
-	lsl.l	#2,d0
-	lsr.w	#2,d0
-	swap	d0						;VRAM read command
-	move.w	d6,d7
-	lea	-$800(sp),a3			;buffer under the stack (up to 64 chars)
-	movea.l	a3,a1
-	move.l	d0,($C00004).l
-.rd	move.w	($C00000).l,d1
-	moveq	#3,d3
-.px	rol.w	#4,d1					;each nibble through the table
-	move.b	d1,d2
-	andi.w	#$F,d2
-	andi.w	#$FFF0,d1
-	or.b	0(a4,d2.w),d1
-	dbf	d3,.px
-	move.w	d1,(a1)+
-	dbf	d7,.rd
-	ori.l	#$40000000,d0			;VRAM write
-	move.l	d0,($C00004).l
-.wr	move.w	(a3)+,($C00000).l
-	dbf	d6,.wr
-	move	(sp)+,sr
-.x	movem.l	(sp)+,d0-d7/a0-a4
-	addq.w	#2,sp
+.r	movem.l	(sp)+,d2-d3/a0-a2
+	rts
+
+PcsNibH		equ	PALflag+$6F0		;8 bytes: the home slot table as DecompressGraphics' nibble remap table
+PcsNibV		equ	PALflag+$6F8		;8 bytes: the visitors'
+PcsNib								;d0 = team, d1 = 0 home / 1 away, a1 = 8 bytes: its slot table packed as a remap table
+	movem.l	d0-d2/a1/a4,-(sp)
+	bsr.w	PcsLutOf
+	moveq	#7,d2
+.n	move.b	(a4)+,d0
+	lsl.b	#4,d0
+	or.b	(a4)+,d0
+	move.b	d0,(a1)+
+	dbf	d2,.n
+	movem.l	(sp)+,d0-d2/a1/a4
+	rts
+
+PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first char. Decompressed
+									;through the home jersey's slot table (DecompressGraphics' remap)
+	movem.l	d0-d1/a1,-(sp)
+	move.w	(HomeTeam).w,d0
+	moveq	#0,d1
+	movea.w	#(PcsNibH-M68K_RAM),a1
+	bsr.s	PcsNib
+	move.l	a1,(remapTablePtr).w
+	jsr	(DecompressGraphics).l
+	clr.l	(remapTablePtr).w
+	movem.l	(sp)+,d0-d1/a1
+	rts
+
+PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): one copy, drawn in line 2
+									;(home) and line 3 (visitors), so through the pair's joint slot table (PcsFoLut: best for
+									;both palettes)
+	movem.l	d0-d3/a0-a2,-(sp)
+	move.w	(VisTeam).w,d0
+	moveq	#1,d1
+	bsr.w	PcsPick
+	tst.w	d2
+	seq	d3
+	andi.w	#1,d3					;1 = the visitors on their base template
+	move.w	d3,-(sp)
+	move.w	(HomeTeam).w,d0
+	moveq	#0,d1
+	bsr.w	PcsPick
+	move.w	(sp)+,d3
+	tst.w	d2
+	bne.s	.hf
+	addq.w	#2,d3					;home on its base template
+.hf	move.w	(HomeTeam).w,d0
+	mulu.w	#28,d0
+	add.w	(VisTeam).w,d0
+	lsl.w	#2,d0
+	add.w	d3,d0
+	lsl.w	#3,d0
+	movea.l	#PcsFoLut,a1
+	adda.l	d0,a1
+	move.l	a1,(remapTablePtr).w
+	movem.l	(sp)+,d0-d3/a0-a2
+	jsr	(DecompressGraphics).l
+	clr.l	(remapTablePtr).w
 	rts
 
 ;	---- addframe2
@@ -465,6 +484,8 @@ PcsTpl								;per template: its bank (0 = base)
 PcsLut								;per jersey: 16 bytes stock slot -> SSF2 template slot, 16 -> base template slot
 	incbin	..\output\pcs\pcslut.bin
 	even
+PcsFoLut							;home team x visitors x (home SSF2/base, visitors SSF2/base): 8 byte nibble remap table
+	incbin	..\output\pcs\pcsfolut.bin
 PcsCLut								;per jersey: 32 bytes crest cell + 1 -> SSF2 template slot, 32 -> base template slot
 	incbin	..\output\pcs\pcsclut.bin
 	even

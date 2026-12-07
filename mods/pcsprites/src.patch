@@ -7,9 +7,26 @@ diff -ru a/src/engine/hockey94.asm b/src/engine/hockey94.asm
 +	jsr	(PcsBoot).l				;pcsprites mod: the cartridge check screen (SSF2 banks)
  	jsr	(EASportsScreen).l
  	jsr	(InitSaveRAM).l
+diff -ru a/src/engine/logic94.asm b/src/engine/logic94.asm
+--- a/src/engine/logic94.asm	2026-12-07 12:54:03.982015776 +0000
++++ b/src/engine/logic94.asm	2026-12-07 13:19:24.090863458 +0000
+@@ -6167,5 +6167,5 @@
+ 	move.w	d4,(faceoffvrcset).w
+ 	movea.l	#FaceOffSprites+8,a2
+-	bsr.w	DecompressGraphicsPlain
++	jsr	(PcsFoLoad).l			;pcsprites mod: DecompressGraphicsPlain, then home / visitor template colours
+ 	move.w	#$FFFF,(arenaanim).w
+ 	btst	#0,(sflags7).w
 diff -ru a/src/engine/setup94.asm b/src/engine/setup94.asm
 --- a/src/engine/setup94.asm	2026-12-07 12:54:03.985932811 +0000
-+++ b/src/engine/setup94.asm	2026-12-07 12:54:04.080548080 +0000
++++ b/src/engine/setup94.asm	2026-12-07 13:19:24.092227228 +0000
+@@ -210,5 +210,5 @@
+ 	move.w	(faceoffvrcset).w,d4
+ 	movea.l	#FaceOffSprites+8,a2
+-	bra.w	DecompressGraphicsPlain
++	jmp	(PcsFoLoad).l			;pcsprites mod: DecompressGraphicsPlain, then home / visitor template colours
+ ReloadFaceOffMap					;Reload the FaceOffMap+8 tiles at ExtraChars. Called from the replay code
+ 	move.w	(ExtraChars).w,d4
 @@ -719,4 +719,5 @@
  									;falls in for the visitors.
  									;Called from setupice, setupice_highlight, StartHL2 and ReloadRinkGraphics
@@ -18,7 +35,7 @@ diff -ru a/src/engine/setup94.asm b/src/engine/setup94.asm
  	movea.w	#(tmstruct-M68K_RAM),a0
 diff -ru a/src/engine/video94.asm b/src/engine/video94.asm
 --- a/src/engine/video94.asm	2026-12-07 12:54:03.986096557 +0000
-+++ b/src/engine/video94.asm	2026-12-07 12:54:04.083008613 +0000
++++ b/src/engine/video94.asm	2026-12-07 13:22:55.832564826 +0000
 @@ -77,4 +77,6 @@
  dodmalist							;(symbols are case-insensitive). Transfer data from dmalist.
  									;Also called from setupice

@@ -16,6 +16,7 @@ sprite files, the PC-style gap pictures and the cartridge's own sprites:
 | pcsteams.bin | per jersey (28 teams x home, away): SSF2 template (-1 none) + 16 colours, base template + 16 colours |
 | pcstpl.bin | per template: its bank (0 = base) |
 | pcslut.bin | per jersey: stock palette slot -> template slot (SSF2, base), for the centre ice crest tiles |
+| pcsfolut.bin | per home team x visitors x (SSF2/base each): nibble remap table for the face-off close-up |
 | pcsclut.bin, pcscrest.bin | crest: per jersey cell -> slot tables; 8x8 crest maps (cell + 1 a pixel) |
 
 ## Frames
@@ -33,5 +34,5 @@ template. In play the home team's bank sits in window 6 ($300000), the visitors'
 
 ## Known
 
-Face-off close-up and bench doors still use the stock palette slot order. Shot blocks are in the data, no game code
+Face-off close-up: one copy of its tiles serves both teams (no VRAM for a second), recoloured through a joint table per home/visitor pair (pcsfolut.bin). Bench doors still use the stock slot order. Shot blocks are in the data, no game code
 uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.
