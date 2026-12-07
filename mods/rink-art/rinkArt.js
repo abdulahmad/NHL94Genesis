@@ -1,42 +1,28 @@
 #!/usr/bin/env node
-// rinkArt.js: the rink the rink-solid and rink-modern mods show. Reads the cartridge's two rink pictures
+// rinkArt.js: the rink the rink-solid, rink-modern, ice-white and arenas mods show. Reads the cartridge's two rink pictures
 // (Extracted/NHL94/Graphics/IceRink94.map.jim and IceRink94Reverse.map.jim, from your ROM), redraws their markings
 // and writes IceRink94mod.map.jim / IceRink94Reversemod.map.jim beside them (rink-art's patch points the two incbin
 // lines at these). The rink itself does not change: boards, goal lines, blue lines, red line, nets and face-off dots
 // stay where the cartridge has them, so the game plays the same.
 //
-// Always (rink-solid): the cartridge's dithered markings drawn solid. Goal lines, blue lines and the red line one
-// colour with a soft edge row, the circles and the referee's crease a clean ring with the cartridge's light red as
+// Always (rink-solid): the cartridge's dithered markings drawn solid. Goal lines, blue lines and the red line keep
+// their shape and lose only their dithers (two colours alternating become one), the circles and the referee's crease a clean ring with the cartridge's light red as
 // its soft edge, the crease and the net's floor one blue.
 // With rink-modern (NHL94_MODS names the build's mods), the markings of today as well:
 //   - goal crease: the cartridge's arc, cut off straight a foot outside each post (the cartridge's posts: its net is
 //     45 px wide, so a crease to real scale would be far too small for it); plain ice outside the cut
 //   - trapezoid behind each net: from 8 ft outside each post at the goal line, widening to the end boards
-//   - end zone face-off circles: 30 ft across (96.6 x 88 px at the cartridge's 3.22 px a foot across the ice and
-//     2.94 along it), with hash marks and the four L marks round each dot
-//   - centre circle: 30 ft across
-// RINK_CIRCLES=cart keeps the circles at the cartridge's size (85 x 67 px). RINK_CREASE=dark fills the crease with
-// the darker of the cartridge's two crease blues. RINK_OPTS stands in for NHL94_MODS when run by hand.
+//   - the four L marks round each end zone face-off dot (the circles stay the cartridge's size)
+// RINK_CREASE=dark fills the crease with the darker of the cartridge's two crease blues.
 //
 // A .map.jim: long palette offset, long map offset, word tile count, the tiles (32 bytes each, 4 bits a pixel), four
 // 16-colour palettes, then the map: word columns, word rows, one word a cell (tile | $800 flip x | $1000 flip y |
 // palette line << 13 | $8000 priority). The game DMAs map rows straight to the plane and loads the tiles at VRAM 0,
 // so a cell's tile number is its VRAM tile, and the last 24 tiles are where the home team's centre ice crest is
 // loaded. New tiles first take the place of tiles the redrawn rink no longer uses; the rest go in before the crest.
-const fs = require('fs');
-const path = require('path');
-const GFX = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
-const SCALED = (process.env.RINK_CIRCLES || 'scale') !== 'cart';
-const OPTS = (process.env.RINK_OPTS || process.env.NHL94_MODS || '').split(',');
-const MODERN = OPTS.includes('rink-modern');
-const LINES = MODERN || OPTS.includes('rink-solid');
-const ARENAS = OPTS.includes('arenas');
-const CREASE_DARK = process.env.RINK_CREASE === 'dark';
-
 const RINK_ROWS = 85;                   // map rows 0..84 are the rink (680 px); the rows below are other pictures
 const CX = 191.5, MID = 367.5;          // centre of the ice, map y of the red line
 const ICE = 0xEE8, RED = 0x64C, LRED = 0x88E, CB1 = 0xEA8, CB2 = 0xEC8, BLUE = 0xC86, GL1 = 0xEEC, GL2 = 0xEEE, PINK = 0xAAC, LGREY = 0xCCC;
-const CREASE = CREASE_DARK ? CB1 : CB2;
 // tiles other mods count on by number, never redrawn: the benches' and penalty box doors' (257-263, 267-271 and 274, 277 in
 // the reverse rink)
 // Room: in play the cartridge leaves 58 tiles of VRAM unused at its fullest (the face-off close-up: 179 tiles from
@@ -44,8 +30,7 @@ const CREASE = CREASE_DARK ? CB1 : CB2;
 const MAX_GROW = 40;
 const KEEP_LAST = { IceRink94: 274, IceRink94Reverse: 277 };
 
-function load(file) {
-    const d = fs.readFileSync(file);
+function load(d) {
     const po = d.readUInt32BE(0), mo = d.readUInt32BE(4), nt = d.readUInt16BE(8);
     const tiles = [];
     for (let t = 0; t < nt; t++) {
@@ -90,9 +75,30 @@ function inPoly(pts, x, y) {
     return c;
 }
 
-function redraw(name) {
-    if (!LINES) { fs.copyFileSync(path.join(GFX, `${name}.map.jim`), path.join(GFX, `${name}${process.env.RINK_OUT || 'mod'}.map.jim`)); return `${name}: as the cartridge`; }
-    const J = load(path.join(GFX, `${name}.map.jim`));
+// ice-white: the ice is colour 0 of the rink's palette (the game copies palettes 0 and 1 from the rink picture), its
+// glimmer streaks and starbursts colours 2 (pale) and 1 (white). White ice on a Genesis: the ice takes the pale
+// glimmer colour, the nearest thing to white that still leaves a white above it, and the glimmer goes white. A change
+// of two palette words: no tile changes.
+function icePalette(buf, white) {
+    if (!white) return buf;
+    const po = buf.readUInt32BE(0);
+    if (buf.readUInt16BE(po) !== ICE || buf.readUInt16BE(po + 4) !== GL1) throw new Error('ice-white: the rink palette is not the cartridge\'s');
+    for (let line = 0; line < 4; line++) if (buf.readUInt16BE(po + 32 * line) === ICE) buf.writeUInt16BE(GL1, po + 32 * line);
+    buf.writeUInt16BE(GL2, po + 4);
+    return buf;
+}
+
+// The drawing: the bytes of one rink picture (name 'IceRink94' or 'IceRink94Reverse') redrawn for a set of mods
+// (opts.mods: 'rink-solid', 'rink-modern', 'ice-white', 'bench-floor'; opts.crease 'dark' for the darker crease blue). Returns
+// { jim: the new picture's bytes, note }. A pure function (no files, no environment), so NHL9XStudio's preview runs
+// the same code on the rink it reads from the ROM.
+function redraw(jimBytes, name, opts = {}) {
+    const mods = opts.mods || [];
+    const MODERN = mods.includes('rink-modern'), LINES = MODERN || mods.includes('rink-solid'), WHITE = mods.includes('ice-white'), FLOOR = mods.includes('bench-floor');
+    const CREASE = opts.crease === 'dark' ? CB1 : CB2;
+    if (!(name in KEEP_LAST)) throw new Error(`redraw: ${name} is not a rink picture`);
+    if (!LINES && !FLOOR) return { jim: icePalette(Buffer.from(jimBytes), WHITE), note: `${name}: the cartridge's lines` };
+    const J = load(Buffer.from(jimBytes));
     const { w, tiles, pal, map, nt } = J;
     const W = w * 8, H = RINK_ROWS * 8;
     const crest0 = nt - 24;
@@ -117,23 +123,24 @@ function redraw(name) {
 
     const at = (x, y) => img[y * W + x];
     const REDS = new Set([RED, LRED, PINK, LGREY]), BLUES = new Set([BLUE, CB1, CB2]);
-    const STRONG_R = new Set([RED, LRED]), STRONG_B = new Set([BLUE, CB1]);
     const soft = (c) => isIce(c) || REDS.has(c) || BLUES.has(c);
     const mirror = (y) => 2 * MID - y;
+    if (LINES) {
     // 1. the cartridge's own markings, solid instead of dithered --------------------------------------------------
-    // a line across the ice: its core rows one colour, its edge rows the soft colour, wherever the cartridge has it
-    const hline = (core, edge, fam, mark, col, ecol) => {
-        for (let x = 0; x < W; x++) {
-            if (![...core, ...edge].some((y) => mark.has(src[y * W + x]))) continue;
-            for (const y of core) if (soft(at(x, y))) set(x, y, col);
-            for (const y of edge) if (soft(at(x, y)) && ecol) set(x, y, ecol);
-        }
+    // a line across the ice keeps its shape (the red line's little windows and its slanted ends too); only its
+    // dithers go: where two colours alternate, every pixel of the pair takes the one named
+    const undither = (rows, pairs) => {
+        for (const y of rows) for (let x = 0; x < W; x++) { const to = pairs.get(src[y * W + x]); if (to !== undefined && LINECOLS.has(src[y * W + x - 1]) && LINECOLS.has(src[y * W + x + 1])) set(x, y, to); }
     };
+    const LINECOLS = new Set([RED, LRED, PINK, LGREY, BLUE, CB1, CB2]);
     for (const m of [(y) => y, mirror]) {
-        hline([105].map(m), [104, 106].map(m), REDS, STRONG_R, RED, LRED);                 // goal line
-        hline([281, 282, 283].map(m), [280, 284].map(m), BLUES, STRONG_B, BLUE, CB2);      // blue line
+        undither([105].map(m), new Map([[LRED, RED]]));                               // goal line: red / light red
+        undither([104, 106].map(m), new Map([[LGREY, PINK], [LRED, PINK]]));          // its soft edges
+        undither([281, 282, 283].map(m), new Map([[CB1, BLUE]]));                     // blue line: blue / light blue
     }
-    hline([366, 367, 368, 369], [365, 370], REDS, new Set([RED, LRED, BLUE, CB1]), RED, LRED);                     // red line
+    undither([366, 369], new Map([[LRED, RED]]));                                    // red line: its two solid rows
+    undither([367, 368], new Map([[LRED, RED]]));                                    // the bars between its windows
+    undither([365, 370], new Map([[LGREY, PINK]]));                                  // its soft edges
     // crease and net floor: one blue
     for (const m of [(y) => y, mirror]) for (let y = 90; y <= 141; y++) for (let x = 140; x < 244; x++)
         if (at(x, m(y)) === CB1 || at(x, m(y)) === CB2) set(x, m(y), CREASE);
@@ -160,7 +167,7 @@ function redraw(name) {
         circle(dx, dy, OA, OB, RED, LRED); hashes(dx, dy, OA, OB);
     }
     if (!MODERN) for (const sgn of [-1, 1]) crease(sgn, 0);
-    if (!MODERN || !SCALED) {
+    {
         rub(140, Math.trunc(MID - 36), 243, Math.trunc(MID + 36), BLUES, (x, y) => Math.abs(y - MID) <= 3);
         circle(CX, MID, OA, OB, BLUE, CB1, (x, y) => Math.abs(y - MID) > 2.6);
     }
@@ -174,7 +181,7 @@ function redraw(name) {
         }
     }
     // 2. today's markings ----------------------------------------------------------------------------------------
-    const [A, B] = SCALED ? [48.3, 44.1] : [OA, OB];
+    const [A, B] = [OA, OB];           // the circles stay the cartridge's size
     if (MODERN) for (const sgn of [-1, 1]) {
         const gy = MID + sgn * 262, dy = MID + sgn * 208;
         // rub out the end zone's markings from the goal line to 112 rows in (the dots stay)
@@ -198,11 +205,8 @@ function redraw(name) {
                 (x, y) => lineDist(seg, x, y) <= 0.5, aa(RED, LRED, onIce));
         }
     }
-    if (MODERN && SCALED) {               // the centre circle (blue), the red line's rows left alone
-        rub(140, Math.trunc(MID - 40), 243, Math.trunc(MID + 40), BLUES, (x, y) => Math.abs(y - MID) <= 3);
-        circle(CX, MID, A, B, BLUE, CB1, (x, y) => Math.abs(y - MID) > 2.6);
-    }
 
+    }
     // back to tiles: a changed cell takes a tile the set already has (any flip), else a new tile in the place of
     // one no cell uses any more
     const find = new Map();
@@ -213,6 +217,33 @@ function redraw(name) {
     // (a redrawn cell loses its glimmer streaks: a streak through a marking is a tile of its own every time)
     for (const c of changed) { const x0 = (c % w) * 8, y0 = Math.trunc(c / w) * 8; for (let i = 0; i < 64; i++) { const q = (y0 + (i >> 3)) * W + x0 + (i & 7); if (img[q] === GL1 || img[q] === GL2) img[q] = ICE; } }
     for (const c of changed) want.set(c, cellPx(c));
+    // 3. bench-floor: the floors of the benches, the gap between them, the penalty boxes and the timekeeper's stall
+    // are clear in the cartridge (colour 0: the ice shows). They take the near-black grey $222, the one dark colour
+    // every palette line of the rink has: slot 14 of the rink's line, 4 of line 1, 1 of the two team lines the bench
+    // players are drawn in (it is $222 in every team's palette). The bench tiles other mods know by number keep their
+    // numbers: their pixels change in place.
+    if (FLOOR) {
+        const DARK = 0x222, slot = [0, 1, 2, 3].map((l) => (l < 2 ? pal.slice(l * 16, l * 16 + 16).indexOf(DARK) : 1));
+        if (slot[0] < 0 || slot[1] < 0) throw new Error(`${name}: the rink palette has no $222 for the bench floor`);
+        const RECT = [[30, 240, 48, 487], [16, 334, 48, 355], [16, 355, 31, 395], [336, 303, 352, 341], [336, 354, 352, 378], [336, 391, 352, 425]];
+        const rev = name === 'IceRink94Reverse';
+        const inFloor = (x, y) => { const fx = rev ? 383 - x : x; return RECT.some(([x0, y0, x1, y1]) => fx >= x0 && fx < x1 && y >= y0 && y <= y1); };
+        const inPlace = new Map();
+        for (let c = 0; c < RINK_ROWS * w; c++) {
+            const v = map[c], t = v & 0x7FF, line = (v >> 13) & 3, x0 = (c % w) * 8, y0 = Math.trunc(c / w) * 8;
+            if (t >= crest0) continue;
+            const px = want.has(c) ? Uint8Array.from(want.get(c)) : flip(tiles[t], v & 0x800, v & 0x1000);
+            let hit = false;
+            for (let i = 0; i < 64; i++) if (px[i] === 0 && inFloor(x0 + (i & 7), y0 + (i >> 3))) { px[i] = slot[line]; hit = true; }
+            if (!hit) continue;
+            if (KEEP.has(t)) {
+                const k = key(flip(px, v & 0x800, v & 0x1000));
+                if (inPlace.has(t) && inPlace.get(t) !== k) throw new Error(`${name}: bench tile ${t} would need two floors`);
+                inPlace.set(t, k);
+            } else want.set(c, px);
+        }
+        for (const [t, k] of inPlace) tiles[t] = Uint8Array.from(Buffer.from(k, 'latin1'));
+    }
     const used = new Set(); map.forEach((v, c) => { if (!want.has(c)) used.add(v & 0x7FF); });
     for (let t = 0; t < nt; t++) if (used.has(t) || !stockUsed.has(t) || t >= crest0 || KEEP.has(t)) { if (t < crest0) index(t); }
     // (tiles the stock map never shows are kept as they are: something else may draw them)
@@ -246,11 +277,8 @@ function redraw(name) {
     all.forEach((px, t) => { for (let i = 0; i < 32; i++) out[10 + t * 32 + i] = (px[2 * i] << 4) | px[2 * i + 1]; });
     J.d.copy(out, J.po + 32 * grow, J.po);
     map.forEach((v, i) => out.writeUInt16BE(want.has(i) || (v & 0x7FF) < crest0 ? v : v + grow, J.mo + 32 * grow + 4 + 2 * i));
-    fs.writeFileSync(path.join(GFX, `${name}${process.env.RINK_OUT || 'mod'}.map.jim`), out);
-    return `${name}: ${changed.size} cells redrawn, ${added + grow} new tiles (${grow} more than the cartridge's ${nt})`;
+    return { jim: icePalette(out, WHITE), note: `${name}: ${want.size} cells redrawn, ${added + grow} new tiles (${grow} more than the cartridge's ${nt})` };
 }
-
-console.log(`rink-art (${MODERN ? "today's markings" : LINES ? 'solid lines' : 'no line changes'}): ` + ['IceRink94', 'IceRink94Reverse'].map(redraw).join('; ') + (SCALED ? '' : ' (cartridge-size circles)'));
 
 // The arenas mod's shorter rinks: the rink's map with whole tile rows left out and the rest moved toward the red
 // line, so no new tiles. The ice columns (with the boards and the end stands) lose `ice` rows, the side stands lose
@@ -264,7 +292,10 @@ const ARENA = {
     CHI: { team: 4, name: 'Chicago Stadium', ice: [38, 39, 52, 53], stands: [28, 29, 62, 63] }, // 188 ft: 10.9 ft out
 };
 const ICE_COLS = [6, 41], MID_ROW = 45, OUT_ROWS = RINK_ROWS + 2;   // (updatescroll queues a row or two past the view)
-function arenas() {
+// arenaMaps(pictures): pictures = { IceRink94: bytes, IceRink94Reverse: bytes } (as redraw returned them) ->
+// { files: { 'ArenaBOS.map': bytes, ... }, asm: the text of Arenas.asm }. Pure, like redraw.
+function arenaMaps(pictures) {
+    const files = {};
     const asm = [';\tArenas.asm: written by mods/rink-art/rinkArt.js for the arenas mod (arenas94.asm includes it)', ''];
     for (const [abbr, A] of Object.entries(ARENA)) {
         const top = (rows) => rows.filter((r) => r < MID_ROW), bot = (rows) => rows.filter((r) => r > MID_ROW);
@@ -277,7 +308,7 @@ function arenas() {
         // and row 91 - r are as far from the red line)
         const flip = (rows) => rows.map((r) => 91 - r).sort((a, b) => a - b);
         for (const [file, tag, ice, stands, far, near] of [['IceRink94', '', A.ice, A.stands, kT, kB], ['IceRink94Reverse', 'Rev', flip(A.ice), flip(A.stands), kB, kT]]) {
-            const J = load(path.join(GFX, `${file}mod.map.jim`));
+            const J = load(Buffer.from(pictures[file]));
             const out = Buffer.alloc(4 + 2 * J.w * OUT_ROWS);
             out.writeUInt16BE(J.w, 0); out.writeUInt16BE(OUT_ROWS, 2);
             for (let c = 0; c < J.w; c++) {
@@ -288,7 +319,7 @@ function arenas() {
                     out.writeUInt16BE(J.map[from * J.w + c], 4 + 2 * (r * J.w + c));
                 }
             }
-            fs.writeFileSync(path.join(GFX, `Arena${abbr}${tag}.map`), out);
+            files[`Arena${abbr}${tag}.map`] = out;
             asm.push(`Arena${abbr}${tag}\t\t\t\t\t\t\t;${A.name}${tag ? ', reverse angle' : ''}: ${8 * far} + ${8 * near} px of ice left out`,
                 `\tdc.l\t0,Arena${abbr}${tag}map-Arena${abbr}${tag}`,
                 `\tdc.w\t${cut},${8 * far},${8 * near},${8 * (Math.max(...top(stands)) + 1)},${8 * Math.min(...bot(stands))}`,
@@ -298,7 +329,29 @@ function arenas() {
     }
     asm.push('ArenaTeams\t\t\t\t\t\t;home team number, its arena; ends with -1',
         ...Object.entries(ARENA).map(([abbr, A]) => `\tdc.w\t${A.team}\n\tdc.l\tArena${abbr}`), '\tdc.w\t-1', '');
-    fs.writeFileSync(path.join(GFX, 'Arenas.asm'), asm.join('\r\n'));
-    console.log(`rink-art: arena rinks ${Object.keys(ARENA).join(', ')}`);
+    return { files, asm: asm.join('\r\n') };
 }
-if (ARENAS) arenas();
+
+module.exports = { redraw, arenaMaps, ARENA, RINK_ROWS };
+
+// The build step (mod.json "prebuild"): NHL94_MODS names the build's mods (RINK_OPTS when run by hand, RINK_OUT the
+// output's suffix instead of "mod").
+if (require.main === module) {
+    const fs = require('fs');
+    const path = require('path');
+    const GFX = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
+    const mods = (process.env.RINK_OPTS || process.env.NHL94_MODS || '').split(',');
+    const pictures = {}, notes = [];
+    for (const name of ['IceRink94', 'IceRink94Reverse']) {
+        const r = redraw(fs.readFileSync(path.join(GFX, `${name}.map.jim`)), name, { mods, crease: process.env.RINK_CREASE });
+        pictures[name] = r.jim; notes.push(r.note);
+        fs.writeFileSync(path.join(GFX, `${name}${process.env.RINK_OUT || 'mod'}.map.jim`), r.jim);
+    }
+    console.log(`rink-art (${mods.filter((m) => ['rink-solid', 'rink-modern', 'ice-white', 'bench-floor'].includes(m)).join(', ') || 'no picture change'}): ${notes.join('; ')}`);
+    if (mods.includes('arenas')) {
+        const a = arenaMaps(pictures);
+        for (const [f, b] of Object.entries(a.files)) fs.writeFileSync(path.join(GFX, f), b);
+        fs.writeFileSync(path.join(GFX, 'Arenas.asm'), a.asm);
+        console.log(`rink-art: arena rinks ${Object.keys(ARENA).join(', ')}`);
+    }
+}

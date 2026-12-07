@@ -1,6 +1,6 @@
 {
   "title": "Solid rink lines",
-  "about": "The cartridge's rink with its markings drawn solid instead of dithered: red line, blue lines, goal lines, face-off circles, the referee's crease, and one blue for the goal crease. Nothing moves, so the game plays the same. For the 1993 rosters. No ROM space, no extra VRAM.",
+  "about": "The cartridge's rink with its dithered markings drawn in solid colours: red line (its windows and shape kept), blue lines, goal lines, face-off circles, the referee's crease, and one blue for the goal crease. Nothing moves, so the game plays the same. For the 1993 rosters. No ROM space, no extra VRAM.",
   "needs": [
     "rink-art"
   ]

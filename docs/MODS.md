@@ -7,14 +7,16 @@ build lays the mods you pick over a copy of `src/`.
 | Mod | What it does |
 | --- | --- |
 | `arenas` | The shorter rinks of 1993 for their home teams: Boston Garden, Buffalo's Memorial Auditorium and Chicago Stadium. Whole tile rows of ice are left out and play skips over them, so no game constant, tile or line moves. Not with `expansion`. About 50 KB. See "Rink" below. |
+| `bench-floor` | The floors of the benches, the penalty boxes and the timekeeper's stall in a near-black grey instead of clear (the ice colour). See "Rink" below. |
 | `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_SET` (a league folder: `npm run league:new` makes one, `npm run league:check` lists every rule it breaks; [leagues/README.md](../leagues/README.md)) or `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
+| `ice-white` | The ice near white instead of pale blue, with white glimmer and starbursts. Two palette words. See "Rink" below. |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
-| `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, 30 ft circles with the L marks, every line solid. The rink's size and the lines' places stay the cartridge's. |
-| `rink-solid` | The cartridge's rink with its markings drawn solid instead of dithered (red line, blue lines, goal lines, circles, one crease blue). Nothing moves. |
+| `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
+| `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
@@ -24,15 +26,20 @@ Each mod's own `mod.json` has the full description. `setuplines` is not in the l
 
 ## Rink
 
-The three rink mods share one part, `rink-art` (hidden, like `setuplines`): its `rinkArt.js` reads the rink picture
-from your ROM at build time, redraws it in the cartridge's own colours and writes the copy the build uses. Nothing
-of the picture is in the repo.
+The rink mods (`rink-solid`, `rink-modern`, `ice-white`, `bench-floor`, `arenas`) share one part, `rink-art` (hidden,
+like `setuplines`): its `rinkArt.js` reads the rink picture from your ROM at build time, redraws it in the cartridge's
+own colours and writes the copy the build uses. Nothing of the picture is in the repo. Its drawing is two pure
+functions (`redraw`, `arenaMaps`), so a tool can preview a set of mods from a ROM's own rink.
 
-- `rink-solid` and `rink-modern` only change what is painted on the ice. Boards, nets, dots and every line the
-  rules use stay where they are, so the game plays exactly the same. Redrawn tiles take the place of tiles the new
-  picture no longer uses, so `rink-solid` needs no more VRAM than the cartridge and `rink-modern` two tiles more
-  (the build stops if a change to the drawing would ever need more than there is room for). `RINK_CIRCLES=cart`
-  keeps `rink-modern`'s circles at the cartridge's size, `RINK_CREASE=dark` uses the darker crease blue.
+- `rink-solid` and `rink-modern` only change what is painted on the ice. Boards, nets, dots, circles and every line
+  the rules use stay where they are, so the game plays exactly the same. Lines keep their shape and lose only their
+  dithers. Redrawn tiles take the place of tiles the new picture no longer uses; what does not fit goes in before the
+  centre ice crest's tiles, at most 17 more VRAM tiles with every rink mod on (the build stops past 40: the
+  cartridge leaves 58 unused at its fullest). `RINK_CREASE=dark` uses the darker crease blue.
+- `ice-white` changes two words of the rink's palette: the ice takes the cartridge's pale glimmer colour (`$EEC`,
+  the nearest step to white that leaves a white above it) and the glimmer goes white (`$EEE`).
+- `bench-floor` fills the clear floors with `$222`, the one dark grey every team palette has (the bench players are
+  drawn in the teams' palette lines).
 - `arenas` makes the rink shorter when Boston, Buffalo or Chicago is the home team: about 8 ft for Boston Garden
   (out of the end zones), 5 ft for the Aud and 11 ft for Chicago Stadium (out of the neutral zone). The cut is in
   whole tile rows, 2 to 4 of the rink's 85. The game's own numbers do not change: a strip of ice each side of the
