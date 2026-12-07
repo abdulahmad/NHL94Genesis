@@ -1,0 +1,250 @@
+#!/usr/bin/env node
+// rinkArt.js: the rink the rink-solid and rink-modern mods show. Reads the cartridge's two rink pictures
+// (Extracted/NHL94/Graphics/IceRink94.map.jim and IceRink94Reverse.map.jim, from your ROM), redraws their markings
+// and writes IceRink94mod.map.jim / IceRink94Reversemod.map.jim beside them (rink-art's patch points the two incbin
+// lines at these). The rink itself does not change: boards, goal lines, blue lines, red line, nets and face-off dots
+// stay where the cartridge has them, so the game plays the same.
+//
+// Always (rink-solid): the cartridge's dithered markings drawn solid. Goal lines, blue lines and the red line one
+// colour with a soft edge row, the circles and the referee's crease a clean ring with the cartridge's light red as
+// its soft edge, the crease and the net's floor one blue.
+// With rink-modern (NHL94_MODS names the build's mods), the markings of today as well:
+//   - goal crease: the cartridge's arc, cut off straight a foot outside each post (the cartridge's posts: its net is
+//     45 px wide, so a crease to real scale would be far too small for it); plain ice outside the cut
+//   - trapezoid behind each net: from 8 ft outside each post at the goal line, widening to the end boards
+//   - end zone face-off circles: 30 ft across (96.6 x 88 px at the cartridge's 3.22 px a foot across the ice and
+//     2.94 along it), with hash marks and the four L marks round each dot
+//   - centre circle: 30 ft across
+// RINK_CIRCLES=cart keeps the circles at the cartridge's size (85 x 67 px). RINK_CREASE=dark fills the crease with
+// the darker of the cartridge's two crease blues. RINK_OPTS stands in for NHL94_MODS when run by hand.
+//
+// A .map.jim: long palette offset, long map offset, word tile count, the tiles (32 bytes each, 4 bits a pixel), four
+// 16-colour palettes, then the map: word columns, word rows, one word a cell (tile | $800 flip x | $1000 flip y |
+// palette line << 13 | $8000 priority). The game DMAs map rows straight to the plane and loads the tiles at VRAM 0,
+// so a cell's tile number is its VRAM tile, and the last 24 tiles are where the home team's centre ice crest is
+// loaded. New tiles first take the place of tiles the redrawn rink no longer uses; the rest go in before the crest.
+const fs = require('fs');
+const path = require('path');
+const GFX = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
+const SCALED = (process.env.RINK_CIRCLES || 'scale') !== 'cart';
+const OPTS = (process.env.RINK_OPTS || process.env.NHL94_MODS || '').split(',');
+const MODERN = OPTS.includes('rink-modern');
+const CREASE_DARK = process.env.RINK_CREASE === 'dark';
+
+const RINK_ROWS = 85;                   // map rows 0..84 are the rink (680 px); the rows below are other pictures
+const CX = 191.5, MID = 367.5;          // centre of the ice, map y of the red line
+const ICE = 0xEE8, RED = 0x64C, LRED = 0x88E, CB1 = 0xEA8, CB2 = 0xEC8, BLUE = 0xC86, GL1 = 0xEEC, GL2 = 0xEEE, PINK = 0xAAC, LGREY = 0xCCC;
+const CREASE = CREASE_DARK ? CB1 : CB2;
+// tiles other mods count on by number, never redrawn: the benches' and penalty box doors' (257-263, 267-271 and 274, 277 in
+// the reverse rink)
+// Room: in play the cartridge leaves 58 tiles of VRAM unused at its fullest (the face-off close-up: 179 tiles from
+// ExtraChars $513, planes from tile $600).
+const MAX_GROW = 40;
+const KEEP_LAST = { IceRink94: 274, IceRink94Reverse: 277 };
+
+function load(file) {
+    const d = fs.readFileSync(file);
+    const po = d.readUInt32BE(0), mo = d.readUInt32BE(4), nt = d.readUInt16BE(8);
+    const tiles = [];
+    for (let t = 0; t < nt; t++) {
+        const px = new Uint8Array(64);
+        for (let i = 0; i < 32; i++) { const b = d[10 + t * 32 + i]; px[2 * i] = b >> 4; px[2 * i + 1] = b & 15; }
+        tiles.push(px);
+    }
+    const pal = []; for (let i = 0; i < 64; i++) pal.push(d.readUInt16BE(po + 2 * i));
+    const w = d.readUInt16BE(mo), h = d.readUInt16BE(mo + 2);
+    const map = []; for (let i = 0; i < w * h; i++) map.push(d.readUInt16BE(mo + 4 + 2 * i));
+    return { d, po, mo, nt, tiles, pal, w, h, map };
+}
+
+function flip(px, fx, fy) {
+    const o = new Uint8Array(64);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) o[y * 8 + x] = px[(fy ? 7 - y : y) * 8 + (fx ? 7 - x : x)];
+    return o;
+}
+const key = (px) => Buffer.from(px).toString('latin1');
+
+// coverage of a shape (inside(x, y), pixel centres at whole numbers) on each pixel of a box, 4 x 4 samples a pixel
+function cover(x0, y0, x1, y1, inside, put) {
+    const S = 4;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        let n = 0;
+        for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) if (inside(x + (i + 0.5) / S - 0.5, y + (j + 0.5) / S - 0.5)) n++;
+        if (n) put(x, y, n / (S * S));
+    }
+}
+function segDist(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+    let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+const lineDist = (pts, x, y) => { let m = 1e9; for (let i = 0; i + 1 < pts.length; i++) m = Math.min(m, segDist(x, y, ...pts[i], ...pts[i + 1])); return m; };
+function inPoly(pts, x, y) {
+    let c = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+}
+
+function redraw(name) {
+    const J = load(path.join(GFX, `${name}.map.jim`));
+    const { w, tiles, pal, map, nt } = J;
+    const W = w * 8, H = RINK_ROWS * 8;
+    const crest0 = nt - 24;
+    const KEEP = { has: (t) => (t >= 257 && t <= 263) || (t >= 267 && t <= 271) || t === KEEP_LAST[name] };
+    // the picture as Genesis colour words, and which cells may be redrawn: rink cells in the ice's palette line
+    const cellOf = (x, y) => (y >> 3) * w + (x >> 3);
+    const iceLine = (map[cellOf(192, 200)] >> 13) & 3;
+    const lut = new Map(); for (let i = 0; i < 16; i++) if (!lut.has(pal[iceLine * 16 + i])) lut.set(pal[iceLine * 16 + i], i);
+    for (const c of [ICE, RED, LRED, CB1, CB2, BLUE]) if (!lut.has(c)) throw new Error(`${name}: colour $${c.toString(16)} is not in the rink's palette line`);
+    const open = (x, y) => { const v = map[cellOf(x, y)], t = v & 0x7FF; return ((v >> 13) & 3) === iceLine && t < crest0 && !KEEP.has(t); };
+    const img = new Uint16Array(W * H);
+    for (let cy = 0; cy < RINK_ROWS; cy++) for (let cx = 0; cx < w; cx++) {
+        const v = map[cy * w + cx], t = flip(tiles[v & 0x7FF], v & 0x800, v & 0x1000), pl = (v >> 13) & 3;
+        for (let i = 0; i < 64; i++) img[(cy * 8 + (i >> 3)) * W + cx * 8 + (i & 7)] = pal[pl * 16 + t[i]];
+    }
+    const src = Uint16Array.from(img);
+    const changed = new Set();
+    const set = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H || !open(x, y) || img[y * W + x] === c) return; img[y * W + x] = c; changed.add(cellOf(x, y)); };
+    const isIce = (c) => c === ICE || c === GL1 || c === GL2;
+    const aa = (col, lcol, ok) => (x, y, cov) => { if (ok && !ok(x, y)) return; if (cov >= 0.5) set(x, y, col); else if (cov >= 0.18) set(x, y, lcol); };
+    const ring = (cx, cy, a, b, wd) => (x, y) => { const n = (p, q) => ((x - cx) / p) ** 2 + ((y - cy) / q) ** 2; return n(a, b) <= 1 && n(a - wd, b - wd) > 1; };
+
+    const at = (x, y) => img[y * W + x];
+    const REDS = new Set([RED, LRED, PINK, LGREY]), BLUES = new Set([BLUE, CB1, CB2]);
+    const STRONG_R = new Set([RED, LRED]), STRONG_B = new Set([BLUE, CB1]);
+    const soft = (c) => isIce(c) || REDS.has(c) || BLUES.has(c);
+    const mirror = (y) => 2 * MID - y;
+    // 1. the cartridge's own markings, solid instead of dithered --------------------------------------------------
+    // a line across the ice: its core rows one colour, its edge rows the soft colour, wherever the cartridge has it
+    const hline = (core, edge, fam, mark, col, ecol) => {
+        for (let x = 0; x < W; x++) {
+            if (![...core, ...edge].some((y) => mark.has(src[y * W + x]))) continue;
+            for (const y of core) if (soft(at(x, y))) set(x, y, col);
+            for (const y of edge) if (soft(at(x, y)) && ecol) set(x, y, ecol);
+        }
+    };
+    for (const m of [(y) => y, mirror]) {
+        hline([105].map(m), [104, 106].map(m), REDS, STRONG_R, RED, LRED);                 // goal line
+        hline([281, 282, 283].map(m), [280, 284].map(m), BLUES, STRONG_B, BLUE, CB2);      // blue line
+    }
+    hline([366, 367, 368, 369], [365, 370], REDS, new Set([RED, LRED, BLUE, CB1]), RED, LRED);                     // red line
+    // crease and net floor: one blue
+    for (const m of [(y) => y, mirror]) for (let y = 90; y <= 141; y++) for (let x = 140; x < 244; x++)
+        if (at(x, m(y)) === CB1 || at(x, m(y)) === CB2) set(x, m(y), CREASE);
+    // circles: the same ovals, drawn as a clean ring
+    const rub = (x0, y0, x1, y1, fam, keep) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (fam.has(src[y * W + x]) && !(keep && keep(x, y))) set(x, y, ICE); };
+    const onIce = (x, y) => isIce(at(x, y));
+    const circle = (cx, cy, a, b, col, lcol, ok) => cover(Math.floor(cx - a - 2), Math.floor(cy - b - 2), Math.ceil(cx + a + 2), Math.ceil(cy + b + 2), ring(cx, cy, a, b, 1.15), aa(col, lcol, ok));
+    const hashes = (dx, dy, a, b) => { for (const t of [-8.5, 8.5]) for (let k = 1; k <= 6; k++) { const e = a * Math.sqrt(1 - (t / b) ** 2); set(Math.floor(dx - e) - k, dy + t, RED); set(Math.ceil(dx + e) + k, dy + t, RED); } };
+    const isDot = (dx, dy) => (x, y) => Math.abs(x - dx) <= 6 && Math.abs(y - dy) <= 4;
+    const DOTX = [119.5, 263.5], DOTY = [MID - 208, MID + 208];     // on tile edges: quarters and all four circles share tiles
+    const [OA, OB] = [42.5, 33.5];        // the cartridge's circle
+    // the crease: the cartridge's arc, whole (hw 0) or cut off straight hw px each side of centre; one blue inside
+    const NET = 22.5;                     // the cartridge's net: its floor is 45 px wide
+    const crease = (sgn, hw) => {
+        const gy = MID + sgn * 262, inZone = (y) => sgn * (gy - y) > 1, box = [Math.floor(CX - OA - 2), Math.floor(gy - OB - 2), Math.ceil(CX + OA + 2), Math.ceil(gy + OB + 2)];
+        for (let y = box[1]; y <= box[3]; y++) for (let x = box[0]; x <= box[2]; x++) if (inZone(y) && ((x - CX) / (OA + 2)) ** 2 + ((y - gy) / (OB + 2)) ** 2 <= 1 && (BLUES.has(at(x, y)) || REDS.has(at(x, y)))) set(x, y, ICE);
+        const cut = (x) => !hw || Math.abs(x - CX) < hw;
+        cover(...box, (x, y) => cut(x) && inZone(y) && ((x - CX) / OA) ** 2 + ((y - gy) / OB) ** 2 <= 1, (x, y, cov) => { if (cov >= 0.5) set(x, y, CREASE); });
+        cover(...box, (x, y) => (!hw || Math.abs(x - CX) <= hw + 0.5) && inZone(y) && ring(CX, gy, OA, OB, 1.15)(x, y), aa(RED, LRED));
+        if (hw) for (const sx of [-1, 1]) { const x = CX + sx * hw, d = Math.round(OB * Math.sqrt(1 - (hw / OA) ** 2)); for (let k = 2; k <= d; k++) set(x, gy - sgn * (k - 0.5), RED); }
+    };
+    if (!MODERN) for (const dy of DOTY) for (const dx of DOTX) {
+        rub(Math.floor(dx - OA - 9), Math.floor(dy - OB - 2), Math.ceil(dx + OA + 9), Math.ceil(dy + OB + 2), REDS, isDot(dx, dy));
+        circle(dx, dy, OA, OB, RED, LRED); hashes(dx, dy, OA, OB);
+    }
+    if (!MODERN) for (const sgn of [-1, 1]) crease(sgn, 0);
+    if (!MODERN || !SCALED) {
+        rub(140, Math.trunc(MID - 36), 243, Math.trunc(MID + 36), BLUES, (x, y) => Math.abs(y - MID) <= 3);
+        circle(CX, MID, OA, OB, BLUE, CB1, (x, y) => Math.abs(y - MID) > 2.6);
+    }
+    // the referee's crease at the penalty boxes (right boards; left in the reverse rink)
+    {
+        let side = 0; for (let x = 280; x < 330; x++) if (src[345 * W + x] === RED) side = 1; for (let x = 54; x < 104; x++) if (src[345 * W + x] === RED) side = -1;
+        if (side) {
+            const ex = side > 0 ? 327 : 56, x0 = side > 0 ? 292 : 59, x1 = side > 0 ? 324 : 91;
+            rub(x0, 343, x1, 392, REDS, (x, y) => (y >= 365 && y <= 370) || (side > 0 ? x > 321 : x < 62) && src[y * W + x] === LGREY);
+            circle(ex, MID, 31.5, 23.5, RED, LRED, (x, y) => x >= x0 && x <= x1 && (y < 365 || y > 370) && onIce(x, y));
+        }
+    }
+    // 2. today's markings ----------------------------------------------------------------------------------------
+    const [A, B] = SCALED ? [48.3, 44.1] : [OA, OB];
+    if (MODERN) for (const sgn of [-1, 1]) {
+        const gy = MID + sgn * 262, dy = MID + sgn * 208;
+        // rub out the end zone's markings from the goal line to 112 rows in (the dots stay)
+        const ya = Math.round(gy - sgn * 1.5), yb = Math.round(gy - sgn * 112);
+        for (let y = Math.min(ya, yb); y <= Math.max(ya, yb); y++) for (let x = 64; x < 320; x++)
+            if (!isIce(src[y * W + x]) && !DOTX.some((dx) => isDot(dx, dy)(x, y))) set(x, y, ICE);
+        for (const dx of DOTX) {
+            circle(dx, dy, A, B, RED, LRED); hashes(dx, dy, A, B);
+            for (const sx of [-1, 1]) for (const sy of [-1, 1]) {         // L marks
+                const x = dx + sx * 7.5, y = dy + sy * 3.5;
+                for (let k = 0; k < 12; k++) set(x, y + sy * k, RED);
+                for (let k = 0; k < 9; k++) set(x + sx * k, y, RED);
+            }
+        }
+        crease(sgn, NET + 3);                // a foot outside each post
+        // trapezoid
+        // (22 ft at the goal line is 8 ft outside each post, 28 ft at the boards; measured from the cartridge's posts)
+        for (const sx of [-1, 1]) {
+            const T0 = NET + 25.5, seg = [[CX + sx * T0, gy + sgn * 2], [CX + sx * (T0 + 9.5), gy + sgn * 30]];
+            cover(Math.floor(CX + sx * T0 - 12), Math.floor(Math.min(gy, gy + sgn * 31)) - 1, Math.ceil(CX + sx * T0 + 12), Math.ceil(Math.max(gy, gy + sgn * 31)) + 1,
+                (x, y) => lineDist(seg, x, y) <= 0.5, aa(RED, LRED, onIce));
+        }
+    }
+    if (MODERN && SCALED) {               // the centre circle (blue), the red line's rows left alone
+        rub(140, Math.trunc(MID - 40), 243, Math.trunc(MID + 40), BLUES, (x, y) => Math.abs(y - MID) <= 3);
+        circle(CX, MID, A, B, BLUE, CB1, (x, y) => Math.abs(y - MID) > 2.6);
+    }
+
+    // back to tiles: a changed cell takes a tile the set already has (any flip), else a new tile in the place of
+    // one no cell uses any more
+    const find = new Map();
+    const index = (t) => { for (let f = 0; f < 4; f++) { const k = key(flip(tiles[t], f & 1, f & 2)); if (!find.has(k)) find.set(k, t | (f & 1 ? 0x800 : 0) | (f & 2 ? 0x1000 : 0)); } };
+    const stockUsed = new Set(map.map((v) => v & 0x7FF));
+    const cellPx = (c) => { const px = new Uint8Array(64), x0 = (c % w) * 8, y0 = Math.trunc(c / w) * 8; for (let i = 0; i < 64; i++) px[i] = lut.get(img[(y0 + (i >> 3)) * W + x0 + (i & 7)]); return px; };
+    const want = new Map();               // changed cell -> its pixels
+    // (a redrawn cell loses its glimmer streaks: a streak through a marking is a tile of its own every time)
+    for (const c of changed) { const x0 = (c % w) * 8, y0 = Math.trunc(c / w) * 8; for (let i = 0; i < 64; i++) { const q = (y0 + (i >> 3)) * W + x0 + (i & 7); if (img[q] === GL1 || img[q] === GL2) img[q] = ICE; } }
+    for (const c of changed) want.set(c, cellPx(c));
+    const used = new Set(); map.forEach((v, c) => { if (!want.has(c)) used.add(v & 0x7FF); });
+    for (let t = 0; t < nt; t++) if (used.has(t) || !stockUsed.has(t) || t >= crest0 || KEEP.has(t)) { if (t < crest0) index(t); }
+    // (tiles the stock map never shows are kept as they are: something else may draw them)
+    const free = []; for (let t = 0; t < crest0; t++) if (stockUsed.has(t) && !used.has(t) && !KEEP.has(t)) free.push(t);
+    // a freed tile that a changed cell still wants keeps its place
+    const freeKeys = new Map(); for (const t of free) for (let f = 0; f < 4; f++) { const k = key(flip(tiles[t], f & 1, f & 2)); if (!freeKeys.has(k)) freeKeys.set(k, [t, f]); }
+    let added = 0; const extra = [], crest = tiles.slice(crest0);
+    for (const c of [...want.keys()].sort((a, b) => a - b)) {
+        const px = want.get(c), k = key(px), attr = map[c] & 0xE000;
+        if (!find.has(k)) {
+            let t;
+            if (freeKeys.has(k) && free.includes(freeKeys.get(k)[0])) { t = freeKeys.get(k)[0]; free.splice(free.indexOf(t), 1); }
+            else if (free.length) {
+                // take a freed tile no other wanted cell matches
+                const wanted = new Set([...want.values()].map(key));
+                let i = free.findIndex((f) => ![0, 1, 2, 3].some((q) => wanted.has(key(flip(tiles[f], q & 1, q & 2)))));
+                if (i < 0) i = 0;
+                t = free.splice(i, 1)[0]; tiles[t] = px; added++;
+                } else { t = crest0 + extra.length; extra.push(px); tiles[t] = px; }
+            index(t);
+        }
+        map[c] = attr | find.get(k);
+    }
+    // more tiles than were freed: they go in before the crest's 24, which stay the last tiles of the set (the game
+    // loads the crest "24 before the end"), so everything the game loads after the rink starts that much later in VRAM
+    const grow = extra.length;
+    if (grow > MAX_GROW) throw new Error(`${name}: the redrawn rink needs ${grow} more tiles, over the ${MAX_GROW} there is room for in VRAM`);
+    const all = tiles.slice(0, crest0).concat(extra, crest);
+    const out = Buffer.alloc(J.d.length + 32 * grow);
+    out.writeUInt32BE(J.po + 32 * grow, 0); out.writeUInt32BE(J.mo + 32 * grow, 4); out.writeUInt16BE(all.length, 8);
+    all.forEach((px, t) => { for (let i = 0; i < 32; i++) out[10 + t * 32 + i] = (px[2 * i] << 4) | px[2 * i + 1]; });
+    J.d.copy(out, J.po + 32 * grow, J.po);
+    map.forEach((v, i) => out.writeUInt16BE(want.has(i) || (v & 0x7FF) < crest0 ? v : v + grow, J.mo + 32 * grow + 4 + 2 * i));
+    fs.writeFileSync(path.join(GFX, `${name}${process.env.RINK_OUT || 'mod'}.map.jim`), out);
+    return `${name}: ${changed.size} cells redrawn, ${added + grow} new tiles (${grow} more than the cartridge's ${nt})`;
+}
+
+console.log(`rink-art (${MODERN ? "today's markings" : 'solid lines'}): ` + ['IceRink94', 'IceRink94Reverse'].map(redraw).join('; ') + (SCALED ? '' : ' (cartridge-size circles)'));
