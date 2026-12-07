@@ -31,6 +31,7 @@ npm run league:check -- leagues/my-league            # every rule it breaks for 
 npm run league:check -- leagues/my-league --season   # the same with the season mod (32 teams, divisions.csv, schedule.csv)
 LEAGUE_SET=leagues/my-league npm run build -- --mods expansion          # -> output/nhl94-expansion.bin
 LEAGUE_SET=leagues/my-league npm run build -- --mods expansion,season   # a 32-team season
+npm run mods -- season --league my-league                                # the same through the mods menu's League row
 ```
 
 The build checks the folder first and stops with the list when a rule is broken. The rules a cartridge adds to the native

@@ -72,13 +72,69 @@ function romNames(mods) {
 function readConfig() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).mods || []; } catch (e) { return []; }
 }
+// ---- the league: the cartridge's own (the default) or a league folder (leagues/NAME, or any folder), built in with the
+// expansion mod (LEAGUE_SET) ----
+const LEAGUES = path.join(ROOT, 'leagues');
+const STOCK_LEAGUE = "NHL '94";
+// a league folder's name as its rosters.ini names it (else the folder's)
+function leagueTitle(dir) {
+    try { const m = /^\s*name\s*=\s*(.+?)\s*$/m.exec(fs.readFileSync(path.join(dir, 'rosters.ini'), 'latin1')); if (m) return m[1]; } catch (e) { /* none */ }
+    return path.basename(dir);
+}
+// the leagues to pick from: { name: '' (the cartridge's) or the folder as given, dir, title }
+function leagues(env = process.env) {
+    const out = [{ name: '', dir: null, title: STOCK_LEAGUE + ' (the cartridge\'s)' }];
+    if (fs.existsSync(LEAGUES)) for (const d of fs.readdirSync(LEAGUES, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)))
+        if (d.isDirectory() && fs.existsSync(path.join(LEAGUES, d.name, 'teams.csv'))) out.push({ name: 'leagues/' + d.name, dir: path.join(LEAGUES, d.name), title: leagueTitle(path.join(LEAGUES, d.name)) });
+    const set = env.LEAGUE_SET;
+    if (set && fs.existsSync(path.join(set, 'teams.csv')) && !out.some((l) => l.dir && path.resolve(l.dir) === path.resolve(set))) out.push({ name: set, dir: path.resolve(set), title: leagueTitle(set) });
+    return out;
+}
+// a league by its name ('' or 'cartridge': the cartridge's; 'leagues/x', 'x' or a folder) -> leagues() entry; throws
+function league(name) {
+    if (!name || /^(cartridge|stock|nhl94)$/i.test(name)) return leagues()[0];
+    const all = leagues();
+    const hit = all.find((l) => l.name === name) || all.find((l) => l.name === 'leagues/' + name)
+        || (fs.existsSync(path.join(name, 'teams.csv')) ? { name, dir: path.resolve(name), title: leagueTitle(name) } : null);
+    if (!hit) throw new Error(`no league '${name}': a folder in leagues/ (npm run league:new -- NAME makes one) or a league folder's path; leagues: ${all.slice(1).map((l) => l.name).join(', ') || 'none yet'}`);
+    return hit;
+}
+function readLeague() {
+    try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).league || ''; } catch (e) { return ''; }
+}
+
+// output/obj/modinfo.inc, written by every modded build for the boot screen (the pcsprites mod's): the league
+// (ModLeague: rosters.ini's name, else the folder's; the cartridge's "NHL 94"), the mods (ModList: their names, a parent's for its sub-mods), the
+// build date (ModDate, YYYY-MM-DD) and ModTeams, the league's team count. Strings upper-case ASCII, no quotes.
+function modInfo(mods, env = process.env, date = new Date()) {
+    const txt = (s, n = 64) => String(s).toUpperCase().replace(/[^ -~]|['"]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const exp = mods.some((m) => m.name === 'expansion');
+    let name = 'NHL 94', teams = 28;
+    if (exp && env.LEAGUE_SET) {
+        name = leagueTitle(env.LEAGUE_SET);
+        try {
+            const rows = fs.readFileSync(path.join(env.LEAGUE_SET, 'teams.csv'), 'latin1').replace(/\r/g, '').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+            teams = Math.max(0, rows.length - 1);
+        } catch (e) { teams = 0; }
+    } else if (exp && env.LEAGUE_DIR) { name = path.basename(env.LEAGUE_DIR); teams = 0; }
+    const d = date.toISOString().slice(0, 10);
+    return [';\tmodinfo.inc: written by tools/build.js for a modded build (the boot screen shows it)',
+        `ModLeague\tdc.b\t'${txt(name) || 'LEAGUE'}',0`, '\teven',
+        `ModList\tdc.b\t'${txt(romNames(mods).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
+        `ModDate\tdc.b\t'${d}',0`, '\teven',
+        `ModTeams\tequ\t${teams}`, ''].join('\r\n');
+}
+
 // the saved settings (mods.config.json "settings": { VAR: value })
 function readSettings() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).settings || {}; } catch (e) { return {}; }
 }
-function writeConfig(names, settings) {
+function writeConfig(names, settings, leagueName) {
     const s = Object.fromEntries(Object.entries(settings || {}).filter(([, v]) => v !== '' && v != null));
-    fs.writeFileSync(CONFIG, JSON.stringify(Object.keys(s).length ? { mods: names, settings: s } : { mods: names }, null, 2) + '\n');
+    const o = { mods: names };
+    if (leagueName) o.league = leagueName;
+    if (Object.keys(s).length) o.settings = s;
+    fs.writeFileSync(CONFIG, JSON.stringify(o, null, 2) + '\n');
 }
 // the settings of these mods (resolved: with their needs) -> the environment to build with: the given (saved) value,
 // else one already in the environment, else the first choice; throws on a value no choice has
@@ -221,4 +277,4 @@ function preset(name) {
     return p;
 }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, presets, preset, list, resolve, clashes, romNames, readConfig, readSettings, writeConfig, settingsEnv, applyPatch, prepare };
+module.exports = { ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, readConfig, readSettings, readLeague, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
