@@ -2,31 +2,39 @@
 
 This mod builds a cartridge ROM whose league comes from a **roster set**, the same folders the C port plays (`teams.csv`, `players.csv`, `art/` …): for example the 32 NHL clubs of today plus national teams, 37 teams in all. `src/` stays the stock ROM; this mod is laid over a copy of it (docs/MODS.md).
 
-## Start here: the sample league
+## Start here
 
 ```
-npm run league:sample
-LEAGUE_DIR=output/league-sample/league npm run build -- --mods expansion
+npm run league:new -- my-league                 # a league folder from your NHL 94 ROM: leagues/my-league
+                                                # (--from segacd, 1993-94-opening, nhlpa93, nhl95: leagues/README.md)
+npm run league:check -- leagues/my-league       # every rule it breaks for a cartridge
+LEAGUE_SET=leagues/my-league npm run build -- --mods expansion
 ```
 
-The first command writes a made-up 32-team league (plus two all-star teams) as a roster set, and turns it into `league.inc` and `league.bin` with the C port (cloned beside this repo, or `PORT_DIR`). The second builds `output/nhl94-expansion.bin` with it. Add `,season` to the mods for a 32-team season (needs your NHL 95 Genesis ROM in the repo folder too). [sample/README.md](sample/README.md) explains every file, line by line, and how to make your own league from it.
+`league:new` writes a league folder (a roster set: the native port's format, its `docs/ROSTERS.md`) to edit in a
+spreadsheet and a paint program, or in NHL9XStudio's League editor. `LEAGUE_SET` checks it (the same list
+`league:check` prints: the build stops when a rule is broken, and says as warnings what the cartridge leaves out), has
+the native port's `build/romleague` write it as the cartridge's tables, and builds `output/nhl94-expansion.bin`. Add
+`,season` to the mods for a 32-team season (`--season` on the check; needs your NHL 95 Genesis ROM in the repo folder
+too). [leagues/README.md](../../leagues/README.md) lists every rule.
 
-## Build
+`npm run league:sample` makes a made-up 32-team league with divisions and a schedule ([sample/README.md](sample/README.md)
+explains every file, line by line).
 
-1. In the C port, build its league tool and write the roster set as a cartridge league:
+## Build by hand
+
+1. In the native port, build its league tool and write the league folder as a cartridge league:
 
    ```
    make build/romleague
-   build/romleague "NHL 94 (UE) [!].gen" path/to/rosters/sets/current /tmp/league
+   build/romleague "NHL 94 (UE) [!].gen" path/to/league /tmp/league
    ```
 
-   It builds the roster set exactly as the port does (its own logos, centre ice, photos and banners in the cartridge's formats, past the cartridge's 1 MB), writes every team table the cartridge's code reads after that art, reads them back as the game would, and writes `league.bin` (everything from `$100000`) and `league.inc` (each table's address, the counts).
+   It builds the league exactly as the port does (its own logos, centre ice, photos and banners in the cartridge's formats, past the cartridge's 1 MB), writes every team table the cartridge's code reads after that art, reads them back as the game would, and writes `league.bin` (everything from `$100000`) and `league.inc` (each table's address, the counts).
 
-2. Here: tick `expansion` in `npm run mods` with `LEAGUE_DIR=/tmp/league` set, or `LEAGUE_DIR=/tmp/league npm run build -- --mods expansion` → `output/nhl94-expansion.bin`.
+2. Here: `LEAGUE_DIR=/tmp/league npm run build -- --mods expansion` → `output/nhl94-expansion.bin` (`,season` for the season: the mod sets `LEAGUE=32` itself). `LEAGUE_DIR` skips the checks.
 
-   With the season: `LEAGUE_DIR=/tmp/league npm run build -- --mods expansion,season` → `output/nhl94-expansion-season32.bin`. The mod sets `LEAGUE=32` itself.
-
-The roster set's data is never committed: the ROM is built from it on your machine, as retail data is.
+The league's data is never committed: the ROM is built from it on your machine, as retail data is.
 
 ## How it works
 

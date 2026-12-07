@@ -25,7 +25,7 @@ NHL '94 took fighting out, but its code still has the empty places 93's fight co
   name matching, then 1992-93 penalty minutes from `pim.inc`, then the cartridge's value mapped onto 93's scale; the
   port's NHL 96 PC source is not used here). The build keeps a table of name hashes for the players whose rating
   differs; at run time the name is the String before the player's ratings. With `expansion` the league's players
-  (`LEAGUE_DIR`) are matched too.
+  (`LEAGUE_SET` or `LEAGUE_DIR`) are matched too.
 
 The code follows `hockey93.asm` / `logic93.asm` / `collide93.asm` in
 [NHLPA93Genesis](https://github.com/abdulahmad/NHLPA93Genesis) and the C port's `mods/fight.c`.

@@ -1,6 +1,6 @@
 {
   "title": "League from a roster set",
-  "about": "Puts a roster set's whole league in the ROM after the first 1 MB, for example today's 32 clubs, the all-star teams and national teams: rosters, ratings, logos, banners, photos, and with the season mod its schedule, divisions and today's playoff format. Set LEAGUE_DIR to the folder the C port's build/romleague writes (league.inc, league.bin, league.rel). The roster set's data is never committed. It loads each team's banners on its own, so it replaces the teamblock mod.",
+  "about": "Puts a roster set's whole league in the ROM after the first 1 MB, for example today's 32 clubs, the all-star teams and national teams: rosters, ratings, logos, banners, photos, and with the season mod its schedule, divisions and today's playoff format. Set LEAGUE_SET to a league folder (npm run league:new makes one from your ROM; npm run league:check lists every rule it breaks), or LEAGUE_DIR to romleague's output (league.inc, league.bin, league.rel). The roster set's data is never committed. It loads each team's banners on its own, so it replaces the teamblock mod.",
   "includeTop": [
     "..\\output\\obj\\league.inc"
   ],
@@ -15,7 +15,7 @@
     "LEAGUE": 32
   },
   "needsEnv": [
-    "LEAGUE_DIR"
+    "LEAGUE_SET"
   ],
   "conflicts": [
     "teamblock"

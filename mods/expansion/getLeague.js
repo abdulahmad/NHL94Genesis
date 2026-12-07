@@ -1,12 +1,36 @@
-// The expansion mod's prebuild: copy the roster set's league (LEAGUE_DIR: a folder with league.inc, league.bin and
-// league.rel, written by the C port's `build/romleague ROM SET DIR`) into output/obj/, where the build includes it.
+// The expansion mod's prebuild: the league to put in the ROM, into output/obj/ where the build includes it.
+//
+//   LEAGUE_SET=FOLDER   a league folder (a roster set: teams.csv, players.csv, art/ ...; npm run league:new makes one). Every
+//                       rule it breaks for the cartridge is listed (tools/league/check.js, the same as npm run league:check)
+//                       and the build stops; what the cartridge leaves out of it is said as warnings. The native port's
+//                       build/romleague then writes it as the cartridge's tables (league.inc, league.bin, league.rel).
+//   LEAGUE_DIR=FOLDER   romleague's output already made (league.inc, league.bin and league.rel), as before.
 const fs = require('fs');
 const path = require('path');
-const dir = process.env.LEAGUE_DIR || process.env.league_dir;
-const obj = path.join(__dirname, '..', '..', 'output', 'obj');
+const ROOT = path.join(__dirname, '..', '..');
+const obj = path.join(ROOT, 'output', 'obj');
+const set = process.env.LEAGUE_SET || process.env.league_set;
+let dir = process.env.LEAGUE_DIR || process.env.league_dir;
+const season = (process.env.NHL94_MODS || '').split(',').includes('season');
+
+if (set) {
+    const { checkFolder } = require('../../tools/league/check');
+    const out = path.join(ROOT, 'output', 'league-build');
+    fs.rmSync(out, { recursive: true, force: true });
+    const r = checkFolder(set, { season, out });
+    for (const l of r.lines) console.log(l);
+    if (r.errors) {
+        console.error(`\n${set}: ${r.errors} rule${r.errors === 1 ? '' : 's'} broken for the cartridge${season ? ' with the season' : ''} (above). ` +
+            'Fix them in the league folder (or NHL9XStudio\'s League editor) and build again.');
+        process.exit(1);
+    }
+    if (!r.league) { console.error('the native port (beside this repository, or PORT_DIR) and your NHL 94 ROM are needed to build a league folder'); process.exit(1); }
+    dir = r.league;
+}
 if (!dir || !['league.inc', 'league.bin'].every((f) => fs.existsSync(path.join(dir, f)))) {
-    console.error('the expansion mod needs LEAGUE_DIR: a folder with league.inc and league.bin (the C port: build/romleague ROM SET DIR).\n' +
-        'New to this? `npm run league:sample` makes a sample 32-team league and prints the build command (mods/expansion/sample/README.md).');
+    console.error('the expansion mod needs LEAGUE_SET: a league folder (npm run league:new -- FOLDER makes one from your ROM),\n' +
+        'or LEAGUE_DIR: a folder with league.inc and league.bin (the native port: build/romleague ROM SET DIR).\n' +
+        'New to this? `npm run league:sample` makes a sample 32-team league (mods/expansion/sample/README.md).');
     process.exit(1);
 }
 fs.mkdirSync(obj, { recursive: true });

@@ -159,6 +159,8 @@ execFileSync('make', ['-C', port, 'build/romleague'], { stdio: 'inherit' });
 fs.mkdirSync(LEAGUE, { recursive: true });
 execFileSync(path.join(port, 'build', 'romleague'), [rom, SET, LEAGUE], { stdio: 'inherit' });
 const rel = path.relative(ROOT, LEAGUE);
+const setRel = path.relative(ROOT, SET) || SET;
 console.log(`\nleague: ${rel}/league.inc, league.bin, league.rel\nBuild a ROM with it:\n` +
-    `  LEAGUE_DIR=${rel} npm run build -- --mods expansion           -> output/nhl94-expansion.bin\n` +
-    `  LEAGUE_DIR=${rel} npm run build -- --mods expansion,season    -> a 32-team season (needs your NHL 95 ROM too)`);
+    `  LEAGUE_SET=${setRel} npm run build -- --mods expansion           -> output/nhl94-expansion.bin\n` +
+    `  LEAGUE_SET=${setRel} npm run build -- --mods expansion,season    -> a 32-team season (needs your NHL 95 ROM too)\n` +
+    `(LEAGUE_SET checks the folder first: npm run league:check -- ${setRel} --season lists every rule it breaks.)`);
