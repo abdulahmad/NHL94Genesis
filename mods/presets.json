@@ -1,0 +1,33 @@
+{
+  "about": "Sets of mods picked together: npm run mods -- --preset NAME (or tick one in the menu). Each preset lists its mods by name; the mods they need come with them. The NHL9X Studio's ROM mods page shows the same list, with pictures of what each changes.",
+  "presets": [
+    {
+      "name": "cartridge",
+      "title": "Cartridge",
+      "about": "No mods: the stock NHL 94 ROM, byte for byte.",
+      "mods": []
+    },
+    {
+      "name": "all-mods",
+      "title": "All mods",
+      "about": "Every mod that can share a ROM, for play (docs/MODS.md \"The all-mods ROM\"): not perf (its overlay measures), not expansion (needs a league; conflicts with the Sega CD rosters and teamblock), not segacd-periodend.",
+      "mods": [
+        "colourcards",
+        "segacd",
+        "season",
+        "msu",
+        "organ",
+        "fight",
+        "teamblock"
+      ]
+    },
+    {
+      "name": "sega-cd",
+      "title": "Sega CD",
+      "about": "The Sega CD's game on a cartridge: every Sega CD difference that fits (segacd ticks them).",
+      "mods": [
+        "segacd"
+      ]
+    }
+  ]
+}

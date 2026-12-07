@@ -4,6 +4,7 @@
 //   npm run mods -- organ perf       no menu: build these (and save them as the picks)
 //   npm run mods -- --list           list the mods and the saved picks
 //   npm run mods -- --saved          build the saved picks (mods.config.json) without the menu
+//   npm run mods -- --preset NAME    build a preset's mods (mods/presets.json: cartridge, all-mods, ...)
 // Add --no-build to only save the picks. The picks are kept in mods.config.json (local, not committed).
 const { spawnSync } = require('child_process');
 const path = require('path');
@@ -12,6 +13,9 @@ const lib = require('./mods.lib');
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
+const pi = args.findIndex((a) => a === '--preset' || a.startsWith('--preset='));
+const presetName = pi < 0 ? null : args[pi].includes('=') ? args[pi].split('=')[1] : args[pi + 1];
+if (pi >= 0 && !args[pi].includes('=')) args.splice(pi + 1, 1);
 const names = args.filter((a) => !a.startsWith('--')).flatMap((a) => a.split(',')).filter(Boolean);
 const mods = lib.list().filter((m) => !m.hidden);   // (a hidden mod is a part other mods need: ticked through their "needs")
 const color = process.stdout.isTTY && !('NO_COLOR' in process.env);
@@ -75,6 +79,8 @@ function printList() {
     if (!mods.length) { console.log('No mods in mods/.'); return; }
     for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}`);
     console.log(`\nSaved picks: ${saved.join(', ') || 'none'}`);
+    const ps = lib.presets();
+    if (ps.length) console.log(`\nPresets (--preset NAME):\n${ps.map((p) => `  ${p.name.padEnd(12)} ${p.title}: ${p.mods.join(', ') || 'no mods'}`).join('\n')}`);
 }
 
 // a menu for terminals without raw key input: type numbers to toggle, Enter on an empty line builds
@@ -164,6 +170,12 @@ function wrapText(t, w) {
 }
 
 if (flags.has('--list')) printList();
+else if (presetName != null) {
+    let p;
+    try { p = lib.preset(presetName); lib.resolve(p.mods); } catch (e) { console.error(e.message); process.exit(1); }
+    console.log(`Preset ${p.title}: ${p.mods.join(', ') || 'no mods'}`);
+    process.exit(build(p.mods) || 0);
+}
 else if (names.length) {
     try { lib.resolve(names); } catch (e) { console.error(e.message); process.exit(1); }
     process.exit(build(names) || 0);

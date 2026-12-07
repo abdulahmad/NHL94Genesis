@@ -189,4 +189,15 @@ function prepare(mods) {
 }
 function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, list, resolve, clashes, romNames, readConfig, writeConfig, applyPatch, prepare };
+// the presets (mods/presets.json): [{ name, title, about, mods }]
+function presets() {
+    const f = path.join(MODS, 'presets.json');
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).presets || [] : [];
+}
+function preset(name) {
+    const p = presets().find((x) => x.name === String(name).toLowerCase());
+    if (!p) throw new Error(`no preset '${name}'; presets: ${presets().map((x) => x.name).join(', ') || 'none'}`);
+    return p;
+}
+
+module.exports = { ROOT, MODS, MODSRC, CONFIG, presets, preset, list, resolve, clashes, romNames, readConfig, writeConfig, applyPatch, prepare };
