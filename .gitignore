@@ -30,3 +30,7 @@ tools/__pycache__/
 # ROM mods: the modded source tree a build assembles, and the picks of npm run mods
 modsrc/
 mods.config.json
+
+# League folders (npm run league:new): made from the player's own ROMs, never committed
+leagues/*
+!leagues/README.md

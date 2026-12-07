@@ -182,9 +182,11 @@ function ratings(rom93) {
     const r94 = require(path.join(ROOT, 'tools', 'roms.js'));
     const f = r94.findRom(r94.ROMS.retail);
     if (f.ok) players.push(...readTeams(fs.readFileSync(f.path)));
-    if (process.env.LEAGUE_DIR) {                       // (the expansion mod's league: its own players)
-        for (const name of fs.existsSync(process.env.LEAGUE_DIR) ? fs.readdirSync(process.env.LEAGUE_DIR) : []) {
-            if (/\.bin$/i.test(name)) try { players.push(...readTeams(fs.readFileSync(path.join(process.env.LEAGUE_DIR, name)))); } catch (e) { /* not a league */ }
+    // (the expansion mod's league: its own players; LEAGUE_SET's is written by the expansion's prebuild, which runs first)
+    const league = process.env.LEAGUE_DIR || (process.env.LEAGUE_SET && path.join(ROOT, 'output', 'league-build'));
+    if (league) {
+        for (const name of fs.existsSync(league) ? fs.readdirSync(league) : []) {
+            if (/\.bin$/i.test(name)) try { players.push(...readTeams(fs.readFileSync(path.join(league, name)))); } catch (e) { /* not a league */ }
         }
     }
     const byHash = new Map(), how = { 93: 0, pim: 0, cart: 0 };

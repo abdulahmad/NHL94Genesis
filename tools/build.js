@@ -143,8 +143,8 @@ function wrap(text) {
     return out;
 }
 const step = (name, text) => { finish(name, c.green, OK); console.log(wrap(text).map((l) => INDENT + paint(l)).join('\n')); };
-function detail(text) {
-    if (!verbose || !text.trim()) return;
+function detail(text, always) {
+    if ((!verbose && !always) || !text.trim()) return;
     if (live && current && !dirty) { stopSpin(); process.stdout.write('\n'); }
     dirty = true;
     console.log(wrap(text).map((l) => INDENT + l).join('\n'));
@@ -314,9 +314,11 @@ fs.mkdirSync(OBJ, { recursive: true });
         try { notes = modsLib.prepare(modList); } catch (e) { fail('mods', 'mods', e.message); }
         for (const m of modList) {
             if (!m.prebuild) continue;
-            const r3 = await run(process.execPath, [path.join(m.dir, m.prebuild)]);
+            // (NHL94_MODS: the mods of this build, for a prebuild whose checks depend on them: the expansion's league with the season)
+            const r3 = await run(process.execPath, [path.join(m.dir, m.prebuild)], { env: { ...process.env, NHL94_MODS: modList.map((x) => x.name).join(',') } });
             if (r3.status !== 0) fail('mods', `mod ${m.name} (mods/${m.name}/${m.prebuild})`, r3.out);
-            detail(r3.out);
+            if (verbose) detail(r3.out);
+            else detail(r3.out.split('\n').filter((l) => /^warning /.test(l)).join('\n'), true);   // (what a mod leaves out: always said)
         }
         step('mods', `${notes.join('; ')} -> ${rel(modsLib.MODSRC)}/`);
     }

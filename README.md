@@ -77,6 +77,8 @@ Full ROM builds assemble `src/nhl94.asm`. The listing is `output/obj/nhl94 .lst`
 
 `src/` is the stock ROM only. Season mode, a league from a roster set (32 teams and more), MSU-MD music, the realistic organ, the performance overlay and team banner VRAM are mods in `mods/`, on `main`: `npm run mods` opens a menu to tick the ones you want and builds them into one ROM. How it works, and how to make a mod, is [docs/MODS.md](docs/MODS.md). `main` stays byte-identical to retail.
 
+Leagues (your own teams, players, ratings and art, from NHL 94, the Sega CD, NHLPA 93 or NHL 95 to start from): [leagues/README.md](leagues/README.md) (`npm run league:new`, `npm run league:check`, the `expansion` mod).
+
 ## Sega CD
 
 `npm run build:segacd` (`node tools/build.js --segacd`) assembles the 41 transcribed CD fragments in `src/segacd/` into `output/segacd/` and compares them to the six disc files in `cdbin/` (copied from your own Sega CD disc; not in the repo, see `docs/segacd.md`), on Windows or Linux with wine. It does not change the cartridge build. What the disc changed, and how far the disassembly goes, is `docs/segacd.md`. How the disc's gameplay, rosters and lines differ from the cartridge is `docs/segacd_differences.md`.

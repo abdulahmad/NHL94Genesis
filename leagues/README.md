@@ -1,0 +1,50 @@
+# Leagues
+
+Your league folders live here (everything in this folder but this file is ignored by git: a league is built from your
+own ROMs, so it is never committed). A league folder is a set of spreadsheets and pictures: who plays, their ratings,
+lines, colours, logos, banners, centre ice and photos. The same folder plays in the native port (NHL94Genesis-C-Port,
+its `rosters/` folder) and builds a cartridge ROM here with the `expansion` mod.
+
+## Make one
+
+```
+npm run league:new -- my-league                      # NHL '94's teams, from your NHL 94 ROM, into leagues/my-league
+npm run league:new -- sega-cd --from segacd          # NHL '94 on the Sega CD
+npm run league:new -- 1993-94 --from 1993-94-opening # the 1993-94 opening night rosters (or 1993-94-deadline)
+npm run league:new -- nhlpa93 --from nhlpa93         # NHLPA Hockey '93 (its ratings on NHL 94's scale)
+npm run league:new -- nhl95 --from nhl95             # NHL '95
+```
+
+Put the ROMs in this repository's folder under any name (or name them: `NHL94_ROM`, `NHLPA93_ROM`, `NHL95_ROM`). They are
+read by the native port (clone it beside this repository, or set `PORT_DIR`), as data, never run.
+
+## Change it
+
+Open the `.csv` files in any spreadsheet and the `art/` pictures in any paint program, or use NHL9XStudio's **League**
+editor (add and remove teams and All-Star teams, players, ratings, lines, jerseys). Every file and column is described in
+the native port's [docs/ROSTERS.md](https://github.com/abdulahmad/NHL94Genesis-C-Port/blob/main/docs/ROSTERS.md).
+
+## Check it and build a ROM
+
+```
+npm run league:check -- leagues/my-league            # every rule it breaks for a cartridge, then what a cartridge leaves out
+npm run league:check -- leagues/my-league --season   # the same with the season mod (32 teams, divisions.csv, schedule.csv)
+LEAGUE_SET=leagues/my-league npm run build -- --mods expansion          # -> output/nhl94-expansion.bin
+LEAGUE_SET=leagues/my-league npm run build -- --mods expansion,season   # a 32-team season
+```
+
+The build checks the folder first and stops with the list when a rule is broken. The rules a cartridge adds to the native
+port's:
+
+| Rule | Why |
+|---|---|
+| Two teams or more after the playoff teams | the first two take the cartridge's All-Star numbers (ASE, ASW) |
+| The league fits in the ROM's second MB (it starts at $100000 and must end before $200000) | a league past 2 MB needs the save RAM switch, not built yet |
+| With the season: 32 playoff teams, 34 teams or more | the season mod plays a 32-team league (`LEAGUE=32`) |
+| With the season: `divisions.csv` with Pacific, Central, Atlantic and Metropolitan, 8 teams each | the season's standings |
+| With the season: `schedule.csv` in date order, only the 32 playoff teams, September 1 to June 30, 255 days at most, and 1 byte a day plus 2 a game within 4 KB | the season's schedule room |
+
+And what a cartridge leaves out (said as warnings, never stopping the build): the full-colour art (`art/logos/rgba`,
+`art/logos/dark`, `art/ice/rgba`, `text`, `line`, `art/photos/colour`), the PC sprites' jerseys (`pcjerseys.csv`), the
+alternate jerseys (`colours.csv` alt1 ... alt8), the fourth lines (`lines.csv` F4), the shared art (`art/game`),
+`rosters.ini`'s `team1`, `team2` and `hiscore_screen`, and `divisions.csv` / `schedule.csv` without the season.
