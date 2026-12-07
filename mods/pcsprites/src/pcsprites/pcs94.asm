@@ -420,9 +420,19 @@ PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartr
 	addi.w	#353,d4
 	bra.s	.s
 .i	addi.w	#845-PcsFightInj,d4
-.s	movea.l	d5,a2
+.s	cmpi.w	#913,d4					;the shotblock mod's frames (913-936, NHL 95's SPFblock: moves MOVESBLOCKF): the
+	blo.s	.m						;PC game's block pictures (857-912 = PC 1072-1127), as the C port's classic
+	cmpi.w	#913+24,d4				;anims_pc.c MA_BLOCK_G (down = blockfront 1, lower = its 2, held = the knee's 2)
+	bhs.s	.m
+	subi.w	#913,d4
+	move.b	PcsBlockMap(pc,d4.w),d4
+	andi.w	#$FF,d4
+	addi.w	#857,d4
+.m	movea.l	d5,a2
 .x	add.w	d4,d4
 	rts
+PcsBlockMap	dc.b	32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,50,52,53,54,55	;PC frame - 1072 of each
+	even
 
 PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, from the template
 									;when a2 (the piece) is in a template's table

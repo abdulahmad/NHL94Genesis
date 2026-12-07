@@ -8,6 +8,7 @@ MovesLastPc	equ	PALflag+$892		;word: puckc last frame (95G lastpuckc)
 MovesShotTimer	equ	PALflag+$894	;word: 95G ShotTimer (frames since the last shot, counting down from $1E)
 MovesShotPf	equ	PALflag+$896		;byte: 95G shotpflags (the shooter's pflags)
 
+MOVESBLOCKF	equ	913				;the shot block's 24 frames (NHL 95's SPFblock): mods/shotblock draws them, pcsprites as PC's
 MOVESPA		equ	$6000				;the moves' animations' SPA values from here (94's own below, the fight mod's from $7000)
 
 ; every hook takes the place of stock instructions of the same size (the stock code's bsr.w / bra.w reach no further)
@@ -102,4 +103,15 @@ SPAdroppassbMtab							;frames, the 94 cartridge draws its backhand with the for
 .5	dc.w	SPFswing+33,4,SPFswing+32,4,SPFswing+32,-10
 .6	dc.w	SPFswing+39,4,SPFswing+38,4,SPFswing+38,-10
 .7	dc.w	SPFswing+45,4,SPFswing+44,4,SPFswing+44,-10
+SPAblockM	equ	MOVESPA+(*-MovesSPAlist)	;95G SPAblock: down, lower, held 40, then up through the fall forward (the shotblock
+SPAblockMtab							;mod: frames MOVESBLOCKF.. are 95's SPFblock pictures; 94 has 4 fall forward frames a
+.t	dc.w	.0-.t,.1-.t,.2-.t,.3-.t,.4-.t,.5-.t,.6-.t,.7-.t,0	;direction to 95's 6, so the get up is the C port's)
+.0	dc.w	MOVESBLOCKF+0,4,MOVESBLOCKF+1,4,MOVESBLOCKF+2,40,SPFfallfwd+31,8,SPFduck+0,-8
+.1	dc.w	MOVESBLOCKF+3,4,MOVESBLOCKF+4,4,MOVESBLOCKF+5,40,SPFfallfwd+3,8,SPFduck+1,-8
+.2	dc.w	MOVESBLOCKF+6,4,MOVESBLOCKF+7,4,MOVESBLOCKF+8,40,SPFfallfwd+7,8,SPFduck+2,-8
+.3	dc.w	MOVESBLOCKF+9,4,MOVESBLOCKF+10,4,MOVESBLOCKF+11,40,SPFfallfwd+11,8,SPFduck+3,-8
+.4	dc.w	MOVESBLOCKF+12,4,MOVESBLOCKF+13,4,MOVESBLOCKF+14,40,SPFfallfwd+15,8,SPFduck+4,-8
+.5	dc.w	MOVESBLOCKF+15,4,MOVESBLOCKF+16,4,MOVESBLOCKF+17,40,SPFfallfwd+27,8,SPFduck+5,-8
+.6	dc.w	MOVESBLOCKF+18,4,MOVESBLOCKF+19,4,MOVESBLOCKF+20,40,SPFfallfwd+31,8,SPFduck+6,-8
+.7	dc.w	MOVESBLOCKF+21,4,MOVESBLOCKF+22,4,MOVESBLOCKF+23,40,SPFfallfwd+3,8,SPFduck+7,-8
 	even

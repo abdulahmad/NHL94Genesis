@@ -11,6 +11,7 @@ build lays the mods you pick over a copy of `src/`.
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
 | `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
 | `droppass` | NHL 95's drop pass: pull the pad back and press A, and the carrier leaves the puck behind him (to a team-mate there, or loose on the ice), with no pass sound (95 Genesis code). |
+| `shotblock` | NHL 95's shot block: a computer defender between his goal and the shooter, facing the puck as the shooter winds up, drops to block it (once a shot); press hold with nobody to hold while the other team winds up and you block too (95 Genesis code). Needs your NHL 95 Genesis cartridge (`NHL95_ROM`) for its 24 block pictures; with `pcsprites` the PC game's block pictures are used. |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
@@ -19,7 +20,7 @@ build lays the mods you pick over a copy of `src/`.
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
 Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu` and `fight`
-(their lines after Line Changes on the setup menu) and comes with either (`"hidden": true` in its `mod.json`). `moves` (the shared part of `fakeshot` and `droppass`: 95's move flags and their swing animations) is hidden the same way.
+(their lines after Line Changes on the setup menu) and comes with either (`"hidden": true` in its `mod.json`). `moves` (the shared part of `fakeshot`, `droppass` and `shotblock`: 95's move flags and their swing animations) is hidden the same way.
 
 ## Building
 

@@ -1,0 +1,11 @@
+{
+  "title": "Shot block (NHL 95)",
+  "about": "NHL 95 Genesis's shot block: a computer defender in his own zone, between his goal and the other team's carrier as he winds up and facing the puck, goes down to block (once a shot); you block too by pressing hold with nobody to hold while the other team winds up or has just shot. As 95G's replay95.asm (chkblock, CanBlock), logic95.asm (check4check), control95.asm (Holdplayer) and doshot's shot timer; the C port's Shot blocking option 2 is the same. Needs your NHL 95 Genesis cartridge (NHL95_ROM, or the ROM in the repo folder): its 24 block pictures. With pcsprites a player with a template shows the PC game's block pictures instead.",
+  "include": [
+    "shotblock\\shotblock94.asm"
+  ],
+  "needs": [
+    "moves"
+  ],
+  "prebuild": "extractBlock95.js"
+}
