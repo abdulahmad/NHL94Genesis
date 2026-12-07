@@ -1,8 +1,0 @@
-{
-  "title": "Sega CD playoff password layout",
-  "about": "A playoff password's pad layout is read the way the Sega CD reads it (ReadPassBits remaps layouts only with the 4-way adaptor: 1 to 3, 2 to 4; ContinuePlayoffs subtracts 2 only above layout 2). Passwords from the disc then give the same pad layout. The stock code gets 28 bytes shorter; 44 bytes after the first MB.",
-  "group": "segacd",
-  "include": [
-    "cdmods\\password94.asm"
-  ]
-}

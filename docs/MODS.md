@@ -9,10 +9,12 @@ build lays the mods you pick over a copy of `src/`.
 | `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
+| `fourway-play-fix` | 4-way play bug fix: a playoff password brings back which pads control which teams correctly without the 4-way adaptor (the cartridge turns pad layout 1 or 2 into 4), as the Sega CD reads it. 28 bytes less in the first MB. |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
+| `settings-fix` | Settings bug fix: the start of a playoff or season game clears only the shot chart (the cartridge's `ClearShotData` clears twice its size, into the password bits and the FM driver's channel tables), as the Sega CD does. No ROM space. |
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
@@ -126,6 +128,16 @@ bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `pe
 (`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes). A new mod
 takes its own range, clear of these.
 
+## The all-mods ROM
+
+"All mods" (a ROM with everything for play) means every mod that can share a ROM, except `perf` (its overlay is for
+measuring, not play), `expansion` (it conflicts with `segacd-rosters` and `teamblock` and needs a league) and
+`segacd-periodend`:
+
+```
+npm run build -- --mods colourcards,segacd,fourway-play-fix,settings-fix,season,msu,organ,fight,teamblock
+```
+
 ## Sega CD
 
 The NHL '94 Sega CD plays the cartridge's game with a few changes (docs/segacd_differences.md lists every one, with
@@ -137,14 +149,11 @@ the code in both builds). Each change that can live on a cartridge is a mod of i
 | `segacd-skating` | `playeracc` adds the crowd meter boost twice (+4): every player accelerates 2-6% faster | 0 |
 | `segacd-corners` | `checkcornercoll` radius squared `$42`: corner bounces on a checked player almost anywhere in a corner | 0 |
 | `segacd-psbox` | the pad does nothing while the penalty-shot box is up (a d-pad press shortens the box) | 18 bytes less in the first MB, 46 after it |
-| `segacd-password` | the playoff password's pad layout read as the disc reads it | 28 bytes less in the first MB, 44 after it |
 | `segacd-colours` | HFD home and OTW away uniforms in the disc's colours | 0 |
-| `segacd-songs` | the home goal song and the second-half faceoff song start at once | 4 bytes less in the first MB, 16 after it |
 | `segacd-photos` | the disc's photos for Rick Tocchet and Jari Kurri, who have a generic picture on the cartridge (needs your disc's GRAPH2.BIN and GTABLE.BIN in `cdbin/` or `SEGACD_DIR`) | about 2 KB |
 | `segacd-ealogo` | the disc's EA SPORTS logo, built piece by piece in sprites, with its "EA Sports, it's in the game" voice on the DAC (needs STARTER.BIN) | about 70 KB |
 | `segacd-screens` | the disc's High Score Productions page, title with the scrolling credits, and license page (needs STARTER.BIN and GRAPH2.BIN) | about 50 KB |
 | `segacd-script` | the MATCHUPS screen types the disc's Ron Barr script (text only: the voice is 52 MB), and the page follows it to each home player's position; brings in `segacd-rosters` (needs GRAPH2.BIN) | about 60 KB |
-| `segacd-clearshot` | `ClearShotData` stops at the end of its buffer (a cartridge bug the disc fixed) | 0 |
 | `segacd-periodend` | no vblank waits or `p_turnoff` at the end of a period. Not in `segacd`: on a cartridge a sound effect can play on into the intermission | less |
 
 The CD music is the `msu` mod (MSU-MD hardware). The disc's random numbers come from the main CPU's beam counter and

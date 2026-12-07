@@ -1,4 +1,4 @@
-;	mods/segacd-password: ReadPassBits' pad layout remap as the Sega CD has it (src/segacd/hockey/setup94cd.asm,
+;	mods/fourway-play-fix: ReadPassBits' pad layout remap as the Sega CD has it (src/segacd/hockey/setup94cd.asm,
 ;	ReadPassBits): only with the 4-way adaptor, layout 1 becomes 3 and 2 becomes 4 (the cartridge: without the
 ;	adaptor, 1 or 2 becomes 4). Called in place of the cartridge's remap, with the layout in pojoy.
 
