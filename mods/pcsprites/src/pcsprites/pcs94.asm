@@ -1,78 +1,449 @@
 ;	pcsprites mod (EXPERIMENTAL): NHL 95 PC player pictures in shared jersey templates.
-;	Each of the 7 templates has a frame table in the cartridge's own format (word offsets per frame, then 8 byte
-;	pieces: x, y, tile, attribute) whose tiles index PcsPool instead of Spritetiles. A team's home and away jerseys
-;	each name a template and a 16 colour palette (PcsTeams): setplayercolors puts the palettes in lines 2 and 3 and
-;	picks the two tables, and addframe2 reads a player's frame from his team's table (the 12 players: sort objects 0-5
-;	home, 6-11 visitors). Anything else (the nets, the puck, the screen objects) keeps the cartridge's tables.
+;
+;	Base cart: 7 templates. Their frames share one geometry table (PcsGeom, the cartridge's frame table format:
+;	word offsets per frame, then 8 byte pieces x, y, tile, attribute) whose tile word is the piece's number; each
+;	template has a list of tile numbers (PcsLists, one word a piece) into PcsPool. With the SSF2 mapper, 12 more
+;	templates sit in 512 KB banks past the 4 MB (one template a bank, its own full table at +8 and its tiles from the
+;	bank's start): the home team's bank is paged into $300000 (window 6), the visitors' into $380000 (window 7).
+;	A jersey names its best template (an SSF2 one or none) and its best base template, each with its 16 colours
+;	(PcsTeams); the SSF2 one is used only when its bank was found at boot (PcsDetect).
+;
+;	Frame numbers (one table for all templates): 1-844 the cartridge's frames (PC pictures, the PC-style pictures
+;	made for the cartridge's own frames, NHLPA 93's fight frames), 845-856 NHLPA 93's bleeding frames (fight mod),
+;	857-912 NHL 95 PC's shot blocks. The fight mod's own frame numbers are turned back into these.
 PcsMapper	equ	$A130F1				;Sega mapper: bit 0 = backup RAM at $200000
+PcsWin6		equ	$A130FD				;SSF2: the 512 KB bank at $300000
+PcsWin7		equ	$A130FF				;SSF2: the 512 KB bank at $380000
 PcsRomEnd	equ	$1A4				;header: ROM end address
 PcsTblH		equ	PALflag+$6C0		;long: the home team's frame table (0 = the cartridge's)
 PcsTblV		equ	PALflag+$6C4		;long: the visitors' frame table
+PcsBanks	equ	PALflag+$6C8		;word: 512 KB banks reachable (8 = the 4 MB, no SSF2 banks)
+PcsMapOK	equ	PALflag+$6CA		;word: nonzero = SSF2 mapper answered
+PcsLstH		equ	PALflag+$6CC		;long: the home team's tile list (base templates)
+PcsLstV		equ	PALflag+$6D0		;long: the visitors'
+PcsBuf		equ	PALflag+$6D4		;16 bytes: a String built for the boot screen
+PcsCLutH	equ	PALflag+$6E4		;long: the home jersey's crest cell -> colour slot table
+PcsCLutV	equ	PALflag+$6E8		;long: the visitors'
+PcsCrestBuf	equ	PALflag+$700		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
+PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
+PcsNumBase	equ	7					;base templates
+PcsNumExtra	equ	12					;SSF2 templates
 
-PcsSetColors						;setplayercolors: each team's palette from PcsTeams into line 2 (home) / 3
-	movem.l	d0-d1/a0-a2,-(sp)
-	move.w	(HomeTeam).w,d0
-	moveq	#0,d1					;home jersey
-	movea.w	#(palfadenew+$40-M68K_RAM),a1
-	bsr.s	.one
-	move.l	a2,(PcsTblH).w
-	move.w	(VisTeam).w,d0
-	moveq	#1,d1					;away jersey
-	movea.w	#(palfadenew+$60-M68K_RAM),a1
-	bsr.s	.one
-	move.l	a2,(PcsTblV).w
-	movem.l	(sp)+,d0-d1/a0-a2
-	rts
-.one								;d0 = team, d1 = 0 home / 1 away, a1 = palette line: a2 = its table
-	add.w	d0,d0
-	add.w	d1,d0					;jersey number
-	mulu.w	#34,d0					;34 bytes a jersey: template word, 16 colours
-	lea	PcsTeams,a0
-	adda.w	d0,a0
-	move.w	(a0)+,d0				;template
-	moveq	#7,d1
-.c	move.l	(a0)+,(a1)+
-	dbf	d1,.c
-	add.w	d0,d0
-	add.w	d0,d0
-	lea	PcsTables,a0
-	movea.l	0(a0,d0.w),a2
+;	---- boot: find the SSF2 banks and say what was found
+
+PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
+	movem.l	d0-d2/a0-a1,-(sp)
+	clr.l	(PcsTblH).w
+	clr.l	(PcsTblV).w
+	move.w	#8,(PcsBanks).w
+	clr.w	(PcsMapOK).w
+	movea.l	#$380000,a0
+	movea.l	#$080000,a1
+	move.b	#1,(PcsWin7).l			;window 7 -> bank 1: $380000 must read as $080000
+	moveq	#3,d0
+.m	cmpm.l	(a0)+,(a1)+
+	bne.s	.nomap
+	dbf	d0,.m
+	move.b	#7,(PcsWin7).l
+	movea.l	#$380000,a0				;and back: bank 7 must differ from bank 1 again
+	movea.l	#$080000,a1
+	moveq	#3,d0
+.m2	cmpm.l	(a0)+,(a1)+
+	dbne	d0,.m2
+	beq.s	.nomap
+	st	(PcsMapOK).w
+	moveq	#8,d1					;each bank past the 4 MB: 'PCSB' and its number
+.bank
+	move.b	d1,(PcsWin7).l
+	cmpi.l	#'PCSB',($380000).l
+	bne.s	.end
+	cmp.w	($380004).l,d1
+	bne.s	.end
+	addq.w	#1,d1
+	cmpi.w	#64,d1
+	blo.s	.bank
+.end
+	move.w	d1,(PcsBanks).w
+.nomap
+	move.b	#7,(PcsWin7).l			;identity again
+	move.b	#6,(PcsWin6).l
+	movem.l	(sp)+,d0-d2/a0-a1
 	rts
 
-PcsFrameTable						;addframe2: a2 = the frame table for object a3 (its team's, or the cartridge's)
-	movea.w	a3,a1					;(a1 is free in addframe2: RAM addresses sign extended)
-	cmpa.w	#(SortCords-M68K_RAM),a1
-	blo.s	.stock
-	cmpa.w	#(SortCords+6*SCstruct-M68K_RAM),a1
-	blo.s	.home
-	cmpa.w	#(SortCords+12*SCstruct-M68K_RAM),a1
-	bhs.s	.stock
-	movea.l	(PcsTblV).w,a2
-	bra.s	.have
-.home
-	movea.l	(PcsTblH).w,a2
-.have
-	cmpa.w	#0,a2
-	bne.s	.r
-.stock
-	movea.l	#Sprites,a2
-	adda.l	jimdata(a2),a2
+PcsBoot								;Begin, before the EA screen: detect, then the cartridge check screen (arcade
+									;style) for about 4 seconds or a button
+	movem.l	d0-d7/a0-a6,-(sp)
+	bsr.w	PcsDetect
+	move.l	#vb2,(VBint).w
+	bclr	#df32c,(disflags).w
+	move.w	#5,(Map3col).w
+	move.w	#$A000,(VmMAP2).w
+	move.w	#7,(Map2col).w
+	move.w	#$C000,(VmMAP1).w
+	move.w	#7,(Map1col).w
+	move.w	#$F000,(VmMAP3).w
+	move.w	#$F800,(VSPRITES).w
+	move.w	#$FC00,(VSCRLPM).w
+	movea.w	#(palfadenew-M68K_RAM),a0
+	moveq	#$1F,d1
+.clr	clr.l	(a0)+
+	dbf	d1,.clr
+	jsr	(CopyPaletteToCRAM).l
+	jsr	(setVram_0).l
+	moveq	#1,d4
+	jsr	(AddSmallFont).l
+	clr.w	(printfontset).w
+	movea.l	#.pal,a0				;the 4 text colours
+	movea.w	#(palfadenew-M68K_RAM),a1
+	moveq	#$3F,d1
+.cp	move.w	(a0)+,(a1)+
+	dbf	d1,.cp
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,13,3,'NHL HOCKEY 94'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,2,1,4,5,'PC PLAYER SPRITES  EXPERIMENTAL'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,12,9,'CARTRIDGE CHECK'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,12,'SSF2 MAPPER ..........'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,14,'ROM REACHABLE ........'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,16,'JERSEY TEMPLATES .....'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,18,'SPRITE SET ...........'
+	tst.w	(PcsMapOK).w
+	beq.s	.nf
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,28,12,'FOUND'
+	bra.s	.mb
+.nf	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,28,12,'NOT FOUND'
+.mb	movea.w	#(PcsBuf+2-M68K_RAM),a0	;'nn.n MB'
+	move.w	(PcsBanks).w,d0
+	lsr.w	#1,d0
+	bsr.w	PcsNum
+	move.b	#'.',(a0)+
+	move.b	#'0',(a0)+
+	btst	#0,(PcsBanks+1).w
+	beq.s	.w
+	move.b	#'5',-1(a0)
+.w	move.b	#' ',(a0)+
+	move.b	#'M',(a0)+
+	move.b	#'B',(a0)+
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#14,(printy).w
+	move.w	#$2000,(printa).w		;palette line 1
+	jsr	(printsmall).l
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	bsr.w	PcsExtra
+	addq.w	#PcsNumBase,d0
+	bsr.w	PcsNum
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#16,(printy).w
+	jsr	(printsmall).l
+	bsr.w	PcsExtra
+	cmpi.w	#PcsNumExtra,d0
+	bne.s	.base
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,28,18,'FULL'
+	bra.s	.go
+.base	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,2,1,28,18,'BASE CART'
+.go	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,14,23,'PRESS START'
+	move.w	#$18,(palcount).w
+	move	#$2500,sr
+	moveq	#60,d7					;60 x 4 frames
+.wait	moveq	#4,d0
+	jsr	(waitx).l
+	tst.w	d1
+	bne.s	.out
+	dbf	d7,.wait
+.out	jsr	(forceblack).l
+	moveq	#$18,d0
+	jsr	(waitx).l
+	move	#$2700,sr
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+.pal								;line 0 white, 1 green, 2 yellow, 3 red (font pixels 1 main, 4/6 shade)
+	dc.w	0,$EEE,0,0,$888,0,$444,0,0,0,0,0,0,0,0,0
+	dc.w	0,$0E0,0,0,$080,0,$040,0,0,0,0,0,0,0,0,0
+	dc.w	0,$0EE,0,0,$088,0,$044,0,0,0,0,0,0,0,0,0
+	dc.w	0,$00E,0,0,$008,0,$004,0,0,0,0,0,0,0,0,0
+
+PcsExtra							;d0 = SSF2 templates reachable
+	move.w	(PcsBanks).w,d0
+	subq.w	#8,d0
+	cmpi.w	#PcsNumExtra,d0
+	bls.s	.r
+	moveq	#PcsNumExtra,d0
 .r	rts
 
-PcsTileAddr							;addframe2: d2 = tile word -> its address (a2 = the piece, in a table)
-	cmpa.l	#PcsTablesStart,a2
-	blo.s	.stock
-	andi.l	#$FFFF,d2				;up to 65535 tiles in the pool
-	asl.l	#5,d2
-	addi.l	#PcsPool,d2
-	rts
-.stock
-	ext.l	d2
-	asl.l	#5,d2
-	addi.l	#Spritetiles,d2
+PcsNum								;d0 = 0-99 as text at (a0)+
+	ext.l	d0
+	divu.w	#10,d0
+	tst.w	d0
+	beq.s	.u
+	addi.b	#'0',d0
+	move.b	d0,(a0)+
+.u	swap	d0
+	addi.b	#'0',d0
+	move.b	d0,(a0)+
 	rts
 
-PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool may sit there)
+PcsBufEnd							;a0 = past the text in PcsBuf: pad and set its length, a1 = the String
+	move.l	a0,d0
+	btst	#0,d0
+	beq.s	.e
+	clr.b	(a0)+
+.e	move.l	a0,d0
+	subi.w	#(PcsBuf-M68K_RAM),d0
+	move.w	d0,(PcsBuf).w
+	movea.w	#(PcsBuf-M68K_RAM),a1
+	rts
+
+;	---- a team's jersey: template, colours, frame table
+
+PcsPick								;d0 = team, d1 = 0 home / 1 away -> a0 = its 16 colours, a2 = frame table,
+									;a1 = tile list (base) or 0, d2 = bank (0 = base template), d3 = jersey index
+	move.w	d0,d3
+	add.w	d3,d3
+	add.w	d1,d3
+	move.w	d3,d2
+	mulu.w	#68,d2
+	lea	PcsTeams,a0
+	adda.w	d2,a0
+	move.w	(a0)+,d2				;SSF2 template
+	bmi.s	.base
+	lea	PcsTpl,a1
+	add.w	d2,d2
+	move.w	0(a1,d2.w),d2			;its bank
+	cmp.w	(PcsBanks).w,d2
+	bhs.s	.base
+	movea.l	#$300000+8,a2			;home: window 6
+	tst.w	d1
+	beq.s	.h
+	movea.l	#$380000+8,a2			;visitors: window 7
+.h	suba.l	a1,a1
+	rts
+.base
+	lea	PcsTeams+34,a0
+	move.w	d3,d2
+	mulu.w	#68,d2
+	adda.w	d2,a0
+	move.w	(a0)+,d2				;base template
+	mulu.w	#PcsPieces*2,d2
+	movea.l	#PcsLists,a1
+	adda.l	d2,a1
+	movea.l	#PcsGeom,a2
+	moveq	#0,d2
+	rts
+
+PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, its frame table
+	movem.l	d0-d3/a0-a2,-(sp)
+	move.w	(HomeTeam).w,d0
+	moveq	#0,d1
+	bsr.w	PcsPick
+	move.b	#6,(PcsWin6).l
+	tst.w	d2
+	beq.s	.h
+	move.b	d2,(PcsWin6).l
+.h	move.l	a2,(PcsTblH).w
+	move.l	a1,(PcsLstH).w
+	bsr.w	PcsCLutOf
+	move.l	a1,(PcsCLutH).w
+	movea.w	#(palfadenew+$40-M68K_RAM),a1
+	moveq	#7,d1
+.ch	move.l	(a0)+,(a1)+
+	dbf	d1,.ch
+	move.w	(VisTeam).w,d0
+	moveq	#1,d1
+	bsr.w	PcsPick
+	move.b	#7,(PcsWin7).l
+	tst.w	d2
+	beq.s	.v
+	move.b	d2,(PcsWin7).l
+.v	move.l	a2,(PcsTblV).w
+	move.l	a1,(PcsLstV).w
+	bsr.w	PcsCLutOf
+	move.l	a1,(PcsCLutV).w
+	movea.w	#(palfadenew+$60-M68K_RAM),a1
+	moveq	#7,d1
+.cv	move.l	(a0)+,(a1)+
+	dbf	d1,.cv
+	movem.l	(sp)+,d0-d3/a0-a2
+	rts
+
+PcsCLutOf							;d3 = jersey, d2 = bank (0 = base template) -> a1 = its crest cell table
+	lea	PcsCLut,a1
+	move.w	d3,d1
+	lsl.w	#6,d1
+	adda.w	d1,a1
+	tst.w	d2
+	bne.s	.r
+	lea	32(a1),a1
+.r	rts
+
+;	---- the centre ice crest (the home team's TeamGfx tiles): its colours moved to the template's slots
+
+PcsHomeGfx							;LoadHomeTeamGfx: DecompressGraphicsPlain (a2 = tiles, d4 = first char), then
+									;each pixel of those chars through the home jersey's slot table (PcsLut)
+	move.w	d4,-(sp)
+	jsr	(DecompressGraphicsPlain).l
+	movem.l	d0-d7/a0-a4,-(sp)
+	move.w	(HomeTeam).w,d0
+	moveq	#0,d1
+	bsr.w	PcsPick					;d3 = jersey, d2 = bank (0 = base template)
+	lsl.w	#5,d3
+	lea	PcsLut,a4
+	adda.w	d3,a4
+	tst.w	d2
+	bne.s	.full
+	lea	16(a4),a4
+.full
+	move.w	13*4(sp),d5			;first char (saved d4)
+	move.w	d4,d6
+	sub.w	d5,d6					;chars
+	ble.s	.x
+	lsl.w	#4,d6					;words
+	subq.w	#1,d6
+	lsl.w	#5,d5					;vram address
+	move	sr,-(sp)
+	move	#$2700,sr
+	moveq	#0,d0
+	move.w	d5,d0
+	lsl.l	#2,d0
+	lsr.w	#2,d0
+	swap	d0						;VRAM read command
+	move.w	d6,d7
+	lea	-$800(sp),a3			;buffer under the stack (up to 64 chars)
+	movea.l	a3,a1
+	move.l	d0,($C00004).l
+.rd	move.w	($C00000).l,d1
+	moveq	#3,d3
+.px	rol.w	#4,d1					;each nibble through the table
+	move.b	d1,d2
+	andi.w	#$F,d2
+	andi.w	#$FFF0,d1
+	or.b	0(a4,d2.w),d1
+	dbf	d3,.px
+	move.w	d1,(a1)+
+	dbf	d7,.rd
+	ori.l	#$40000000,d0			;VRAM write
+	move.l	d0,($C00004).l
+.wr	move.w	(a3)+,($C00000).l
+	dbf	d6,.wr
+	move	(sp)+,sr
+.x	movem.l	(sp)+,d0-d7/a0-a4
+	addq.w	#2,sp
+	rts
+
+;	---- addframe2
+
+PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartridge's, or the fight
+									;mod's), d4 = frame. A player of a team with a template: a2 = its table and d4 its
+									;number there. Then d4 doubled. Uses d5 / a1 (free here)
+	movea.w	a3,a1
+	cmpa.w	#(SortCords-M68K_RAM),a1
+	blo.s	.x
+	cmpa.w	#(SortCords+12*SCstruct-M68K_RAM),a1
+	bhs.s	.x
+	cmpa.w	#(SortCords+6*SCstruct-M68K_RAM),a1
+	bhs.s	.v
+	move.l	(PcsTblH).w,d5
+	bra.s	.h
+.v	move.l	(PcsTblV).w,d5
+.h	beq.s	.x
+	movea.l	#Sprites,a1
+	adda.l	jimdata(a1),a1
+	cmpa.l	a1,a2
+	beq.s	.s
+	cmpi.w	#PcsFightInj,d4			;the fight mod's: 1-23 = 354-376, from 24 = 845 on
+	bhs.s	.i
+	addi.w	#353,d4
+	bra.s	.s
+.i	addi.w	#845-PcsFightInj,d4
+.s	movea.l	d5,a2
+.x	add.w	d4,d4
+	rts
+
+PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, from the template
+									;when a2 (the piece) is in a template's table
+	asl.w	#4,d4
+	cmpi.w	#$C000,seTile(a2)		;a crest piece (only in the templates' tables): its tile is built in RAM
+	bhs.s	.crest
+	cmpa.l	#$300000,a2
+	bhs.s	.bank
+	cmpa.l	#PcsGeom,a2
+	blo.s	.x
+	cmpa.l	#PcsGeomEnd,a2
+	bhs.s	.x
+	move.l	a0,-(sp)
+	move.l	a2,d2					;the piece's number = (a2 - the first piece) / 8: its list word
+	subi.l	#PcsGeom,d2
+	sub.w	(PcsGeom).l,d2
+	lsr.l	#2,d2
+	movea.w	a3,a0
+	cmpa.w	#(SortCords+6*SCstruct-M68K_RAM),a0
+	bhs.s	.lv
+	movea.l	(PcsLstH).w,a0
+	bra.s	.l
+.lv	movea.l	(PcsLstV).w,a0
+.l	adda.l	d2,a0
+	moveq	#0,d2
+	move.w	(a0),d2					;tile in the pool
+	lsl.l	#5,d2
+	addi.l	#PcsPool,d2
+	movea.l	(sp)+,a0
+.x	rts
+.bank								;a table in an SSF2 bank: tiles counted from the bank's start
+	move.l	d0,-(sp)
+	moveq	#0,d2
+	move.w	seTile(a2),d2
+	lsl.l	#5,d2
+	move.l	a2,d0
+	andi.l	#$380000,d0
+	add.l	d0,d2
+	move.l	(sp)+,d0
+	rts
+
+.crest								;the frame's crest map (a cell + 1 a pixel, 0 = clear) through the jersey's cell table
+	movem.l	d0-d1/a0-a1/a4,-(sp)
+	move.w	seTile(a2),d2
+	andi.w	#$3FFF,d2
+	lsl.w	#6,d2
+	lea	PcsCrest,a0
+	adda.w	d2,a0
+	moveq	#0,d0
+	move.w	a3,d0
+	subi.w	#(SortCords-M68K_RAM),d0
+	divu.w	#SCstruct,d0
+	movea.l	(PcsCLutH).w,a4
+	cmpi.w	#6,d0
+	blo.s	.ch
+	movea.l	(PcsCLutV).w,a4
+.ch	lsl.w	#5,d0
+	movea.w	#(PcsCrestBuf-M68K_RAM),a1
+	adda.w	d0,a1
+	move.l	a1,d2					;the DMA's source
+	moveq	#31,d1
+.cb	moveq	#0,d0
+	move.b	(a0)+,d0
+	move.b	0(a4,d0.w),d0
+	lsl.b	#4,d0
+	move.b	d0,(a1)
+	moveq	#0,d0
+	move.b	(a0)+,d0
+	move.b	0(a4,d0.w),d0
+	or.b	d0,(a1)+
+	dbf	d1,.cb
+	movem.l	(sp)+,d0-d1/a0-a1/a4
+	rts
+
+PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool sits there)
 	cmpi.l	#$200000,(PcsRomEnd).w
 	blo.s	.small
 	move	sr,-(sp)
@@ -85,23 +456,27 @@ PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool may sit 
 .small
 	jmp	(dodmalist_0).l
 
-PcsTables
-	dc.l	PcsTbl0,PcsTbl1,PcsTbl2,PcsTbl3,PcsTbl4,PcsTbl5,PcsTbl6
-PcsTeams							;28 teams x (home, away): template word, 16 colours
-	incbin	..\output\pcs\pcsteams.bin
+PcsTeams							;28 teams x (home, away): SSF2 template word (-1 none) + 16 colours, base template
+	incbin	..\output\pcs\pcsteams.bin	;word + 16 colours
 	even
-PcsTablesStart
-PcsTbl0	incbin	..\output\pcs\pcstbl0.bin
+PcsTpl								;per template: its bank (0 = base)
+	incbin	..\output\pcs\pcstpl.bin
 	even
-PcsTbl1	incbin	..\output\pcs\pcstbl1.bin
+PcsLut								;per jersey: 16 bytes stock slot -> SSF2 template slot, 16 -> base template slot
+	incbin	..\output\pcs\pcslut.bin
 	even
-PcsTbl2	incbin	..\output\pcs\pcstbl2.bin
+PcsCLut								;per jersey: 32 bytes crest cell + 1 -> SSF2 template slot, 32 -> base template slot
+	incbin	..\output\pcs\pcsclut.bin
 	even
-PcsTbl3	incbin	..\output\pcs\pcstbl3.bin
+PcsCrest							;crest maps, 8 x 8 bytes: crest cell + 1 (0 = clear). A frame's crest is its first
+	incbin	..\output\pcs\pcscrest.bin	;piece, tile word $C000 + the map's number
 	even
-PcsTbl4	incbin	..\output\pcs\pcstbl4.bin
+PcsGeom								;the base templates' frames: tile word = 16 x the piece's place in its frame (so
+	incbin	..\output\pcs\pcsgeom.bin	;addframe2's shared-tiles test never pairs two pieces)
+PcsGeomEnd
 	even
-PcsTbl5	incbin	..\output\pcs\pcstbl5.bin
+PcsLists
+	incbin	..\output\pcs\pcslst.bin
+PcsListsEnd
 	even
-PcsTbl6	incbin	..\output\pcs\pcstbl6.bin
-	even
+PcsPieces	equ	(PcsListsEnd-PcsLists)/(2*PcsNumBase)

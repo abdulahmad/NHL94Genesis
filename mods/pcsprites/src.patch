@@ -1,44 +1,52 @@
-diff -ru A/src/engine/setup94.asm B/src/engine/setup94.asm
---- a/src/engine/setup94.asm	2026-12-07 12:31:38.380243904 +0000
-+++ b/src/engine/setup94.asm	2026-12-07 12:31:38.399645002 +0000
-@@ -718,6 +718,7 @@
- setplayercolors						;Copy in correct color data for each team:.team for the home team, then
+diff -ru a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+--- a/src/engine/hockey94.asm	2026-12-07 12:54:03.978139834 +0000
++++ b/src/engine/hockey94.asm	2026-12-07 12:54:04.083150971 +0000
+@@ -27,4 +27,5 @@
+ 	jsr	(Detect4WayPlay).l
+ 	move.w	#$FFFF,(PadControlBits34).w
++	jsr	(PcsBoot).l				;pcsprites mod: the cartridge check screen (SSF2 banks)
+ 	jsr	(EASportsScreen).l
+ 	jsr	(InitSaveRAM).l
+diff -ru a/src/engine/setup94.asm b/src/engine/setup94.asm
+--- a/src/engine/setup94.asm	2026-12-07 12:54:03.985932811 +0000
++++ b/src/engine/setup94.asm	2026-12-07 12:54:04.080548080 +0000
+@@ -719,4 +719,5 @@
  									;falls in for the visitors.
  									;Called from setupice, setupice_highlight, StartHL2 and ReloadRinkGraphics
 +	jmp	(PcsSetColors).l		;pcsprites mod: the template palettes and frame tables
  	clr.w	d1						;home: palette offset 0
  	movea.w	#(tmstruct-M68K_RAM),a0
- 	bsr.w	.team
-diff -ru A/src/engine/video94.asm B/src/engine/video94.asm
---- a/src/engine/video94.asm	2026-12-07 12:31:38.380287302 +0000
-+++ b/src/engine/video94.asm	2026-12-07 12:31:38.399001150 +0000
-@@ -76,6 +76,8 @@
- 	bsr.w	DoDMA
+diff -ru a/src/engine/video94.asm b/src/engine/video94.asm
+--- a/src/engine/video94.asm	2026-12-07 12:54:03.986096557 +0000
++++ b/src/engine/video94.asm	2026-12-07 12:54:04.083008613 +0000
+@@ -77,4 +77,6 @@
  dodmalist							;(symbols are case-insensitive). Transfer data from dmalist.
  									;Also called from setupice
 +	jmp	(PcsDoDMAlist).l		;pcsprites mod: with the ROM past 2 MB mapped in
 +dodmalist_0
  	movea.l	(DMAlistend).w,a6
  	cmpa.l	#DMAList,a6
- 	beq.w	rtss2					;list empty
-@@ -872,8 +874,7 @@
- 	eor.w	d4,attribute(a3)		;EOR d4 with attribute
- 	move.w	frame(a3),d4			;move frame back into d4
- 	andi.w	#$7FF,d4				;pass first 11 bits
--	movea.l	#Sprites,a2				;sprite frame list
--	adda.l	jimdata(a2),a2			;add long word at offset 4 to a2 address. a2 now
-+	jsr	(PcsFrameTable).l		;pcsprites mod: the sprite frame list (a player's: his team's template)
- 	add.w	d4,d4					;add d4 to itself
+@@ -875,5 +877,5 @@
+ 	movea.l	#Sprites,a2				;sprite frame list
+ 	adda.l	jimdata(a2),a2			;add long word at offset 4 to a2 address. a2 now
+-	add.w	d4,d4					;add d4 to itself
++	jsr	(PcsFrameTable).l		;pcsprites mod: a player's frame from his team's template; add d4 to itself
  	cmp.w	2(a2),d4				;entry 1 of the offset table bounds the frame number
  	bge.w	.exit					;branch if greater than or equal
-@@ -921,9 +922,7 @@
- 	addq.w	#6,sp					;add 6 to stack pointer (moves past old d4 spot on stack)
- 	movem.w	d0-d4,-(sp)				;push d0-d4 to stack (all new values are on stack)
- 	add.w	VRchar(a3),d3			;add VRChar of player struct to d3
--	ext.l	d2						;extend d2 (clears out upper word)
--	asl.l	#5,d2					;mult d2 by 32
--	addi.l	#Spritetiles,d2			;tile address
-+	jsr	(PcsTileAddr).l			;pcsprites mod: tile address (Spritetiles or the template pool)
- 	asl.w	#4,d4					;mult by 16 (# of sprite tiles by 16)
+@@ -925,5 +927,5 @@
+ 	asl.l	#5,d2					;mult d2 by 32
+ 	addi.l	#Spritetiles,d2			;tile address
+-	asl.w	#4,d4					;mult by 16 (# of sprite tiles by 16)
++	jsr	(PcsTileFix).l			;pcsprites mod: a template's tile address; mult d4 by 16 (# of sprite tiles by 16)
  	asl.w	#5,d3					;mult by 32 (# of prev sprite tiles+VrChar by 32)
  	move.l	d2,(a5)+
+diff -ru a/src/ui94.asm b/src/ui94.asm
+--- a/src/ui94.asm	2026-12-07 12:54:03.997050983 +0000
++++ b/src/ui94.asm	2026-12-07 12:54:04.083083985 +0000
+@@ -75,5 +75,5 @@
+ 	movea.l	0(a2,d0.w),a2			;its graphics
+ 	addq.w	#8,a2					;skip the header
+-	jsr	(DecompressGraphicsPlain).l
++	jsr	(PcsHomeGfx).l			;pcsprites mod: DecompressGraphicsPlain, colours moved to the home template's slots
+ 	move.w	(sp)+,d0
+ 	rts

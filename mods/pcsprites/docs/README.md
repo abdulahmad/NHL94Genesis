@@ -1,31 +1,37 @@
 # pcsprites (experimental)
 
-The players drawn with NHL 95 PC's pictures on a real cartridge, in shared jersey templates.
+NHL 95 PC's player pictures on the cartridge, in shared jersey templates.
 
-## How it works
+## Data (never committed)
 
-- **Templates.** A template is one set of sprite tiles in which every pixel holds a palette slot (0 transparent,
-  15 the ice shadow, the cartridge's fixed slots kept: 1 dark grey, 2 black, 6 skin, 7 skin dark). Many jerseys
-  share a template and differ only in their 16 colours. Experiment 1 has the 7 base-cart templates of the 1993-94
-  jerseys; every jersey uses the template that shows it best.
-- **Frames.** Every cartridge frame with an NHL 95 PC picture (the port's `pc_frame` map: 589 frames) is cut into
-  at most 8 sprite pieces and 20 tiles (the VRAM each player has). Frames the PC has no picture of keep the
-  cartridge's drawing, its colours moved to the template's slots.
-- **Tables.** Each template has a frame table in the cartridge's own format whose tile numbers index one shared
-  tile pool (`PcsPool`, about 2 MB, 128 KB aligned, no piece crosses a 128 KB block: a VDP DMA cannot).
-- **Hooks** (`src.patch`): `setplayercolors` puts each team's palette in lines 2 and 3 and picks its table;
-  `addframe2` reads a player's frame (sort objects 0-11) from his team's table and the tile from the pool;
-  `dodmalist` maps the ROM past 2 MB in (the Sega mapper) while it runs.
+`output/pcs/` is made outside the repo by the jersey-templates scripts (gen4.py, geom.py, lut.py), from NHL 95 PC's
+sprite files, the PC-style gap pictures and the cartridge's own sprites:
 
-## Data
+| file | what |
+| --- | --- |
+| pcspool.bin | the base templates' tiles (deduplicated, pieces never cross a 128 KB boundary; must end below $300000) |
+| pcsgeom.bin | one frame table for all base templates (cartridge format); tile word = 16 x the piece's place in its frame, or $C000 + crest map |
+| pcslst.bin | per base template: one pool tile number per piece |
+| pcsbanks.bin | SSF2 templates, 512 KB each: 'PCSB', bank word, 8, full frame table, tiles counted from the bank's start |
+| pcsteams.bin | per jersey (28 teams x home, away): SSF2 template (-1 none) + 16 colours, base template + 16 colours |
+| pcstpl.bin | per template: its bank (0 = base) |
+| pcslut.bin | per jersey: stock palette slot -> template slot (SSF2, base), for the centre ice crest tiles |
+| pcsclut.bin, pcscrest.bin | crest: per jersey cell -> slot tables; 8x8 crest maps (cell + 1 a pixel) |
 
-The data comes from NHL 95 PC's pictures and the cartridge's sprites, so it is never committed. It is made by the
-jersey-templates scripts (`gen.py`, `gen2.py`) into `output/pcs/`: `pcspool.bin`, `pcstbl0..6.bin`,
-`pcsteams.bin` (28 teams x home, away: template word, 16 colours).
+## Frames
 
-## Known problems (experiment 1)
+1-844 the cartridge's frames, 845-856 NHLPA 93's bleeding frames (fight mod), 857-912 NHL 95 PC's shot blocks.
+With the fight mod its own frame numbers (1-23 fights, 24+ bleeding) are turned back into these.
 
-- The centre ice crest, the face-off close-up and the bench doors use the team palette lines with the cartridge's
-  colour order, so their colours are wrong.
-- No crest sprite on the jersey yet, no shot blocks.
-- Saves past 2 MB: like the other big mods, the backup RAM is mapped in after the first sprite DMA.
+## SSF2
+
+`node mods/pcsprites/ssf2.js output/nhl94-pcsprites.bin out.bin [banks]` appends the banks after the 4 MB.
+At boot (PcsDetect) window 7 ($A130FF) is set to bank 1: if $380000 then reads as $080000 (and as bank 7 again after
+setting it back) the mapper answered. Then banks 8, 9, ... are paged in while each starts with 'PCSB' and its own
+number. ROM reachable = banks / 2 MB. A jersey uses its SSF2 template only if that bank was found, else its base
+template. In play the home team's bank sits in window 6 ($300000), the visitors' in window 7 ($380000).
+
+## Known
+
+Face-off close-up and bench doors still use the stock palette slot order. Shot blocks are in the data, no game code
+uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.

@@ -1,6 +1,6 @@
 {
   "title": "PC player sprites (experimental)",
-  "about": "EXPERIMENTAL. The players drawn with NHL 95 PC's pictures, in 7 shared jersey templates with a 15-colour palette per jersey (1993-94 uniforms, the base cart's templates: every jersey falls back to the template that shows it best). Frames the PC has no picture of keep the cartridge's drawing, recoloured for the template. About 2.1 MB of tiles past the stock code, so the ROM passes 2 MB (read through the Sega mapper). Needs the data made by the jersey-templates scripts in output/pcs/ (see docs/README.md). No crest sprite and no shot blocks yet.",
+  "about": "EXPERIMENTAL. The players drawn with NHL 95 PC's pictures (and PC-style pictures for the cartridge's own frames, NHLPA 93's fights and bleeding, NHL 95 PC's shot blocks) in shared jersey templates with a 15-colour palette per jersey (1993-94 uniforms) and a crest sprite in each jersey's colours. 7 templates on a 4 MB cartridge; with the SSF2 mapper (node mods/pcsprites/ssf2.js appends the banks: 10 MB) 12 more, one per 512 KB bank. A boot screen shows what the cartridge check found. Needs the data made by the jersey-templates scripts in output/pcs/ (see docs/README.md).",
   "include": [
     "pcsprites\\pcs94.asm"
   ],
