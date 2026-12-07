@@ -17,7 +17,9 @@ const mods = lib.list().filter((m) => !m.hidden);   // (a hidden mod is a part o
 const color = process.stdout.isTTY && !('NO_COLOR' in process.env);
 const sgr = (code) => (t) => (color ? `\x1b[${code}m${t}\x1b[0m` : String(t));
 // a sub-mod ("group") is shown indented under its parent mod
-const label = (m) => (m.group ? '  ' + m.name : m.name).padEnd(19);
+const name = (m) => (m.group ? '  ' + m.name : m.name);
+const width = Math.max(19, ...mods.map((m) => name(m).length));   // the name column fits the longest name
+const label = (m) => name(m).padEnd(width);
 const c = { dim: sgr('2'), green: sgr('32'), yellow: sgr('33'), cyan: sgr('36'), bold: sgr('1'), inv: sgr('7') };
 
 // the needed-by closure of the ticked mods: name -> list of mods that pull it in
