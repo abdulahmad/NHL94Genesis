@@ -5,6 +5,8 @@
 //                       and the build stops; what the cartridge leaves out of it is said as warnings. The native port's
 //                       build/romleague then writes it as the cartridge's tables (league.inc, league.bin, league.rel).
 //   LEAGUE_DIR=FOLDER   romleague's output already made (league.inc, league.bin and league.rel), as before.
+//   LEAGUE_CREST=turned with LEAGUE_SET: each team's centre ice crest from the folder's art/ice/turned/ (its logo turned as its
+//                       arena paints it) where it has one, art/ice/ elsewhere (romleague --ice turned).
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
