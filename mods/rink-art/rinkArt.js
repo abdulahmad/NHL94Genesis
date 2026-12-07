@@ -272,25 +272,29 @@ function arenas() {
         const kT = top(A.ice).length, kB = bot(A.ice).length;
         const cut = 361 - 8 * Math.max(...top(A.ice));
         if (367 + cut !== 8 * Math.min(...bot(A.ice))) throw new Error(`${abbr}: the ice rows must start as far from the red line both sides`);
-        for (const [file, tag] of [['IceRink94', ''], ['IceRink94Reverse', 'Rev']]) {
+        // the reverse angle replay shows the rink from the other end (the game negates x and y, the reverse picture
+        // stands in for the turn), so there the far and near strips swap: its own record, its rows mirrored (row r
+        // and row 91 - r are as far from the red line)
+        const flip = (rows) => rows.map((r) => 91 - r).sort((a, b) => a - b);
+        for (const [file, tag, ice, stands, far, near] of [['IceRink94', '', A.ice, A.stands, kT, kB], ['IceRink94Reverse', 'Rev', flip(A.ice), flip(A.stands), kB, kT]]) {
             const J = load(path.join(GFX, `${file}mod.map.jim`));
             const out = Buffer.alloc(4 + 2 * J.w * OUT_ROWS);
             out.writeUInt16BE(J.w, 0); out.writeUInt16BE(OUT_ROWS, 2);
             for (let c = 0; c < J.w; c++) {
-                const gone = new Set(c >= ICE_COLS[0] && c <= ICE_COLS[1] ? A.ice : A.stands);
+                const gone = new Set(c >= ICE_COLS[0] && c <= ICE_COLS[1] ? ice : stands);
                 const kept = []; for (let r = 0; r < RINK_ROWS; r++) if (!gone.has(r)) kept.push(r);
                 for (let r = 0; r < OUT_ROWS; r++) {
-                    const from = r >= RINK_ROWS ? r : kept[Math.max(0, Math.min(kept.length - 1, r - kT))];
+                    const from = r >= RINK_ROWS ? r : kept[Math.max(0, Math.min(kept.length - 1, r - far))];
                     out.writeUInt16BE(J.map[from * J.w + c], 4 + 2 * (r * J.w + c));
                 }
             }
             fs.writeFileSync(path.join(GFX, `Arena${abbr}${tag}.map`), out);
+            asm.push(`Arena${abbr}${tag}\t\t\t\t\t\t\t;${A.name}${tag ? ', reverse angle' : ''}: ${8 * far} + ${8 * near} px of ice left out`,
+                `\tdc.l\t0,Arena${abbr}${tag}map-Arena${abbr}${tag}`,
+                `\tdc.w\t${cut},${8 * far},${8 * near},${8 * (Math.max(...top(stands)) + 1)},${8 * Math.min(...bot(stands))}`,
+                `\tdc.l\tArena${abbr}Rev`,
+                `Arena${abbr}${tag}map\tincbin\t..\\Extracted\\NHL94\\Graphics\\Arena${abbr}${tag}.map`, '\teven', '');
         }
-        asm.push(`Arena${abbr}\t\t\t\t\t\t\t;${A.name}: ${8 * kT} + ${8 * kB} px of ice left out`,
-            `\tdc.l\t0,Arena${abbr}map-Arena${abbr},0,Arena${abbr}rev-(Arena${abbr}+8)`,
-            `\tdc.w\t${cut},${8 * kT},${8 * kB},${8 * (Math.max(...top(A.stands)) + 1)},${8 * Math.min(...bot(A.stands))}`,
-            `Arena${abbr}map\tincbin\t..\\Extracted\\NHL94\\Graphics\\Arena${abbr}.map`,
-            `Arena${abbr}rev\tincbin\t..\\Extracted\\NHL94\\Graphics\\Arena${abbr}Rev.map`, '\teven', '');
     }
     asm.push('ArenaTeams\t\t\t\t\t\t;home team number, its arena; ends with -1',
         ...Object.entries(ARENA).map(([abbr, A]) => `\tdc.w\t${A.team}\n\tdc.l\tArena${abbr}`), '\tdc.w\t-1', '');

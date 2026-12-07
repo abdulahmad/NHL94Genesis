@@ -9,23 +9,24 @@
 ;	and arena sprites, which sit in map coordinates). The far end and the near end can lose different lengths.
 ;	The horizontal (scoreboard) view is left alone.
 ;
-;	An arena's record (Arenas.asm, written by rinkArt.js):
+;	An arena's record (Arenas.asm, written by rinkArt.js). Each arena has two, the second for the reverse angle
+;	replay: the game turns the rink round there (x and y negated), so its far and near strips swap.
 ;	  +0  long 0, long offset of its map (updatescroll reads the map of a .map.jim through jimdata = 4)
-;	  +8  the same pair for the reverse angle map
-;	  +16 word cut: the game's y where the left-out strips start (y >= cut far end, y <= -cut near end)
-;	  +18 word far: the far strip's length in pixels   +20 word near: the near strip's
-;	  +22 word: side stands' sprites above this map y move down by `far`
-;	  +24 word: side stands' sprites at or below this map y move up by `near`
+;	  +8  word cut: the game's y where the left-out strips start (y >= cut far end, y <= -cut near end)
+;	  +10 word far: the far strip's length in pixels   +12 word near: the near strip's
+;	  +14 word: side stands' sprites above this map y move down by `far`
+;	  +16 word: side stands' sprites at or below this map y move up by `near`
+;	  +18 long: the arena's reverse angle record
 
 ArenaRec	equ	PALflag+$8A0			;long: this game's arena record, 0 = the cartridge's rink
 ArenaTmp	equ	PALflag+$8A4			;word: ArenaCrowdY's result
 
-arRev	equ	8
-arCut	equ	16
-arFar	equ	18
-arNear	equ	20
-arSTop	equ	22
-arSBot	equ	24
+arCut	equ	8
+arFar	equ	10
+arNear	equ	12
+arSTop	equ	14
+arSBot	equ	16
+arRev	equ	18
 
 	include	..\Extracted\NHL94\Graphics\Arenas.asm
 
@@ -48,6 +49,15 @@ ArenaSetup							;setupice: st (Zamx).w and move.w #$800,d0, and this game's are
 	move.l	a1,(ArenaRec).w
 	movem.l	(sp)+,d1/a0-a1
 	move.w	#$800,d0				;$800 cells
+	rts
+
+ArenaGet							;a1 = the record of the view: the arena's, or its reverse angle record in a
+									;reverse angle replay. Only with an arena set
+	movea.l	(ArenaRec).w,a1
+	btst	#4,(sflags4).w			;reverse angle replay
+	beq.s	.x
+	movea.l	arRev(a1),a1
+.x									;done
 	rts
 
 ArenaF								;d1 = a y of the game -> the y it is drawn at (a1 = the arena record).
@@ -165,7 +175,7 @@ ArenaView							;find3d's (and the off-screen arrows') sub.w (Hpos).w,d0 and
 	rts
 .cut								;an arena rink
 	move.l	a1,-(sp)
-	movea.l	(ArenaRec).w,a1
+	bsr.w	ArenaGet
 	bsr.w	ArenaF
 	move.w	d1,-(sp)
 	move.w	(Vpos).w,d1
@@ -182,7 +192,7 @@ ArenaScrollY						;updatescroll's move.w (Vpos).w,d1 and move.w d0,(Hscroll).w: 
 	tst.l	(ArenaRec).w
 	beq.s	.x
 	move.l	a1,-(sp)
-	movea.l	(ArenaRec).w,a1
+	bsr.w	ArenaGet
 	bsr.w	ArenaF
 	movea.l	(sp)+,a1
 .x									;done
@@ -195,7 +205,7 @@ ArenaCrowdView						;showcrowd's and AddArenaAnimSprite's move.w (Hpos).w,d4 and
 	tst.l	(ArenaRec).w
 	beq.s	.x
 	move.l	a1,-(sp)
-	movea.l	(ArenaRec).w,a1
+	bsr.w	ArenaGet
 	exg	d1,d5
 	bsr.w	ArenaF
 	exg	d1,d5
@@ -220,7 +230,7 @@ ArenaMapRev							;updatescroll's movea.l #RevRinkTilelist,a0: the arena's rever
 	tst.l	(ArenaRec).w
 	beq.s	.x
 	movea.l	(ArenaRec).w,a0
-	addq.w	#arRev,a0
+	movea.l	arRev(a0),a0
 .x									;done
 	move.w	(sp)+,ccr
 	rts
@@ -235,7 +245,7 @@ ArenaCrowdY							;the crowd / arena sprite loops' cmp.w seY(a0),d2: the sprite'
 	btst	#sfhor,(sflags).w
 	bne.s	.x
 	movem.l	d1/a1,-(sp)
-	movea.l	(ArenaRec).w,a1
+	bsr.w	ArenaGet
 	move.w	seY(a0),d1
 	cmpi.w	#48,(a0)
 	blt.s	.st
