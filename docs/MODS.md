@@ -149,7 +149,7 @@ the code in both builds). Each change that can live on a cartridge is a mod of i
 | `segacd-psbox` | the pad does nothing while the penalty-shot box is up (a d-pad press shortens the box) | 18 bytes less in the first MB, 46 after it |
 | `segacd-colours` | HFD home and OTW away uniforms in the disc's colours | 0 |
 | `segacd-photos` | the disc's photos for Rick Tocchet and Jari Kurri, who have a generic picture on the cartridge (needs your disc's GRAPH2.BIN and GTABLE.BIN in `cdbin/` or `SEGACD_DIR`) | about 2 KB |
-| `segacd-ealogo` | the disc's EA SPORTS logo, built piece by piece in sprites, with its "EA Sports, it's in the game" voice on the DAC (needs STARTER.BIN) | about 70 KB |
+| `segacd-ealogo` | the disc's EA SPORTS logo, built piece by piece in sprites, with its "EA Sports, it's in the game" voice on the DAC; Start skips it (needs STARTER.BIN) | about 70 KB |
 | `segacd-screens` | the disc's High Score Productions page, title with the scrolling credits, and license page (needs STARTER.BIN and GRAPH2.BIN) | about 50 KB |
 | `segacd-script` | the MATCHUPS screen types the disc's Ron Barr script (text only: the voice is 52 MB), and the page follows it to each home player's position; brings in `segacd-rosters` (needs GRAPH2.BIN) | about 60 KB |
 | `segacd-fourway-play-fix` | 4-way play bug fix: a playoff password brings back which pads control which teams correctly without the 4-way adaptor (the cartridge turns pad layout 1 or 2 into 4) | 28 bytes less in the first MB, 44 after it |

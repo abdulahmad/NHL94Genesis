@@ -1,7 +1,8 @@
 ;	mods/segacd-ealogo: the Sega CD's EA SPORTS screen in place of the cartridge's still splash.
 ;	The disc's ScreenSetupA (src/segacd/starter/starterscreen94cd.asm): the logo's 17 pieces go up one at a time on a
 ;	light grey backdrop, the first at frame 11 with the "EA SPORTS, it's in the game" voice, then each 31 frames twice,
-;	then 5, then each 7; with n pieces up it shows frames n down to 1 (frame n on top). $F0 + 1 frames in all, no skip.
+;	then 5, then each 7; with n pieces up it shows frames n down to 1 (frame n on top). $F0 + 1 frames in all; the disc has no skip,
+;	here Start (pad 1 or 2) ends it.
 ;	The voice plays through the cartridge's own Z80 DAC loop (z80_snd_drv93.asm) like the game's PCM samples, at its
 ;	disc rate. Data: cdmods/ealogodata94.asm (eaLogo.js).
 
@@ -42,6 +43,12 @@ CdEASportsScreen					;Called from Begin in place of EASportsScreen
 .frame	move.w	#-1,(Vcount).w			;wait a frame
 .wv	tst.w	(Vcount).w
 	bmi.s	.wv
+	jsr	(ReadJoy1).l				;Start on pad 1 or 2 skips the screen (Abdul 2026-12-07)
+	btst	#7,d1
+	bne.s	.done
+	jsr	(ReadJoy2).l
+	btst	#7,d1
+	bne.s	.done
 	cmpi.w	#17,d7					;all up?
 	beq.s	.next
 	subq.w	#1,d6
@@ -56,7 +63,7 @@ CdEASportsScreen					;Called from Begin in place of EASportsScreen
 .piece	addq.w	#1,d7
 	bsr.w	CdEaSprites
 .next	dbf	d5,.frame
-	move	#$2700,sr
+.done	move	#$2700,sr
 	jmp	(StopPCMChannel).l			;the voice off
 
 CdEaScript							;the disc's AnimTick script: frames, 0 = the voice / 1 / -1 = repeat
