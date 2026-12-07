@@ -43,6 +43,8 @@ port's:
 | With the season: 32 playoff teams, 34 teams or more | the season mod plays a 32-team league (`LEAGUE=32`) |
 | With the season: `divisions.csv` with Pacific, Central, Atlantic and Metropolitan, 8 teams each | the season's standings |
 | With the season: `schedule.csv` in date order, only the 32 playoff teams, September 1 to June 30, 255 days at most, and 1 byte a day plus 2 a game within 4 KB | the season's schedule room |
+| `pcsprites-templates.csv` (the PC-style jerseys mod): each `template` a team's home or away jersey (`STL away`), `bank` 0 (a base template), 8 and up (an SSF2 bank) or empty (the build picks) | the templates the mod builds |
+| `pcsprites.csv`: `team`, `jersey` home or away, `base_template` empty (automatic) or a base template (bank 0) | the jersey's fallback on a cartridge without the SSF2 banks |
 
 And what a cartridge leaves out (said as warnings, never stopping the build): the full-colour art (`art/logos/rgba`,
 `art/logos/dark`, `art/ice/rgba`, `text`, `line`, `art/photos/colour`), the PC sprites' jerseys (`pcjerseys.csv`), the
