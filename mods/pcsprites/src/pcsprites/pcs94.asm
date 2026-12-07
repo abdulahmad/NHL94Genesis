@@ -317,7 +317,7 @@ PcsNib								;d0 = team, d1 = 0 home / 1 away, a1 = 8 bytes: its slot table pac
 
 PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first char. Decompressed
 									;through the home jersey's slot table (DecompressGraphics' remap)
-	bsr.s	PcsBenchFix
+	bsr.w	PcsBenchFix
 	movem.l	d0-d1/a1,-(sp)
 	move.w	(HomeTeam).w,d0
 	moveq	#0,d1
@@ -329,25 +329,11 @@ PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first
 	movem.l	(sp)+,d0-d1/a1
 	rts
 
-PcsBenchFix							;rink tiles drawn in the team lines with slot 14 (the cartridge's stick/wood brown: box
-									;doors, bench ends): templates keep that brown in 14 when they have room. If either
-									;team's template needs 14 for a team colour, those tiles take 14 -> 7 (the stick/neck
-									;brown of the PC sprites). Called before the crest, right after the rink tiles load
-	movem.l	d0-d4/a0-a3,-(sp)
-	moveq	#0,d4
-	move.w	(HomeTeam).w,d0
-	moveq	#0,d1
-	bsr.w	PcsPick
-	cmpi.w	#$48C,28(a0)
-	sne	d4
-	move.w	(VisTeam).w,d0
-	moveq	#1,d1
-	bsr.w	PcsPick
-	cmpi.w	#$48C,28(a0)
-	beq.s	.v
-	st	d4
-.v	tst.b	d4
-	beq.s	.x
+PcsBenchFix							;the team-line rink tiles (benches, box doors, bench ends: one copy drawn in line 2 for
+									;the home bench and line 3 for the visitors') through the pair's joint slot table,
+									;like the face-off close-up. Called before the crest, right after the rink tiles load
+	movem.l	d0-d3/a0-a3,-(sp)
+	bsr.w	PcsFoTab				;a1 = the pair's table
 	lea	PcsBenchN(pc),a3
 	movea.l	#Rinktiles+2,a2
 	btst	#4,(sflags4).w			;reverse angle replay: the reverse rink's tiles
@@ -364,19 +350,15 @@ PcsBenchFix							;rink tiles drawn in the team lines with slot 14 (the cartridg
 	move.w	d2,d1
 	lsl.w	#5,d1
 	moveq	#16,d0
-	lea	PcsStick7(pc),a1
 	jsr	(remap).l
 	bra.s	.l
-.x	movem.l	(sp)+,d0-d4/a0-a3
+.x	movem.l	(sp)+,d0-d3/a0-a3
 	rts
-PcsBenchN	dc.w	257,259,261,267,270,-1
-PcsBenchR	dc.w	258,260,262,267,271,-1
-PcsStick7	dc.b	$01,$23,$45,$67,$89,$AB,$CD,$75
+PcsBenchN	dc.w	257,258,259,260,261,262,263,267,268,269,270,271,274,-1
+PcsBenchR	dc.w	257,258,259,260,261,262,263,267,268,269,270,271,277,-1
 
-PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): one copy, drawn in line 2
-									;(home) and line 3 (visitors), so through the pair's joint slot table (PcsFoLut: best for
-									;both palettes)
-	movem.l	d0-d3/a0-a2,-(sp)
+PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 byte nibble table)
+	movem.l	d0-d3/a0/a2,-(sp)
 	move.w	(VisTeam).w,d0
 	moveq	#1,d1
 	bsr.w	PcsPick
@@ -399,8 +381,16 @@ PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): 
 	lsl.w	#3,d0
 	movea.l	#PcsFoLut,a1
 	adda.l	d0,a1
+	movem.l	(sp)+,d0-d3/a0/a2
+	rts
+
+PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): one copy, drawn in line 2
+									;(home) and line 3 (visitors), so through the pair's joint slot table (PcsFoLut: best for
+									;both palettes)
+	move.l	a1,-(sp)
+	bsr.w	PcsFoTab
 	move.l	a1,(remapTablePtr).w
-	movem.l	(sp)+,d0-d3/a0-a2
+	movea.l	(sp)+,a1
 	jsr	(DecompressGraphics).l
 	clr.l	(remapTablePtr).w
 	rts
