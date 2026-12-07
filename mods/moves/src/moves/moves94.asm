@@ -1,27 +1,20 @@
-;	mods/moves: NHL 95 Genesis's moves in the 94 game, the shared part (the fakeshot, droppass and shotblock mods need it).
-;	95G (NHL95Genesis src/engine): GameFlags bits 0 (a fake shot), 1 (a drop pass), 2 (a shot blocked), cleared by
-;	middle95.asm CheckNewCarrier whenever puckc changes; ShotTimer and shotpflags, set by doshot (replay95.asm chkblock).
-;	The C port has the same in mods/moves.c (moves_frame).
+;	mods/moves: the moves' shared part (the fakeshot, droppass and shotblock mods need it). NHL 95 Genesis (NHL95Genesis
+;	src/engine): GameFlags bits 0 (a fake shot) and 1 (a drop pass), cleared by middle95.asm CheckNewCarrier whenever puckc
+;	changes (the C port's mods/moves.c moves_frame). The animations: 95G's fake shot and drop pass, NHL 95 PC's shot blocks.
 
 MovesFlags	equ	PALflag+$890		;byte: 95G's GameFlags bits 0-2
 MovesLastPc	equ	PALflag+$892		;word: puckc last frame (95G lastpuckc)
-MovesShotTimer	equ	PALflag+$894	;word: 95G ShotTimer (frames since the last shot, counting down from $1E)
-MovesShotPf	equ	PALflag+$896		;byte: 95G shotpflags (the shooter's pflags)
 
-MOVESBLOCKF	equ	913				;the shot block's 24 frames (NHL 95's SPFblock): mods/shotblock draws them, pcsprites as PC's
+PCBLOCKF	equ	857				;NHL 95 PC's shot block pictures 1072-1127 in pcsprites' frames (mods/shotblock)
 MOVESPA		equ	$6000				;the moves' animations' SPA values from here (94's own below, the fight mod's from $7000)
 
 ; every hook takes the place of stock instructions of the same size (the stock code's bsr.w / bra.w reach no further)
 
 MovesFrame							;DoGameFrame, in place of 'move.w (Vcount).w,(OldVcount).w': that, then 95G's
-									;CheckNewCarrier and ShotTimer (d7 = the frames since the last)
+									;CheckNewCarrier
 	move.w	(Vcount).w,(OldVcount).w
 	move.w	d0,-(sp)
-	move.w	(MovesShotTimer).w,d0
-	bmi.s	.t
-	sub.w	d7,d0
-	move.w	d0,(MovesShotTimer).w
-.t	move.w	(puckc).w,d0
+	move.w	(puckc).w,d0
 	cmp.w	(MovesLastPc).w,d0
 	beq.s	.x
 	andi.b	#$FC,(MovesFlags).w		;someone else has the puck: no fake shot or drop pass under way
@@ -103,15 +96,51 @@ SPAdroppassbMtab							;frames, the 94 cartridge draws its backhand with the for
 .5	dc.w	SPFswing+33,4,SPFswing+32,4,SPFswing+32,-10
 .6	dc.w	SPFswing+39,4,SPFswing+38,4,SPFswing+38,-10
 .7	dc.w	SPFswing+45,4,SPFswing+44,4,SPFswing+44,-10
-SPAblockM	equ	MOVESPA+(*-MovesSPAlist)	;95G SPAblock: down, lower, held 40, then up through the fall forward (the shotblock
-SPAblockMtab							;mod: frames MOVESBLOCKF.. are 95's SPFblock pictures; 94 has 4 fall forward frames a
-.t	dc.w	.0-.t,.1-.t,.2-.t,.3-.t,.4-.t,.5-.t,.6-.t,.7-.t,0	;direction to 95's 6, so the get up is the C port's)
-.0	dc.w	MOVESBLOCKF+0,4,MOVESBLOCKF+1,4,MOVESBLOCKF+2,40,SPFfallfwd+31,8,SPFduck+0,-8
-.1	dc.w	MOVESBLOCKF+3,4,MOVESBLOCKF+4,4,MOVESBLOCKF+5,40,SPFfallfwd+3,8,SPFduck+1,-8
-.2	dc.w	MOVESBLOCKF+6,4,MOVESBLOCKF+7,4,MOVESBLOCKF+8,40,SPFfallfwd+7,8,SPFduck+2,-8
-.3	dc.w	MOVESBLOCKF+9,4,MOVESBLOCKF+10,4,MOVESBLOCKF+11,40,SPFfallfwd+11,8,SPFduck+3,-8
-.4	dc.w	MOVESBLOCKF+12,4,MOVESBLOCKF+13,4,MOVESBLOCKF+14,40,SPFfallfwd+15,8,SPFduck+4,-8
-.5	dc.w	MOVESBLOCKF+15,4,MOVESBLOCKF+16,4,MOVESBLOCKF+17,40,SPFfallfwd+27,8,SPFduck+5,-8
-.6	dc.w	MOVESBLOCKF+18,4,MOVESBLOCKF+19,4,MOVESBLOCKF+20,40,SPFfallfwd+31,8,SPFduck+6,-8
-.7	dc.w	MOVESBLOCKF+21,4,MOVESBLOCKF+22,4,MOVESBLOCKF+23,40,SPFfallfwd+3,8,SPFduck+7,-8
+;	NHL 95 PC's four shot blocks (frames.asm SPAblockleft, SPAblockright, SPAblockfront, SPAblockknee): its pictures 1072-1127
+;	are cartridge frames PCBLOCKF.. with pcsprites (the shotblock mod needs it); SPFfallfwd, SPFduck and SPFskate as the PC's
+;	(the PC counts frames from 0, the cartridge from 1: the same pictures)
+SPAblockleftM	equ	MOVESPA+(*-MovesSPAlist)	;95 PC SPAblockleft: slide, lying down (the PC picks left or right by handedness and the slide's side)
+SPAblockleftMtab
+.t	dc.w	.0-.t,.1-.t,.2-.t,.3-.t,.4-.t,.5-.t,.6-.t,.7-.t,0
+.0	dc.w	PCBLOCKF+0,8,PCBLOCKF+1,24,SPFfallfwd+11,8,SPFduck+2,8,SPFskate+5,-4
+.1	dc.w	PCBLOCKF+2,8,PCBLOCKF+3,24,SPFfallfwd+15,8,SPFduck+3,8,SPFskate+10,-4
+.2	dc.w	PCBLOCKF+4,8,PCBLOCKF+5,24,SPFfallfwd+19,8,SPFduck+4,8,SPFskate+15,-4
+.3	dc.w	PCBLOCKF+6,8,PCBLOCKF+7,24,SPFfallfwd+23,8,SPFduck+5,8,SPFskate+20,-4
+.4	dc.w	PCBLOCKF+8,8,PCBLOCKF+9,24,SPFfallfwd+27,8,SPFduck+6,8,SPFskate+25,-4
+.5	dc.w	PCBLOCKF+10,8,PCBLOCKF+11,24,SPFfallfwd+31,8,SPFduck+7,8,SPFskate+30,-4
+.6	dc.w	PCBLOCKF+12,8,PCBLOCKF+13,24,SPFfallfwd+3,8,SPFduck,8,SPFskate+35,-4
+.7	dc.w	PCBLOCKF+14,8,PCBLOCKF+15,24,SPFfallfwd+7,8,SPFduck+1,8,SPFskate,-4
+SPAblockrightM	equ	MOVESPA+(*-MovesSPAlist)	;95 PC SPAblockright: slide the other way
+SPAblockrightMtab
+.t	dc.w	.0-.t,.1-.t,.2-.t,.3-.t,.4-.t,.5-.t,.6-.t,.7-.t,0
+.0	dc.w	PCBLOCKF+16,8,PCBLOCKF+17,24,SPFfallfwd+27,8,SPFduck+6,8,SPFskate+35,-4
+.1	dc.w	PCBLOCKF+18,8,PCBLOCKF+19,24,SPFfallfwd+31,8,SPFduck+7,8,SPFskate,-4
+.2	dc.w	PCBLOCKF+20,8,PCBLOCKF+21,24,SPFfallfwd+3,8,SPFduck,8,SPFskate+5,-4
+.3	dc.w	PCBLOCKF+22,8,PCBLOCKF+23,24,SPFfallfwd+7,8,SPFduck+1,8,SPFskate+10,-4
+.4	dc.w	PCBLOCKF+24,8,PCBLOCKF+25,24,SPFfallfwd+11,8,SPFduck+2,8,SPFskate+15,-4
+.5	dc.w	PCBLOCKF+26,8,PCBLOCKF+27,24,SPFfallfwd+15,8,SPFduck+3,8,SPFskate+20,-4
+.6	dc.w	PCBLOCKF+28,8,PCBLOCKF+29,24,SPFfallfwd+19,8,SPFduck+4,8,SPFskate+25,-4
+.7	dc.w	PCBLOCKF+30,8,PCBLOCKF+31,24,SPFfallfwd+23,8,SPFduck+5,8,SPFskate+30,-4
+SPAblockfrontM	equ	MOVESPA+(*-MovesSPAlist)	;95 PC SPAblockfront: standing block (a high shot)
+SPAblockfrontMtab
+.t	dc.w	.0-.t,.1-.t,.2-.t,.3-.t,.4-.t,.5-.t,.6-.t,.7-.t,0
+.0	dc.w	PCBLOCKF+32,8,PCBLOCKF+33,20,PCBLOCKF+32,-8
+.1	dc.w	PCBLOCKF+35,8,PCBLOCKF+36,20,PCBLOCKF+35,-8
+.2	dc.w	PCBLOCKF+38,8,PCBLOCKF+39,20,PCBLOCKF+38,-8
+.3	dc.w	PCBLOCKF+41,8,PCBLOCKF+42,20,PCBLOCKF+41,-8
+.4	dc.w	PCBLOCKF+44,8,PCBLOCKF+45,20,PCBLOCKF+44,-8
+.5	dc.w	PCBLOCKF+47,8,PCBLOCKF+48,20,PCBLOCKF+47,-8
+.6	dc.w	PCBLOCKF+50,8,PCBLOCKF+50,20,PCBLOCKF+50,-8
+.7	dc.w	PCBLOCKF+53,8,PCBLOCKF+54,20,PCBLOCKF+53,-8
+SPAblockkneeM	equ	MOVESPA+(*-MovesSPAlist)	;95 PC SPAblockknee: kneeling block (a low, slow shot)
+SPAblockkneeMtab
+.t	dc.w	.0-.t,.1-.t,.2-.t,.3-.t,.4-.t,.5-.t,.6-.t,.7-.t,0
+.0	dc.w	PCBLOCKF+33,8,PCBLOCKF+34,24,PCBLOCKF+33,-8
+.1	dc.w	PCBLOCKF+36,8,PCBLOCKF+37,24,PCBLOCKF+36,-8
+.2	dc.w	PCBLOCKF+39,8,PCBLOCKF+40,24,PCBLOCKF+39,-8
+.3	dc.w	PCBLOCKF+42,8,PCBLOCKF+43,24,PCBLOCKF+42,-8
+.4	dc.w	PCBLOCKF+45,8,PCBLOCKF+46,24,PCBLOCKF+45,-8
+.5	dc.w	PCBLOCKF+48,8,PCBLOCKF+49,24,PCBLOCKF+48,-8
+.6	dc.w	PCBLOCKF+50,8,PCBLOCKF+52,24,PCBLOCKF+50,-8
+.7	dc.w	PCBLOCKF+53,8,PCBLOCKF+55,24,PCBLOCKF+53,-8
 	even
