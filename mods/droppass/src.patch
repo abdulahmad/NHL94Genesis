@@ -1,0 +1,58 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -988,6 +988,6 @@
+ 	bra.w	setpassmode
+ .1									;bit 4 of d1 clear
+-	btst	#6,d1
+-	beq.w	.ahold
++	jsr	(DropPassA).l			;droppass mod: A with the pad pulled back is a drop pass, else this btst #6,d1
++	beq.s	.ahold
+ 	tst.w	d4
+ 	beq.w	.2
+@@ -1370,5 +1370,5 @@
+ 	bclr	#sfspdir,(sflags).w		;#sfspdir
+ 	st	(puckc).w					;player is not puck handler anymore
+-	move.b	#$10,nopuck(a3)
++	jsr	(DropPassNopuck).l		;droppass mod: this ($18 for a drop pass)
+ 	move.w	SCnum(a3),(lastplayer).w
+ 	bclr	#3,(sflags5).w			;Not in NHL Hockey Source
+@@ -1464,6 +1464,6 @@
+ 	move.w	d1,(puckvx).w
+ 	move.w	#$1000,d0
+-	bsr.w	randomd0
+-	move.w	d0,(puckvz).w
++	jsr	(DropPassLoose).l		;droppass mod: these two, then a drop pass along the ice at a quarter of the speed
++	nop
+ .exit								;goalie passes: point the puck up ice
+ 	tst.w	position(a3)			;$34 = position
+@@ -1492,6 +1492,7 @@
+ 	move.w	#SPApassb,d1
+ .e1									;goalie: swing animation
+-	bsr.w	SetSPA					;start the pass animation d1
+-	bset	#pfalock,pflags(a3)		;#pfalock, $62 = pflags
++	jsr	(DropPassSPA).l			;droppass mod: the drop pass's swing; SetSPA, pfalock
++	nop
++	nop
+ 	moveq	#$C,d0					;Rest to rts, not in NHL Hockey Source
+ 									;Used to make puck sound
+@@ -1500,6 +1501,5 @@
+ 	andi.w	#3,d0
+ 	addi.w	#$10,d0
+-	move.w	d0,-(sp)				;#SFXpass
+-	bsr.w	sfx
++	jsr	(DropPassSfx).l			;droppass mod: #SFXpass (none for a drop pass)
+ 	movem.l	(sp)+,d0-d5/a0-a1
+ 	rts
+@@ -1610,8 +1610,8 @@
+ 	moveq	#$18,d2					;d2 = time in 1/8 sec to intersection
+ .2									;time clamped
+-	move.b	d2,(puckvz).w
+-	cmp.w	#$C,d2
++	jsr	(DropPassTime).l		;droppass mod: 4 times as long; these two
++	nop
+ 	blt.w	.3
+-	move.b	#$C,(puckvz).w
++	jsr	(DropPassFlat).l		;droppass mod: this (a drop pass on the ice)
+ .3									;puckvz clamped
+ 	move.w	d2,d0					;d2 = time (1/8 s): receiver temp1(a0) = d2*8-10
