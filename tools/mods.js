@@ -37,11 +37,24 @@ function pulled(ticked) {
     return by;
 }
 
-// tick or untick mod n; ticking one drops the mods it conflicts with (they do the same job another way)
+// mod n and every mod it needs, all the way down
+function closure(n, out = new Set()) {
+    if (out.has(n)) return out;
+    out.add(n);
+    const m = mods.find((x) => x.name === n) || lib.list().find((x) => x.name === n);
+    for (const d of (m && m.needs) || []) closure(d, out);
+    return out;
+}
+
+// tick or untick mod n; ticking one drops the ticked mods that cannot be built with it (they, or a mod one of them
+// needs, conflict with it or a mod it needs: they do the same job another way). Returns the mods dropped.
+let dropped = [];
 function toggle(ticked, n) {
+    dropped = [];
     if (ticked.has(n)) { ticked.delete(n); return; }
+    const mine = [...closure(n)];
+    for (const t of [...ticked]) if (lib.clashes([...mine, ...closure(t)]).length) { ticked.delete(t); dropped.push(t); }
     ticked.add(n);
-    for (const [a, b] of lib.clashes([...ticked])) ticked.delete(a === n ? b : a);
 }
 
 function build(picks) {
@@ -51,7 +64,8 @@ function build(picks) {
         console.log('No mods ticked: building the stock ROM (npm run build:retail).');
         return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), 'retail'], { stdio: 'inherit' }).status;
     }
-    const order = lib.resolve(picks).map((m) => m.name);
+    let order;
+    try { order = lib.resolve(picks).map((m) => m.name); } catch (e) { console.error(e.message); return 1; }
     console.log(`Building with ${order.join(', ')} -> output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin`);
     return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', order.join(',')], { stdio: 'inherit' }).status;
 }
@@ -83,47 +97,53 @@ function lineMenu(ticked) {
 function keyMenu(ticked) {
     let at = 0;
     const out = process.stdout;
-    let drawn = 0;
     const width = () => (out.columns || 80) - 1;
     const cut = (s) => (s.length > width() ? s.slice(0, width() - 1) + '…' : s);
+    // the menu is drawn on the terminal's alternate screen from the top each time, never taller than the window (a
+    // drawing taller than the window scrolled it, and moving the cursor back up then started each redraw lower down)
     const draw = () => {
-        if (drawn) out.write(`\x1b[${drawn}A`);
         const by = pulled(ticked);
-        const lines = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Enter build  S save only  Q quit'), ''];
-        mods.forEach((m, i) => {
+        const head = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Enter build  S save only  Q quit'), ''];
+        const rows = mods.map((m, i) => {
             const box = ticked.has(m.name) ? c.green('[x]') : by.has(m.name) ? c.yellow('[+]') : '[ ]';
             const row = `${i === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}`;
-            lines.push(i === at ? c.inv(cut(row)) : cut(row));
+            return i === at ? c.inv(cut(row)) : cut(row);
         });
         const m = mods[at];
         const by2 = by.get(m.name);
-        lines.push('', ...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l)));
-        lines.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`needs ${m.needs.join(', ')} (ticked for you)`) : '');
+        const foot = ['', ...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l))];
+        foot.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`needs ${m.needs.join(', ')} (ticked for you)`) : '');
         const cl = mods.filter((x) => (m.conflicts || []).includes(x.name) || (x.conflicts || []).includes(m.name)).map((x) => x.name);
-        if (cl.length) lines.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
-        if (m.needsEnv) lines.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
+        if (cl.length) foot.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
+        if (m.needsEnv) foot.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
+        if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with ${mods[at].name}`));
         const picks = [...ticked];
-        lines.push('', `  Output: ${picks.length ? `output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin` : 'output/nhl94.bin (stock)'}`);
-        // pad to the previous height so old lines are cleared
-        while (lines.length < drawn) lines.push('');
-        out.write(lines.map((l) => `\x1b[2K${l}`).join('\n') + '\n');
-        drawn = lines.length;
+        let name;
+        try { name = picks.length ? `output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin` : 'output/nhl94.bin (stock)'; }
+        catch (e) { name = c.yellow(e.message); }
+        foot.push('', cut(`  Output: ${name}`));
+        // the mod list scrolls when the window is too short for all of it
+        const room = Math.max(3, (out.rows || 40) - head.length - foot.length);
+        const first = rows.length <= room ? 0 : Math.min(Math.max(0, at - Math.floor(room / 2)), rows.length - room);
+        const lines = [...head, ...rows.slice(first, first + room), ...foot].slice(0, Math.max(1, (out.rows || 40)));
+        out.write('\x1b[H' + lines.map((l) => `\x1b[2K${l}`).join('\n') + '\x1b[J');
     };
     readline.emitKeypressEvents(process.stdin);
     process.stdin.setRawMode(true);
-    out.write('\x1b[?25l');
+    out.write('\x1b[?1049h\x1b[?25l');
+    out.on('resize', draw);
     const done = (code, run) => {
         process.stdin.setRawMode(false);
         process.stdin.pause();
-        out.write('\x1b[?25h');
+        out.write('\x1b[?25h\x1b[?1049l');
         if (run) code = build(mods.filter((m) => ticked.has(m.name)).map((m) => m.name)) || 0;
         process.exit(code);
     };
     process.stdin.on('keypress', (s, k) => {
         k = k || {};
         if (k.ctrl && k.name === 'c') done(130);
-        else if (k.name === 'up' || k.name === 'k') at = (at + mods.length - 1) % mods.length;
-        else if (k.name === 'down' || k.name === 'j') at = (at + 1) % mods.length;
+        else if (k.name === 'up' || k.name === 'k') { at = (at + mods.length - 1) % mods.length; dropped = []; }
+        else if (k.name === 'down' || k.name === 'j') { at = (at + 1) % mods.length; dropped = []; }
         else if (k.name === 'space') toggle(ticked, mods[at].name);
         else if (k.name === 'return' || k.name === 'enter') return done(0, true);
         else if (k.name === 's') { flags.add('--no-build'); return done(0, true); }
