@@ -139,7 +139,6 @@ the code in both builds). Each change that can live on a cartridge is a mod of i
 | `segacd-psbox` | the pad does nothing while the penalty-shot box is up (a d-pad press shortens the box) | 18 bytes less in the first MB, 46 after it |
 | `segacd-password` | the playoff password's pad layout read as the disc reads it | 28 bytes less in the first MB, 44 after it |
 | `segacd-colours` | HFD home and OTW away uniforms in the disc's colours | 0 |
-| `segacd-sounds` | the breakaway "ding" is `SFXbeep2`; a pass always plays `SFXpass` | 0 |
 | `segacd-songs` | the home goal song and the second-half faceoff song start at once | 4 bytes less in the first MB, 16 after it |
 | `segacd-photos` | the disc's photos for Rick Tocchet and Jari Kurri, who have a generic picture on the cartridge (needs your disc's GRAPH2.BIN and GTABLE.BIN in `cdbin/` or `SEGACD_DIR`) | about 2 KB |
 | `segacd-ealogo` | the disc's EA SPORTS logo, built piece by piece in sprites, with its "EA Sports, it's in the game" voice on the DAC (needs STARTER.BIN) | about 70 KB |
