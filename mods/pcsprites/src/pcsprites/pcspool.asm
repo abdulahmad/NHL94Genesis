@@ -5,3 +5,6 @@
 PcsPool
 	incbin	..\output\pcs\pcspool.bin
 	even
+	if	*>$300000
+	inform	3,"pcsprites: the tile pool passes $300000 (the SSF2 windows): fewer base templates (PCS_NBASE)"
+	endif

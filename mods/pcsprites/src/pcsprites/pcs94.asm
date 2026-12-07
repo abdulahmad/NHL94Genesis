@@ -26,7 +26,7 @@ PcsCLutH	equ	PALflag+$6E4		;long: the home jersey's crest cell -> colour slot ta
 PcsCLutV	equ	PALflag+$6E8		;long: the visitors'
 PcsCrestBuf	equ	PALflag+$700		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
 PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
-PcsNumBase	equ	7					;base templates
+	include	..\output\pcs\pcsnum.inc		;PcsNumBase: the base templates (7, or 4 for a cart shared with other mods)
 PcsNumExtra	equ	12					;SSF2 templates
 
 ;	---- boot: find the SSF2 banks and say what was found

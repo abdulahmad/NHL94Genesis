@@ -1,12 +1,12 @@
 diff -ru a/src/engine/hockey94.asm b/src/engine/hockey94.asm
 --- a/src/engine/hockey94.asm	2026-12-07 12:54:03.978139834 +0000
 +++ b/src/engine/hockey94.asm	2026-12-07 12:54:04.083150971 +0000
-@@ -27,4 +27,5 @@
+@@ -25,4 +25,5 @@
+ 	jsr	(p_music_vblank).l
+ 	jsr	(KillCrowd).l
++	jsr	(PcsBoot).l				;pcsprites mod: the cartridge check screen (SSF2 banks)
  	jsr	(Detect4WayPlay).l
  	move.w	#$FFFF,(PadControlBits34).w
-+	jsr	(PcsBoot).l				;pcsprites mod: the cartridge check screen (SSF2 banks)
- 	jsr	(EASportsScreen).l
- 	jsr	(InitSaveRAM).l
 diff -ru a/src/engine/logic94.asm b/src/engine/logic94.asm
 --- a/src/engine/logic94.asm	2026-12-07 12:54:03.982015776 +0000
 +++ b/src/engine/logic94.asm	2026-12-07 13:19:24.090863458 +0000
