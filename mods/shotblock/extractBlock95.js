@@ -6,7 +6,7 @@
 //     BlockFrames  a frame table in 94's format (frame 0 empty, then the 24 as 1-24), each sprite entry turned from 95's
 //                  layout (y, size + tile bits 11-14, flags + tile bits 0-10, x) into 94's (x, y, tile, attributes);
 //                  tile words count from BlockTiles (BlockTileFix in addframe2)
-//     BlockTiles   the tiles they use
+//     BlockTiles   the tiles they use (block95tiles.asm, laid high by blocktiles.asm)
 //     BlockHot     95's hot spot byte pairs of the 24 (GetHot: where the stick is)
 //   95's sprite header is found from its addframe2 ('movea.l #Sprites,a2 / adda.l 4(a2),a2'), its HotList from GetHot
 //   ('movea.l #HotList,a1 / move.w 6(a0),d0 / add.w d0,d0'). The cartridge is required: without it the build stops.
@@ -110,9 +110,12 @@ function main() {
     for (let k = 0; k < N; k++) hb.push(rom[at.hot + (SPFblock95 + k) * 2], rom[at.hot + (SPFblock95 + k) * 2 + 1]);
     for (let i = 0; i < hb.length; i += 16) L.push('\tdc.b\t' + hb.slice(i, i + 16).map((v) => '$' + v.toString(16).toUpperCase()).join(','));
     L.push('\teven');
-    L.push('BlockTiles');
-    for (let i = 0; i < tiles.length; i += 32) L.push('\tdc.l\t' + [0, 1, 2, 3, 4, 5, 6, 7].map((j) => '$' + tiles.readUInt32BE(i + j * 4).toString(16).toUpperCase().padStart(8, '0')).join(','));
     fs.writeFileSync(file, L.join('\r\n') + '\r\n', 'latin1');
+    // the tiles: data only, laid with the mods' includeHigh data (blocktiles.asm), so they never crowd the code below 2 MB
+    if (tiles.length > 0x4000) throw new Error('shotblock: more than 16 KB of tiles');
+    const T = [';block95tiles.asm: written by mods/shotblock/extractBlock95.js from your NHL 95 Genesis cartridge. Not in git.'];
+    for (let i = 0; i < tiles.length; i += 32) T.push('\tdc.l\t' + [0, 1, 2, 3, 4, 5, 6, 7].map((j) => '$' + tiles.readUInt32BE(i + j * 4).toString(16).toUpperCase().padStart(8, '0')).join(','));
+    fs.writeFileSync(path.join(OUT, 'block95tiles.asm'), T.join('\r\n') + '\r\n', 'latin1');
     console.log(`shotblock: ${N} NHL 95 block frames, ${next} tiles, from ${path.basename(from)}`);
 }
 if (require.main === module) main();

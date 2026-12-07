@@ -7,5 +7,8 @@
   "needs": [
     "moves"
   ],
-  "prebuild": "extractBlock95.js"
+  "prebuild": "extractBlock95.js",
+  "includeHigh": [
+    "shotblock\\blocktiles.asm"
+  ]
 }
