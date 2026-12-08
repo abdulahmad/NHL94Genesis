@@ -24,7 +24,7 @@ rule in the same commit as the fix that confirmed it, newest last: `- YYYY-MM-DD
 - On 2026-10-31 checks94, assign94 and input94 were folded into logic94; data94 and attract94 into setup94; the old video94 became middle94 and display94 became video94. Nothing should still use the old names.
 
 
-## Naming, source style and what `main` is (moved from SEGMENT_AGENT.md, Oct 2026)
+## Naming, source style and what `main` is (moved from the old segment-agent doc, Oct 2026)
 
 Naming lineage is 92G -> 93G -> 94G -> 95G, and the SNES ports sit beside their Genesis parents (93S from 92G/93G, 94S from 93S plus the 94G features).
 - A routine, variable or table that matches its parent takes the parent's name. 92G is the naming root.
