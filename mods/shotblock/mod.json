@@ -8,5 +8,17 @@
     "moves",
     "pcsprites"
   ],
-  "prebuild": "shotblock.js"
+  "prebuild": "shotblock.js",
+  "cost": {
+    "lowBytes": 30,
+    "codeBytes": 5768,
+    "highBytes": 860100,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "8ba3ce3",
+    "missedPct": [10.9, 10.9, 8.9],
+    "missedStockPct": [7.2, 6.6, 5.7],
+    "lines": 6.8
+  }
 }

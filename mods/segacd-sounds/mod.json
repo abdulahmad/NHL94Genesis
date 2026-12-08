@@ -2,5 +2,17 @@
   "title": "Sega CD sound choices",
   "about": "The disc's sound ids: the breakaway \"ding\" is SFXbeep2 (not SFXbeep1) in breakaway, asspuckc and assnearest, and a pass always plays SFXpass (not one of four by the puck's height). No ROM space. Not recommended (Abdul 2026-12-07: the disc's sound choices are inferior to the cartridge's); kept for completeness, off unless you pick it, and not ticked by the segacd mod.",
   "group": "segacd",
-  "recommended": false
+  "recommended": false,
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 8,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "8ba3ce3",
+    "missedPct": [6.2, 7.3, 7.1],
+    "missedStockPct": [7.2, 6.6, 5.7],
+    "lines": -0.7
+  }
 }

@@ -11,15 +11,15 @@
     "FOURLINES": 1
   },
   "cost": {
-    "lowBytes": 70,
-    "codeBytes": 4028,
+    "lowBytes": 76,
+    "codeBytes": 4146,
     "highBytes": 0,
     "frames": 18000,
     "seeds": [1, 3, 7],
     "measured": "2026-12-08",
-    "commit": "f55ba4b",
+    "commit": "8ba3ce3",
     "missedPct": [8.0, 6.6, 5.6],
     "missedStockPct": [7.2, 6.6, 5.7],
-    "lines": 2.9
+    "lines": 3.4
   }
 }

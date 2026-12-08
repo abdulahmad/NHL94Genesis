@@ -9,12 +9,12 @@
   ],
   "cost": {
     "lowBytes": -6,
-    "codeBytes": 870,
+    "codeBytes": 5354,
     "highBytes": 0,
     "frames": 18000,
     "seeds": [1, 3, 7],
     "measured": "2026-12-08",
-    "commit": "cf1786a",
+    "commit": "8ba3ce3",
     "note": "its overlay cannot be measured with perfprobe: speed not measured"
   }
 }

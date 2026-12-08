@@ -11,15 +11,15 @@
     "expansion"
   ],
   "cost": {
-    "lowBytes": 0,
-    "codeBytes": 50848,
+    "lowBytes": 4,
+    "codeBytes": 50856,
     "highBytes": 0,
     "frames": 18000,
     "seeds": [1, 3, 7],
     "measured": "2026-12-08",
-    "commit": "cf1786a",
-    "missedPct": [9.2, 10.9, 9.8],
-    "missedStockPct": [6.7, 6.7, 5.7],
-    "lines": 16.4
+    "commit": "8ba3ce3",
+    "missedPct": [12.2, 10.5, 9.2],
+    "missedStockPct": [7.2, 6.6, 5.7],
+    "lines": 13.5
   }
 }

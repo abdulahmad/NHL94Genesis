@@ -191,7 +191,8 @@ mod and adds up the picks; NHL9X Studio's ROM mods page shows the same numbers.
 
 | Key | What |
 |---|---|
-| `lines` | Mean raster lines of work a game loop (vertical blank code + game logic) more than the stock game's (262 = a whole frame; negative = faster). |
+| `lines` | Mean raster lines of 68000 work a game tick, frames of play only (vertical blank code + game logic, wait loops left out), more than the stock game's (262 = a whole frame; negative = faster). |
+| `ownLines` | The part of that work spent in the mod's own code (its `include` files): free of the games' noise, but it leaves out what its hooks change inside stock routines. For `speed`, whose own code replaces stock routines, it is not a cost. |
 | `missedPct`, `missedStockPct` | Game loops that took 2 frames or more, in percent, per scripted game (`seeds`), with the mod and in the stock game. |
 | `lowBytes` | Bytes it adds to the first MB (the stock code's own, 1,264 bytes free). |
 | `codeBytes` | Its code and data after the first MB (must all stay under 2 MB). |
@@ -199,8 +200,8 @@ mod and adds up the picks; NHL9X Studio's ROM mods page shows the same numbers.
 
 The games are Genesis Plus GX playing `tools/perfprobe.py`'s scripted exhibition (18,000 frames, 5 minutes of play
 each). A mod that changes play (fights, the CPU, rinks) plays a different game, so its missed frames carry a
-point or two of noise, and `lines` about 6 lines either way (ice-white, which changes only colours, shows +6.6):
-read anything under 6 lines as "no measurable cost". Mods that change nothing in play (rink-solid,
+point or two of noise, and `lines` up to about 10 lines either way: read `lines` under 10 as "no measurable cost"
+unless `ownLines` says otherwise (`ownLines` has no such noise). Mods that change nothing in play (rink-solid,
 segacd-colours) play the stock game frame for frame and show 0. Re-run the tool after changing a mod (it needs what the
 mods' builds need: NHLPA93_ROM, NHL95_ROM, SEGACD_DIR, COLORED_FACES_DIR, LEAGUE_DIR or LEAGUE_SET; and the C
 port's Genesis Plus GX, ORACLE_DIR, as perfprobe does). `perf` is measured for ROM space only (its overlay and
