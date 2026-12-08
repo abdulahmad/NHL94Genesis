@@ -1,7 +1,12 @@
 ;	pcsprites mod: the jersey tables (made by the jersey-templates scripts in output/pcs/). Read by the main code
 ;	with PcsRomIn / PcsRomOut around it, so they may sit past 2 MB (PcsTabHigh).
-PcsTeams							;PcsNumTeams teams x (home, away): SSF2 template word (-1 none) + 16 colours, base template
+PcsTeams							;PcsNumTeams teams x (home, away), then every team's alternates (PcsAlts): SSF2 template word (-1 none) + 16 colours, base template
 	incbin	..\output\pcs\pcsteams.bin	;word + 16 colours
+	even
+PcsAlts								;per team: the jersey number of its first alternate, how many alternates (words)
+	incbin	..\output\pcs\pcsalts.bin
+PcsJName							;per jersey: its name for the controller setup's selector (length byte + 15 bytes)
+	incbin	..\output\pcs\pcsjname.bin
 	even
 PcsTpl								;per template: its bank (0 = base)
 	incbin	..\output\pcs\pcstpl.bin

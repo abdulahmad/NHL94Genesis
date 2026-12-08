@@ -25,6 +25,13 @@ PcsBuf		equ	PALflag+$6D4		;16 bytes: a String built for the boot screen
 PcsCLutH	equ	PALflag+$6E4		;long: the home jersey's crest cell -> colour slot table
 PcsCLutV	equ	PALflag+$6E8		;long: the visitors'
 PcsCartFL	equ	PALflag+$6EC		;long: the cartridge's frame list (Sprites + its jimdata), set at boot
+PcsJTeam	equ	PALflag+$8B0		;2 words: the home / visitors team + 1 a jersey choice was made for (0 = none: each side
+									;wears its own jersey). Cleared at boot (RAM past PALflag is not cleared at Begin)
+PcsJSel		equ	PALflag+$8B4		;2 words: that side's jersey: 0 home, 1 away, 2 on = the team's alternates
+PcsJBuf		equ	PALflag+$8B8		;String: the selector's name line (length word + 28 bytes)
+PcsJFont	equ	$4E0				;controller setup: the white small font (line 1 colour 13, black shade)
+PcsJChars	equ	$540				;controller setup: the home skater's chars, the visitors' 32 later
+PcsJFrame	equ	21					;the skater shown: SPAglide facing the viewer (the anthem's)
 PcsCrestBuf	equ	PALflag+$700		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
 MapRomWanted	=	lognametext		;byte: how many of the main code's reads want the ROM at $200000 (an unused stock
 									;variable, cleared at Begin): VBlank code that maps the backup RAM back (organ,
@@ -81,6 +88,7 @@ PcsBoot								;Begin, before the boot screen (bootinfo mod): detect the SSF2 ma
 	movea.l	#Sprites,a0
 	adda.l	jimdata(a0),a0
 	move.l	a0,(PcsCartFL).w		;PcsFrameTable compares with it every addframe2
+	clr.l	(PcsJTeam).w			;no jersey chosen yet
 	bsr.w	PcsDetect
 	move.l	#PcsCheck,(PALflag+$988).w	;bootinfo's BiExtra
 	move.l	#'ROWS',(PALflag+$98C).w	;bootinfo's BiMagic
@@ -237,9 +245,7 @@ PcsBufEnd							;a0 = past the text in PcsBuf: pad and set its length, a1 = the 
 
 PcsPick								;d0 = team, d1 = 0 home / 1 away -> a0 = its 16 colours, a2 = frame table,
 									;a1 = tile list (base) or 0, d2 = bank (0 = base template), d3 = jersey index
-	move.w	d0,d3
-	add.w	d3,d3
-	add.w	d1,d3
+	bsr.s	PcsJersey
 	move.w	d3,d2
 	mulu.w	#68,d2
 	lea	PcsTeams,a0
@@ -268,6 +274,39 @@ PcsPick								;d0 = team, d1 = 0 home / 1 away -> a0 = its 16 colours, a2 = fra
 	adda.l	d2,a1
 	movea.l	#PcsGeom,a2
 	moveq	#0,d2
+	rts
+
+;	Jersey numbers: team x 2 + 0 home / 1 away, then every team's alternates (PcsAlts: the first one's number, how
+;	many). The controller setup's selector (PcsJsStart ...) picks one for each side, kept with its team in PcsJTeam.
+PcsJersey							;d0 = team, d1 = 0 home / 1 away -> d3 = the jersey that side wears. Uses d2 / a1
+	move.w	d0,d3
+	add.w	d3,d3
+	add.w	d1,d3					;its own jersey
+	move.w	d1,d2
+	add.w	d2,d2
+	movea.w	#(PcsJTeam-M68K_RAM),a1
+	adda.w	d2,a1
+	move.w	d0,d2
+	addq.w	#1,d2
+	cmp.w	(a1),d2					;a choice made for this team on this side?
+	bne.s	.r
+	move.w	PcsJSel-PcsJTeam(a1),d2
+	cmpi.w	#2,d2
+	bhs.s	.alt
+	move.w	d0,d3					;its home or away
+	add.w	d3,d3
+	add.w	d2,d3
+.r	rts
+.alt	subq.w	#2,d2
+	lea	PcsAlts,a1
+	adda.w	d0,a1
+	adda.w	d0,a1
+	adda.w	d0,a1
+	adda.w	d0,a1
+	cmp.w	2(a1),d2				;past its alternates (stale RAM): its own jersey
+	bhs.s	.r
+	add.w	(a1),d2
+	move.w	d2,d3
 	rts
 
 PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, its frame table
@@ -632,6 +671,329 @@ PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, f
 	dbf	d1,.cb
 	movem.l	(sp)+,d0-d1/a0-a1/a4
 	rts
+
+;	---- the controller setup's jersey selector (season mod's screen, when this mod is in: PCSPRITES). Visitors on the
+;	left (their banner at x 3), home on the right (x $1A); each side's skater (frame PcsJFrame in the jersey) at the
+;	screen edge in line 2 (home) / 3 (visitors), the jersey's name on row 9 under the banner between yellow arrows
+
+PcsJsStart							;the screen is set up (fonts, banners, backdrop): first choices, the white font, both sides
+	bsr.w	PcsRomIn
+	movem.l	d0-d7/a0-a6,-(sp)
+	moveq	#0,d1
+	move.w	(HomeTeam).w,d0
+	bsr.s	.keep
+	moveq	#1,d1
+	move.w	(VisTeam).w,d0
+	bsr.s	.keep
+	move.w	#PcsJFont,d4			;the white font: pixel 1 -> colour 13, the shade (2) -> 7 (black) in line 1
+	movea.l	#SmallFontMap+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.b	$0D,$73,$45,$67,$89,$AB,$CD,$EF
+	clr.l	(remapTablePtr).w
+	move.w	#$0EEE,(palfadenew+$20+2*13).w
+	moveq	#0,d1
+	bsr.w	PcsJsSide
+	moveq	#1,d1
+	bsr.w	PcsJsSide
+	movem.l	(sp)+,d0-d7/a0-a6
+	bra.w	PcsRomOut
+.keep								;d0 = team, d1 = side: a choice made for another team: back to its own jersey
+	move.w	d1,d2
+	add.w	d2,d2
+	movea.w	#(PcsJTeam-M68K_RAM),a1
+	adda.w	d2,a1
+	addq.w	#1,d0
+	cmp.w	(a1),d0
+	beq.s	.k
+	move.w	d0,(a1)
+	move.w	d1,PcsJSel-PcsJTeam(a1)
+.k	rts
+
+PcsJsStep							;d1 = side (0 home, 1 visitors), d0 = +1 / -1: that side's next / previous jersey
+	bsr.w	PcsRomIn
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.w	d0,d5
+	move.w	d1,d2
+	add.w	d2,d2
+	movea.w	#(PcsJSel-M68K_RAM),a3
+	adda.w	d2,a3
+	move.w	(HomeTeam).w,d0
+	tst.w	d1
+	beq.s	.t
+	move.w	(VisTeam).w,d0
+.t	lea	PcsAlts,a1
+	lsl.w	#2,d0
+	move.w	2(a1,d0.w),d3
+	addq.w	#2,d3					;home, away, the alternates
+	move.w	(a3),d2
+	add.w	d5,d2
+	bpl.s	.lo
+	move.w	d3,d2
+	subq.w	#1,d2
+.lo	cmp.w	d3,d2
+	blo.s	.ok
+	moveq	#0,d2
+.ok	move.w	d2,(a3)
+	bsr.w	PcsJsSide
+	move.w	#$64,(palcount).w		;the new colours now
+	movem.l	(sp)+,d0-d7/a0-a6
+	bra.w	PcsRomOut
+
+PcsJsEnd							;leaving the screen: no skaters
+	movem.l	d0/a0,-(sp)
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
+	move.w	(VSPRITES).w,d0
+	jsr	(Vmaddr).l
+	clr.l	(a0)
+	clr.l	(a0)
+	move.w	(sp)+,(disflags).w
+	movem.l	(sp)+,d0/a0
+	rts
+
+PcsJsSide							;d1 = side (0 home, 1 visitors): its jersey's colours, skater and name. ROM mapped
+	move.w	d1,d7
+	move.w	(HomeTeam).w,d0
+	tst.w	d7
+	beq.s	.t
+	move.w	(VisTeam).w,d0
+.t	bsr.w	PcsPick					;a0 = colours, a1 = tile list / 0, a2 = frame table, d2 = bank, d3 = jersey
+	movea.w	#(palfadenew+$40-M68K_RAM),a3
+	tst.w	d7
+	beq.s	.p
+	lea	$20(a3),a3
+	move.b	#7,(PcsWin7).l
+	tst.w	d2
+	beq.s	.c
+	move.b	d2,(PcsWin7).l
+	bra.s	.c
+.p	move.b	#6,(PcsWin6).l
+	tst.w	d2
+	beq.s	.c
+	move.b	d2,(PcsWin6).l
+.c	moveq	#7,d0
+.cp	move.l	(a0)+,(a3)+
+	dbf	d0,.cp
+	move.w	d3,-(sp)				;the jersey, for its name
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
+;	the frame's pieces: tiles to PcsJChars (+32 for the visitors), sprites 0-7 (home) / 8-15 of the sprite table
+	movea.l	a1,a4					;the tile list (base template) or 0
+	move.w	#PcsJFrame*2,d0
+	move.w	0(a2,d0.w),d5			;the first piece
+	move.w	2(a2,d0.w),d6			;past the last
+	movea.l	a2,a5
+	adda.w	d5,a5					;a5 = the piece
+	sub.w	d5,d6
+	lsr.w	#3,d6					;d6 = pieces
+	move.w	#PcsJChars,d4			;d4 = the next char
+	tst.w	d7
+	beq.s	.ch
+	addi.w	#32,d4
+.ch	moveq	#0,d5					;d5 = sprite slot in this side's 8
+.piece
+	subq.w	#1,d6
+	bmi.w	.pad
+	move.w	4(a5),d0				;the tile word
+	cmpi.w	#$C000,d0				;a crest piece: left out on this screen
+	bhs.w	.skip
+	moveq	#0,d1
+	move.w	6(a5),d1
+	andi.w	#$F,d1					;VDP size: width - 1 in bits 2-3, height - 1 in bits 0-1
+	move.w	d1,d2
+	lsr.w	#2,d2
+	addq.w	#1,d2
+	move.w	d1,d3
+	andi.w	#3,d3
+	addq.w	#1,d3
+	mulu.w	d3,d2					;d2 = tiles
+	movea.l	a4,a0
+	cmpa.l	#0,a0
+	beq.s	.bank
+	move.l	a5,d0					;base template: the piece's number -> its tile in the pool
+	subi.l	#PcsGeom,d0
+	sub.w	(PcsGeom).l,d0
+	lsr.l	#2,d0
+	moveq	#0,d3
+	move.w	0(a0,d0.l),d3
+	lsl.l	#5,d3
+	addi.l	#PcsPool,d3
+	bra.s	.src
+.bank	moveq	#0,d3					;SSF2 bank: tiles from the bank's start
+	move.w	4(a5),d3
+	lsl.l	#5,d3
+	move.l	a5,d0
+	andi.l	#$380000,d0
+	add.l	d0,d3
+.src	movea.l	d3,a1
+	move.w	d4,d0
+	lsl.w	#5,d0
+	jsr	(Vmaddr).l				;a0 = Vdata
+	move.w	d2,d3
+	lsl.w	#3,d3
+	subq.w	#1,d3
+.tl	move.l	(a1)+,(a0)
+	dbf	d3,.tl
+	move.w	d7,d0					;the sprite: slot (side x 8 + d5) of the table
+	lsl.w	#3,d0
+	add.w	d5,d0
+	move.w	d0,d3
+	lsl.w	#3,d0
+	add.w	(VSPRITES).w,d0
+	jsr	(Vmaddr).l
+	move.w	2(a5),d0				;y
+	addi.w	#128+69,d0				;the frame's origin on y 69 (the skater on rows 6-10)
+	move.w	d0,(a0)
+	move.w	d1,d0					;size, link to the next slot (the last of the 16: 0)
+	lsl.w	#8,d0
+	addq.w	#1,d3
+	cmpi.w	#16,d3
+	blo.s	.ln
+	moveq	#0,d3
+.ln	or.w	d3,d0
+	move.w	d0,(a0)
+	move.w	6(a5),d0				;priority and flips of the piece, this side's line, the char
+	andi.w	#$9800,d0
+	ori.w	#$4000,d0
+	tst.w	d7
+	beq.s	.ln2
+	ori.w	#$6000,d0
+.ln2	add.w	d4,d0
+	move.w	d0,(a0)
+	move.w	(a5),d0					;x: the visitors' skater centred on x 12, the home one on 308
+	addi.w	#128+308,d0
+	tst.w	d7
+	beq.s	.x
+	subi.w	#308-12,d0
+.x	move.w	d0,(a0)
+	add.w	d2,d4
+	addq.w	#1,d5
+.skip	addq.w	#8,a5
+	cmpi.w	#8,d5
+	blo.w	.piece
+.pad								;this side's other slots: off screen, still linked
+	cmpi.w	#8,d5
+	bhs.s	.nm
+	move.w	d7,d0
+	lsl.w	#3,d0
+	add.w	d5,d0
+	move.w	d0,d3
+	lsl.w	#3,d0
+	add.w	(VSPRITES).w,d0
+	jsr	(Vmaddr).l
+	clr.w	(a0)
+	addq.w	#1,d3
+	cmpi.w	#16,d3
+	blo.s	.ln3
+	moveq	#0,d3
+.ln3	move.w	d3,(a0)
+	clr.l	(a0)
+	addq.w	#1,d5
+	bra.s	.pad
+.nm	move.w	(sp)+,(disflags).w
+	move.w	(sp)+,d3
+	bra.w	PcsJsName
+
+PcsJsName							;d7 = side, d3 = jersey: '< name >' on row 9 under the side's banner
+	movea.l	#PcsJName,a2			;its name: length byte + 15
+	lsl.w	#4,d3
+	adda.w	d3,a2
+	moveq	#0,d6
+	move.b	(a2)+,d6				;d6 = length
+	moveq	#0,d5					;d5 = 1 space each side when it fits the banner (11)
+	move.w	d6,d0
+	addq.w	#4,d0
+	cmpi.w	#11,d0
+	bhi.s	.w
+	moveq	#1,d5
+.w	move.w	d6,d4
+	addq.w	#2,d4
+	add.w	d5,d4
+	add.w	d5,d4					;d4 = width
+	moveq	#17,d3					;the visitors: centred on the banner (x 3-13), at least x 3, at most to x 18
+	tst.w	d7
+	bne.s	.v
+	moveq	#63,d3					;home: on x $1A-$24, from x 21, to x 36
+.v	sub.w	d4,d3
+	asr.w	#1,d3					;d3 = x
+	tst.w	d7
+	beq.s	.h
+	cmpi.w	#3,d3
+	bge.s	.cl
+	moveq	#3,d3
+	bra.s	.cl
+.h	move.w	d3,d0
+	add.w	d4,d0
+	cmpi.w	#37,d0
+	ble.s	.cl
+	moveq	#37,d3
+	sub.w	d4,d3
+.cl	movea.w	#(PcsJBuf+2-M68K_RAM),a0	;clear the field: 16 spaces from x 3 (visitors) or 21
+	move.b	#CC_SetMapAndPosition,(a0)+
+	move.b	#1,(a0)+
+	move.b	#1,(a0)+
+	moveq	#3,d0
+	tst.w	d7
+	bne.s	.f
+	moveq	#21,d0
+.f	move.b	d0,(a0)+
+	move.b	#9,(a0)+
+	moveq	#15,d0
+.sp	move.b	#' ',(a0)+
+	dbf	d0,.sp
+	bsr.w	.out
+	movea.w	#(PcsJBuf+2-M68K_RAM),a0	;the left arrow, yellow (font 1, line 0)
+	move.b	#CC_SetMapAndPosition,(a0)+
+	clr.b	(a0)+
+	move.b	#1,(a0)+
+	move.b	d3,(a0)+
+	move.b	#9,(a0)+
+	move.b	#CC_SetFont,(a0)+
+	move.b	#1,(a0)+
+	move.b	#'[',(a0)+
+	bsr.w	.out
+	move.w	(smallfontchars).w,-(sp)	;the name: white font (in font 0's place), line 1
+	move.w	#PcsJFont,(smallfontchars).w
+	movea.w	#(PcsJBuf+2-M68K_RAM),a0
+	move.b	#CC_SetMapAndPosition,(a0)+
+	move.b	#1,(a0)+
+	move.b	#1,(a0)+
+	move.w	d3,d0
+	addq.w	#1,d0
+	add.w	d5,d0
+	move.b	d0,(a0)+
+	move.b	#9,(a0)+
+	move.b	#CC_SetFont,(a0)+
+	clr.b	(a0)+
+	subq.w	#1,d6
+	bmi.s	.e
+.nc	move.b	(a2)+,(a0)+
+	dbf	d6,.nc
+.e	bsr.s	.out
+	move.w	(sp)+,(smallfontchars).w
+	movea.w	#(PcsJBuf+2-M68K_RAM),a0	;the right arrow
+	move.b	#CC_SetMapAndPosition,(a0)+
+	clr.b	(a0)+
+	move.b	#1,(a0)+
+	add.w	d4,d3
+	subq.w	#1,d3
+	move.b	d3,(a0)+
+	move.b	#9,(a0)+
+	move.b	#CC_SetFont,(a0)+
+	move.b	#1,(a0)+
+	move.b	#']',(a0)+
+	bsr.s	.out
+	rts
+.out								;a0 = past the text in PcsJBuf: pad, length, print
+	move.l	a0,d0
+	btst	#0,d0
+	beq.s	.ev
+	clr.b	(a0)+
+.ev	move.l	a0,d0
+	subi.w	#(PcsJBuf-M68K_RAM),d0
+	move.w	d0,(PcsJBuf).w
+	movea.w	#(PcsJBuf-M68K_RAM),a1
+	jmp	(printsmall).l
 
 PcsRomIn							;the ROM at $200000 for the main code (the tables may sit past 2 MB). Interrupts stay
 									;on: VBlank maps the backup RAM back only when nobody wants the ROM. Keeps all

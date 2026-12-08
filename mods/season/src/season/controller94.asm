@@ -5,6 +5,9 @@ SetContTeams	;Pick the team of each pad (cont1team ... cont4team). A demo or a t
 	tst.w	(demoflag).w
 	bmi.w	.setup
 .clear
+	if	PCSPR
+	jsr	(PcsJsEnd).l			;pcsprites' jersey selector: the skaters off
+	endif
 	clr.w	(cont1team).w
 	clr.w	(cont2team).w
 	clr.w	(cont3team).w
@@ -69,6 +72,22 @@ SetContTeams	;Pick the team of each pad (cont1team ... cont4team). A demo or a t
 	movea.l	#TempWord1+1,a3
 .pad
 	move.b	(a3),d1
+	if	PCSPR					;pcsprites' jersey selector: up / down on a pad with a team picks that team's jersey
+	move.w	(a0),d0
+	beq.s	.nj						;on the CPU
+	move.w	d1,-(sp)
+	subq.w	#1,d0					;cont team 1 = home (side 0), 2 = visitors (side 1)
+	move.w	d0,d1
+	moveq	#-1,d0
+	btst	#0,1(sp)
+	bne.s	.js
+	moveq	#1,d0
+	btst	#1,1(sp)
+	beq.s	.nj2
+.js	jsr	(PcsJsStep).l
+.nj2	move.w	(sp)+,d1
+.nj
+	endif
 	btst	#2,d1
 	beq.w	.right
 	tst.w	(setupvalues).w
@@ -115,6 +134,9 @@ SetContTeams	;Pick the team of each pad (cont1team ... cont4team). A demo or a t
 	dbf	d4,.pad
 	bra.w	.frame
 .exit
+	if	PCSPR
+	jmp	(PcsJsEnd).l
+	endif
 	rts
 
 ContTeamOrder1	;Pad team order tables for SetContTeams
@@ -130,6 +152,9 @@ PrintPlayerCount
 	rts
 
 DrawPadSetup	;Draw the pads, their icons (DrawPadIcon) and the cursor (DrawPadCursor)
+	if	PCSPR
+	bra.w	JsPadSetup
+	endif
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	#$A,(printy).w
 	move.w	#1,d4
@@ -239,6 +264,142 @@ PrintPracticeTitle	;Practice Mode title (PrintSetupStrHi when setupvalues is not
 PracticePlayersTxt
 	String	$FD,$C,$FC,$16,'PRACTICE PLAYERS',$FD,$19,$FC,$17,'No. of Players',$FD,$2,'No. of Players'
 
+	if	PCSPR
+;	pcsprites' jersey selector: palette lines 2 and 3 hold the two skaters, so the pads and their numbers move into
+;	colours the screen leaves free in lines 0 and 1 (their tiles loaded through a remap, their map words drawn here):
+;	the pad, 2 and 3 in line 0 (entries 1, 3-9), 1 and 4 in line 1 (5, 6, 10, 11). Pads stack in their column from row 11
+JsPadSetup
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.w	#$A,(printy).w			;clear rows 10-21
+	movea.l	#BlankLineTxt,a1
+.cl	bsr.w	PrintSetupStr
+	addq.w	#1,(printy).w
+	cmpi.w	#$16,(printy).w
+	blo.s	.cl
+	move.w	#1,d4
+	tst.w	(FourWayPlay).w
+	beq.w	.0
+	btst	#0,(gmode2).w
+	bne.w	.0
+	move.w	#3,d4
+.0	clr.l	-(sp)					;pads so far in each column (CPU, home, visitors)
+	clr.w	-(sp)
+	movea.l	#cont1team,a0
+	moveq	#0,d7
+.loop
+	move.w	(a0),d0
+	moveq	#$F,d1
+	tst.w	d0
+	beq.s	.c
+	moveq	#$1B,d1
+	cmpi.w	#1,d0
+	beq.s	.c
+	moveq	#3,d1
+.c	move.w	d1,(printx).w
+	add.w	d0,d0
+	move.w	0(sp,d0.w),d1
+	addq.w	#1,0(sp,d0.w)
+	mulu.w	#3,d1
+	addi.w	#11,d1
+	move.w	d1,(printy).w
+	bsr.s	JsDigit
+	bsr.w	JsPad
+	addq.w	#2,a0
+	addq.w	#1,d7
+	dbf	d4,.loop
+	addq.w	#6,sp
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+JsCell								;d0 = map word at printx + d1, printy + d2 (map 1)
+	movem.l	d0-d2/a0,-(sp)
+	add.w	(printx).w,d1
+	add.w	(printy).w,d2
+	lsl.w	#6,d2
+	add.w	d2,d1
+	add.w	d1,d1
+	move.w	d0,-(sp)
+	moveq	#0,d0
+	move.w	(VmMap1).w,d0
+	add.w	d1,d0
+	jsr	(Vmaddr).l
+	move.w	(sp)+,(a0)
+	movem.l	(sp)+,d0-d2/a0
+	rts
+
+JsDigit								;number d7 + 1 (2 x 2) at printx / printy
+	movem.l	d0-d4/a1,-(sp)
+	move.w	d7,d0
+	add.w	d0,d0
+	lea	JsDigitAttr(pc),a1
+	move.w	0(a1,d0.w),d4			;its line
+	add.w	d0,d0
+	movea.l	#PadIconChars,a1
+	movea.l	0(a1,d0.w),a1
+	add.w	(a1),d4					;its first char
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
+	moveq	#0,d3
+.r	move.w	d3,d2
+	lsr.w	#1,d2
+	move.w	d3,d1
+	andi.w	#1,d1
+	move.w	d4,d0
+	add.w	d3,d0
+	bsr.s	JsCell
+	addq.w	#1,d3
+	cmpi.w	#4,d3
+	blo.s	.r
+	move.w	(sp)+,(disflags).w
+	movem.l	(sp)+,d0-d4/a1
+	rts
+JsDigitAttr	dc.w	$2000,0,0,$2000		;1 and 4 in line 1, 2 and 3 in line 0
+
+JsPad								;the pad (7 x 3, line 0) at printx + 4, printy - 1
+	movem.l	d0-d4,-(sp)
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
+	move.w	(padcursorchars).w,d4
+	moveq	#0,d3
+.r	moveq	#0,d1
+	move.w	d3,d1
+	divu.w	#7,d1
+	move.w	d1,d2					;row
+	subq.w	#1,d2
+	swap	d1						;column
+	addq.w	#4,d1
+	move.w	d4,d0
+	add.w	d3,d0
+	bsr.w	JsCell
+	addq.w	#1,d3
+	cmpi.w	#21,d3
+	blo.s	.r
+	move.w	(sp)+,(disflags).w
+	movem.l	(sp)+,d0-d4
+	rts
+
+JsColours							;the pads' colours (PadCursorMap's line 2) into the free entries of lines 0 and 1
+	movem.l	a0-a1,-(sp)
+	movea.l	#PadCursorMap,a0
+	adda.l	(a0),a0
+	lea	$40(a0),a0
+	movea.w	#(palfadenew-M68K_RAM),a1
+	move.w	2*10(a0),2*1(a1)		;3's blue
+	move.w	2*2(a0),2*3(a1)			;the pad's greys
+	move.w	2*3(a0),2*4(a1)
+	move.w	2*4(a0),2*5(a1)
+	move.w	2*5(a0),2*6(a1)
+	move.w	2*11(a0),2*7(a1)
+	move.w	2*14(a0),2*8(a1)		;its buttons' reds (and 2's)
+	move.w	2*15(a0),2*9(a1)
+	move.w	2*8(a0),$20+2*5(a1)		;1's
+	move.w	2*9(a0),$20+2*6(a1)
+	move.w	2*12(a0),$20+2*10(a1)	;4's
+	move.w	2*13(a0),$20+2*11(a1)
+	movem.l	(sp)+,a0-a1
+	rts
+	endif
+
 ControllerSetupScreen	;VRAM, fonts, team blocks, pad tiles, ControllerBgMap and title, then team blocks for VisTeam / HomeTeam
 	move.l	#VBlank_SetOptions,(vbint).w
 	move	#$2500,sr
@@ -275,6 +436,29 @@ ControllerSetupScreen	;VRAM, fonts, team blocks, pad tiles, ControllerBgMap and 
 	move.w	d4,(teamblocksmapptr).w
 	movea.l	#SeasonTeamblocks+8,a2
 	jsr	(DecompressGraphicsPlain).l
+	if	PCSPR				;the jersey selector: the pad and numbers in lines 0 / 1 (JsColours)
+	move.w	d4,(padcursorchars).w
+	movea.l	#PadCursorMap+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.b	$02,$34,$56,$00,$00,$07,$00,$89
+	move.w	d4,(padiconchars1).w
+	movea.l	#PadIconMap1+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.b	$07,$00,$00,$00,$56,$00,$00,$00
+	move.w	d4,(padiconchars2).w
+	movea.l	#PadIconMap2+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.b	$02,$00,$00,$00,$00,$00,$00,$89
+	move.w	d4,(padiconchars3).w
+	movea.l	#PadIconMap3+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.b	$02,$00,$50,$00,$00,$10,$00,$00
+	move.w	d4,(padiconchars4).w
+	movea.l	#PadIconMap4+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.b	$07,$00,$00,$00,$00,$00,$AB,$00
+	clr.l	(remapTablePtr).w
+	else
 	move.w	d4,(padcursorchars).w
 	movea.l	#PadCursorMap+8,a2
 	jsr	(DecompressGraphicsPlain).l
@@ -290,23 +474,43 @@ ControllerSetupScreen	;VRAM, fonts, team blocks, pad tiles, ControllerBgMap and 
 	move.w	d4,(padiconchars4).w
 	movea.l	#PadIconMap4+8,a2
 	jsr	(DecompressGraphicsPlain).l
+	endif
 	move.w	(VisTeam).w,d1
+	if	PCSPR				;the jersey selector: banners a row up and in, the skaters beside them
+	jsr	(printz).l
+	String	-(TXPRI+TXMAP1),3,6,0
+	else
 	jsr	(printz).l
 	String	-(TXPRI+TXMAP1),2,7,0
+	endif
 	bsr.w	DrawSetupTeamBlock
 	move.w	(HomeTeam).w,d1
+	if	PCSPR
+	jsr	(printz).l
+	String	-(TXPRI+TXMAP1),$1A,6,0
+	else
 	jsr	(printz).l
 	String	-(TXPRI+TXMAP1),$1B,7,0
+	endif
 	bsr.w	DrawSetupTeamBlock
 	moveq	#1,d0					;the 94 look: background, title box, panel
 	moveq	#6,d1
 	moveq	#0,d2					;no panel: text on the blue background (Abdul)
 	moveq	#$16,d3
 	jsr	(SeasonBackdrop).l
+	if	PCSPR
+	jsr	(printsmallz).l			;the jersey selector: CPU a row up, Up / Down in the help line
+	String	CC_SetAttribute,0,CC_SetMap,1,CC_SetFont,1,CC_SetX,$15,CC_SetY,7,'CPU',CC_SetX,2,CC_SetY,$19,'[ ] Move pad',CC_SetX,$F,'{ } Jersey',CC_SetX,$1A,'START Play',CC_SetFont,0
+	else
 	jsr	(printsmallz).l			;the 94 look: CPU column name and the help line, small font
 	String	CC_SetAttribute,0,CC_SetMap,1,CC_SetFont,1,CC_SetX,$15,CC_SetY,8,'CPU',CC_SetX,2,CC_SetY,$19,'[ ] Move pad',CC_SetX,$1A,'START Play',CC_SetFont,0
+	endif
 	jsr	(printbigz).l
 	String	-(TXPRI+TXMAP1),5,2,'Controller SetUp'
+	if	PCSPR
+	bsr.w	JsColours				;after the backdrop's palette
+	jmp	(PcsJsStart).l
+	endif
 	rts
 
 DrawSetupTeamBlock	;Draw team block d1 (Teamblocksmap) at printx / printy
