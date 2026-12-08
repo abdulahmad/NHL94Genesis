@@ -1,0 +1,31 @@
+diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -171,7 +171,11 @@
+ DoGameFrame							;wait for at least one vblank, then run one frame of game logic
+ 	move.w	(Vcount).w,d7
+ 	sub.w	(OldVcount).w,d7		;number of frames since last loop
+-	beq.s	DoGameFrame
++	bne.s	.probego
++	addq.l	#1,(probe_idle).w
++	bra.s	DoGameFrame
++.probego
++	jsr	(ProbeLoop).l
+ 	move.w	(Vcount).w,(OldVcount).w
+ 	bsr.w	periodicevents
+ 	bsr.w	updateplayers			;apply velocity and check collisions
+diff --git a/src/engine/video94.asm b/src/engine/video94.asm
+--- a/src/engine/video94.asm
++++ b/src/engine/video94.asm
+@@ -101,7 +101,10 @@
+ 	movem.l	d0-d7/a0-a6,-(sp)
+ .p									;loop
+ 	btst	#dfok,(disflags).w		;dfok: wait for vblank to take the last frame
+-	bne.s	.p						;(VBlank clears dfok after DumpSprites)
++	beq.s	.probev
++	addq.l	#1,(probe_idle).w
++	bra.s	.p
++.probev
+ 	movea.w	#(DMAList-M68K_RAM),a5	;dma transfer list
+ 	bsr.w	updatescroll			;after a5 is set
+ 	movea.w	#(Satt-M68K_RAM),a6		;sprite attribute table area
