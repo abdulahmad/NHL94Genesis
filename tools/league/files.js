@@ -41,7 +41,7 @@ function zip(files) {
 function textFiles(dir) {
     const out = {};
     for (const n of fs.readdirSync(dir).sort()) {
-        if (!/^(rosters\.ini|[A-Za-z0-9_-]+\.csv)$/.test(n) || !fs.statSync(path.join(dir, n)).isFile()) continue;
+        if (!/^(rosters\.ini|format\.ini|[A-Za-z0-9_-]+\.csv)$/.test(n) || !fs.statSync(path.join(dir, n)).isFile()) continue;
         out[n] = fs.readFileSync(path.join(dir, n));
     }
     return out;

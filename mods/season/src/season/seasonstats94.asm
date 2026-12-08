@@ -726,9 +726,17 @@ SeasonTeamStatsRun	;Season (or playoff, sflags11 bit 3) team stats screen: team 
 .next
 	addq.w	#1,d7
 	SeasonCmp	d7
+	IF LEAGUE=32
+	bne.w	.team
+	ELSE
 	bne.s	.team
+	ENDIF
 	clr.w	d7
+	IF LEAGUE=32
+	bra.w	.team
+	ELSE
 	bra.s	.team
+	ENDIF
 .prev
 	subq.w	#1,d7
 	bpl.w	.team

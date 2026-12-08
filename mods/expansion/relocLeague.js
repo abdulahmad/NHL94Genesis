@@ -51,7 +51,7 @@ fs.writeFileSync(path.join(dir, 'league.bin'), lb);
 // league.inc: a table or picture of the cartridge's own (an address below $100000, not 0)
 const inc = fs.readFileSync(path.join(dir, 'league.inc'), 'latin1').split(/\r?\n/).map((line) => {
     const r = line.match(/^(Lg[A-Za-z0-9_]+) equ \$([0-9A-F]+)$/);
-    if (!r) return line;
+    if (!r || r[1] === 'LgBytes') return line;            // (league.bin's size, not an address)
     const v = parseInt(r[2], 16);
     if (!v || v >= base) return line;
     const q = map(v);
