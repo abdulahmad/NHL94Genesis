@@ -20,7 +20,10 @@ too). [leagues/README.md](../../leagues/README.md) lists every rule.
 
 Centre ice: each team's crest in the ROM is the folder's `art/ice/TEAM.png` (48 x 32, the home palette). A folder can also hold
 `art/ice/turned/TEAM.png`, the team's logo turned the way its arena paints it. Build with `LEAGUE_CREST=turned` to use those
-(teams without one keep `art/ice/`).
+(teams without one keep `art/ice/`). A crest saved as an indexed PNG in the crowd's palette (`EE8 CCC 888 444 222 08C 06A 000
+822 600 042 020 04A 006 66A 246`, the in-play palette line 1) is drawn in the crowd's colours, the same in every game, not the
+home team's: the 2027 All-Star Game's centre ice of the all-star teams. romleague marks the crest (its first byte, 1) and
+`XCrowdIce` (league94.asm, from the end of `dodmalist`) writes those rink cells again with line 1.
 
 `npm run league:sample` makes a made-up 32-team league with divisions and a schedule ([sample/README.md](sample/README.md)
 explains every file, line by line).
@@ -51,6 +54,14 @@ The league's data is never committed: the ROM is built from it on your machine, 
   - **Team line names** (`PrintOptTeamName`): the league's names (`LgOptionTeamNames`), in place of the two New York special cases.
   - `movea.w #TeamList,An` (word addresses) became `movea.l (TeamList_cart).w,An`: the retail table's first long holds the league's `TeamList` address.
 - **Save RAM:** the cartridge's 28 teams keep their records where they are. Teams past them keep their crowd records from `XCrowdRecBase` (after the name log, `$E20`) and their players' records after those, as the port keeps a roster set's, below the line data at `$1EF6`.
+
+## Opening the ROM again
+
+`league.bin` ends with romleague's league directory (`LgDirectory`: where its tables and pictures are, with a version
+number), and `getLeague.js` writes `output/obj/league-files.bin` (`tools/league/files.js`: the league folder's
+`rosters.ini` and `.csv` files, zipped), which `expansion/league_files.asm` lays after the game's code (`includeHigh`).
+The native port's `romleague --export` and NHL9XStudio read a built ROM back as its league from them
+([leagues/README.md](../../leagues/README.md), "Open a built ROM again"). `LEAGUE_FILES=none` leaves the files out.
 
 ## With the season mod
 

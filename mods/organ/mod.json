@@ -7,5 +7,17 @@
   "prebuild": "organEcho.js",
   "includeHigh": [
     "sound\\organ94.asm"
-  ]
+  ],
+  "cost": {
+    "lowBytes": 4,
+    "codeBytes": 86,
+    "highBytes": 192246,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "cf1786a",
+    "missedPct": [6.7, 6.7, 5.8],
+    "missedStockPct": [6.7, 6.7, 5.7],
+    "lines": -5.7
+  }
 }

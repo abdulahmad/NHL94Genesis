@@ -1,0 +1,7 @@
+{
+  "title": "Frame probe (measuring only)",
+  "about": "Counts the game loop's idle spins, loops and lag frames in RAM at PALflag+$740 for a harness to read.",
+  "include": [
+    "probe94.asm"
+  ]
+}

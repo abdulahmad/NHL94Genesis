@@ -103,6 +103,19 @@ index cdbde75..f6e563b 100644
  	move.w	(a2),d0
  	asl.w	#2,d0
  	movea.l	0(a0,d0.w),a0			;team block
+diff --git a/src/engine/video94.asm b/src/engine/video94.asm
+index dfad2b7..ab85b70 100644
+--- a/src/engine/video94.asm
++++ b/src/engine/video94.asm
+@@ -86,7 +86,7 @@ dodmalist							;(symbols are case-insensitive). Transfer data from dmalist.
+ 	bsr.w	DoDMA
+ 	cmpa.l	#DMAList,a6
+ 	bne.s	.0
+-	rts
++	jmp	(XCrowdIce).l			;expansion: a centre ice in the crowd's colours (league94.asm)
+ SetScroll2							;Write Hscroll / Vscroll to the vdp. Called from DumpSprites
+ 	move.w	(VSCRLPM).w,d0
+ 	addq.w	#2,d0
 diff --git a/src/front/arena94.asm b/src/front/arena94.asm
 index 3d5070f..4143f7c 100644
 --- a/src/front/arena94.asm

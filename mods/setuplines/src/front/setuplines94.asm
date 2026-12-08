@@ -1,12 +1,13 @@
 ;	setuplines mod: the game setup menu's lines after Line Changes ($12 on), one for each mod that adds one.
 ;	optsetup94.asm's hooks (src.patch) call these; the line names are in OptionNames (IF MSU / IF FIGHT there).
-;	A line is On / Off: its value is a word (0 On, 1 Off) printed from UserRecValues, and its mod's handler
-;	changes it. MSU and FIGHT are the msu and fight mods' defines (1 when picked, 0 when not).
+;	A line's value is a word printed from its Strings list (On / Off lines: 0 On, 1 Off from UserRecValues),
+;	and its mod's handler changes it. MSU, FIGHT and CPU are the msu, fight and cpu mods' defines (1 when
+;	picked, 0 when not); FOURLINES the fourlines mod's (Lines).
 ;	Menu order (Abdul 2026-12-08: Fighting below Penalties): ..., Penalties ($E), Fighting, Line Changes, CD
-;	Music. Menu line d7 -> the line's own number (SXReal): Line Changes stays $10, CD Music $12, Fighting
+;	Music, CPU Opponent, Lines. Menu line d7 -> the line's own number (SXReal): Line Changes stays $10, CD Music $12, Fighting
 ;	$12+2*MSU, so the option variables, SXLines and the cartridge's code keep their numbers.
 
-SXCount	equ	MSU+FIGHT				;the extra lines
+SXCount	equ	MSU+FIGHT+CPU+FOURLINES	;the extra lines
 SXEnd	equ	$12+2*SXCount			;the line after the last
 SXFirstMax	equ	3+SXCount			;setupfirstline's most (6 lines shown)
 SXFight	equ	$12+2*MSU				;Fighting's own number
@@ -22,12 +23,19 @@ SXShootDown	equ	0					;(stay, as the cartridge)
 	ENDIF
 
 SXLines								;each extra line from $12: its handler (ChangeOption: d7 the line, d2 the
-									;step, 0 = keep it in range; keeps every register) and its value word
+									;step, 0 = keep it in range; keeps every register), its value word and
+									;its values' Strings
 	IF MSU
-	dc.l	MsuChangeOption,MsuMusic
+	dc.l	MsuChangeOption,MsuMusic,UserRecValues
 	ENDIF
 	IF FIGHT
-	dc.l	FightChangeOption,FightOpt
+	dc.l	FightChangeOption,FightOpt,UserRecValues
+	ENDIF
+	IF CPU
+	dc.l	CpuChangeOption,CpuLevel,CpuValues
+	ENDIF
+	IF FOURLINES
+	dc.l	L4ChangeOption,L4Opt,L4Values
 	ENDIF
 
 SXReal								;d0 = the own number of menu line d7 (Fighting moved up below Penalties)
@@ -57,8 +65,10 @@ SXChangeOption						;ChangeOption on menu line d7 >= SXFirst (from its jmp): Lin
 	rts
 .sx
 	subi.w	#$12,d0
-	add.w	d0,d0					;(d7 - $12) * 4 = the entry's offset (8 bytes a line)
+	add.w	d0,d0					;(d0 - $12) * 6 = the entry's offset (12 bytes a line)
+	move.w	d0,-(sp)
 	add.w	d0,d0
+	add.w	(sp)+,d0
 	lea	SXLines(pc),a1
 	movea.l	0(a1,d0.w),a1
 	jsr	(a1)
@@ -76,13 +86,17 @@ SXValue								;PrintOptionValue on menu line d7 >= SXFirst: d3 = its value, a0 
 	movea.l	#LineChangeValues,a0
 	rts
 .sx
+	move.l	a1,-(sp)
 	subi.w	#$12,d3
+	add.w	d3,d3					;(d3 - $12) * 6
+	move.w	d3,-(sp)
 	add.w	d3,d3
-	add.w	d3,d3
-	lea	SXLines+4(pc),a0
-	movea.l	0(a0,d3.w),a0
-	move.w	(a0),d3
-	movea.l	#UserRecValues,a0
+	add.w	(sp)+,d3
+	lea	SXLines+4(pc),a1
+	movea.l	4(a1,d3.w),a0			;the Strings
+	movea.l	0(a1,d3.w),a1			;the value word
+	move.w	(a1),d3
+	movea.l	(sp)+,a1
 	rts
 
 SXShootoutMove						;GameSetUp, before MoveMenuFrame: in Shootout, moving from Goalies or an

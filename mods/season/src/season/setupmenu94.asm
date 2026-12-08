@@ -4,7 +4,7 @@
 ;	stays One - Home (1), never Demo. From GameSetUpSeason in place of the cartridge's GameSetUpMenu,
 ;	whose routines it calls (ChangeOption, PrintOptionValue, SetFrameRect ...). Line d7 = 2 * the line,
 ;	the offset from OptPlayMode, as in optsetup94.asm; the menu's row of a line = the shown lines before
-;	it. The lines (the extra ones from $12 are the msu / fight mods', setuplines94.asm):
+;	it. The lines (the extra ones from $12 are the msu / fight / cpu mods', setuplines94.asm):
 ;	  Trade Players (8): Play Mode, Team 1, Team 2.
 ;	  New / Continue Season, Create, Sign, Release (6, 7, 9, $A, $B): Play Mode alone.
 ;	  Shootout (4): no Per. Length, User Records, Penalties, Line Changes or Fighting.
@@ -14,7 +14,7 @@
 ;	Continue Playoffs' teams, Team 2 in new playoffs (Team 1's frame holds both).
 
 SMRows	equ	6							;menu rows on the screen
-SMLast	equ	$10+2*(MSU+FIGHT)			;the last line's d7 (Line Changes, or the last extra line)
+SMLast	equ	$10+2*(MSU+FIGHT+CPU)		;the last line's d7 (Line Changes, or the last extra line)
 
 SeasonSetupMenu						;GameSetUpMenu with the shown lines. Jumped to from GameSetUpSeason
 	jsr	(ReadLineData).l
@@ -410,11 +410,8 @@ SMFix								;FixModeOptions with the shown lines: Shootout user records off, ev
 	addq.w	#1,d6
 	bra.s	.blank
 .marks								;PrintScrollMarks: '}' while lines follow, '{' while lines are above
-	jsr	(printz).l					;map 1 with priority and the setup font (sflags6 bit 3), as the
-	String	CC_Font1Pri,2,$19		;cartridge's PrintOptionValue leaves them for its PrintScrollMarks (with the
-									;small font the marks drew other tiles: coloured blocks)
-	move.w	#$19,(printy).w
-	movea.l	#ScrollClearTxt,a1
+	move.w	#$19,(printy).w			;(still in the setup font, as the cartridge prints them: the small font
+	movea.l	#ScrollClearTxt,a1		;has other tiles at these characters)
 	bsr.w	SMMaxFirst
 	cmp.w	(setupfirstline).w,d0
 	ble.s	.m0
@@ -430,7 +427,7 @@ SMFix								;FixModeOptions with the shown lines: Shootout user records off, ev
 .m1
 	move.w	#2,(printx).w
 	jsr	(print).l
-	bclr	#3,(sflags6).w
+	bclr	#3,(sflags6).w			;normal
 	jsr	(TeamIcons).l
 	btst	#0,(setupcardflags).w	;card up?
 	bne.s	.x

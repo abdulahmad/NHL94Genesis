@@ -1,0 +1,160 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -400,7 +400,7 @@
+ 	blt.w	rtss2
+ 	moveq	#$78,d0					;uses 60 decimal, this is 120 decimal (most likely due to change in
+ 									;attribute math)
+-	btst	#pfjoycon,pflags(a3)	;checks if player a3 is player controlled
++	jsr	(CpuPadA3).l			;cpu mod: a pad player's values (in place of btst #pfjoycon,pflags(a3))
+ 	beq.w	.CheckingCalc
+ .PlayerControlled					;(entry point inside CCStart). Changes d0 from 120 to 240 changes d0 from
+ 									;120 to 240
+@@ -468,7 +468,7 @@
+ 	sub.b	aggress(a3),d0			;Agr(a3) - subtract Agr from d0
+ 	lsr.b	#1,d0					;divide result by 2
+ 	mulu.w	#$D,d0					;multiply d0 with 13 decimal
+-	btst	#pfjoycon,pflags(a3)	;test if player controlled
++	jsr	(CpuPadA3).l			;cpu mod: a pad player's values (in place of btst #pfjoycon,pflags(a3))
+ 	beq.w	.checkpos				;branch if CPU player
+ 	asl.w	#1,d0
+ .checkpos							;check the position
+@@ -1859,7 +1859,7 @@
+ 	addq.b	#2,d0
+ .joycont							;joystick goalie: fixed agility
+ 	lsr.w	#1,d0
+-	btst	#pfjoycon,pflags(a2)	;check if joystick controlled
++	jsr	(CpuPadA2).l			;cpu mod: a pad player's values (in place of btst #pfjoycon,pflags(a2))
+ 	beq.w	.calcagl
+ 	move.w	#$F,d0					;move F into d0 (remove Agl)
+ .calcagl							;reach index
+diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -183,13 +183,13 @@
+ 	jsr	(stop_current_song).l
+ 	move.w	(delayedsong).w,-(sp)
+ 	jsr	(song).l
+-.nosong	jsr	(setSlotBit).l
++.nosong	jsr	(CpuLate).l			;cpu mod: a late frame holds the computer to the cartridge's pace, then setSlotBit
+ 	bsr.w	checkwindow
+ 	bsr.w	updatereplay
+ 	jmp	setvideo
+ 
+ periodicevents						;Called every time thru game loop with d7 = elapsed frames
+-	jsr	(PenaltyManager).l
++	jsr	(CpuFrame).l			;cpu mod: this frame's smarter teams, then PenaltyManager
+ 	bsr.w	updatecrowdf
+ 	jsr	(RunArenaAnim).l
+ 	jsr	(updatesound).l
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -2589,7 +2589,7 @@
+ 	bset	#pf2aip,pflags2(a3)
+ 	bne.w	.exit2
+ 	move.w	#SPAfaceoff,d1
+-	cmpi.w	#$10,(SortCords+(puckscnum*SCstruct)+temp1).w
++	jsr	(CpuFaceoff).l			;cpu mod: the swing (in place of cmpi.w #$10,(the puck's temp1).w)
+ 	bls.w	.d
+ 	moveq	#8,d0
+ 	bsr.w	randomd0
+@@ -2712,7 +2712,7 @@
+ .nna								;count down the timer
+ 	sub.b	d7,temp1(a3)			;subtract frames elapsed since last call from temp1
+ 	bpl.w	.nodec					;temp1 not zero or negative
+-	move.b	aioff(a3),temp1(a3)		;Loads aioff into temp1
++	jsr	(CpuAioff).l			;cpu mod: the decision wait (in place of move.b aioff(a3),temp1(a3))
+ 	jsr	(ReadGoaliePulled).l
+ 	bmi.w	.boost					;branch if goalie is pulled
+ 	btst	#6,(sflags7).w			;check if crowd meter broken
+@@ -2780,7 +2780,7 @@
+ .nna								;count down the timer
+ 	sub.b	d7,temp1(a3)			;sub frames elapsed from temp1
+ 	bpl.w	.nodec					;branch if not 0
+-	move.b	aidef(a3),temp1(a3)		;move DfA into temp1
++	jsr	(CpuAidef).l			;cpu mod: the decision wait (in place of move.b aidef(a3),temp1(a3))
+ 	btst	#6,(sflags7).w			;check if crowd meter currently broken
+ 	beq.w	.noboost				;branch if not
+ 	tst.b	temp1(a3)				;check if temp1 is 0
+@@ -2913,7 +2913,7 @@
+ .nna								;count down the timer
+ 	sub.b	d7,temp1(a3)			;sub frames elapsed from temp1
+ 	bpl.w	.nodec					;branch if not 0
+-	move.b	aidef(a3),temp1(a3)		;move DfA into temp1
++	jsr	(CpuAidef).l			;cpu mod: the decision wait (in place of move.b aidef(a3),temp1(a3))
+ 	btst	#6,(sflags7).w			;check if crowd meter currently broken
+ 	beq.w	.noboost				;branch if not
+ 	tst.b	temp1(a3)				;check if temp1 is 0
+@@ -2996,7 +2996,7 @@
+ .nna								;count down the timer
+ 	sub.b	d7,temp1(a3)			;subtract frames elapsed from temp1
+ 	bpl.w	.nodec					;branch if positive
+-	move.b	aidef(a3),temp1(a3)		;move DfA into temp1
++	jsr	(CpuAidef).l			;cpu mod: the decision wait (in place of move.b aidef(a3),temp1(a3))
+ 	btst	#6,(sflags7).w			;check if crowd meter currently broken
+ 	beq.w	.noboost
+ 	tst.b	temp1(a3)				;check if temp1 is 0
+@@ -3105,7 +3105,7 @@
+ .nna								;count down the timer
+ 	sub.b	d7,temp1(a3)			;subtract d7 from temp1
+ 	bpl.w	.nodec
+-	move.b	aidef(a3),temp1(a3)		;move aidef into temp1
++	jsr	(CpuAidef).l			;cpu mod: the decision wait (in place of move.b aidef(a3),temp1(a3))
+ 	btst	#6,(sflags7).w			;check for crowd record flag
+ 	beq.w	.puckcarrier			;jump if not set
+ 	tst.b	temp1(a3)				;check if 0
+@@ -3157,7 +3157,7 @@
+ .nna								;count down the timer
+ 	sub.b	d7,temp1(a3)			;subtract d7 from temp1 (d7 = elapsed frames)
+ 	bpl.w	.nodec					;branch if temp1 not zero or neg
+-	move.b	aidef(a3),temp1(a3)		;move aidef into temp1
++	jsr	(CpuAidef).l			;cpu mod: the decision wait (in place of move.b aidef(a3),temp1(a3))
+ 	btst	#6,(sflags7).w			;check if crowd record broken
+ 	beq.w	.noboost
+ 	tst.b	temp1(a3)				;check if temp1 is 0
+@@ -4146,7 +4146,7 @@
+ .7									;count down the timer
+ 	sub.b	d7,temp1(a3)
+ 	bpl.w	.nodec
+-	move.b	aioff(a3),temp1(a3)
++	jsr	(CpuAioff).l			;cpu mod: the decision wait (in place of move.b aioff(a3),temp1(a3))
+ 	jsr	(ReadGoaliePulled).l
+ 	bmi.w	.8
+ 	btst	#6,(sflags7).w
+@@ -4166,7 +4166,7 @@
+ 	bne.w	.soshot
+ 	btst	#2,(BA_PS_flags).w
+ 	bne.w	.soshot
+-	btst	#pf3break,pflags3(a3)
++	jsr	(CpuCarrier).l			;cpu mod: a good shot at once, else btst #pf3break,pflags3(a3)
+ 	bne.w	.shot
+ 	move.w	#1,d0
+ 	btst	#pfteam,pflags(a3)
+@@ -4760,7 +4760,7 @@
+ .nopc								;d1 <> puckc
+ 	sub.b	d7,temp1(a3)			;subtract d7 (elapsed frames) from temp1
+ 	bpl.w	.nodec					;jump if positive
+-	move.b	aioff(a3),temp1(a3)		;move aioff into temp1
++	jsr	(CpuAioff).l			;cpu mod: the decision wait (in place of move.b aioff(a3),temp1(a3))
+ 	jsr	(ReadGoaliePulled).l		;check if goalie is pulled
+ 	bmi.w	.bonus
+ 	btst	#6,(sflags7).w			;check if crowd meter currently broken
+@@ -5871,7 +5871,7 @@
+ ; d1 = Faceoff Y position
+ CPgoalie							;see if computer should pull his goalie. d1 = puck/faceoff y. Falls in
+ 									;from ReturnGoalies; also entered from ChkGoalies
+-	cmpi.w	#2,(gsp).w				;check if 3rd period
++	jsr	(CpuPull).l				;cpu mod: when it pulls him (in place of cmpi.w #2,(gsp).w)
+ 	bne.w	rtss2					;exit if not
+ 	move.w	tmscore(a1),d0			;tmscore
+ 	sub.w	tmscore(a2),d0
+@@ -6828,7 +6828,7 @@
+ 									;d7 = elapse frames
+ 	sub.b	d7,temp2(a3)			;sub d7 from temp2
+ 	bpl.w	.ex						;exit if not 0 or less
+-	addi.b	#$C,temp2(a3)			;add 12 - only execute every 12 frames
++	jsr	(CpuSteer).l			;cpu mod: steer again in 12 frames (in place of addi.b #$C,temp2(a3))
+ 	bsr.w	avdgoal					;avoid the goal nets
+ 	movem.w	d0-d1,-(sp)				;no deltax/deltay test
+ 	move.w	Xvel(a3),d0				;Xvel

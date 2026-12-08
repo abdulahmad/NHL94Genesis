@@ -111,3 +111,79 @@ XPrintOptTeamName	;PrintOptTeamName: print team d3's Team line name (LgOptionTea
 	asl.w	#2,d3
 	movea.l	(a1,d3.w),a1
 	jmp	(print).l
+
+XCrowdIce	;dodmalist's end (it jumps here for its rts): a centre ice in the crowd's colours. The rink map draws its
+		;centre ice (the home team's TeamGfxList picture, the 24 tiles before EASNcset) in palette line 2, the
+		;home team's colours. A picture whose header's first byte is 1 (the port's romleague: an art/ice PNG in
+		;the crowd's palette, the All-Star Game's) is drawn in line 1, the crowd's: each rink map row the list
+		;just put on plane B has its cells of those 24 tiles written again with line 1. Header 0 (every other
+		;centre ice): nothing (the native port: mods/crowdice.c, the same)
+	btst	#sfhor,(sflags).w		;the scoreboard screen's rink: none of it
+	bne.w	.x
+	movem.l	d0-d7/a0-a5,-(sp)
+	movea.l	#TeamGfxList,a2
+	move.w	(HomeTeam).w,d0
+	asl.w	#2,d0
+	movea.l	0(a2,d0.w),a2
+	cmpi.b	#1,(a2)					;in the crowd's colours?
+	bne.w	.done
+	movea.l	#Rinktilelist,a3		;a3-a4 / a5-d7: the two rinks' map words
+	adda.l	jimdata(a3),a3
+	move.w	(a3),d0
+	mulu.w	2(a3),d0
+	addq.l	#mapwords,a3
+	lea	(a3,d0.l),a4
+	adda.l	d0,a4					;(words: twice the cells)
+	movea.l	#RevRinkTilelist,a5
+	adda.l	jimdata(a5),a5
+	move.w	(a5),d0
+	mulu.w	2(a5),d0
+	addq.l	#mapwords,a5
+	move.l	a5,d7
+	add.l	d0,d7
+	add.l	d0,d7
+	move.w	(EASNcset).w,d5			;d4-d5: the centre ice's tiles
+	move.w	d5,d4
+	subi.w	#$18,d4
+	movea.w	#(DMAList-M68K_RAM),a1
+.ent							;each entry of the list
+	cmpa.l	(DMAlistend).w,a1
+	bcc.w	.done
+	movea.l	(a1),a2					;source
+	move.w	4(a1),d3				;words
+	move.w	6(a1),d2				;vram
+	addq.w	#8,a1
+	cmpa.l	a3,a2
+	bcs.s	.rev
+	cmpa.l	a4,a2
+	bcs.s	.row
+.rev
+	cmpa.l	a5,a2
+	bcs.w	.ent
+	cmpa.l	d7,a2
+	bcc.w	.ent
+.row							;a rink map row: its centre ice cells
+	subq.w	#1,d3
+	bmi.w	.ent
+.w
+	move.w	(a2)+,d1
+	move.w	d1,d6
+	andi.w	#$7FF,d6
+	cmp.w	d4,d6
+	bcs.s	.nw
+	cmp.w	d5,d6
+	bcc.s	.nw
+	andi.w	#$9FFF,d1				;line 1: the crowd's
+	ori.w	#$2000,d1
+	moveq	#0,d0
+	move.w	d2,d0
+	jsr	(Vmaddr).l				;(a0 = Vdata)
+	move.w	d1,(a0)
+.nw
+	addq.w	#2,d2
+	dbf	d3,.w
+	bra.w	.ent
+.done
+	movem.l	(sp)+,d0-d7/a0-a5
+.x
+	rts

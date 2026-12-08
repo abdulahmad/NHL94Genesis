@@ -5,7 +5,7 @@
 //                                                      includes) or all of them with the same range of nhl94retail.bin
 //   node tools/build.js --segacd [--verbose]           Sega CD fragments, compared with cdbin/
 //   node tools/build.js --mods <a,b,...> [--verbose]   a mod ROM: src/ + the mods in mods/ (docs/MODS.md) ->
-//                                                      output/nhl94-<a>-<b>.bin; `npm run mods` picks them
+//                                                      output/nhl94-<a>-<b>.bin (names: mods.lib.js romFile); `npm run mods` picks them
 // --no-color (or NO_COLOR) turns the colors off; they are also off when the output is not a terminal.
 // retail: CHECKSUM=1 and verified against nhl94retail.bin. dev: CHECKSUM=0, not verified.
 // season: the same as --mods season (mods/season; its prebuild needs the NHL 95 ROM: in the repo folder under any name, or NHL95_ROM), not verified.
@@ -292,7 +292,9 @@ const bin = path.join(BUILD, `${name}.raw.bin`);
 const lst = path.join(BUILD, `${name} .lst`);
 const fixed = path.join(BUILD, `modified_${name}.raw.bin`);
 const logPath = path.join(BUILD, `Build_${name}.log`);
-const final = `nhl94${!seg && mode === 'dev' ? '-dev' : ''}${modded ? modsLib.romNames(modList).map((n) => '-' + n + (n === 'season' && league ? '32' : '')).join('') : ''}.bin`;
+// a modded ROM's name: tools/mods.lib.js romFile (short labels; a long list -> nhl94-<N>mods-<hash>.bin + a .txt list)
+const romFile = modded ? modsLib.romFile(modList, { dev: !seg && mode === 'dev', league: !!league }) : null;
+const final = romFile ? romFile.file : `nhl94${!seg && mode === 'dev' ? '-dev' : ''}.bin`;
 const mod = path.join(OUT, final);
 
 // output/obj/ is shared by all builds: empty it so this build cannot pick up another build's intermediates.
@@ -435,7 +437,13 @@ fs.mkdirSync(OBJ, { recursive: true });
     const r = await assemble(name, SRCDIR, defs);
     fs.writeFileSync(logPath, r.out, 'latin1');
     const lines = r.out.split(/\r\n|\n|\r/);
-    const sum = r.out.match(/(\d+) error\(s\) from (\d+) lines in ([\d.]+) seconds/);
+    let sum = r.out.match(/(\d+) error\(s\) from (\d+) lines in ([\d.]+) seconds/);
+    // (under wine a long command line, one define per mod, can overwrite the summary's "N error(s) from" on its console
+    // line: then its "lines in" part and no error lines mean none; any error prints "Errors during pass" or the line)
+    if (!sum) {
+        const tail = r.out.match(/ (\d+) lines in ([\d.]+) seconds/);
+        if (tail && !/error|illegal|multiply defined|undefined/i.test(r.out.replace(/0 error\(s\)/g, ''))) sum = [null, '0', tail[1], tail[2]];
+    }
     const warnings = lines.filter((l) => /warning/i.test(l)).length;
     const short = lines.filter((l) => /SHORTCALL /.test(l));
     if (short.length) {
@@ -460,8 +468,11 @@ fs.mkdirSync(OBJ, { recursive: true });
     begin('fixopcodes');
     const r = await node('fixopcodes.js', [lst, bin]);
     const m = r.out.match(/Modified (\d+) instructions/);
-    if (r.status !== 0 || !m || !fs.existsSync(fixed)) fail('fixopcodes', 'did not write the fixed binary', r.out);
-    fs.renameSync(fixed, mod);
+    if (r.status !== 0 || !m || !fs.existsSync(fixed)) fail('fixopcodes', `did not write ${rel(fixed)}`, r.out);
+    fs.mkdirSync(OUT, { recursive: true });
+    try { fs.rmSync(mod, { force: true }); fs.renameSync(fixed, mod); }
+    catch (e) { fail('fixopcodes', `could not move ${rel(fixed)} to ${rel(mod)} (${mod.length} characters)`, `${e.code || ''} ${e.message}`); }
+    if (romFile && romFile.listed) fs.writeFileSync(mod.replace(/\.bin$/, '.txt'), `${final}: ${romFile.preset ? `preset ${romFile.preset}: ` : ''}mods ${modList.map((x) => x.name).join(', ')}${league ? `, a ${league}-team league` : ''}\n`);
     const skipped = (r.out.match(/Skipping/g) || []).length;
     step('fixopcodes', `${m[1]} opcodes fixed${skipped ? `, ${skipped} skipped` : ''}`);
     detail(r.out);

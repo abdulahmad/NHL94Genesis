@@ -1,20 +1,40 @@
 # speed
 
-Faster versions of NHL 94's busiest routines. Each gives the same result as the stock code, bit for bit;
-only the time differs. Measured with `mods/perfprobe` + `tools/perfprobe.py` (missed frames in Genesis Plus GX).
+Faster versions of NHL 94's busiest routines, so fewer frames run long on real hardware. Each gives the same
+result as the stock code, register for register and RAM byte for RAM byte; only the time differs.
 
-| Routine | What changes | Effect (Genesis Plus GX, 3 ten-minute games) |
+| Routine | What changes | Cycles (Genesis Plus GX) |
 | --- | --- | --- |
-| addframe2 sprite loop | A frame that has not changed since the last call (the usual case) writes its sprite table entries in `SpeedFast`: no per-piece pushes, flips tested once per frame. The hook replaces 10 stock bytes with 10 (no stock address moves). | Stock: missed frames 6.9% -> 4.4%. League cart + PC sprites: 14.1% -> 13.4%. |
+| addframe2 sprite loop (`speedpieces94.asm`, `speed94.asm`) | A frame that has not changed since the last call (the usual case) writes its sprite table entries in `SpeedFast`: no per-piece pushes, flips tested once per frame. | addframe2 33 -> 13 lines a frame |
+| updatereplay (`replay94.asm`) | Each replay slot's long is built in a register and written once. | 5429 -> 4544 a call |
+| checkcx (`collide94.asm`) | The x and distance tests run before the 12-register push; most calls end there. | 422 -> 310 a call |
+| checkplcoll | The x test of each neighbour before calling checkcx. | collisions together: |
+| checkcoll | A quick test for the middle of the rink (no board can be touched) before checkwallcoll; GetHot inline. | 22327 -> 15770 a game tick |
+| updateplayers (written by `speedHooks.js`) | The position step (17 or 22 times d7) once a call instead of a mulu per object; updateanim and loadTeamStruct inline; one andi for two bclr; checkcoll straight to its fast copy. | 26637 -> 24429 a game tick |
 
-## Checking a change
+Missed frames (`mods/perfprobe` + `tools/perfprobe.py`, 18000 frames, seeds 1 and 7): stock 6.7% / 5.7%,
+with this mod 1.7% / 2.0%. Heaviest set (league cart, season, organ, fight, MSU, PC sprites, shot block, fake shot,
+drop pass): 14.6% / 13.1% without, 8.1% / 7.8% with.
 
-`test/speedpieces94.asm` is a self-check version of the hook: it runs `SpeedFast` into a scratch table, then the
-stock loop's own code into the real table, and counts frames whose entries differ (`PALflag+$8F0`: frames
-compared, `+$8F4`: frames that differed, `+$8F8`: pieces). Copy it over `src/speed/speedpieces94.asm`, build
-with `speed` (and any other mods), then `python3 tools/speedselftest.py ROM FRAMES SEED` plays a game with
-random pad input and prints the counters. Put the real file back afterwards. A deliberately broken `SpeedFast`
-shows thousands of differing frames within a minute of play.
+## How the hooks go in
 
-Comparing two whole ROMs frame by frame does not work for this: any mod build boots a few frames earlier than
-the retail ROM (no checksum loop), and menu waits that depend on CPU time shift by frames too.
+There is no `src.patch`. `speedHooks.js` (the prebuild) runs after every mod of the build is laid into
+`modsrc/` and puts each hook in only when the routine there is still the stock code: a 6-byte `jmp (FastX).l` in
+place of the routine's first instructions (nop-padded to their size, so no stock address moves). A routine
+another mod changed keeps that mod's code, and the build prints a `warning speed: ...` line for it.
+
+`FastUpdatePlayers` is not a fixed copy: `speedHooks.js` writes it from the build's own updateplayers, so the
+arenas mod's y step and the fight or moves mod's updateanim are in it. Each of its changes is made only where
+the stock lines it expects are found. GetHot is inline in `FastCheckColl` only while it is the stock one
+(between the `@GetHot{` and `@GetHot}` lines; else a call). For addframe2 only the sprite loop has to be stock:
+the frame list read before it (fight's 93 frames) and the tile queue of a changed frame are not in the copy.
+
+## Proving a change
+
+`tools/speedrig` (see its README) records real calls in Genesis Plus GX and replays them through the speed
+ROM in Unicorn's 68000, comparing every register, the flags and all of RAM. Record from a build without
+`speed` and replay with the same mods plus `speed` (mods are laid in name order, so a mod named after `speed`
+moves; record from that build's own mod set).
+
+`test/speedpieces94.asm` is the older in-game self-check of the addframe2 hook (copy it over
+`src/speed/speedpieces94.asm`, build, `python3 tools/speedselftest.py ROM FRAMES SEED`, put the file back).

@@ -10,25 +10,29 @@ build lays the mods you pick over a copy of `src/`.
 | `bootinfo` | Not in the menu: built into every ROM with at least one mod (`"always": true`; the stock ROM never has it). A page with the ROM's name (`npm run mods` N or `--name "..."`, else MODDED ROM), the league, its team count, the build date and the mods in a grid in a small 8x8 font (with `pcsprites`, its cartridge check on the same page: mapper, ROM size, templates, how many are in the 4 MB cart and how many only in the SSF2 banks), then help pages where something is missing (pcsprites: the SSF2 banks not reached, and what runs them; msu: no Mega CD found, and what CD music needs), then a page saying the ROM is free from the NHL94.com community and that anyone who paid for it was scammed. Start skips each page. The mods grid's 8x8 font is X11 misc-fixed 5x8 (public domain; `mods/bootinfo/tools/font.py`); the rest is the game's small font. Reads `output/obj/modinfo.inc`. |
 | `bench-floor` | The floors of the benches, the penalty boxes and the timekeeper's stall in a near-black grey instead of clear (the ice colour). See "Rink" below. |
 | `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
+| `cpu` | A CPU Opponent line on the game setup menu: Original (the cartridge's computer) or Human-like, the C port's smarter computer: quicker decisions and steering, good shots taken at once, no early face off jumps, a late goalie pull, and the pad player's rule values for its puck carrier and goalie. Original costs nothing measurable. [mods/cpu/docs/cpu.md](../mods/cpu/docs/cpu.md) |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_SET` (a league folder: `npm run league:new` makes one, `npm run league:check` lists every rule it breaks; [leagues/README.md](../leagues/README.md)) or `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
 | `droppass` | NHL 95's drop pass: pull the pad back and press A, and the carrier leaves the puck behind him (to a team-mate there, or loose on the ice), with no pass sound (95 Genesis code). |
 | `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
+| `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
 | `ice-white` | The ice near white instead of pale blue, with white glimmer and starbursts. Two palette words. See "Rink" below. |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
+| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 7 templates on a 4 MB cartridge, 12 more with the SSF2 mapper (`node mods/pcsprites/ssf2.js` appends the banks: 10 MB). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/` (made outside the repo from your NHL 95 PC disc: [mods/pcsprites/docs/README.md](../mods/pcsprites/docs/README.md)). |
 | `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
+| `scorebox92` | NHL 92's score box: the squared frame with the two teams' logos in place of their names, each score under its team's logo. 16 x 16 logos in the cartridge's colours, made at build from the NHL's 1993-94 logos, or with `expansion` from the league folder's own (`art/logos/score/TEAM.png` to draw one by hand). [mods/scorebox92/README.md](../mods/scorebox92/README.md) |
 | `speed` | Faster versions of the busiest routines, same results bit for bit (first: addframe2's sprite loop). [mods/speed/README.md](../mods/speed/README.md) |
 | `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
-Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu` and `fight`
-(their lines after Line Changes on the setup menu) and comes with either (`"hidden": true` in its `mod.json`). `moves` (the shared part of `fakeshot`, `droppass` and `shotblock`: 95's move flags and the moves' animations) is hidden the same way.
+Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu`, `fight`, `cpu` and `fourlines`
+(their lines after Line Changes on the setup menu) and comes with any of them (`"hidden": true` in its `mod.json`). `moves` (the shared part of `fakeshot`, `droppass` and `shotblock`: 95's move flags and the moves' animations) is hidden the same way.
 
 ## Rink
 
@@ -90,6 +94,11 @@ team's arena paints it). A setting is kept in `mods.config.json` with the picks 
 environment variable; one already set in the environment is used when nothing was saved.
 
 The ROM is `output/nhl94-<mods>.bin`, with the mods in name order, for example `output/nhl94-organ-season.bin`.
+In the file name a mod drops its `segacd-` prefix and its dashes (`segacd-fourway-play-fix` is `fourwayplayfix`,
+`rink-art` is `rinkart`). A pick that is a whole preset is named after it (`output/nhl94-allmods.bin`). A list that
+would make a name longer than 80 characters (Windows paths stop at 260) gives `output/nhl94-<N>mods-<hash>.bin`, for
+example `nhl94-24mods-911127.bin`, with the mods listed beside it in `nhl94-24mods-911127.txt`; the same mods always
+give the same hash. The menu's Output line and the build's first line show the name before it builds.
 A set of mods always gives the same ROM, whatever order you name them in. Modded ROMs have checksum validation
 off (like `build:dev`) and are not verified, because there is nothing to verify them against.
 `npm run build:season` is the same as `--mods season`, and `LEAGUE=32` still makes the port's 32-team season ROM.
@@ -172,11 +181,34 @@ together must fit those 1,264 bytes: today season takes 922, msu 116, perf 44, o
 Keep hooks to a `jsr` or `jmp` into the mod's own file. Every combination builds; with `expansion` and `season`,
 adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination that does not fit as too big.
 
+## What a mod costs
+
+Each mod.json carries a `cost`, measured by `python3 tools/modcost.py` (all mods, or `--mods a,b`): the mod alone
+(with the mods it needs) against the stock game, both built with `perfprobe`. `npm run mods` shows it beside each
+mod and adds up the picks; NHL9X Studio's ROM mods page shows the same numbers.
+
+| Key | What |
+|---|---|
+| `lines` | Mean raster lines of work a game loop (vertical blank code + game logic) more than the stock game's (262 = a whole frame; negative = faster). |
+| `missedPct`, `missedStockPct` | Game loops that took 2 frames or more, in percent, per scripted game (`seeds`), with the mod and in the stock game. |
+| `lowBytes` | Bytes it adds to the first MB (the stock code's own, 1,264 bytes free). |
+| `codeBytes` | Its code and data after the first MB (must all stay under 2 MB). |
+| `highBytes` | Its `includeHigh` data, after all the code (may pass 2 MB, up to 4 MB). |
+
+The games are Genesis Plus GX playing `tools/perfprobe.py`'s scripted exhibition (18,000 frames, 5 minutes of play
+each). A mod that changes play (fights, the CPU, rinks) plays a different game, so its missed frames carry a
+point or two of noise, and `lines` about 6 lines either way (ice-white, which changes only colours, shows +6.6):
+read anything under 6 lines as "no measurable cost". Mods that change nothing in play (rink-solid,
+segacd-colours) play the stock game frame for frame and show 0. Re-run the tool after changing a mod (it needs what the
+mods' builds need: NHLPA93_ROM, NHL95_ROM, SEGACD_DIR, COLORED_FACES_DIR, LEAGUE_DIR or LEAGUE_SET; and the C
+port's Genesis Plus GX, ORACLE_DIR, as perfprobe does). `perf` is measured for ROM space only (its overlay and
+perfprobe can't share a ROM).
+
 ## Mods and RAM
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `pcsprites` at `PALflag+$6C0`-`$87F`, `moves` at `PALflag+$890`-`$893`, `shotblock` at `PALflag+$900`-`$917`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `speed`'s self-check build at `PALflag+$8A0`-`$8FB`. A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF`, `$9A0`-`$B45`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only). A new mod
 takes its own range, clear of these.
 
 ## Presets
@@ -192,8 +224,10 @@ measuring, not play), `expansion` (it conflicts with `segacd-rosters` and `teamb
 `segacd-periodend`:
 
 ```
-npm run build -- --mods colourcards,segacd,season,msu,organ,fight,teamblock
+npm run build -- --mods colourcards,segacd,season,msu,organ,fight,teamblock,scorebox92
 ```
+
+(or `npm run mods -- --preset all-mods`): the ROM is `output/nhl94-allmods.bin`.
 
 ## Sega CD
 

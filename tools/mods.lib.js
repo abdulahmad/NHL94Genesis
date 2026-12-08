@@ -72,6 +72,27 @@ function romNames(mods) {
     return mods.filter((m) => !covered.has(m.name) && !m.always).map((m) => m.name);
 }
 
+// The ROM's file name (output/<file>): nhl94-<labels>.bin. A label is the mod's name without the "segacd-" prefix and
+// without dashes (segacd-fourway-play-fix -> fourwayplayfix); season with a league is season32. A pick that is a whole
+// preset is named after it (nhl94-allmods.bin). A name that would still be long (past ROM_NAME_MAX characters: Windows
+// paths stop at 260) becomes nhl94-<N>mods-<hash>.bin, and the build writes the mod list beside it (<file>.txt).
+const ROM_NAME_MAX = 80;
+function romLabel(name) { return name.replace(/^segacd-/, '').replace(/-/g, ''); }
+function romFile(mods, { dev = false, league = false } = {}) {
+    const names = romNames(mods);
+    const labels = names.map((n) => romLabel(n) + (n === 'season' && league ? '32' : ''));
+    const head = 'nhl94' + (dev ? '-dev' : '');
+    if (!labels.length) return { file: head + '.bin', labels, listed: false };
+    const key = (ms) => [...new Set(ms.map((m) => m.name))].sort().join(',');
+    let p = null;
+    try { p = presets().find((x) => x.mods.length && key(resolve(x.mods)) === key(mods)); } catch (e) { /* a broken preset names nothing */ }
+    if (p) return { file: `${head}-${romLabel(p.name)}${league && mods.some((m) => m.name === 'season') ? '32' : ''}.bin`, labels, listed: true, preset: p.name };
+    const base = `${head}-${labels.join('-')}`;
+    if (base.length + 4 <= ROM_NAME_MAX) return { file: base + '.bin', labels, listed: false };
+    const hash = require('crypto').createHash('sha1').update(labels.join(',')).digest('hex').slice(0, 6);
+    return { file: `${head}-${labels.length}mods-${hash}.bin`, labels, listed: true };
+}
+
 function readConfig() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).mods || []; } catch (e) { return []; }
 }
@@ -255,7 +276,9 @@ function prepare(mods) {
     // A modded ROM keeps no retail addresses, so the fill only pads when there is room.
     const fill = /^(\s+)dcb\.b\s+\$100000-\*,\$FF.*$/m;
     if (!fill.test(main)) throw new Error('nhl94.asm: the 1 MB fill line (dcb.b $100000-*,$FF) is missing');
-    main = main.replace(fill, (l, ws) => `${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
+    // (ModsLowEnd / ModsCodeEnd / ModsRomEnd: where the first MB's code, the mods' code and the whole ROM end, for
+    // tools/modcost.py's ROM space numbers; labels only, no bytes)
+    main = main.replace(fill, (l, ws) => `ModsLowEnd${eol}${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
     const lines = [];
     const order = [...mods.filter((m) => m.first), ...mods.filter((m) => !m.first)];   // "first": its code right at $100000
     for (const m of order) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
@@ -268,7 +291,7 @@ function prepare(mods) {
     }
     // code and data the game reads with the backup RAM mapped in must stay below $200000; only "includeHigh"
     // files (data read with the backup RAM switched out) may pass it, up to the cartridge's 4 MB
-    lines.push('\tIF $200000<*', '\t\tinform\t3,"The mods\' code overlaps backup RAM at $200000 (only includeHigh data may go past 2 MB)"', '\tENDIF');
+    lines.push('ModsCodeEnd', '\tIF $200000<*', '\t\tinform\t3,"The mods\' code overlaps backup RAM at $200000 (only includeHigh data may go past 2 MB)"', '\tENDIF');
     for (const m of order) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
     lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
     fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');
@@ -287,4 +310,4 @@ function preset(name) {
     return p;
 }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
