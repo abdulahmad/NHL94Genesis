@@ -1,5 +1,6 @@
 {
   "title": "Sega CD corner bounces",
+  "section": "segacd-play",
   "about": "checkcornercoll's corner radius squared is $42 as on the Sega CD (the cartridge's $1000): a body-checked player near the boards gets the corner bounce almost anywhere in a corner zone. No ROM space.",
   "group": "segacd",
   "cost": {

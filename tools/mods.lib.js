@@ -38,6 +38,28 @@ function list() {
         .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// the menu tree every mod menu shares (mods/sections.json): sections() its list, sectionTree(mods) the tree with each
+// section's mods. A node: { id, title, parent, children: [nodes], mods: [mods in it, a family's parent mod first] }.
+// A section with no mod in it or under it is left out (another place, the native port, may fill it).
+function sections() {
+    const f = path.join(MODS, 'sections.json');
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).sections : [];
+}
+function sectionTree(mods, secs = sections()) {
+    const nodes = new Map(secs.map((s) => [s.id, { ...s, children: [], mods: [] }]));
+    const loose = [];
+    for (const m of mods) (nodes.get(m.section) || { mods: loose }).mods.push(m);
+    for (const n of nodes.values()) n.mods.sort((a, b) => (b.parent ? 1 : 0) - (a.parent ? 1 : 0));   // (a family's parent row first, then by name)
+    const roots = [];
+    for (const s of secs) { const n = nodes.get(s.id); (s.parent && nodes.has(s.parent) ? nodes.get(s.parent).children : roots).push(n); }
+    const full = (n) => n.mods.length > 0 || n.children.some(full);
+    const prune = (list) => list.filter(full).map((n) => { n.children = prune(n.children); return n; });
+    return { roots: prune(roots), loose, nodes };
+}
+// every mod in a node and under it
+// (a parent mod is the switch for its family, so it is not counted)
+function sectionMods(n) { return [...n.mods.filter((m) => !m.parent), ...n.children.flatMap(sectionMods)]; }
+
 // the mods named (in order), with the mods they need put first; throws on an unknown name
 function resolve(names) {
     const all = new Map(list().map((m) => [m.name, m]));
@@ -324,4 +346,4 @@ function preset(name) {
     return p;
 }
 
-module.exports = { leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

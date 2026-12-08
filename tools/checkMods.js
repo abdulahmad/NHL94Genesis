@@ -55,6 +55,16 @@ for (const m of lib.list()) for (const st of m.settings || []) {
     say(ok, `${m.name}: setting ${st.env} (${(st.choices || []).map((x) => x.title).join(' / ')})`);
 }
 
+// every mod the menu shows sits in a section of mods/sections.json (its page in npm run mods, the native port's Game
+// page and the Studio's Build ROM page); every section has a title and a known parent
+{
+    const secs = lib.sections();
+    const ids = new Set(secs.map((x) => x.id));
+    for (const x of secs) say(!!x.title && (!x.parent || ids.has(x.parent)), `section ${x.id}: ${x.title || 'no title'}${x.parent && !ids.has(x.parent) ? ` (unknown parent ${x.parent})` : ''}`);
+    const bad = mods.filter((m) => !m.hidden && !ids.has(m.section));
+    say(!bad.length, bad.length ? `mods with no known section: ${bad.map((m) => `${m.name} (${m.section || 'none'})`).join(', ')}` : 'every mod has a section');
+}
+
 // 2. builds
 // every preset (mods/presets.json) names mods that exist and can be built together
 for (const p of lib.presets()) {

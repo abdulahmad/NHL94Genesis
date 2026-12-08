@@ -1,5 +1,6 @@
 {
   "title": "Penalty shot fixes",
+  "section": "n4w-penalties",
   "about": "A penalty shot stopped by a whistle that is not its own (the puck over the glass, the net knocked off) is not taken all over again, and the puck can no longer float through the net and the boards (the ghost puck: a puck over the glass after the award whistle kept its no-collision mode). The stock code gets 12 bytes shorter.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
   "recommended": true,
