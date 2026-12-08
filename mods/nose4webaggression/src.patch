@@ -1,0 +1,16 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..2d82123 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -2991,8 +2991,9 @@ setplayer							;bring player onto the ice and set his attributes. d3 = offset o
+ 	andi.b	#$F,d3
+ 	move.w	#$F,(TempWord2).w
+ 	jsr	(AttributeCalc).l
+-	move.b	d3,aggress(a3)			;Agr gets no bonus
+-	andi.b	#$F,aggress(a3)			;mask Agr byte with F, so max is 15 decimal
++	bsr.w	ClampNibble				;nose4webaggression: clamp to 0-$1E and halve, so Agr rises with
++	lsr.b	#1,d3					;the rating instead of wrapping round at 16 (was move.b / andi.b #$F)
++	move.b	d3,aggress(a3)
+ 	rts
+ ClampNibble							;Clamp byte d3 to 0-$1E (93 clamped to 0-15). Called by setplayer
+ 	tst.b	d3						;test if d3 is zero or higher

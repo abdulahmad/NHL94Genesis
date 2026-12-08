@@ -1,0 +1,13 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..b093e67 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -2863,7 +2863,7 @@ setplayer							;bring player onto the ice and set his attributes. d3 = offset o
+ 	jsr	(GetPeriodTime).w
+ 	lsr.w	#1,d0					;divide by 2 (5 min length = 2:30)
+ 	cmp.w	(gameclock).w,d0		;compare to game clock
+-	bgt.w	.playdatamove			;branch if d0 greater than gameclock (bug)
++	blt.w	.playdatamove			;nose4webcomeback: no bonus while more than half the period is left (was bgt)
+ .chklead							;tied or trailing?
+ 	move.w	(HmGoals).w,d0
+ 	sub.w	(AwGoals).w,d0			;HmGoals-AwGoals

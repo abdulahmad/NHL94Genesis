@@ -1,0 +1,49 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..a2a49f7 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -2558,15 +2558,16 @@ setpersonel							;set personnel on team a2 from its registers (SetPlList), keep
+ 	moveq	#5,d3
+ 	movea.w	tmsort(a2),a3
+ 	suba.w	#SCstruct,a3
+-.4									;first one without a position wins; the player goes there
+-	adda.w	#SCstruct,a3			;next sort obj
++.4									;nose4webshorthanded: the first sort obj with no requested player and a
++	adda.w	#SCstruct,a3			;position wins; the count can no longer wrap
+ 	tst.b	newpnum(a3)
+-	dbmi	d3,.4					;find a sort obj with no requested player
+-	bpl.w	.0
++	bpl.s	.n4wnext
+ 	movea.w	a3,a0
+-.0									;free slot found
+-	tst.w	position(a3)			;does this obj have a position yet?
+-	dbpl	d3,.4					;keep looking while that obj has no position
++	tst.w	position(a3)
++	bpl.s	.n4wfound
++.n4wnext
++	dbf	d3,.4
++.n4wfound
+ 	move.b	plpos(a4,d4.w),newpos(a0)
+ 	move.b	d5,newpnum(a0)
+ 	clr.b	0(a4,d4.w)
+diff --git a/src/engine/penalty94.asm b/src/engine/penalty94.asm
+index 842569f..12e6019 100644
+--- a/src/engine/penalty94.asm
++++ b/src/engine/penalty94.asm
+@@ -865,6 +865,8 @@ chkatop								;attack time of possession stat update. Called once a second from
+ releasepl							;player's penalty time is up so let him out (if appropriate). a2 = team,
+ 									;d0 = player*2. Called from updatepentime_ut
+ 	movem.l	d0-d3/a0-a3,-(sp)
++	cmpi.w	#6,tmap(a2)			;nose4webshorthanded: six on the ice already? then no one is let out
++	bge.w	.n4wfull
+ 	movea.w	tmsort(a2),a3			;tmsort
+ 	suba.w	#SCstruct,a3
+ .0									;loop
+@@ -887,6 +889,7 @@ releasepl							;player's penalty time is up so let him out (if appropriate). a2
+ 	bsr.w	Setplass				;initial assignment
+ 	bsr.w	setplayer				;bring him onto the ice
+ 	bset	#pf2unav,pflags2(a3)	;pflags2 bit 2
++.n4wfull
+ 	movem.l	(sp)+,d0-d3/a0-a3
+ 	rts
+ GetLowestPen						;a2 = shorthanded team, a3 = team on the power play. Return d0 = power

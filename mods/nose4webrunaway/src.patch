@@ -1,0 +1,35 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..fb5c9b8 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -397,7 +397,7 @@ updateanim							;frame switch control on struct a3
+ 	clr.w	SPAnum(a3)
+ 	bclr	#pfalock,pflags(a3)
+ 	bclr	#pf2aip,pflags2(a3)		;clear animation in progress
+-	bclr	#pf3fall,pflags3(a3)	;clear fall down flag
++	jsr	(N4WFallEnd).l			;nose4webrunaway: clear the fall flag, and pfdoff when a fall ends
+ 	btst	#0,d1					;check if anim attribute loops
+ 	bne.w	.1
+ 	clr.w	SPA(a3)
+@@ -5050,7 +5050,7 @@ asspassrec							;assignment for catching a pass (apassrec)
+ 	btst	#gmclock,(gmode).w		;gmclock - check if clock running
+ 	bne.w	donothing				;exit if clock stopped
+ 	btst	#pfjoycon,pflags(a3)	;pfjoycon - joystick controlled?
+-	bne.w	assexit					;exit if controlled
++	bne.w	.exit					;nose4webrunaway: via the exit that clears pfdoff (was bne.w assexit)
+ 	bclr	#pfna,pflags(a3)		;#pfna - clear new assignment
+ 	beq.w	.nna
+ 	bset	#pfdoff,pflags(a3)		;#pfdoff - set decceleration off
+diff --git a/src/helpers94.asm b/src/helpers94.asm
+index d6752da..d14e4e0 100644
+--- a/src/helpers94.asm
++++ b/src/helpers94.asm
+@@ -55,7 +55,7 @@ EndOneTimer							;End a one-timer for a3: bits cleared, onetimerplayer = -1, Se
+ 									;SPAglide, then assexit (goalie) or Setplass. Called from assonetimer and
+ 									;checkgoal (.setass)
+ 	movem.l	d0/a0,-(sp)
+-	bclr	#pf3onetimer,pflags3(a3)
++	jsr	(N4WEndOneTimer).l		;nose4webrunaway: clear pf3onetimer and pfdoff
+ 	bclr	#pfalock,pflags(a3)		;clear the a lock
+ 	bclr	#pf2aip,pflags2(a3)		;clear the AI flag
+ 	clr.w	(onetimerflags).w		;clear the one-timer flags

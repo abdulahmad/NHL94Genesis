@@ -66,15 +66,15 @@ function clashes(names) {
 // needs, so they are left out of the name when it is there
 function romNames(mods) {
     const covered = new Set(mods.filter((m) => m.parent).flatMap((m) => m.needs || []));
-    return mods.filter((m) => !covered.has(m.name)).map((m) => m.name);
+    return mods.filter((m) => !covered.has(m.name) && !m.hidden).map((m) => m.name);   // (a hidden part is named by the mod that needs it)
 }
 
-// The ROM's file name (output/<file>): nhl94-<labels>.bin. A label is the mod's name without the "segacd-" prefix and
-// without dashes (segacd-fourway-play-fix -> fourwayplayfix); season with a league is season32. A pick that is a whole
+// The ROM's file name (output/<file>): nhl94-<labels>.bin. A label is the mod's name without the "segacd-" or
+// "nose4web" prefix (nose4webweightfix -> weightfix; the parent nose4web keeps its name) and without dashes (segacd-fourway-play-fix -> fourwayplayfix); season with a league is season32. A pick that is a whole
 // preset is named after it (nhl94-allmods.bin). A name that would still be long (past ROM_NAME_MAX characters: Windows
 // paths stop at 260) becomes nhl94-<N>mods-<hash>.bin, and the build writes the mod list beside it (<file>.txt).
 const ROM_NAME_MAX = 80;
-function romLabel(name) { return name.replace(/^segacd-/, '').replace(/-/g, ''); }
+function romLabel(name) { return name.replace(/^segacd-/, '').replace(/^nose4web(?=.)/, '').replace(/-/g, ''); }
 function romFile(mods, { dev = false, league = false } = {}) {
     const names = romNames(mods);
     const labels = names.map((n) => romLabel(n) + (n === 'season' && league ? '32' : ''));

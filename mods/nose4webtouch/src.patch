@@ -1,0 +1,38 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..0875f8b 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -6631,17 +6631,7 @@ a2touchpuck							;player a2 touches puck. Look for penalties/offsides/other jun
+ 	beq.w	.checklast				;branch if not
+ 	bset	#7,(sflags8).w			;set if one timer
+ .checklast							;last touch
+-	cmp.w	tmtouch1(a0),d0			;already the last touch?
+-	beq.w	.same					;branch if equal
+-	bclr	#tmflast,tmflags(a0)	;clear bit 3
+-	bne.w	.st						;branch if not cleared before
+-	move.w	tmtouch2(a0),tmtouch3(a0)	;first assist becomes second assist
+-	move.w	tmtouch1(a0),tmtouch2(a0)	;last touch becomes first assist
+-.st									;scorer and assists set
+-	move.w	d0,tmtouch1(a0)			;this player is the last touch
+-	cmp.w	tmtouch3(a0),d0			;also the second assist?
+-	bne.w	.same					;branch if not
+-	st	tmtouch3(a0)				;then clear the second assist
++	jsr	(N4WTouchList).l			;nose4webtouch: the touch list (the cartridge's, unless an assist fix is picked)
+ .same								;assists updated: clear the shot flag, then offside and icing checks
+ 	bclr	#sf2shot,(sflags2).w	;clear shot taken
+ 	bsr.w	a2offsides
+diff --git a/src/engine/onetimer94.asm b/src/engine/onetimer94.asm
+index 3b2d017..1a8af5b 100644
+--- a/src/engine/onetimer94.asm
++++ b/src/engine/onetimer94.asm
+@@ -452,9 +452,7 @@ onetimershot						;Do the one-timer shot (doshot), credit the last two passers a
+ .home								;team struct chosen
+ 	clr.w	d0
+ 	move.b	pnum(a3),d0				;player offset in roster
+-	move.w	tmtouch2(a0),tmtouch3(a0)	;move assist 1 player to assist 2
+-	move.w	tmtouch1(a0),tmtouch2(a0)	;move last player to touch puck to assist 1
+-	move.w	d0,tmtouch1(a0)			;move d0 into player touching puck
++	jsr	(N4WOneTimerTouch).l		;nose4webtouch: the one-timer's touch list
+ 	bset	#7,(sflags8).w			;set bit 7
+ 	addi.w	#$96,(Crowdlevel).w		;add to Crowdlevel
+ 	addi.w	#$A,(CwdExciteLvl).w	;add to Excite Level

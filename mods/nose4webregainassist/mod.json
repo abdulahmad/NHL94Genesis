@@ -1,0 +1,13 @@
+{
+  "title": "Regained puck assist fix",
+  "about": "A player who wins the puck back himself and then passes to the scorer gets his assist. Winning the puck starts a new list in which the next touch only replaces the last one; when the player who won it was already the last touch, that state was never cleared, so his own pass wiped him off the list.",
+  "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": true,
+  "needs": [
+    "nose4webtouch"
+  ],
+  "defines": {
+    "N4W_REGAIN": 1
+  },
+  "group": "nose4web"
+}
