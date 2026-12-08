@@ -123,6 +123,19 @@ function league(name) {
     if (!hit) throw new Error(`no league '${name}': a folder in leagues/ (npm run league:new -- NAME makes one) or a league folder's path; leagues: ${all.slice(1).map((l) => l.name).join(', ') || 'none yet'}`);
     return hit;
 }
+// the league's rules (format.ini [rules], tools/league/rules.js readFormat) that are mods: a league folder built in with
+// the expansion mod (LEAGUE_SET) ticks them. faceoff_dots = 1 -> nose4webfodots, icing = hybrid -> nose4webhybridicing
+function leagueRuleMods(mods, env = process.env) {
+    if (!mods.some((m) => m.name === 'expansion') || !env.LEAGUE_SET) return [];
+    const fi = path.join(env.LEAGUE_SET, 'format.ini');
+    if (!fs.existsSync(fi)) return [];
+    let r;
+    try { r = require('./league/rules').readFormat({ 'format.ini': fs.readFileSync(fi) }).rules || {}; } catch (e) { return []; }
+    const out = [];
+    if (Number(r.faceoff_dots) === 1) out.push('nose4webfodots');
+    if (String(r.icing).toLowerCase() === 'hybrid') out.push('nose4webhybridicing');
+    return out.filter((n) => !mods.some((m) => m.name === n));
+}
 // the ROM's name for the boot screen (mods.config.json "romName"; '' = "MODDED ROM")
 function readRomName() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).romName || ''; } catch (e) { return ''; }
@@ -310,4 +323,4 @@ function preset(name) {
     return p;
 }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

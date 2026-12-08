@@ -33,6 +33,9 @@ smozROM, which is GPL).
 | `nose4webbcheck` | B-checks with penalties off | yes | Found by CoachMac (NHL94 forums) and the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webbenchhop` | Line change freeze fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer) (2026-12-04). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webcomeback` | Comeback bonus fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webfodots` | Faceoffs on the dots | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webhybridicing` | Hybrid icing | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webinstigator` | Instigator minutes to the fighter | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webonetimerassist` | One-timer assist fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4weborgan` | Organ music after a pause | yes | Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webpenaltyshot` | Penalty shot fixes | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
@@ -47,6 +50,13 @@ smozROM, which is GPL).
 | `nose4webweightfix` | Weight bug and C-then-B fix | yes | C-then-B found by smozoma; the all-from-120 fix by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 
 `nose4webtouch` (hidden) is the touch list the three assist fixes share: alone it does what the cartridge does.
+
+## League rules
+
+Two of them are rules of a league rather than fixes: `nose4webfodots` (faceoffs on the dots) and `nose4webhybridicing`
+(hybrid icing). A league folder's `format.ini` turns them on, in its `[rules]` section (`faceoff_dots = 1`,
+`icing = hybrid`), and a build with that folder (the `expansion` mod, `LEAGUE_SET`) ticks them itself
+(`tools/mods.lib.js` `leagueRuleMods`). They can also be ticked by hand like any other mod.
 
 ## RAM
 
