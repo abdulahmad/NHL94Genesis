@@ -1,0 +1,33 @@
+diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
+index a8ade4c..e023ed9 100644
+--- a/src/engine/scoreboard94.asm
++++ b/src/engine/scoreboard94.asm
+@@ -156,14 +156,7 @@ printscores1						;Draw scoreboard. Vertical rink: period box and the score box
+ 	moveq	#8,d0					;score box: 8x5 frame at x $17, y $17
+ 	moveq	#5,d1
+ 	bsr.w	Framer
+-	bsr.w	printz
+-	String	CC_Font1Pri,$18,$1A		;home team on the lower row
+-	movea.w	#(tmstruct-M68K_RAM),a2
+-	bsr.w	printscores1_ps
+-	bsr.w	printz
+-	String	CC_Font1Pri,$18,$18
+-	adda.w	#tmsize,a2				;tmsize
+-	bsr.w	printscores1_ps
++	jsr	(Sb92Draw).l			;scorebox92: the two logos and the scores (mods/scorebox92)
+ .ex									;exit: restore the registers
+ 	movem.l	(sp)+,d0-d2/a0-a3
+ 	rts
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..91d2c39 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -63,7 +63,7 @@ setupice							;set all variables, send non purgeable graphics, build sprite fra
+ 	bsr.w	DecompressGraphicsWithRemap
+ 	dc.l	$71234567,$89ABCDEF		;remap table
+ 	bsr.w	setupTeamBlocksMap		;team blocks for both teams
+-	move.w	d4,(ExtraChars).w		;char space for extra graphics
++	jsr	(Sb92Load).l			;scorebox92: the two score box logos, then ExtraChars (mods/scorebox92)
+ 	btst	#gmdir,(gmode).w		;gmdir: flip pfgoal for the 12 players
+ 	beq.w	.gok
+ 	movea.w	#(SortCords-M68K_RAM),a3
