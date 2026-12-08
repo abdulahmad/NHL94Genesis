@@ -1,11 +1,12 @@
 ;	bootinfo mod: the boot screen every modded ROM shows (Begin, after KillCrowd and the pcsprites cartridge check):
 ;	the league, team count, build date and mods (output/obj/modinfo.inc, written by tools/build.js), then the NHL94.com
 ;	notice. Start skips a page. The mods list uses its own 8x8 font (bootfont94.asm, X11 misc-fixed 5x8, public
-;	domain) at VRAM tiles $420-$47E (= $400 + the ASCII code). RAM: PALflag+$940-$98F (a String built for printsmall)
+;	domain) at VRAM tiles $420-$47E (= $400 + the ASCII code). RAM: PALflag+$940-$99F (a String built for printsmall)
 
 BiBuf		equ	PALflag+$940		;length word + up to 68 text bytes
 BiExtra		equ	PALflag+$988		;long: a routine that adds rows to page 1 (pcsprites' PcsCheck), used only when
 BiMagic		equ	PALflag+$98C		;long: 'ROWS' (Begin does not clear this RAM: power-on garbage must not be called)
+BiPages		equ	PALflag+$990		;2 x ('PAGE', routine): extra pages after page 1 (pcsprites $990, msu $998)
 
 BootInfo							;Begin: the two pages
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -72,6 +73,20 @@ BootInfo							;Begin: the two pages
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,14,25,'PRESS START'
 	bsr.w	BiWait
+	lea	(BiPages).w,a2			;mods' help pages (pcsprites: SSF2 banks not reached; msu: no Mega CD)
+	moveq	#1,d5
+.pg	cmpi.l	#'PAGE',(a2)
+	bne.s	.pn
+	clr.l	(a2)
+	movem.l	d5/a2,-(sp)				;(BiSetup's calls use a2)
+	bsr.w	BiSetup
+	movea.l	4(sp),a2
+	movea.l	4(a2),a0
+	jsr	(a0)
+	bsr.w	BiWait
+	movem.l	(sp)+,d5/a2
+.pn	addq.w	#8,a2
+	dbf	d5,.pg
 	bsr.w	BiSetup
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,2,1,10,6,'THIS ROM IS FREE.'

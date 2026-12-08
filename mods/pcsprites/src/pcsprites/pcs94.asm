@@ -80,6 +80,12 @@ PcsBoot								;Begin, before the boot screen (bootinfo mod): detect the SSF2 ma
 	bsr.w	PcsDetect
 	move.l	#PcsCheck,(PALflag+$988).w	;bootinfo's BiExtra
 	move.l	#'ROWS',(PALflag+$98C).w	;bootinfo's BiMagic
+	bsr.w	PcsExtra
+	cmpi.w	#PcsNumExtra,d0
+	beq.s	.full
+	move.l	#PcsHelp,(PALflag+$994).w	;not every template reachable: bootinfo adds PcsHelp's page
+	move.l	#'PAGE',(PALflag+$990).w
+.full
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
@@ -114,8 +120,12 @@ PcsCheck							;the cartridge check rows of the boot page (rows 13-23; bootinfo 
 	bsr.w	PcsBufEnd
 	move.w	#28,(printx).w
 	move.w	#15,(printy).w
-	move.w	#$2000,(printa).w		;palette line 1
-	jsr	(printsmall).l
+	move.w	#$2000,(printa).w		;palette line 1 (green), 3 (red) when the banks are not all reachable
+	bsr.w	PcsExtra
+	cmpi.w	#PcsNumExtra,d0
+	beq.s	.gr
+	move.w	#$6000,(printa).w
+.gr	jsr	(printsmall).l
 	movea.w	#(PcsBuf+2-M68K_RAM),a0
 	bsr.w	PcsExtra
 	addq.w	#PcsNumBase,d0
@@ -131,7 +141,7 @@ PcsCheck							;the cartridge check rows of the boot page (rows 13-23; bootinfo 
 	String	CC_SetMapAndPosition,1,1,28,19,'FULL'
 	bra.s	.go
 .base	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,2,1,28,19,'BASE CART'
+	String	CC_SetMapAndPosition,3,1,28,19,'BASE CART'
 .go	jsr	(printsmallz).l				;what the 4 MB cart holds and what only the SSF2 banks add
 	String	CC_SetMapAndPosition,0,1,5,21,'IN THE 4 MB CART .....'
 	movea.w	#(PcsBuf+2-M68K_RAM),a0
@@ -147,7 +157,11 @@ PcsCheck							;the cartridge check rows of the boot page (rows 13-23; bootinfo 
 	bsr.w	PcsNum
 	bsr.w	.tpl
 	move.w	#23,(printy).w
-	jsr	(printsmall).l
+	bsr.w	PcsExtra
+	cmpi.w	#PcsNumExtra,d0
+	beq.s	.wh
+	move.w	#$6000,(printa).w		;red: not reachable on this cart
+.wh	jsr	(printsmall).l
 	rts
 .tpl	move.b	#' ',(a0)+				;' TEMPLATES' after the number, white, at x 28
 	lea	.tpt(pc),a1
@@ -160,6 +174,31 @@ PcsCheck							;the cartridge check rows of the boot page (rows 13-23; bootinfo 
 	rts
 .tpt	dc.b	'TEMPLATES',0
 	even
+
+PcsHelp								;bootinfo's extra page when the SSF2 banks are not all reachable
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,9,2,'SSF2 BANKS NOT REACHED'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,5,'THIS SYSTEM ONLY READS THE 4 MB BASE.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,7,'TEAMS WITHOUT A BASE TEMPLATE WEAR'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,9,'THE NEAREST ONE.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,2,1,2,12,'FOR EVERY TEAM IN ITS OWN LOOK:'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,14,'THE 10 MB ROM, ON A SYSTEM WITH THE'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,16,'SEGA (SSF2) MAPPER:'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,3,18,'GENESIS PLUS GX (RETROARCH)'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,3,20,'MEGA EVERDRIVE PRO, MISTER, BLASTEM'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,2,22,'NOT: GENS, A PLAIN 4 MB CART'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,14,25,'PRESS START'
+	rts
 
 PcsExtra							;d0 = SSF2 templates reachable
 	move.w	(PcsBanks).w,d0
