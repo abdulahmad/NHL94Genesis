@@ -8,5 +8,17 @@
     "speed\\collide94.asm",
     "speed\\logic94.asm"
   ],
-  "prebuild": "speedHooks.js"
+  "prebuild": "speedHooks.js",
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 2784,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "cf1786a",
+    "missedPct": [1.7, 2.1, 2.0],
+    "missedStockPct": [6.7, 6.7, 5.7],
+    "lines": -15.9
+  }
 }

@@ -276,7 +276,9 @@ function prepare(mods) {
     // A modded ROM keeps no retail addresses, so the fill only pads when there is room.
     const fill = /^(\s+)dcb\.b\s+\$100000-\*,\$FF.*$/m;
     if (!fill.test(main)) throw new Error('nhl94.asm: the 1 MB fill line (dcb.b $100000-*,$FF) is missing');
-    main = main.replace(fill, (l, ws) => `${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
+    // (ModsLowEnd / ModsCodeEnd / ModsRomEnd: where the first MB's code, the mods' code and the whole ROM end, for
+    // tools/modcost.py's ROM space numbers; labels only, no bytes)
+    main = main.replace(fill, (l, ws) => `ModsLowEnd${eol}${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
     const lines = [];
     const order = [...mods.filter((m) => m.first), ...mods.filter((m) => !m.first)];   // "first": its code right at $100000
     for (const m of order) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
@@ -289,7 +291,7 @@ function prepare(mods) {
     }
     // code and data the game reads with the backup RAM mapped in must stay below $200000; only "includeHigh"
     // files (data read with the backup RAM switched out) may pass it, up to the cartridge's 4 MB
-    lines.push('\tIF $200000<*', '\t\tinform\t3,"The mods\' code overlaps backup RAM at $200000 (only includeHigh data may go past 2 MB)"', '\tENDIF');
+    lines.push('ModsCodeEnd', '\tIF $200000<*', '\t\tinform\t3,"The mods\' code overlaps backup RAM at $200000 (only includeHigh data may go past 2 MB)"', '\tENDIF');
     for (const m of order) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
     lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
     fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');

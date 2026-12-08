@@ -50,6 +50,31 @@ const sgr = (code) => (t) => (color ? `\x1b[${code}m${t}\x1b[0m` : String(t));
 const name = (m) => (m.group ? '  ' + m.name : m.name);
 const width = Math.max(19, ...mods.map((m) => name(m).length));   // the name column fits the longest name
 const label = (m) => name(m).padEnd(width);
+
+// what a mod costs (its mod.json "cost", measured by tools/modcost.py: the mod alone against the stock game)
+const kb = (b) => (Math.abs(b) >= 1024 ? `${(b / 1024).toFixed(Math.abs(b) >= 10240 ? 0 : 1)} KB` : `${b} B`);
+const lnText = (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
+function costBadge(m) {
+    const k = m.cost;
+    if (!k) return '';
+    return `${k.lines == null ? '' : `${lnText(k.lines)} ln `}${kb(k.lowBytes + k.codeBytes + k.highBytes)}`;
+}
+function costText(m) {
+    const k = m.cost;
+    if (!k) return 'Cost: not measured yet (python3 tools/modcost.py --mods ' + m.name + ')';
+    const sp = k.lines == null ? `speed not measured (${k.note || 'no game reached'})`
+        : `${lnText(k.lines)} raster lines of 68000 work a game tick (262 = a frame; under 6 is within the games' noise), missed frames ${k.missedPct.map((x) => x.toFixed(1)).join(' / ')}% (stock ${k.missedStockPct.map((x) => x.toFixed(1)).join(' / ')}%)`;
+    return `Cost: ${sp}. ROM: ${kb(k.codeBytes)} code and data${k.lowBytes ? `, ${kb(k.lowBytes)} in the first MB` : ''}${k.highBytes ? `, ${kb(k.highBytes)} data past the code (may pass 2 MB)` : ''} (measured ${k.measured})`;
+}
+// the picks together, roughly (each mod was measured alone; the mods it needs are in its own numbers)
+function costTotal(picks) {
+    let ln = 0, low = 0, code = 0, high = 0, miss = 0;
+    for (const m of lib.resolve(picks)) {
+        if (!m.cost || m.hidden) { if (!m.hidden) miss++; continue; }
+        ln += m.cost.lines || 0; low += m.cost.lowBytes; code += m.cost.codeBytes; high += m.cost.highBytes;
+    }
+    return `Cost of the picks (about): ${lnText(ln)} raster lines a game loop, ${kb(code)} code and data${low ? `, ${kb(low)} in the first MB` : ''}${high ? `, ${kb(high)} data past the code` : ''}${miss ? ` (${miss} not measured)` : ''}`;
+}
 const c = { dim: sgr('2'), green: sgr('32'), yellow: sgr('33'), cyan: sgr('36'), bold: sgr('1'), inv: sgr('7') };
 
 // the needed-by closure of the ticked mods: name -> list of mods that pull it in
@@ -146,7 +171,7 @@ function build(picks) {
 function printList() {
     const saved = lib.readConfig();
     if (!mods.length) { console.log('No mods in mods/.'); return; }
-    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
+    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}\n      ${c.dim(costText(m))}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
     console.log(`\nSaved picks: ${saved.join(', ') || 'none'}`);
     console.log(`${leagueText()}${c.dim(`  (--league NAME: ${lib.leagues().map((l) => l.name || 'cartridge').join(', ')})`)}`);
     const ps = lib.presets();
@@ -177,7 +202,7 @@ function keyMenu(ticked) {
     let at = 0;
     const out = process.stdout;
     const width = () => (out.columns || 80) - 1;
-    const cut = (s) => (s.length > width() ? s.slice(0, width() - 1) + '…' : s);
+    const cut = (s) => (s.replace(/\x1b\[[0-9;]*m/g, '').length > width() ? s.slice(0, width() - 1) + '…' : s);
     // the menu is drawn on the terminal's alternate screen from the top each time, never taller than the window (a
     // drawing taller than the window scrolled it, and moving the cursor back up then started each redraw lower down)
     const draw = () => {
@@ -187,7 +212,10 @@ function keyMenu(ticked) {
         const lrow = `${at === 0 ? '>' : ' '}     ${c.cyan(leagueText())}`;
         const rows = [at === 0 ? c.inv(cut(lrow)) : cut(lrow), ...mods.map((m, i) => {
             const box = ticked.has(m.name) ? c.green('[x]') : by.has(m.name) ? c.yellow('[+]') : '[ ]';
-            const row = `${i + 1 === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}`;
+            const badge = costBadge(m);
+            let row = `${i + 1 === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}`;
+            const vis = row.replace(/\x1b\[[0-9;]*m/g, '').length;   // (the box's colour codes take no room)
+            if (badge && vis + badge.length + 2 < width()) row = row + ' '.repeat(width() - badge.length - vis) + (i + 1 === at ? badge : c.dim(badge));
             return i + 1 === at ? c.inv(cut(row)) : cut(row);
         })];
         if (at === 0) {
@@ -201,6 +229,7 @@ function keyMenu(ticked) {
         const m = mods[at - 1];
         const by2 = by.get(m.name);
         const foot = ['', ...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l))];
+        foot.push(...wrapText(costText(m), width() - 2).map((l) => '  ' + c.dim(l)));
         foot.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`needs ${m.needs.join(', ')} (ticked for you)`) : '');
         const cl = mods.filter((x) => (m.conflicts || []).includes(x.name) || (x.conflicts || []).includes(m.name)).map((x) => x.name);
         if (cl.length) foot.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
@@ -212,6 +241,7 @@ function keyMenu(ticked) {
         try { name = picks.length ? `output/${romFileFor(picks)}` : 'output/nhl94.bin (stock)'; }
         catch (e) { name = c.yellow(e.message); }
         foot.push('', cut(`  Output: ${name}`));
+        if (picks.length) { try { foot.push(cut(`  ${costTotal(picks)}`)); } catch (e) { /* (a clash: said above) */ } }
         // the mod list scrolls when the window is too short for all of it
         const room = Math.max(3, (out.rows || 40) - head.length - foot.length);
         const first = rows.length <= room ? 0 : Math.min(Math.max(0, at - Math.floor(room / 2)), rows.length - room);

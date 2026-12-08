@@ -19,5 +19,17 @@
   "prebuild": "extractSeasonAssets.js",
   "defines": {
     "SEASON": 1
+  },
+  "cost": {
+    "lowBytes": 922,
+    "codeBytes": 205252,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "cf1786a",
+    "missedPct": [6.9, 6.9, 7.3],
+    "missedStockPct": [6.7, 6.7, 5.7],
+    "lines": 3.3
   }
 }

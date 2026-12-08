@@ -177,6 +177,29 @@ together must fit those 1,264 bytes: today season takes 922, msu 116, perf 44, o
 Keep hooks to a `jsr` or `jmp` into the mod's own file. Every combination builds; with `expansion` and `season`,
 adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination that does not fit as too big.
 
+## What a mod costs
+
+Each mod.json carries a `cost`, measured by `python3 tools/modcost.py` (all mods, or `--mods a,b`): the mod alone
+(with the mods it needs) against the stock game, both built with `perfprobe`. `npm run mods` shows it beside each
+mod and adds up the picks; NHL9X Studio's ROM mods page shows the same numbers.
+
+| Key | What |
+|---|---|
+| `lines` | Mean raster lines of work a game loop (vertical blank code + game logic) more than the stock game's (262 = a whole frame; negative = faster). |
+| `missedPct`, `missedStockPct` | Game loops that took 2 frames or more, in percent, per scripted game (`seeds`), with the mod and in the stock game. |
+| `lowBytes` | Bytes it adds to the first MB (the stock code's own, 1,264 bytes free). |
+| `codeBytes` | Its code and data after the first MB (must all stay under 2 MB). |
+| `highBytes` | Its `includeHigh` data, after all the code (may pass 2 MB, up to 4 MB). |
+
+The games are Genesis Plus GX playing `tools/perfprobe.py`'s scripted exhibition (18,000 frames, 5 minutes of play
+each). A mod that changes play (fights, the CPU, rinks) plays a different game, so its missed frames carry a
+point or two of noise, and `lines` about 6 lines either way (ice-white, which changes only colours, shows +6.6):
+read anything under 6 lines as "no measurable cost". Mods that change nothing in play (rink-solid,
+segacd-colours) play the stock game frame for frame and show 0. Re-run the tool after changing a mod (it needs what the
+mods' builds need: NHLPA93_ROM, NHL95_ROM, SEGACD_DIR, COLORED_FACES_DIR, LEAGUE_DIR or LEAGUE_SET; and the C
+port's Genesis Plus GX, ORACLE_DIR, as perfprobe does). `perf` is measured for ROM space only (its overlay and
+perfprobe can't share a ROM).
+
 ## Mods and RAM
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
