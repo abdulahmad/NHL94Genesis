@@ -341,11 +341,12 @@ BiGrid								;a list (names split by ',', 0 ends it) in 3 columns of 10 from x 
 	rts
 
 
-BiPal								;line 0 white, 1 green, 2 yellow, 3 red (font pixels 1 main, 4/6 shade); line 0's
-	dc.w	0,$EEE,$AAA,0,$888,0,$444,0,0,0,0,0,0,0,0,0	;2: the grey font
-	dc.w	0,$0E0,0,0,$080,0,$040,0,0,0,0,0,0,0,0,0
-	dc.w	0,$0EE,0,0,$088,0,$044,0,0,0,0,0,0,0,0,0
-	dc.w	0,$00E,0,0,$008,0,$004,0,0,0,0,0,0,0,0,0
+BiPal								;line 0 white, 1 green, 2 yellow, 3 red (font pixels 1 main; its 4/6 shade pixels
+									;black: no shadow, Abdul 2026-12-08); line 0's 2: the grey font
+	dc.w	0,$EEE,$AAA,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.w	0,$0E0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.w	0,$0EE,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.w	0,$00E,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 
 	include	bootinfo\bootfont94.asm
 	include	..\output\obj\modinfo.inc
