@@ -1,0 +1,17 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..a0ab099 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -2334,7 +2334,12 @@ assbench							;player a3 should goto bench
+ 	move.w	#$FFFE,tmpdst(a0,d0.w)	;tmpdst: put used player on bench
+ 	move.b	newpnum(a3),d3
+ 	bsr.w	.nobench2
++	tst.b	d3						;nose4webbenchhop: no one to bring on (a penalty cleared newpnum)?
++	bmi.s	.n4wnobody
+ 	jmp	setplayer
++.n4wnobody							;nobody comes on: this object stays off the ice
++	move.b	d3,pnum(a3)
++	rts
+ .nodec								;not at the door yet: keep skating to temp3/temp4 (unless pfnc stops the
+ 									;skating)
+ 	btst	#pfnc,pflags(a3)

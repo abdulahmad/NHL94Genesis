@@ -15,6 +15,7 @@ build lays the mods you pick over a copy of `src/`.
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
 | `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
 | `ice-white` | The ice near white instead of pale blue, with white glimmer and starbursts. Two palette words. See "Rink" below. |
+| `nose4web` | Fixes for the cartridge's own bugs that NOSE4Web (Tickenest) brought to NHL 94 ROMs, mostly found by the NHL94 Match Viewer project: each is a mod of its own (`nose4web...`), marked recommended or not; the parent ticks the recommended ones. Our own code, credits in each mod. [docs/NOSE4WEB.md](NOSE4WEB.md) |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
@@ -205,7 +206,7 @@ perfprobe can't share a ROM).
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` (not on main yet) at `PALflag+$6C0`-`$87F`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only). A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` (not on main yet) at `PALflag+$6C0`-`$87F`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `nose4weborgan` at `PALflag+$A00`-`$A49`. A new mod
 takes its own range, clear of these.
 
 ## Presets

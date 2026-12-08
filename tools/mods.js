@@ -76,6 +76,8 @@ function costTotal(picks) {
     return `Cost of the picks (about): ${lnText(ln)} raster lines a game loop, ${kb(code)} code and data${low ? `, ${kb(low)} in the first MB` : ''}${high ? `, ${kb(high)} data past the code` : ''}${miss ? ` (${miss} not measured)` : ''}`;
 }
 const c = { dim: sgr('2'), green: sgr('32'), yellow: sgr('33'), cyan: sgr('36'), bold: sgr('1'), inv: sgr('7') };
+// mod.json "recommended" (true / false; the nose4web fixes: NOSE4Web's own recommended set or not): a badge after the title
+const recBadge = (m) => (m.recommended === true ? '  ' + c.green('recommended') : m.recommended === false ? '  ' + c.yellow('not recommended') : '');
 
 // the needed-by closure of the ticked mods: name -> list of mods that pull it in
 // the ROM's file name for these picks (the same as tools/build.js names it: mods.lib.js romFile)
@@ -171,7 +173,7 @@ function build(picks) {
 function printList() {
     const saved = lib.readConfig();
     if (!mods.length) { console.log('No mods in mods/.'); return; }
-    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}\n      ${c.dim(costText(m))}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
+    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${recBadge(m)}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}${m.credits ? `\n      ${c.dim('Credits: ' + m.credits)}` : ''}\n      ${c.dim(costText(m))}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
     console.log(`\nSaved picks: ${saved.join(', ') || 'none'}`);
     console.log(`${leagueText()}${c.dim(`  (--league NAME: ${lib.leagues().map((l) => l.name || 'cartridge').join(', ')})`)}`);
     const ps = lib.presets();
@@ -183,7 +185,7 @@ function lineMenu(ticked) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const show = () => {
         const by = pulled(ticked);
-        mods.forEach((m, i) => console.log(`${String(i + 1).padStart(2)}. ${ticked.has(m.name) ? '[x]' : by.has(m.name) ? '[+]' : '[ ]'} ${label(m)} ${m.title || ''}`));
+        mods.forEach((m, i) => console.log(`${String(i + 1).padStart(2)}. ${ticked.has(m.name) ? '[x]' : by.has(m.name) ? '[+]' : '[ ]'} ${label(m)} ${m.title || ''}${recBadge(m)}`));
         console.log(`    ${leagueText()}`);
         console.log(`    ${romNameText()}`);
         rl.question('Numbers to tick/untick (e.g. 1 3), l for the next league, n NAME to name the ROM, Enter to build, s to save only, q to quit: ', (a) => {
@@ -213,7 +215,7 @@ function keyMenu(ticked) {
         const rows = [at === 0 ? c.inv(cut(lrow)) : cut(lrow), ...mods.map((m, i) => {
             const box = ticked.has(m.name) ? c.green('[x]') : by.has(m.name) ? c.yellow('[+]') : '[ ]';
             const badge = costBadge(m);
-            let row = `${i + 1 === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}`;
+            let row = `${i + 1 === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}${i + 1 === at ? recBadge(m).replace(/\x1b\[[0-9;]*m/g, '') : recBadge(m)}`;
             const vis = row.replace(/\x1b\[[0-9;]*m/g, '').length;   // (the box's colour codes take no room)
             if (badge && vis + badge.length + 2 < width()) row = row + ' '.repeat(width() - badge.length - vis) + (i + 1 === at ? badge : c.dim(badge));
             return i + 1 === at ? c.inv(cut(row)) : cut(row);
@@ -229,6 +231,7 @@ function keyMenu(ticked) {
         const m = mods[at - 1];
         const by2 = by.get(m.name);
         const foot = ['', ...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l))];
+        if (m.credits) foot.push(...wrapText('Credits: ' + m.credits, width() - 2).map((l) => '  ' + c.dim(l)));
         foot.push(...wrapText(costText(m), width() - 2).map((l) => '  ' + c.dim(l)));
         foot.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`needs ${m.needs.join(', ')} (ticked for you)`) : '');
         const cl = mods.filter((x) => (m.conflicts || []).includes(x.name) || (x.conflicts || []).includes(m.name)).map((x) => x.name);

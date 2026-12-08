@@ -1,0 +1,13 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..71d83d7 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -596,7 +596,7 @@ Bcheck								;a2 = player that is B checking, a3 = player being checked. Entere
+ 	btst	#pf2fight,pflags2(a3)	;is player fighting?
+ 	bne.w	rtss2					;exit if fighting
+ 	tst.w	(OptPen).w
+-	bne.w	.checkdir
++	bra.w	.checkdir				;nose4webbcheck: penalties off plays as penalties on (was bne)
+ 	btst	#pfjoycon,pflags(a2)	;check if player controlled
+ 	beq.w	.checkdir
+ 	move.w	#$20,d0					;20 hex starting value

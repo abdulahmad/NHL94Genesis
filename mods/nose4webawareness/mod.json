@@ -1,0 +1,8 @@
+{
+  "title": "Computer forwards' awareness fix",
+  "about": "Computer wingers and centres on offence time their decisions by their Offensive Awareness, as every other offence job does. The cartridge reloads their timer from Defensive Awareness. A small change (the timer runs 7 to 15 frames). In place, no ROM space. With the cpu mod, its decision wait reads Offensive Awareness there too.",
+  "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": true,
+  "prebuild": "awareness.js",
+  "group": "nose4web"
+}
