@@ -402,9 +402,8 @@ SMFix								;FixModeOptions with the shown lines: Shootout user records off, ev
 	addq.w	#1,d6
 	bra.s	.blank
 .marks								;PrintScrollMarks: '}' while lines follow, '{' while lines are above
-	bclr	#3,(sflags6).w
-	move.w	#$19,(printy).w
-	movea.l	#ScrollClearTxt,a1
+	move.w	#$19,(printy).w			;(still in the setup font, as the cartridge prints them: the small font
+	movea.l	#ScrollClearTxt,a1		;has other tiles at these characters)
 	bsr.w	SMMaxFirst
 	cmp.w	(setupfirstline).w,d0
 	ble.s	.m0
@@ -420,6 +419,7 @@ SMFix								;FixModeOptions with the shown lines: Shootout user records off, ev
 .m1
 	move.w	#2,(printx).w
 	jsr	(print).l
+	bclr	#3,(sflags6).w			;normal
 	jsr	(TeamIcons).l
 	btst	#0,(setupcardflags).w	;card up?
 	bne.s	.x
