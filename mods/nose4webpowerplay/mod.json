@@ -1,0 +1,8 @@
+{
+  "title": "Power play and penalty kill fix",
+  "about": "The cartridge's teams play with the power play and penalty kill ratings EA gave them. setplayer reads the two halves of each team's byte the wrong way round; this swaps the halves of the 28 cartridge teams' bytes so the game reads what was meant. League folders (expansion) keep their pp and pk columns as written. No code changes.",
+  "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer) (the disassembly marks it a bug). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": true,
+  "prebuild": "powerplay.js",
+  "group": "nose4web"
+}

@@ -25,13 +25,13 @@ PcsBuf		equ	PALflag+$6D4		;16 bytes: a String built for the boot screen
 PcsCLutH	equ	PALflag+$6E4		;long: the home jersey's crest cell -> colour slot table
 PcsCLutV	equ	PALflag+$6E8		;long: the visitors'
 PcsCartFL	equ	PALflag+$6EC		;long: the cartridge's frame list (Sprites + its jimdata), set at boot
-PcsJTeam	equ	PALflag+$B20		;2 words: the home / visitors team + 1 a jersey choice was made for (0 = none: each side
+PcsJTeam	equ	PALflag+$BE0		;2 words: the home / visitors team + 1 a jersey choice was made for (0 = none: each side
 									;wears its own jersey). Cleared at boot (RAM past PALflag is not cleared at Begin)
-PcsJSel		equ	PALflag+$B24		;2 words: that side's jersey: 0 home, 1 away, 2 on = the team's alternates
-PcsJBuf		equ	PALflag+$B28		;String: the selector's name line (length word + 28 bytes)
+PcsJSel		equ	PALflag+$BE4		;2 words: that side's jersey: 0 home, 1 away, 2 on = the team's alternates
+PcsJBuf		equ	PALflag+$BE8		;String: the selector's name line (length word + 28 bytes)
 PcsJFont	equ	$4E0				;controller setup: the white small font (line 1 colour 13, black shade)
 PcsJChars	equ	$540				;controller setup: the home skater's 15 chars, the visitors' 16 later
-PcsCrestBuf	equ	PALflag+$9A0		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
+PcsCrestBuf	equ	PALflag+$A60		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
 MapRomWanted	=	lognametext		;byte: how many of the main code's reads want the ROM at $200000 (an unused stock
 									;variable, cleared at Begin): VBlank code that maps the backup RAM back (organ,
 									;PcsDoDMAlist) leaves the ROM mapped while it is nonzero

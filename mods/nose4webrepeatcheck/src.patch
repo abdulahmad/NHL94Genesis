@@ -1,0 +1,13 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..4ab1cd1 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -662,6 +662,8 @@ FallDown							;player a2 falls down, player a3 is the hitting player. Skips a2
+ 	bne.w	.cont					;branch if not the same
+ 	cmpa.l	(PlayerChking).w,a3		;compares a3 to previous player checking
+ 	bne.w	.cont					;branch if not the same
++	tst.w	nopuck(a2)				;nose4webrepeatcheck: the same pair is ignored only while the man
++	beq.w	.cont					;hit is still down or wobbling (nopuck / nopuckb counting)
+ 	rts								;exit if both players are the same as last Fall Down attempt
+ .cont								;a2 <> PlayerChked or a3 <> PlayerChking
+ 	move.l	a2,(PlayerChked).w

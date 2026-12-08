@@ -1,0 +1,7 @@
+{
+  "title": "Comeback bonus fix",
+  "about": "A team tied or behind in the third period gets its comeback boost in the second half of the period, as meant. The cartridge tests the clock the wrong way round (bgt for blt), so the boost comes while more than half the period is left and goes for the rest. Overtime is not affected. In place, no ROM space.",
+  "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": true,
+  "group": "nose4web"
+}

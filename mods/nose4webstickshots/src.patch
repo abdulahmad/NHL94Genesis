@@ -1,0 +1,12 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..b408fcf 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -2036,6 +2036,7 @@ puckstick							;puck collides with stick. a2 = player who collided, a3 = puck,
+ .stdef								;loop
+ 	move.w	#SFXstdef,-(sp)
+ 	bsr.w	sfx
++	jsr	(N4WStickShot).l			;nose4webstickshots: a shot off the goalie's stick is a shot
+ 	bsr.w	a2touchpuck				;deflect
+ 	bra.w	deflect					;no carrier (goalie in the smaller range): one-timer check
+ .nosteal							;d1 negative

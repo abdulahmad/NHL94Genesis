@@ -17,6 +17,7 @@ build lays the mods you pick over a copy of `src/`.
 | `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
 | `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
 | `ice-white` | The ice near white instead of pale blue, with white glimmer and starbursts. Two palette words. See "Rink" below. |
+| `nose4web` | Fixes for the cartridge's own bugs that NOSE4Web (Tickenest) brought to NHL 94 ROMs, mostly found by the NHL94 Match Viewer project: each is a mod of its own (`nose4web...`), marked recommended or not; the parent ticks the recommended ones. Our own code, credits in each mod. [docs/NOSE4WEB.md](NOSE4WEB.md) |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
@@ -26,7 +27,8 @@ build lays the mods you pick over a copy of `src/`.
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
 | `scorebox92` | NHL 92's score box: the squared frame with the two teams' logos in place of their names, each score under its team's logo. 16 x 16 logos in the cartridge's colours, made at build from the NHL's 1993-94 logos, or with `expansion` from the league folder's own (`art/logos/score/TEAM.png` to draw one by hand). [mods/scorebox92/README.md](../mods/scorebox92/README.md) |
-| `speed` | Faster versions of the busiest routines, same results bit for bit (first: addframe2's sprite loop). [mods/speed/README.md](../mods/speed/README.md) |
+| `speed` | Faster versions of the busiest routines (sprite loop, player update, collisions, replay), same results bit for bit; hooks go in only where other mods left the stock code. [mods/speed/README.md](../mods/speed/README.md) |
+| `ticker` | The score ticker's highlights from the pregame, as the native port's Ticker highlights row: the other games may already be in their 3rd period when yours starts (0-3 periods played before it, the cartridge 0-2), and one is played on to a close 3rd when none is, so the pregame always has a highlight. Changes the other games' scores. 4 bytes in the first MB. Proven against the port: 400 seeded pregames give the same games, scores and seed. |
 | `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
@@ -208,7 +210,7 @@ perfprobe can't share a ROM).
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF`, `$9A0`-`$B45`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only). A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF` and `$A60`-`$C05`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `nose4weborgan` at `PALflag+$A00`-`$A49`. A new mod
 takes its own range, clear of these.
 
 ## Presets
@@ -248,6 +250,8 @@ the code in both builds). Each change that can live on a cartridge is a mod of i
 | `segacd-fourway-play-fix` | 4-way play bug fix: a playoff password brings back which pads control which teams correctly without the 4-way adaptor (the cartridge turns pad layout 1 or 2 into 4) | 28 bytes less in the first MB, 44 after it |
 | `segacd-settings-fix` | settings bug fix: `ClearShotData` clears only the shot chart (the cartridge clears twice its size, into the password bits and the FM driver's channel tables) | 0 |
 | `segacd-periodend` | no vblank waits or `p_turnoff` at the end of a period. Not in `segacd`: on a cartridge a sound effect can play on into the intermission | less |
+| `segacd-sounds` | **not recommended**: the breakaway "ding" is `SFXbeep2`; a pass always plays `SFXpass` (the disc's choices, worse than the cartridge's). Not in `segacd` | 0 |
+| `segacd-songs` | **not recommended**: the home goal song and the second-half faceoff song start at once (a Sega CD-only difference). Not in `segacd` | 4 bytes less in the first MB, 16 after it |
 
 The CD music is the `msu` mod (MSU-MD hardware). The disc's random numbers come from the main CPU's beam counter and
 its frame timing from the sub CPU; those are the Sega CD's hardware, not changes to the game, and have no mod.

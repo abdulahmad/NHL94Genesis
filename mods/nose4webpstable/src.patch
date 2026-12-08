@@ -1,0 +1,20 @@
+diff --git a/src/tables94.asm b/src/tables94.asm
+index 56d0e44..53abbce 100644
+--- a/src/tables94.asm
++++ b/src/tables94.asm
+@@ -277,9 +277,12 @@ PenDataInst	dc.w	$2802			;ttmm: slow down $28, 2 minutes
+ 	dc.w	$0004,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,-$0101
+ 
+ PenShotPenalties					;the penalty shot penalty number for penalty number d0 (word offset), -1
+-									;none. Used by PenShotChk
+-	dc.w	-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,$38,$3C
+-	dc.w	$36,$3A,$2E,$30,$34,-1,-1,-1,-1,-1,-1,-1
++									;none. Used by PenShotChk. nose4webpstable: each foul's own penalty shot (the
++									;cartridge's entries sit one word early)
++	dc.w	-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1	;$00-$14
++	dc.w	PenChargingPS,PenSlashingPS,PenRoughingPS,PenCrossChkPS	;$16-$1C
++	dc.w	PenHookingPS,PenTrippingPS,PenInterferencePS,-1	;$1E-$24 (holding: none)
++	dc.w	-1,-1,-1,-1,-1					;$26-$2E
+ 
+ bfasciicon							;equates to find each char definition for bigfont.map.. Indexed by ascii -
+ 									;$20 in PrintBigChar (called from printbig)

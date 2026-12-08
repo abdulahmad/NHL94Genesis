@@ -1,0 +1,10 @@
+{
+  "title": "NOSE4Web assist fixes: the touch list",
+  "about": "A part of the nose4web assist fixes: a2touchpuck's and onetimershot's touch lists go through one routine (N4WTouchList) that each assist fix switches a piece of. Alone it does what the cartridge does.",
+  "credits": "Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "hidden": true,
+  "include": [
+    "n4w\\touch94.asm"
+  ],
+  "group": "nose4web"
+}

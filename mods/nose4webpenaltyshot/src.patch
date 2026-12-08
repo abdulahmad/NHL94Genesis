@@ -1,0 +1,30 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..885ddef 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -2670,6 +2670,7 @@ TryAddPlayerToList					;d0 = player number (1 based), d4 = PlList slot. Put d0 i
+ SetupPenaltyShot					;Penalty shot set up for team a2 (called from puckpenshot): the shooter
+ 									;loop over the team: shooter plays center, goalie stays, others leave
+ 	movem.l	d0-d5/a0-a3,-(sp)
++	bclr	#pfnc,(SortCords+(puckscnum*SCstruct)+pflags).w	;nose4webpenaltyshot: the puck collides again (no ghost puck)
+ 	movea.w	tmsort(a2),a3
+ 	moveq	#5,d4
+ .loop								;each sort object
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..e96b6c1 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -5153,11 +5153,8 @@ puckshootout						;puck logic for the shootout: on a new assignment clear the pa
+ .countattempt						;count the attempt
+ 	addq.w	#1,tmPenShots(a2)
+ 	movea.l	(sp)+,a2
+-.initflags							;attempt counted: clear the penalty shot state flags
+-	bclr	#2,(BA_PS_flags).w
+-	bclr	#4,(BA_PS_flags).w
+-	bclr	#5,(BA_PS_flags).w
+-	bclr	#6,(BA_PS_flags).w
++.initflags							;attempt counted: clear the penalty shot state flags. nose4webpenaltyshot:
++	andi.b	#%10000011,(BA_PS_flags).w	;bits 2-6, so bit 3 (pending) too: no retake after an outside whistle
+ 	bset	#1,(sflags6).w
+ 	btst	#gmpendel,(gmode).w
+ 	bne.w	Stop4Pen

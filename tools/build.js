@@ -54,6 +54,7 @@ const modded = modList.length > 0;
 // the assembler defines the chosen mods ask for (mod.json "defines"), e.g. season's SEASON=1
 const modDefines = Object.assign({}, ...modsLib.list().map((m) => Object.fromEntries(Object.keys(m.defines || {}).filter((k) => k !== 'LEAGUE').map((k) => [k, 0]))),
     ...modList.map((m) => m.defines || {}));   // a mod's switch is 0 unless the mod is picked (another mod's files may test it)
+const modSwitches = Object.fromEntries(Object.entries(modDefines).filter(([k]) => k !== 'LEAGUE'));
 const SRCDIR = modded ? modsLib.MODSRC : path.join(ROOT, 'src');
 const checksum = env('checksum') !== undefined ? (env('checksum') === '0' ? 0 : 1) : ((mode === 'dev' || mode === 'season' || modded) && !seg ? 0 : 1);
 // LEAGUE=32: the season's league is 32 teams (the port's build for a roster set of 32 teams; output nhl94-season32.bin)
@@ -315,6 +316,11 @@ fs.mkdirSync(OBJ, { recursive: true });
         let notes;
         try { notes = modsLib.prepare(modList); } catch (e) { fail('mods', 'mods', e.message); }
         fs.writeFileSync(path.join(OBJ, 'modinfo.inc'), modsLib.modInfo(modList), 'latin1');   // (the boot screen's league, mods, date)
+        // the mods' switches (mod.json "defines", 0 when not picked) go in modsrc/moddefs.inc, not on the assembler's
+        // command line: SNASM68K garbles its output (no summary line) once the command line passes about 256 characters
+        fs.writeFileSync(path.join(SRCDIR, 'moddefs.inc'), Object.entries(modSwitches).map(([k, v]) => `${k}\tequ\t${v}\t\t;mod.json "defines"`).join('\r\n') + '\r\n', 'latin1');
+        const topAsm = path.join(SRCDIR, 'nhl94.asm');
+        fs.writeFileSync(topAsm, '\tinclude\tmoddefs.inc\t\t;the mods\' switches (tools/build.js)\r\n' + fs.readFileSync(topAsm, 'latin1'), 'latin1');
         for (const m of modList) {
             if (!m.prebuild) continue;
             // (NHL94_MODS: the mods of this build, for a prebuild whose checks depend on them: the expansion's league with the season)
@@ -423,7 +429,7 @@ fs.mkdirSync(OBJ, { recursive: true });
         const lst = () => { const a = path.join(BUILD, `${oname}.lst`), b = path.join(BUILD, `${oname} .lst`); if (fs.existsSync(a)) fs.renameSync(a, b); };
         return Promise.resolve(r).then((x) => { lst(); return x; });
     };
-    const defs = { CHECKSUM: checksum, ...modDefines, LEAGUE: league };
+    const defs = { CHECKSUM: checksum, LEAGUE: league };   // the mods' own switches are in modsrc/moddefs.inc
     // a mod with "relocate" (expansion: the league's pointers into the first 1 MB) gets the stock and this build's
     // listings when the other mods move that megabyte: the stock src/ is assembled, this build once, the mod's script
     // moves its pointers, then the real assemble

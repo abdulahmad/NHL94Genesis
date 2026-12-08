@@ -97,6 +97,8 @@ Thanks to chaos, StaticEck, McMarkis and Drezz for their help with the disassemb
 
 Special thanks to smozoma and kingraph, whose past contributions to the NHL modding community made this work easier.
 
+Thanks to Tickenest, whose [NOSE4Web](https://github.com/nhl94dotcom/NOSE4Web) brought the community's bug fixes to NHL 94 ROMs, and to the [NHL94 Match Viewer](https://github.com/nhl94dotcom/NHL94MatchViewer) project, which found most of them. The `nose4web` mods are our own code written from their descriptions, and each one credits its finders ([docs/NOSE4WEB.md](docs/NOSE4WEB.md)).
+
 And thank you to the [original developers of the game](https://www.mobygames.com/game/12399/nhl-94/credits/genesis/), and of its [Sega CD version](https://www.mobygames.com/game/12399/nhl-94/credits/sega-cd/).
 
 These disassemblies started with a lot of manual work, especially from chaos, and have since been AI-assisted.

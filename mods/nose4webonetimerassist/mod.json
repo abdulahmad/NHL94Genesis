@@ -1,0 +1,13 @@
+{
+  "title": "One-timer assist fix",
+  "about": "A one-timer goal keeps its assists when the shooter's stick touched the pass first. The one-timer moved the touch list down without looking, so the shooter, already the last touch, became his own first assist (dropped) and pushed the real passer out. Now it uses the same list rules as every other touch.",
+  "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": true,
+  "needs": [
+    "nose4webtouch"
+  ],
+  "defines": {
+    "N4W_ONETIMER": 1
+  },
+  "group": "nose4web"
+}
