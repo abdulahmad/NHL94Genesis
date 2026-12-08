@@ -1,26 +1,27 @@
 ;	bootinfo mod: the boot screen every modded ROM shows (Begin, after KillCrowd and the pcsprites cartridge check):
 ;	the league, team count, build date and mods (output/obj/modinfo.inc, written by tools/build.js), then the NHL94.com
-;	notice. Start skips a page. RAM: PALflag+$940-$987 (a String built for printsmall)
+;	notice. Start skips a page. RAM: PALflag+$940-$98B (a String built for printsmall)
 
 BiBuf		equ	PALflag+$940		;length word + up to 68 text bytes
+BiExtra		equ	PALflag+$988		;long: a routine that adds rows to page 1 (pcsprites' PcsCheck), else 0
 
 BootInfo							;Begin: the two pages
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr.w	BiSetup
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,13,2,'NHL HOCKEY 94'
+	String	CC_SetMapAndPosition,0,1,7,1,'NHL HOCKEY 94'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,2,1,13,4,'MODDED ROM'
+	String	CC_SetMapAndPosition,2,1,22,1,'MODDED ROM'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,3,7,'LEAGUE'
+	String	CC_SetMapAndPosition,0,1,3,3,'LEAGUE'
 	lea	ModLeague,a0
 	moveq	#29,d0
 	moveq	#10,d1
-	moveq	#7,d2
+	moveq	#3,d2
 	move.w	#$2000,d3
 	bsr.w	BiText
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,3,9,'TEAMS'
+	String	CC_SetMapAndPosition,0,1,3,5,'TEAMS'
 	movea.w	#(BiBuf+2-M68K_RAM),a0
 	move.w	#ModTeams,d0
 	bsr.w	BiNum
@@ -28,20 +29,29 @@ BootInfo							;Begin: the two pages
 	lea	(BiBuf+2).w,a0
 	moveq	#4,d0
 	moveq	#10,d1
-	moveq	#9,d2
+	moveq	#5,d2
 	move.w	#$2000,d3
 	bsr.w	BiTextRam
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,18,9,'BUILT'
+	String	CC_SetMapAndPosition,0,1,18,5,'BUILT'
 	lea	ModDate,a0
 	moveq	#10,d0
 	moveq	#25,d1
-	moveq	#9,d2
+	moveq	#5,d2
 	move.w	#$2000,d3
 	bsr.w	BiText
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,3,12,'MODS'
-	bsr.w	BiMods
+	String	CC_SetMapAndPosition,0,1,3,7,'MODS'
+	moveq	#24,d7					;mods down to row 23, or 11 when the cartridge check shares the page
+	move.l	(BiExtra).w,d0
+	beq.s	.nox
+	moveq	#13,d7
+.nox	bsr.w	BiMods
+	move.l	(BiExtra).w,d0
+	beq.s	.nox2
+	movea.l	d0,a0
+	jsr	(a0)					;pcsprites: the cartridge check rows (13-23)
+.nox2
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,14,25,'PRESS START'
 	bsr.w	BiWait
@@ -163,9 +173,9 @@ BiNum								;d0 = 0-999 as text at (a0)+
 	move.b	d0,(a0)+
 	rts
 
-BiMods							;ModList's names, comma separated, wrapped at 34 columns, rows 14-22 (5 lines)
+BiMods							;ModList's names, comma separated, wrapped at 30 columns from row 7, every 2nd row below d7
 	lea	ModList,a0
-	moveq	#14,d2					;(a row is 8 pixels, the font 10: every 2nd row)
+	moveq	#7,d2					;(a row is 8 pixels, the font 10: every 2nd row)
 .line	movea.w	#(BiBuf+2-M68K_RAM),a1
 	moveq	#0,d5					;chars on this line
 .name	movea.l	a0,a2					;the next name's length
@@ -181,7 +191,7 @@ BiMods							;ModList's names, comma separated, wrapped at 34 columns, rows 14-2
 	tst.w	d5
 	beq.s	.fits					;a name longer than a line still goes on its own
 	addq.w	#2,d4
-	cmpi.w	#34,d4
+	cmpi.w	#30,d4
 	bhi.s	.flush
 	move.b	#',',(a1)+
 	move.b	#' ',(a1)+
@@ -197,14 +207,14 @@ BiMods							;ModList's names, comma separated, wrapped at 34 columns, rows 14-2
 	rts
 .flush	bsr.s	.print
 	addq.w	#2,d2
-	cmpi.w	#24,d2
+	cmp.w	d7,d2
 	bhs.s	.r
 	bra.s	.line
 .print	clr.b	(a1)
 	movem.l	d0-d3/a0,-(sp)
 	lea	(BiBuf+2).w,a0
 	moveq	#40,d0
-	moveq	#3,d1
+	moveq	#9,d1
 	move.w	#$4000,d3				;palette line 2 (yellow)
 	bsr.w	BiTextRam
 	movem.l	(sp)+,d0-d3/a0

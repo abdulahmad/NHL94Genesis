@@ -74,55 +74,30 @@ PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
 	movem.l	(sp)+,d0-d2/a0-a1
 	rts
 
-PcsBoot								;Begin, before the EA screen: detect, then the cartridge check screen (arcade
-									;style) for about 4 seconds or a button
+PcsBoot								;Begin, before the boot screen (bootinfo mod): detect the SSF2 mapper and banks,
+									;and give bootinfo the rows to add to its page (PcsCheck)
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr.w	PcsDetect
-	move.l	#vb2,(VBint).w
-	bclr	#df32c,(disflags).w
-	move.w	#5,(Map3col).w
-	move.w	#$A000,(VmMAP2).w
-	move.w	#7,(Map2col).w
-	move.w	#$C000,(VmMAP1).w
-	move.w	#7,(Map1col).w
-	move.w	#$F000,(VmMAP3).w
-	move.w	#$F800,(VSPRITES).w
-	move.w	#$FC00,(VSCRLPM).w
-	movea.w	#(palfadenew-M68K_RAM),a0
-	moveq	#$1F,d1
-.clr	clr.l	(a0)+
-	dbf	d1,.clr
-	jsr	(CopyPaletteToCRAM).l
-	jsr	(setVram_0).l
-	moveq	#1,d4
-	jsr	(AddSmallFont).l
-	clr.w	(printfontset).w
-	movea.l	#.pal,a0				;the 4 text colours
-	movea.w	#(palfadenew-M68K_RAM),a1
-	moveq	#$3F,d1
-.cp	move.w	(a0)+,(a1)+
-	dbf	d1,.cp
+	move.l	#PcsCheck,(PALflag+$988).w	;bootinfo's BiExtra
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+PcsCheck							;the cartridge check rows of the boot page (rows 13-23; bootinfo set the screen up)
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,13,3,'NHL HOCKEY 94'
+	String	CC_SetMapAndPosition,0,1,5,13,'SSF2 MAPPER ..........'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,2,1,4,5,'PC PLAYER SPRITES  EXPERIMENTAL'
+	String	CC_SetMapAndPosition,0,1,5,15,'ROM REACHABLE ........'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,12,9,'CARTRIDGE CHECK'
+	String	CC_SetMapAndPosition,0,1,5,17,'JERSEY TEMPLATES .....'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,12,'SSF2 MAPPER ..........'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,14,'ROM REACHABLE ........'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,16,'JERSEY TEMPLATES .....'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,18,'SPRITE SET ...........'
+	String	CC_SetMapAndPosition,0,1,5,19,'SPRITE SET ...........'
 	tst.w	(PcsMapOK).w
 	beq.s	.nf
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,28,12,'FOUND'
+	String	CC_SetMapAndPosition,1,1,28,13,'FOUND'
 	bra.s	.mb
 .nf	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,3,1,28,12,'NOT FOUND'
+	String	CC_SetMapAndPosition,3,1,28,13,'NOT FOUND'
 .mb	movea.w	#(PcsBuf+2-M68K_RAM),a0	;'nn.n MB'
 	move.w	(PcsBanks).w,d0
 	lsr.w	#1,d0
@@ -137,7 +112,7 @@ PcsBoot								;Begin, before the EA screen: detect, then the cartridge check sc
 	move.b	#'B',(a0)+
 	bsr.w	PcsBufEnd
 	move.w	#28,(printx).w
-	move.w	#14,(printy).w
+	move.w	#15,(printy).w
 	move.w	#$2000,(printa).w		;palette line 1
 	jsr	(printsmall).l
 	movea.w	#(PcsBuf+2-M68K_RAM),a0
@@ -146,49 +121,32 @@ PcsBoot								;Begin, before the EA screen: detect, then the cartridge check sc
 	bsr.w	PcsNum
 	bsr.w	PcsBufEnd
 	move.w	#28,(printx).w
-	move.w	#16,(printy).w
+	move.w	#17,(printy).w
 	jsr	(printsmall).l
 	bsr.w	PcsExtra
 	cmpi.w	#PcsNumExtra,d0
 	bne.s	.base
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,28,18,'FULL'
+	String	CC_SetMapAndPosition,1,1,28,19,'FULL'
 	bra.s	.go
 .base	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,2,1,28,18,'BASE CART'
+	String	CC_SetMapAndPosition,2,1,28,19,'BASE CART'
 .go	jsr	(printsmallz).l				;what the 4 MB cart holds and what only the SSF2 banks add
-	String	CC_SetMapAndPosition,0,1,5,20,'IN THE 4 MB CART .....'
+	String	CC_SetMapAndPosition,0,1,5,21,'IN THE 4 MB CART .....'
 	movea.w	#(PcsBuf+2-M68K_RAM),a0
 	moveq	#PcsNumBase,d0
 	bsr.w	PcsNum
 	bsr.w	.tpl
-	move.w	#20,(printy).w
+	move.w	#21,(printy).w
 	jsr	(printsmall).l
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,22,'IN THE SSF2 BANKS ....'
+	String	CC_SetMapAndPosition,0,1,5,23,'IN THE SSF2 BANKS ....'
 	movea.w	#(PcsBuf+2-M68K_RAM),a0
 	moveq	#PcsNumExtra,d0
 	bsr.w	PcsNum
 	bsr.w	.tpl
-	move.w	#22,(printy).w
+	move.w	#23,(printy).w
 	jsr	(printsmall).l
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,14,25,'PRESS START'
-	move.b	#$40,(IO_CT1_CTRL+1).l	;pads: TH as output (Detect4WayPlay, after this screen, sets the ports up; without
-	move.b	#$40,(IO_CT2_CTRL+1).l	;this no button is read here)
-	move.w	#$18,(palcount).w
-	move	#$2500,sr
-	moveq	#60,d7					;60 x 4 frames
-.wait	moveq	#4,d0
-	jsr	(waitx).l
-	tst.w	d1
-	bne.s	.out
-	dbf	d7,.wait
-.out	jsr	(forceblack).l
-	moveq	#$18,d0
-	jsr	(waitx).l
-	move	#$2700,sr
-	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 .tpl	move.b	#' ',(a0)+				;' TEMPLATES' after the number, white, at x 28
 	lea	.tpt(pc),a1
@@ -201,11 +159,6 @@ PcsBoot								;Begin, before the EA screen: detect, then the cartridge check sc
 	rts
 .tpt	dc.b	'TEMPLATES',0
 	even
-.pal								;line 0 white, 1 green, 2 yellow, 3 red (font pixels 1 main, 4/6 shade)
-	dc.w	0,$EEE,0,0,$888,0,$444,0,0,0,0,0,0,0,0,0
-	dc.w	0,$0E0,0,0,$080,0,$040,0,0,0,0,0,0,0,0,0
-	dc.w	0,$0EE,0,0,$088,0,$044,0,0,0,0,0,0,0,0,0
-	dc.w	0,$00E,0,0,$008,0,$004,0,0,0,0,0,0,0,0,0
 
 PcsExtra							;d0 = SSF2 templates reachable
 	move.w	(PcsBanks).w,d0

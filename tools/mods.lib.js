@@ -123,7 +123,7 @@ function modInfo(mods, env = process.env, date = new Date()) {
     const d = date.toISOString().slice(0, 10);
     return [';\tmodinfo.inc: written by tools/build.js for a modded build (the boot screen shows it)',
         `ModLeague\tdc.b\t'${txt(name) || 'LEAGUE'}',0`, '\teven',
-        `ModList\tdc.b\t'${txt(romNames(mods).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
+        `ModList\tdc.b\t'${txt(romNames(mods).filter((n) => !(mods.find((m) => m.name === n) || {}).hidden).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
         `ModDate\tdc.b\t'${d}',0`, '\teven',
         `ModTeams\tequ\t${teams}`, ''].join('\r\n');
 }
