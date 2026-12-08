@@ -18,3 +18,40 @@
  	even
  RevRinkTiles	equ	RevRinkTilelist+8	;the tiles (setupice)
  ReplayMap							;the replay map ShowReplayBanner shows at 0,0 (16 x 11)
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -6161,9 +6161,10 @@ puckfaceoff2						;face off control logic and general setup for action a3 = the
+ 	bsr.w	SprSort
+ 	movea.l	(sp)+,a3
+ 	bsr.w	ResetAndSelectPlayers
+-	move.w	(ExtraChars).w,d4
+-	movea.l	#FaceOffMap+8,a2
++	move.w	#$6A0,d4				;rink-art: the close-up's map tiles in VRAM $D400-$DADF (free on the rink),
++	movea.l	#FaceOffMap+8,a2		;so a redrawn rink can take more tiles before ExtraChars
+ 	jsr	(DecompressGraphicsPlain).l
++	move.w	(ExtraChars).w,d4		;the close-up's sprite tiles from ExtraChars
+ 	move.w	d4,(faceoffvrcset).w
+ 	movea.l	#FaceOffSprites+8,a2
+ 	bsr.w	DecompressGraphicsPlain
+@@ -6190,7 +6191,7 @@ puckfaceoff2						;face off control logic and general setup for action a3 = the
+ 	subi.w	#$44,d0
+ 	asr.w	#3,d0
+ 	move.w	d0,(printy).w			;print row = (y - 68) / 8
+-	move.w	(ExtraChars).w,d4		;space for faceoff map
++	move.w	#$6A0,d4				;rink-art: the faceoff map's tiles (VRAM $D400)
+ 	movea.l	#FaceOffMap,a0			;a0/a1 = the two bitmaps found via the offsets at the start
+ 	movea.l	a0,a1
+ 	movea.l	a0,a2
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -211,7 +211,7 @@ ReloadFaceOffTiles					;Reload the face off tiles (FaceOffSprites+8) at faceoffv
+ 	movea.l	#FaceOffSprites+8,a2
+ 	bra.w	DecompressGraphicsPlain
+ ReloadFaceOffMap					;Reload the FaceOffMap+8 tiles at ExtraChars. Called from the replay code
+-	move.w	(ExtraChars).w,d4
++	move.w	#$6A0,d4				;rink-art: the close-up's map tiles live at VRAM tile $6A0
+ 	movea.l	#FaceOffMap+8,a2
+ 	bra.w	DecompressGraphicsPlain
+ setupTeamBlocksMap					;Load the TeamBlocks map tiles (Teamblocksmap) at d4+$2C and copy the home

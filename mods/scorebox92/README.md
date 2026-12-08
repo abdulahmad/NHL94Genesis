@@ -28,11 +28,13 @@ The build lists, as warnings, teams that have no logo of their own.
 
 ## In the ROM
 
-- `setupice`: after the team blocks, the home logo's tiles and the visitors' go into VRAM (8 tiles), and the screen's
-  free tiles (`ExtraChars`: referees, face-off close-up, replay) start 8 tiles later. The logos' first tile is then
-  always `ExtraChars - 8` while the rink is up.
-- `printscores1`: after the score box's frame, `Sb92Draw` writes the two logos' map cells and the two scores in
-  place of the names.
+- `printscores1`: after the score box's frame, `Sb92Draw` DMAs the logos of the two teams on the ice now (8 tiles) to
+  VRAM tiles `$6D8`-`$6DF` ($DB00-$DBFF), then writes their map cells and the two scores in place of the names.
+  Nothing on the rink screens uses $D000-$DBFF (plane B ends at $D000, the sprite table starts at $DC00). Loading the
+  tiles at each draw keeps a highlight from another game (`StartHL2` sets other teams) and any screen that used that
+  VRAM in between right.
+- The logos are not put after the team blocks: that pushes `ExtraChars` up, and the face-off close-up already runs to
+  tile $5FF, the last before plane B, so its last tiles landed in plane B and showed as garbage on the players.
 - Data: 272 bytes a team (map attributes and tiles of the home and the away logo), about 8 KB for 28 teams, 10 KB
   for 37.
 
