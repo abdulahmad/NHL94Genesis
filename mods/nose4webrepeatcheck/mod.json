@@ -3,5 +3,17 @@
   "about": "A player can knock down the same opponent again once he is back up. The cartridge ignores a checker on the player he last hit until some other pair's check lands, however long that takes. Now only while the man hit is still recovering. 8 bytes in place.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
   "recommended": true,
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 8,
+    "codeBytes": 20,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "99af593",
+    "missedPct": [7.0, 6.9, 5.7],
+    "missedStockPct": [7.2, 6.6, 5.7],
+    "lines": 0.2
+  }
 }

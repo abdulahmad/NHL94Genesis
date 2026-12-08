@@ -9,5 +9,17 @@
   "defines": {
     "N4W_REGAIN": 1
   },
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": -50,
+    "codeBytes": 90,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "99af593",
+    "missedPct": [6.8, 6.2, 5.5],
+    "missedStockPct": [7.2, 6.6, 5.7],
+    "lines": 0.9
+  }
 }

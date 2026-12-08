@@ -1,0 +1,14 @@
+diff --git a/src/engine/penalty94.asm b/src/engine/penalty94.asm
+index 842569f..51d2af3 100644
+--- a/src/engine/penalty94.asm
++++ b/src/engine/penalty94.asm
+@@ -491,8 +491,7 @@ Stop4Pen							;a0 = penaltylist penalty +2. Stop the clock, set the face off sp
+ 	bpl.w	.3
+ 	neg.w	d0
+ .3									;Y not past the bottom spot
+-	move.w	d0,(fox).w				;store the face off spot
+-	move.w	d1,(foy).w
++	jsr	(N4WFoDots).l			;nose4webfodots: store a faceoff dot
+ 	addq.w	#4,sp
+ 	bsr.w	limitfo					;pull it away from walls near any penalized player's end
+ .skipfo								;faceoff spot set (or clock already stopped)

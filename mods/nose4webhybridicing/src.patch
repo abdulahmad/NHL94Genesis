@@ -1,0 +1,14 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..cefb23c 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -6714,8 +6714,7 @@ PuckIChk							;check for icing of puck penalty. Called from pucknorm
+ 	bclr	#ifok,(iflags).w		;#ifok cleared
+ 	rts
+ .set								;puck within the crease width: icing goes on to the goal line check
+-	bset	#ifcgl,(iflags).w		;#ifcgl
+-	rts
++	jmp	(N4WHybridIcing).l		;nose4webhybridicing: call it or wave it off now
+ ; stop spinning puck
+ ; a3 = puck
+ puckunflip							;stop spinning puck. a3 = puck. Entered from

@@ -248,12 +248,17 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 									;highlight and the puck not fighting or on a faceoff. FightSetInst (both ways)
 									;decides, with d0 = 10 + max(0, 40 - ChkCnt)/4. If a3 then has pf2fight, both
 									;players start fighting and everyone else watches. Not with the Fighting line Off
+									;FightStyle 1 (NHL 92's, FIGHT_STYLE=92): no impact or rating test; FightRoll92
+									;decides. FightStyle 2 (hybrid): impact >= 10 on both, both fighting >= 2, then
+									;FightRoll92. As the C port's mods/fight.c checkfight, modes 2 and 3
 	tst.w	(FightOpt).w
 	bne.w	FightRts
+	if FightStyle<>1
 	cmpi.w	#$A,impact(a3)
 	blt.w	FightRts				;a3 impact < 10
 	cmpi.w	#$A,impact(a2)
 	blt.w	FightRts				;a2 impact < 10
+	endif
 	btst	#pfalock,pflags(a3)
 	bne.w	FightRts
 	btst	#pfalock,pflags(a2)
@@ -277,6 +282,10 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	move.w	assnum(a0),d0
 	cmpi.b	#pfaceoff,asslist(a0,d0.w)
 	beq.w	.ex
+	if FightStyle<>0
+	bsr.w	FightRoll92
+	beq.w	.ex						;no fight
+	else
 	moveq	#$28,d0					;40 - ChkCnt
 	sub.w	(ChkCnt).w,d0
 	bpl.w	.pos
@@ -289,6 +298,7 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	exg	a2,a3
 	btst	#pf2fight,pflags2(a3)	;set by FightSetInst?
 	beq.w	.ex						;no fight
+	endif
 	clr.w	(ChkCnt).w
 	moveq	#$19,d0					;26 players per team
 	movea.w	#(tmstruct+pchecks-M68K_RAM),a0	;check count per player
@@ -411,6 +421,77 @@ FightSetInst						;hockey93.asm SetInst. d0 = fight rating a3 needs. Returns unl
 	dbf	d0,.1
 	movea.l	a4,a3
 	rts
+
+	if FightStyle<>0
+FightRoll92							;NHL 92's start of a fight (hockey.asm checkfight; the C port's checkfight, mode 2/3).
+									;Hybrid: none unless both fighting ratings are >= 2. The roll: random(range) + 64,
+									;range = (40 - a3's aggression - a2's) * 128; a fight when it is <= the two impacts
+									;added. Then pf2fight on both and, with OptPen, FightInst92 for each. Returns Z set:
+									;no fight, Z clear: a fight. Uses d0-d1, a4
+	if FightStyle=2
+	cmpi.b	#2,fighting(a3)
+	blt.w	.no						;a3 fight rating < 2
+	cmpi.b	#2,fighting(a2)
+	blt.w	.no						;a2 fight rating < 2
+	endif
+	moveq	#$28,d0
+	move.b	aggress(a3),d1
+	ext.w	d1
+	sub.w	d1,d0
+	move.b	aggress(a2),d1
+	ext.w	d1
+	sub.w	d1,d0
+	lsl.w	#7,d0					;d0 = range
+	jsr	(randomd0).l
+	addi.w	#64,d0					;d0 = the roll
+	move.w	impact(a3),d1
+	add.w	impact(a2),d1
+	cmp.w	d1,d0
+	bhi.w	.no						;roll > the two impacts: no fight
+	bset	#pf2fight,pflags2(a3)
+	bset	#pf2fight,pflags2(a2)
+	tst.w	(OptPen).w
+	beq.w	.yes
+	bsr.w	FightInst92
+	exg	a2,a3
+	bsr.w	FightInst92
+	exg	a2,a3
+.yes	moveq	#1,d0				;Z clear
+	rts
+.no	moveq	#0,d0					;Z set
+	rts
+
+FightInst92							;NHL 92's SetInst (hockey.asm): a3 in a shoulder check started the fight: the instigator's
+									;penalty ($2A) to the first skater on a3's team (not a3) with no penalty, available.
+									;a3 is kept. Uses d0, a4
+	cmpi.w	#SPAshoulderchkl,SPA(a3)
+	beq.w	.chk
+	cmpi.w	#SPAshoulderchkr,SPA(a3)
+	bne.w	FightRts				;not in a shoulder check
+.chk								;a3 started it
+	movea.l	a3,a4
+	moveq	#5,d0
+	movea.w	#(SortCords-M68K_RAM),a3
+	btst	#pfteam,pflags(a4)
+	beq.w	.1
+	adda.w	#6*SCstruct,a3
+.1	cmpa.w	a3,a4					;loop: skater on a3's team that is not a4
+	beq.w	.next
+	tst.w	position(a3)
+	ble.w	.next
+	btst	#pf2pen,pflags2(a3)		;caused a penalty
+	bne.w	.next
+	btst	#pf2unav,pflags2(a3)	;unavailable
+	bne.w	.next
+	move.l	#$2A,d0					;penalty $2A (instigator): NHL 92's teammate
+	jsr	(AddPenalty2).l
+	movea.l	a4,a3
+	rts
+.next	adda.w	#SCstruct,a3		;next skater
+	dbf	d0,.1
+	movea.l	a4,a3
+	rts
+	endif
 
 FightSetPlayer						;hockey93.asm setd0player (94 has it as collide94.asm puckglue's .setd0player): give
 									;control of player d0 to a controller if his team is controlled (pads 3 and 4 too)

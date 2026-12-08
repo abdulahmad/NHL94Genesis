@@ -30,6 +30,19 @@ NHL '94 took fighting out, but its code still has the empty places 93's fight co
 The code follows `hockey93.asm` / `logic93.asm` / `collide93.asm` in
 [NHLPA93Genesis](https://github.com/abdulahmad/NHLPA93Genesis) and the C port's `mods/fight.c`.
 
+## Who starts a fight (FIGHT_STYLE)
+
+The build setting `FIGHT_STYLE` picks how a fight starts, as the C port's Fighting row's choices (`mods/fight.c` checkfight):
+
+- unset or `93`: NHLPA 93's `SetInst` (above): a hit of 10 or more on both, the ratings against the checks so far.
+- `92`: NHL 92's (`hockey.asm`): any hit; `FightRoll92` rolls random((40 - both aggressions) * 128) + 64 and the two
+  start fighting when the roll is no more than their two impacts added. A player in a shoulder check who started it
+  sends the first free teammate to the box for instigating (`FightInst92`, with penalties on).
+- `hybrid`: 93's hits of 10 and up, only between players with fighting 2 and up, then 92's roll.
+
+The fight itself (pad, punches, box) is 93's in all three. With `nose4webinstigator` the starter serves the
+instigator's minor in all three.
+
 ## The Fighting line
 
 The mod adds a Fighting line (On / Off) after Line Changes on the game setup menu, through the `setuplines` mod

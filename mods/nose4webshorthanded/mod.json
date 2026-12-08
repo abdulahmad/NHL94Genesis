@@ -3,5 +3,17 @@
   "about": "A team always keeps at least three skaters, however many of its players go to the box. When no player on the ice was free for a change, setpersonel's search ran on through memory (its count wrapped) and put the player on a random object, and a penalty ending with six already on the ice searched past the team. Both searches now stop where they should.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
   "recommended": true,
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 6,
+    "codeBytes": 20,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "99af593",
+    "missedPct": [7.0, 6.6, 5.8],
+    "missedStockPct": [7.2, 6.6, 5.7],
+    "lines": 0.6
+  }
 }
