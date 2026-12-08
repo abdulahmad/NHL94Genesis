@@ -33,6 +33,19 @@ index 95bf474..bb51562 100644
  	movea.l	#SortCords,a2			;start of the player sort objects
  	adda.w	d4,a2					;add d4 to a2. a2 now address of SCStruct-1
  	btst	#pfnc,pflags(a2)		;test pfnc pflags = no collision mode
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..8420494 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -7,7 +7,7 @@
+ ; d7 = elapse frames since last call
+ updateplayers						;this routine calls all collision/animation/assignment code for all
+ 									;players. d7 = elapsed frames
+-	btst	#sfhor,(sflags).w		;check if screen is in horiz mode
++	jmp	(FastUpdatePlayers).l		;speed mod: the whole routine (6 bytes, as: btst	#sfhor,(sflags).w)
+ 	bne.w	.checkcrowd				;jump if horiz mode
+ 	ori.w	#$F,(PadControlBits).w	;pads off
+ 	cmpi.w	#5,(puckz).w			;check puckz with 5
 diff --git a/src/engine/replay94.asm b/src/engine/replay94.asm
 index 5f302fc..ba62296 100644
 --- a/src/engine/replay94.asm

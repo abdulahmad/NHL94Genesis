@@ -38,16 +38,18 @@ def records(path):
             rout = struct.unpack_from(f'<{NREGS}I', body, o); o += NREGS * 4
             ram_in = body[o:o + 0x10000]; o += 0x10000
             ram_out = body[o:o + 0x10000]; o += 0x10000
-            io = []
+            io, calls = [], []
             for _ in range(ncalls):
                 cpc, depth, seq = struct.unpack_from('<3I', body, o); o += 12
                 regs = struct.unpack_from(f'<{NREGS}I', body, o); o += NREGS * 4 * 2 + 16
                 nd, = struct.unpack_from('<I', body, o); o += 4 + 4 * nd
                 if cpc & (IO_R | IO_W):
                     io.append((seq, 'r' if cpc & IO_R else 'w', cpc & 0xFFFFFF, regs[1], regs[0]))
+                elif not cpc & IRQ:
+                    calls.append((seq, cpc, regs))
             io.sort()
             yield dict(pc=pc, frame=frame, flags=flags, rin=rin, rout=rout, ram_in=ram_in, ram_out=ram_out,
-                       io=[x[1:] for x in io])
+                       io=[x[1:] for x in io], calls=[(c[1], c[0], c[2]) for c in sorted(calls)])
 
 
 class Machine:
@@ -64,10 +66,119 @@ class Machine:
         for base, size in ((0xA00000, 0x20000), (0xC00000, 0x10000)):
             uc.mmio_map(base, size, self._rd, base, self._wr, base)
         self.io, self.err = [], None
+        # Unicorn (QEMU) decodes the memory forms of the shifts wrongly (asr.w d16(An) runs as lsr,
+        # lsr.w (An) as asr): every memory shift and rotate (one bit, a word) is done here instead
+        mem = [0xE0C0 | (t << 9) | (d << 8) | ea for t in range(4) for d in range(2) for ea in range(0x10, 0x3A)]
+        self.shift_ops = set(mem)
+        # divs/divu overflow: the 68000 (and Genesis Plus GX) sets N, Unicorn does not; both are done here
+        self.div_ops = {0x80C0 | (r << 9) | (sgn << 8) | ea for r in range(8) for sgn in range(2)
+                        for ea in list(range(0, 8)) + list(range(0x10, 0x3D))}
+        uc.hook_add(UC_HOOK_CODE, self._shift)
         # the routine returns into this stub, which stores the status register (Unicorn's own SR read
         # misses the lazily computed flags): move.w sr,($F00100).l ; nop
         uc.mem_map(STUB, 0x1000)
         uc.mem_write(STUB, bytes.fromhex('40F900F00100 4E71'))
+
+    def _ea(self, op, pc):
+        uc = self.uc
+        mode, reg = (op >> 3) & 7, op & 7
+        an = lambda r: uc.reg_read(getattr(K, f'UC_M68K_REG_A{r}')) & 0xFFFFFFFF
+        ext = lambda k: struct.unpack('>H', uc.mem_read(pc + 2 + 2 * k, 2))[0]
+        sx = lambda v: v - 0x10000 if v & 0x8000 else v
+        if mode == 2: return an(reg), 2
+        if mode == 3:
+            a = an(reg); uc.reg_write(getattr(K, f'UC_M68K_REG_A{reg}'), a + 2); return a, 2
+        if mode == 4:
+            a = an(reg) - 2; uc.reg_write(getattr(K, f'UC_M68K_REG_A{reg}'), a); return a, 2
+        if mode == 5: return (an(reg) + sx(ext(0))) & 0xFFFFFFFF, 4
+        if mode == 6:
+            w = ext(0); r = (w >> 12) & 7
+            x = uc.reg_read(getattr(K, f'UC_M68K_REG_{"A" if w & 0x8000 else "D"}{r}')) & 0xFFFFFFFF
+            if not w & 0x800: x = sx(x & 0xFFFF)
+            d8 = w & 0xFF; d8 = d8 - 0x100 if d8 & 0x80 else d8
+            return (an(reg) + x + d8) & 0xFFFFFFFF, 4
+        if mode == 7 and reg == 0: return sx(ext(0)) & 0xFFFFFFFF, 4
+        if mode == 7 and reg == 1: return (ext(0) << 16) | ext(1), 6
+        if mode == 7 and reg == 2: return (pc + 2 + sx(ext(0))) & 0xFFFFFFFF, 4
+        if mode == 7 and reg == 3:
+            w = ext(0); r = (w >> 12) & 7
+            x = uc.reg_read(getattr(K, f'UC_M68K_REG_{"A" if w & 0x8000 else "D"}{r}')) & 0xFFFFFFFF
+            if not w & 0x800: x = sx(x & 0xFFFF)
+            d8 = w & 0xFF; d8 = d8 - 0x100 if d8 & 0x80 else d8
+            return (pc + 2 + x + d8) & 0xFFFFFFFF, 4
+        raise ValueError(f'memory shift with mode {mode}/{reg}')
+
+    def _div(self, uc, pc, op):
+        mode, reg = (op >> 3) & 7, op & 7
+        if mode == 0:
+            src, ln = uc.reg_read(getattr(K, f'UC_M68K_REG_D{reg}')) & 0xFFFF, 2
+        elif mode == 7 and reg == 4:
+            src, ln = struct.unpack('>H', uc.mem_read(pc + 2, 2))[0], 4
+        else:
+            a, ln = self._ea(op, pc)
+            a &= 0xFFFFFF
+            if a >= 0xFF0000: a |= 0xFFFF0000
+            src = struct.unpack('>H', uc.mem_read(a, 2))[0]
+        dreg = getattr(K, f'UC_M68K_REG_D{(op >> 9) & 7}')
+        dst = uc.reg_read(dreg) & 0xFFFFFFFF
+        sr = uc.reg_read(K.UC_M68K_REG_SR)
+        if src == 0:
+            raise ValueError('division by zero')
+        x = sr & 0x10
+        if op & 0x100:                                   # divs
+            s16 = src - 0x10000 if src & 0x8000 else src
+            d32 = dst - 0x100000000 if dst & 0x80000000 else dst
+            if dst == 0x80000000 and s16 == -1:
+                uc.reg_write(dreg, 0); ccr = x
+            else:
+                q = abs(d32) // abs(s16) * (1 if (d32 < 0) == (s16 < 0) else -1)
+                r = d32 - q * s16
+                if -0x8000 <= q <= 0x7FFF:
+                    uc.reg_write(dreg, ((r & 0xFFFF) << 16) | (q & 0xFFFF))
+                    ccr = x | (8 if q & 0x8000 else 0) | (4 if q & 0xFFFF == 0 else 0)
+                else:
+                    ccr = x | 8 | (sr & 4) | 2
+        else:
+            q, r = dst // src, dst % src
+            if q < 0x10000:
+                uc.reg_write(dreg, (r << 16) | q)
+                ccr = x | (8 if q & 0x8000 else 0) | (4 if q == 0 else 0)
+            else:
+                ccr = x | 8 | (sr & 4) | 2
+        uc.reg_write(K.UC_M68K_REG_SR, (sr & 0xFFE0) | ccr)
+        uc.reg_write(K.UC_M68K_REG_PC, pc + ln)
+
+    def _shift(self, uc, pc, size, user):
+        op = struct.unpack('>H', uc.mem_read(pc, 2))[0]
+        if op in self.div_ops:
+            return self._div(uc, pc, op)
+        if op not in self.shift_ops:
+            return
+        a, ln = self._ea(op, pc)
+        a &= 0xFFFFFF
+        if a >= 0xFF0000: a |= 0xFFFF0000
+        v = struct.unpack('>H', uc.mem_read(a, 2))[0]
+        t, left = (op >> 9) & 3, (op >> 8) & 1
+        sr = uc.reg_read(K.UC_M68K_REG_SR)
+        x = (sr >> 4) & 1
+        vflag = 0
+        if left:
+            c = v >> 15
+            r = (v << 1) & 0xFFFF
+            if t == 0: vflag = int((v >> 15) != ((v >> 14) & 1))
+            elif t == 2: r |= x
+            elif t == 3: r |= c
+        else:
+            c = v & 1
+            r = v >> 1
+            if t == 0: r |= v & 0x8000
+            elif t == 2: r |= x << 15
+            elif t == 3: r |= c << 15
+        if t != 3: x = c
+        ccr = (x << 4) | ((r >> 15) << 3) | (int(r == 0) << 2) | (vflag << 1) | c
+        uc.mem_write(a, struct.pack('>H', r))
+        uc.reg_write(K.UC_M68K_REG_SR, (sr & 0xFFE0) | ccr)
+        uc.reg_write(K.UC_M68K_REG_PC, pc + ln)
 
     def _next(self, kind, addr, width, value=None):
         if not self.io:
@@ -120,6 +231,7 @@ def main():
     ap.add_argument('rom'); ap.add_argument('caps', nargs='+')
     ap.add_argument('--no-flags', action='store_true'); ap.add_argument('--allow', default='')
     ap.add_argument('--max-show', type=int, default=5)
+    ap.add_argument('--trace', action='store_true', help='(stock ROM, a --nested recording) the first nested call whose registers at entry differ')
     ap.add_argument('--cover', default='', help="the ROM's listing: report how much of the routine the calls ran")
     ap.add_argument('--fast', default='', help='with --cover: the routine to report on (the fast copy) instead of the recorded one')
     a = ap.parse_args()
@@ -143,7 +255,18 @@ def main():
                 span = (start, L.addrs[i + 1])
                 insns = [x for x in L.lines if span[0] <= x < span[1]]
                 m.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, u: hit.add(ad), None, span[0], span[1] - 1)
+            if a.trace:
+                ent = [(c[0], c[2]) for c in rec['calls']]
+                seen = []
+                h = m.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, u: seen.append((ad, [uc.reg_read(r) & 0xFFFFFFFF for r in UREG])) if ad in want else None)
+                want = {pc for pc, _ in ent}
             err = m.run(rec)
+            if a.trace:
+                m.uc.hook_del(h)
+                for i, ((pc, r1), (pc2, r2)) in enumerate(zip(ent, seen)):
+                    if pc != pc2 or list(r1[:16]) != r2:
+                        print(f'  frame {rec["frame"]}: nested call {i} ${pc:06X} (unicorn ${pc2:06X}): ' + ' '.join(f'{REGN[k]} {r1[k]:X}/{r2[k]:X}' for k in range(16) if r1[k] != r2[k]))
+                        break
             if not err:
                 bad = []
                 for i, r in enumerate(UREG):

@@ -5,6 +5,7 @@
     "speed\\speed94.asm",
     "speed\\speedpieces94.asm",
     "speed\\replay94.asm",
-    "speed\\collide94.asm"
+    "speed\\collide94.asm",
+    "speed\\logic94.asm"
   ]
 }

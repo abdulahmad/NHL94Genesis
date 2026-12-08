@@ -18,6 +18,8 @@ def main():
     ap.add_argument('--fn', required=True); ap.add_argument('--out', required=True)
     ap.add_argument('--frames', type=int, default=3000); ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--max', type=int, default=2000); ap.add_argument('--stride', type=int, default=1)
+    ap.add_argument('--nested', action='store_true', help='also log every routine called inside (registers at entry and return), for equiv.py --trace')
+    ap.add_argument('--frame', type=int, default=0, help='record only from this frame of play on')
     a = ap.parse_args()
     L = Listing(a.lst)
     pcs = [L.addr(n) for n in a.fn.split(',')]
@@ -25,8 +27,14 @@ def main():
     o.load(a.rom)
     o.capture_open(a.out, a.max, a.stride)
 
+    if a.nested:
+        import ctypes as C
+        pcs_all = sorted({ad for ad, _ in L.labels if ad < 0x400000})
+        arr = (C.c_uint32 * len(pcs_all))(*pcs_all)
+        o.lib.oracle_fn_set_many(arr, len(pcs_all))
+
     def ev(f):
-        if f == PLAY - 1:
+        if f == PLAY - 1 + a.frame:
             for pc in pcs:
                 o.bp(pc)
     play(o, a.frames, a.seed, ev)
