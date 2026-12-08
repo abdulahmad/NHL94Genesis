@@ -7,6 +7,8 @@
 //   LEAGUE_DIR=FOLDER   romleague's output already made (league.inc, league.bin and league.rel), as before.
 //   LEAGUE_CREST=turned with LEAGUE_SET: each team's centre ice crest from the folder's art/ice/turned/ (its logo turned as its
 //                       arena paints it) where it has one, art/ice/ elsewhere (romleague --ice turned).
+//   LEAGUE_FILES=none   leave the league folder's own text files out of the ROM (they go in by default: tools/league/files.js,
+//                       so the native port and NHL9XStudio can open the built ROM again as this league).
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
@@ -38,3 +40,7 @@ if (!dir || !['league.inc', 'league.bin'].every((f) => fs.existsSync(path.join(d
 fs.mkdirSync(obj, { recursive: true });
 for (const f of ['league.inc', 'league.bin', 'league.rel']) if (fs.existsSync(path.join(dir, f))) fs.copyFileSync(path.join(dir, f), path.join(obj, f));
 console.log(`league from ${dir}: ${fs.statSync(path.join(obj, 'league.bin')).size} bytes`);
+const keep = set && (process.env.LEAGUE_FILES || process.env.league_files || '') !== 'none';
+const files = require('../../tools/league/files').block(keep ? set : null);
+fs.writeFileSync(path.join(obj, 'league-files.bin'), files);
+console.log(keep ? `league files from ${set}: ${files.length} bytes (LEAGUE_FILES=none leaves them out)` : 'league files: none in the ROM');

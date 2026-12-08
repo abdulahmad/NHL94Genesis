@@ -52,6 +52,14 @@ The league's data is never committed: the ROM is built from it on your machine, 
   - `movea.w #TeamList,An` (word addresses) became `movea.l (TeamList_cart).w,An`: the retail table's first long holds the league's `TeamList` address.
 - **Save RAM:** the cartridge's 28 teams keep their records where they are. Teams past them keep their crowd records from `XCrowdRecBase` (after the name log, `$E20`) and their players' records after those, as the port keeps a roster set's, below the line data at `$1EF6`.
 
+## Opening the ROM again
+
+`league.bin` ends with romleague's league directory (`LgDirectory`: where its tables and pictures are, with a version
+number), and `getLeague.js` writes `output/obj/league-files.bin` (`tools/league/files.js`: the league folder's
+`rosters.ini` and `.csv` files, zipped), which `expansion/league_files.asm` lays after the game's code (`includeHigh`).
+The native port's `romleague --export` and NHL9XStudio read a built ROM back as its league from them
+([leagues/README.md](../../leagues/README.md), "Open a built ROM again"). `LEAGUE_FILES=none` leaves the files out.
+
 ## With the season mod
 
 - The season code moves the cartridge's first 1 MB, so the league's pointers into it move with it: the build assembles a retail reference first, then `mods/expansion/relocLeague.js` moves every pointer `league.rel` lists (romleague writes the list) to the same label in the season build, checking 16 bytes at each, before the final assemble.

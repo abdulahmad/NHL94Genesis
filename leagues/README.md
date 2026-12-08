@@ -34,6 +34,17 @@ LEAGUE_SET=leagues/my-league npm run build -- --mods expansion,season   # a 32-t
 npm run mods -- season --league my-league                                # the same through the mods menu's League row
 ```
 
+## Open a built ROM again
+
+A ROM built with a league can be opened again as that league, by the native port (`build/romleague --export NHL94ROM
+output/nhl94-expansion.bin leagues/back`, or `nhl94 --export-rosters DIR --from output/nhl94-expansion.bin`) and by
+NHL9XStudio's League editor (New from: another game's ROM). romleague ends the league with a versioned directory of its
+tables (the port's docs/ROSTERS.md "A league in a ROM"), and the build keeps the folder's own text files in the ROM too
+(`tools/league/files.js`: about 50 KB zipped, laid after the game's code, so it may pass 2 MB), so `rosters.ini` and every
+`.csv` come back word for word. `LEAGUE_FILES=none` (the League files in the ROM setting) leaves them out: the league then
+comes back from the tables alone (positions F and D, no PC jerseys, divisions or schedule). Full-colour art is never in
+the ROM. Each part has a version number: newer tools read every older version, and older tools refuse a newer one by name.
+
 The build checks the folder first and stops with the list when a rule is broken. The rules a cartridge adds to the native
 port's:
 
