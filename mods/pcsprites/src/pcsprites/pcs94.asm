@@ -83,33 +83,23 @@ PcsBoot								;Begin, before the boot screen (bootinfo mod): detect the SSF2 ma
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-PcsCheck							;bootinfo's page: the cartridge check from row d2 (bootinfo's font and printing)
-	movem.l	d0-d7/a0-a1,-(sp)
-	move.w	d2,d7
-	moveq	#3,d1
-	move.w	d7,d2
-	moveq	#0,d3
-	lea	.t1(pc),a0				;'PC PLAYER SPRITES'
-	jsr	(BiPrint).l
-	addq.w	#1,d7
-	moveq	#3,d1
-	move.w	d7,d2
-	jsr	(BiPrint).l				;'SSF2 MAPPER'
-	moveq	#15,d1
-	move.w	#$2000,d3
+PcsCheck							;the cartridge check rows of the boot page (rows 13-23; bootinfo set the screen up)
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,13,'SSF2 MAPPER ..........'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,15,'ROM REACHABLE ........'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,17,'JERSEY TEMPLATES .....'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,19,'SPRITE SET ...........'
 	tst.w	(PcsMapOK).w
-	bne.s	.f
-	move.w	#$6000,d3
-	lea	.t4(pc),a0				;'NOT FOUND'
-	bra.s	.f2
-.f	lea	.t3(pc),a0				;'FOUND'
-.f2	jsr	(BiPrint).l
-	moveq	#26,d1
-	moveq	#0,d3
-	lea	.t5(pc),a0				;'ROM'
-	jsr	(BiPrint).l
-	lea	-16(sp),sp				;'nn.n MB'
-	movea.l	sp,a0
+	beq.s	.nf
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,28,13,'FOUND'
+	bra.s	.mb
+.nf	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,28,13,'NOT FOUND'
+.mb	movea.w	#(PcsBuf+2-M68K_RAM),a0	;'nn.n MB'
 	move.w	(PcsBanks).w,d0
 	lsr.w	#1,d0
 	bsr.w	PcsNum
@@ -121,90 +111,55 @@ PcsCheck							;bootinfo's page: the cartridge check from row d2 (bootinfo's fon
 .w	move.b	#' ',(a0)+
 	move.b	#'M',(a0)+
 	move.b	#'B',(a0)+
-	clr.b	(a0)
-	movea.l	sp,a0
-	moveq	#30,d1
-	move.w	#$2000,d3
-	jsr	(BiPrint).l
-	addq.w	#1,d7
-	moveq	#3,d1
-	move.w	d7,d2
-	moveq	#0,d3
-	lea	.t6(pc),a0				;'TEMPLATES'
-	jsr	(BiPrint).l
-	movea.l	sp,a0				;'n OF m'
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#15,(printy).w
+	move.w	#$2000,(printa).w		;palette line 1
+	jsr	(printsmall).l
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
 	bsr.w	PcsExtra
 	addq.w	#PcsNumBase,d0
 	bsr.w	PcsNum
-	lea	.t7(pc),a1
-.of	move.b	(a1)+,(a0)+
-	bne.s	.of
-	subq.w	#1,a0
-	moveq	#PcsNumBase+PcsNumExtra,d0
-	bsr.w	PcsNum
-	clr.b	(a0)
-	movea.l	sp,a0
-	moveq	#15,d1
-	move.w	#$2000,d3
-	jsr	(BiPrint).l
-	lea	16(sp),sp
-	moveq	#26,d1
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#17,(printy).w
+	jsr	(printsmall).l
 	bsr.w	PcsExtra
 	cmpi.w	#PcsNumExtra,d0
 	bne.s	.base
-	lea	.t8(pc),a0				;'FULL'
-	bra.s	.set
-.base	move.w	#$4000,d3
-	lea	.t9(pc),a0				;'BASE CART'
-.set	jsr	(BiPrint).l
-	addq.w	#2,d7
-	moveq	#3,d1
-	move.w	d7,d2
-	moveq	#0,d3
-	lea	.ta(pc),a0				;'IN THE 4 MB ROM'
-	jsr	(BiPrint).l
-	addq.w	#1,d7
-	lea	PcsTplNames,a0
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,28,19,'FULL'
+	bra.s	.go
+.base	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,2,1,28,19,'BASE CART'
+.go	jsr	(printsmallz).l				;what the 4 MB cart holds and what only the SSF2 banks add
+	String	CC_SetMapAndPosition,0,1,5,21,'IN THE 4 MB CART .....'
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
 	moveq	#PcsNumBase,d0
-	moveq	#3,d1
-	move.w	d7,d2
-	move.w	#$2000,d3
-	jsr	(BiGrid).l				;the base templates
-	addq.w	#1,d2
-	move.w	d2,d7
-	move.l	a0,-(sp)
-	moveq	#3,d1
-	moveq	#0,d3
-	lea	.tb(pc),a0				;'IN THE SSF2 BANKS'
-	jsr	(BiPrint).l
-	movea.l	(sp)+,a0
-	addq.w	#1,d7
-	move.w	d7,d2
-	move.w	#$2000,d3				;reachable: green, else red
-	move.l	a0,-(sp)
-	bsr.w	PcsExtra
-	movea.l	(sp)+,a0
-	cmpi.w	#PcsNumExtra,d0
-	beq.s	.g
-	move.w	#$6000,d3
-.g	moveq	#-1,d0
-	moveq	#3,d1
-	jsr	(BiGrid).l				;the SSF2 bank templates
-	movem.l	(sp)+,d0-d7/a0-a1
+	bsr.w	PcsNum
+	bsr.w	.tpl
+	move.w	#21,(printy).w
+	jsr	(printsmall).l
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,23,'IN THE SSF2 BANKS ....'
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	moveq	#PcsNumExtra,d0
+	bsr.w	PcsNum
+	bsr.w	.tpl
+	move.w	#23,(printy).w
+	jsr	(printsmall).l
 	rts
-.t1	dc.b	'PC PLAYER SPRITES',0
-.t2	dc.b	'SSF2 MAPPER',0
-.t3	dc.b	'FOUND',0
-.t4	dc.b	'NOT FOUND',0
-.t5	dc.b	'ROM',0
-.t6	dc.b	'TEMPLATES',0
-.t7	dc.b	' OF ',0
-.t8	dc.b	'FULL',0
-.t9	dc.b	'BASE CART',0
-.ta	dc.b	'IN THE 4 MB ROM',0
-.tb	dc.b	'IN THE SSF2 BANKS (10 MB ROM)',0
+.tpl	move.b	#' ',(a0)+				;' TEMPLATES' after the number, white, at x 28
+	lea	.tpt(pc),a1
+.tc	move.b	(a1)+,(a0)+
+	bne.s	.tc
+	subq.w	#1,a0
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#0,(printa).w
+	rts
+.tpt	dc.b	'TEMPLATES',0
 	even
-	include	..\output\pcs\pcsnames.inc	;PcsTplNames: the templates' own jerseys, base first
 
 PcsExtra							;d0 = SSF2 templates reachable
 	move.w	(PcsBanks).w,d0

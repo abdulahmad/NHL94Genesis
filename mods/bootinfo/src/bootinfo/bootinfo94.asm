@@ -1,106 +1,96 @@
-;	bootinfo mod: the boot screen every modded ROM shows (Begin, after KillCrowd and pcsprites' PcsBoot): the ROM's
-;	name, league, team count, build date and mods (output/obj/modinfo.inc, written by tools/build.js), with the
-;	pcsprites cartridge check on the same page when that mod is in; then the NHL94.com notice. Start skips a page.
-;	Its own 8x8 font (bootfont94.asm, X11 misc-fixed 5x8, public domain) at VRAM tiles $20-$7E = the ASCII codes, so a
-;	character's map entry is attribute + code. RAM: PALflag+$988-$98F
+;	bootinfo mod: the boot screen every modded ROM shows (Begin, after KillCrowd and the pcsprites cartridge check):
+;	the league, team count, build date and mods (output/obj/modinfo.inc, written by tools/build.js), then the NHL94.com
+;	notice. Start skips a page. The mods list uses its own 8x8 font (bootfont94.asm, X11 misc-fixed 5x8, public
+;	domain) at VRAM tiles $420-$47E (= $400 + the ASCII code). RAM: PALflag+$940-$98F (a String built for printsmall)
 
+BiBuf		equ	PALflag+$940		;length word + up to 68 text bytes
 BiExtra		equ	PALflag+$988		;long: a routine that adds rows to page 1 (pcsprites' PcsCheck), used only when
 BiMagic		equ	PALflag+$98C		;long: 'ROWS' (Begin does not clear this RAM: power-on garbage must not be called)
-BiWhite		equ	$0000				;map attributes: palette lines 0-3
-BiGreen		equ	$2000
-BiYellow	equ	$4000
-BiRed		equ	$6000
-
 
 BootInfo							;Begin: the two pages
 	movem.l	d0-d7/a0-a6,-(sp)
-	moveq	#0,d6					;the extra rows' routine, if pcsprites gave one
+	bsr.w	BiSetup
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,3,1,'NHL HOCKEY 94'
+	lea	ModName,a0
+	moveq	#22,d0
+	moveq	#18,d1
+	moveq	#1,d2
+	move.w	#$4000,d3
+	bsr.w	BiText
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,3,3,'LEAGUE'
+	lea	ModLeague,a0
+	moveq	#29,d0
+	moveq	#10,d1
+	moveq	#3,d2
+	move.w	#$2000,d3
+	bsr.w	BiText
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,3,5,'TEAMS'
+	movea.w	#(BiBuf+2-M68K_RAM),a0
+	move.w	#ModTeams,d0
+	bsr.w	BiNum
+	clr.b	(a0)
+	lea	(BiBuf+2).w,a0
+	moveq	#4,d0
+	moveq	#10,d1
+	moveq	#5,d2
+	move.w	#$2000,d3
+	bsr.w	BiTextRam
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,18,5,'BUILT'
+	lea	ModDate,a0
+	moveq	#10,d0
+	moveq	#25,d1
+	moveq	#5,d2
+	move.w	#$2000,d3
+	bsr.w	BiText
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,3,7,'MODS'
+	moveq	#0,d6					;the extra rows' routine, if one was given
 	cmpi.l	#'ROWS',(BiMagic).w
 	bne.s	.nox
 	move.l	(BiExtra).w,d6
 	clr.l	(BiMagic).w
-.nox	bsr.w	BiSetup
-	bsr.w	BiPz
-	dc.b	3,1,0,'NHL HOCKEY 94',0
-	even
-	lea	ModName,a0
-	moveq	#18,d1
-	moveq	#1,d2
-	move.w	#BiYellow,d3
-	bsr.w	BiPrint
-	bsr.w	BiPz
-	dc.b	3,3,0,'LEAGUE',0
-	even
-	lea	ModLeague,a0
-	moveq	#11,d1
-	moveq	#3,d2
-	move.w	#BiGreen,d3
-	bsr.w	BiPrint
-	bsr.w	BiPz
-	dc.b	3,4,0,'TEAMS',0
-	even
-	lea	-8(sp),sp				;the team count as text
-	movea.l	sp,a0
-	move.w	#ModTeams,d0
-	bsr.w	BiNum
-	clr.b	(a0)
-	movea.l	sp,a0
-	moveq	#11,d1
-	moveq	#4,d2
-	move.w	#BiGreen,d3
-	bsr.w	BiPrint
-	lea	8(sp),sp
-	bsr.w	BiPz
-	dc.b	20,4,0,'BUILT',0
-	even
-	lea	ModDate,a0
-	moveq	#27,d1
-	moveq	#4,d2
-	move.w	#BiGreen,d3
-	bsr.w	BiPrint
-	bsr.w	BiPz
-	dc.b	3,6,0,'MODS',0
-	even
+.nox	moveq	#24,d7					;mods down to row 23, or 11 when the cartridge check shares the page
+	tst.l	d6
+	beq.s	.nox1
+	moveq	#13,d7
+.nox1	move.l	d6,-(sp)
 	lea	ModList,a0
 	moveq	#-1,d0
-	moveq	#3,d1
+	moveq	#9,d1
 	moveq	#7,d2
-	move.w	#BiYellow,d3
-	bsr.w	BiGrid					;d2 = the row after the mods
-	tst.l	d6
+	move.w	#$4000+$400,d3			;yellow, the 8x8 font
+	bsr.w	BiGrid
+	move.l	(sp)+,d0
 	beq.s	.nox2
-	addq.w	#1,d2
-	movea.l	d6,a0
-	jsr	(a0)					;pcsprites: the cartridge check rows from row d2
-.nox2	bsr.w	BiPz
-	dc.b	14,26,0,'PRESS START',0
-	even
+	movea.l	d0,a0
+	jsr	(a0)					;pcsprites: the cartridge check rows (13-23)
+.nox2
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,14,25,'PRESS START'
 	bsr.w	BiWait
 	bsr.w	BiSetup
-	bsr.w	BiPz
-	dc.b	11,6,2,'THIS ROM IS FREE.',0
-	even
-	bsr.w	BiPz
-	dc.b	5,10,0,'IT IS MADE FREELY AVAILABLE IN',0
-	even
-	bsr.w	BiPz
-	dc.b	5,12,0,'THE NHL94.COM COMMUNITY.',0
-	even
-	bsr.w	BiPz
-	dc.b	5,16,3,'IF YOU PAID FOR IT,',0
-	even
-	bsr.w	BiPz
-	dc.b	5,18,3,'YOU WERE SCAMMED.',0
-	even
-	bsr.w	BiPz
-	dc.b	5,22,1,'GET IT FREE AT NHL94.COM',0
-	even
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,2,1,10,6,'THIS ROM IS FREE.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,4,10,'IT IS MADE FREELY AVAILABLE IN'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,4,12,'THE NHL94.COM COMMUNITY.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,4,16,'IF YOU PAID FOR IT,'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,4,18,'YOU WERE SCAMMED.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,4,22,'GET IT FREE AT NHL94.COM'
 	bsr.w	BiWait
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-BiSetup								;a blank 40-column screen, the font in VRAM and 4 text colours (screen off,
-	move.l	#vb2,(VBint).w			;interrupts off until BiWait)
+BiSetup							;a blank 40-column screen with the small font and 4 text colours (screen off)
+	move.l	#vb2,(VBint).w
 	bclr	#df32c,(disflags).w
 	move.w	#5,(Map3col).w
 	move.w	#$A000,(VmMAP2).w
@@ -116,7 +106,10 @@ BiSetup								;a blank 40-column screen, the font in VRAM and 4 text colours (s
 	dbf	d1,.clr
 	jsr	(CopyPaletteToCRAM).l
 	jsr	(setVram_0).l
-	move.l	#$44000000,(Vctrl).l	;VRAM write $0400 = tile $20
+	moveq	#1,d4
+	jsr	(AddSmallFont).l
+	clr.w	(printfontset).w
+	move.l	#$44000002,(Vctrl).l	;VRAM write $8400 = tile $420: the mods list's 8x8 font
 	lea	BiFont(pc),a0
 	move.w	#(($7F-$20)*8)-1,d1
 .font	move.l	(a0)+,(Vdata).l
@@ -128,7 +121,7 @@ BiSetup								;a blank 40-column screen, the font in VRAM and 4 text colours (s
 	dbf	d1,.cp
 	rts
 
-BiWait								;pads set up, fade in, about 4 seconds or a button, then black (interrupts off)
+BiWait							;fade in, about 4 seconds or Start, then black (interrupts off again)
 	move.b	#$40,(IO_CT1_CTRL+1).l	;pads: TH as output (Detect4WayPlay, after this screen, sets the ports up; without
 	move.b	#$40,(IO_CT2_CTRL+1).l	;this no button is read here)
 	move.w	#$18,(palcount).w
@@ -145,102 +138,38 @@ BiWait								;pads set up, fade in, about 4 seconds or a button, then black (in
 	move	#$2700,sr
 	rts
 
-BiAt								;the VDP writes to map 1 at x = d1, y = d2 (128-cell rows: setVram_0's 128x32)
-	movem.l	d0-d1,-(sp)
-	move.w	d2,d0
-	lsl.w	#8,d0
-	add.w	d1,d1
-	add.w	d1,d0
-	add.w	(VmMAP1).w,d0
-	moveq	#0,d1
-	move.w	d0,d1
-	andi.w	#$3FFF,d1
-	ori.w	#$4000,d1
-	swap	d1
-	rol.w	#2,d0
-	andi.w	#3,d0
-	move.w	d0,d1
-	move.l	d1,(Vctrl).l
-	movem.l	(sp)+,d0-d1
-	rts
-
-BiPz								;the text after the call: dc.b x, y, palette line, 'TEXT', 0 (then even)
-	movea.l	(sp),a0
-	moveq	#0,d1
-	move.b	(a0)+,d1
-	moveq	#0,d2
-	move.b	(a0)+,d2
-	moveq	#0,d3
-	move.b	(a0)+,d3
-	ror.w	#3,d3					;palette line to bits 13-14
-	bsr.s	BiPrint
-	move.l	a0,d0
-	addq.l	#1,d0
-	andi.w	#$FFFE,d0
-	move.l	d0,(sp)					;return past the text
-	rts
-
-BiPrint								;a0 = text (0 ends it) at x = d1, y = d2 in attribute d3. Out: a0 past the 0
-	bsr.s	BiAt
-	move.l	d0,-(sp)
-.c	moveq	#0,d0
-	move.b	(a0)+,d0
-	beq.s	.x
-	or.w	d3,d0
-	move.w	d0,(Vdata).l
-	bra.s	.c
-.x	move.l	(sp)+,d0
-	rts
-
-BiGrid								;a list (names split by ',', 0 ends it) in 3 columns of 12 from x = d1, row d2
-	movem.l	d0-d1/d3-d7/a1,-(sp)		;and down, attribute d3; d0 = most names (-1 = all). A name of more than 11
-	move.w	d1,d6					;takes a whole row. Out: a0 at the next name (or the 0), d2 = the row after
-	moveq	#0,d7					;the column (0-2)
-.item	tst.w	d0
-	beq.s	.done
-	tst.b	(a0)
-	beq.s	.done
-	movea.l	a0,a1					;its length
-	moveq	#0,d4
-.ln	move.b	(a1)+,d5
-	beq.s	.lx
-	cmpi.b	#',',d5
-	beq.s	.lx
-	addq.w	#1,d4
-	bra.s	.ln
-.lx	cmpi.w	#11,d4
-	bls.s	.fit
-	tst.w	d7						;a long one: a row of its own
-	beq.s	.fit
-	moveq	#0,d7
-	addq.w	#1,d2
-.fit	move.w	d7,d1
-	mulu.w	#12,d1
-	add.w	d6,d1
-	bsr.w	BiAt
-.ch	moveq	#0,d5
-	move.b	(a0)+,d5
-	beq.s	.end
-	cmpi.b	#',',d5
-	beq.s	.sep
-	or.w	d3,d5
-	move.w	d5,(Vdata).l
-	bra.s	.ch
-.end	subq.w	#1,a0					;(stay on the 0)
-.sep	subq.w	#1,d0
-	addq.w	#1,d7
-	cmpi.w	#11,d4
-	bls.s	.col
-	moveq	#3,d7					;a long name filled the row
-.col	cmpi.w	#3,d7
-	blo.s	.item
-	moveq	#0,d7
-	addq.w	#1,d2
-	bra.s	.item
-.done	tst.w	d7
-	beq.s	.r
-	addq.w	#1,d2					;a part row
-.r	movem.l	(sp)+,d0-d1/d3-d7/a1
+BiText							;a0 = text (0 ends it), d0 = most chars, d1/d2 = x/y, d3 = attribute (palette line)
+	movem.l	d0-d4/a0-a1,-(sp)
+	movea.w	#(BiBuf+2-M68K_RAM),a1
+	bra.s	BiCopy
+BiTextRam							;the text is already in BiBuf+2: find its 0
+	movem.l	d0-d4/a0-a1,-(sp)
+	movea.w	#(BiBuf+2-M68K_RAM),a1
+.f	tst.b	(a1)
+	beq.s	BiEnd
+	addq.w	#1,a1
+	bra.s	.f
+BiCopy
+	subq.w	#1,d0
+.c	move.b	(a0)+,d4
+	beq.s	BiEnd
+	move.b	d4,(a1)+
+	dbf	d0,.c
+BiEnd								;a1 = past the text: pad even, set the length, print
+	move.l	a1,d4
+	btst	#0,d4
+	beq.s	.e
+	clr.b	(a1)+
+.e	move.l	a1,d4
+	subi.w	#(BiBuf-M68K_RAM),d4
+	move.w	d4,(BiBuf).w
+	move.w	d1,(printx).w
+	move.w	d2,(printy).w
+	move.w	d3,(printa).w
+	move.w	#0,(printm).w
+	movea.w	#(BiBuf-M68K_RAM),a1
+	jsr	(printsmall).l
+	movem.l	(sp)+,d0-d4/a0-a1
 	rts
 
 BiNum								;d0 = 0-999 as text at (a0)+
@@ -266,11 +195,83 @@ BiNum								;d0 = 0-999 as text at (a0)+
 	move.b	d0,(a0)+
 	rts
 
-BiPal								;line 0 white, 1 green, 2 yellow, 3 red (font colour 1)
-	dc.w	0,$EEE,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.w	0,$0E0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.w	0,$0EE,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.w	0,$00E,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+BiAt								;the VDP writes to map 1 at x = d1, y = d2 (128-cell rows: setVram_0's 128x32)
+	movem.l	d0-d1,-(sp)
+	move.w	d2,d0
+	lsl.w	#8,d0
+	add.w	d1,d1
+	add.w	d1,d0
+	add.w	(VmMAP1).w,d0
+	moveq	#0,d1
+	move.w	d0,d1
+	andi.w	#$3FFF,d1
+	ori.w	#$4000,d1
+	swap	d1
+	rol.w	#2,d0
+	andi.w	#3,d0
+	move.w	d0,d1
+	move.l	d1,(Vctrl).l
+	movem.l	(sp)+,d0-d1
+	rts
+
+
+BiGrid								;a list (names split by ',', 0 ends it) in 3 columns of 10 from x = d1, row d2
+	movem.l	d0-d1/d3-d7/a1,-(sp)		;and down, attribute d3; d0 = most names (-1 = all). A name of more than 9
+	move.w	d1,d6					;takes a whole row. Out: a0 at the next name (or the 0), d2 = the row after
+	moveq	#0,d7					;the column (0-2)
+.item	tst.w	d0
+	beq.s	.done
+	tst.b	(a0)
+	beq.s	.done
+	movea.l	a0,a1					;its length
+	moveq	#0,d4
+.ln	move.b	(a1)+,d5
+	beq.s	.lx
+	cmpi.b	#',',d5
+	beq.s	.lx
+	addq.w	#1,d4
+	bra.s	.ln
+.lx	cmpi.w	#9,d4
+	bls.s	.fit
+	tst.w	d7						;a long one: a row of its own
+	beq.s	.fit
+	moveq	#0,d7
+	addq.w	#1,d2
+.fit	move.w	d7,d1
+	mulu.w	#10,d1
+	add.w	d6,d1
+	bsr.w	BiAt
+.ch	moveq	#0,d5
+	move.b	(a0)+,d5
+	beq.s	.end
+	cmpi.b	#',',d5
+	beq.s	.sep
+	or.w	d3,d5
+	move.w	d5,(Vdata).l
+	bra.s	.ch
+.end	subq.w	#1,a0					;(stay on the 0)
+.sep	subq.w	#1,d0
+	addq.w	#1,d7
+	cmpi.w	#9,d4
+	bls.s	.col
+	moveq	#3,d7					;a long name filled the row
+.col	cmpi.w	#3,d7
+	blo.s	.item
+	moveq	#0,d7
+	addq.w	#1,d2
+	bra.s	.item
+.done	tst.w	d7
+	beq.s	.r
+	addq.w	#1,d2					;a part row
+.r	movem.l	(sp)+,d0-d1/d3-d7/a1
+	rts
+
+
+BiPal								;line 0 white, 1 green, 2 yellow, 3 red (font pixels 1 main, 4/6 shade)
+	dc.w	0,$EEE,0,0,$888,0,$444,0,0,0,0,0,0,0,0,0
+	dc.w	0,$0E0,0,0,$080,0,$040,0,0,0,0,0,0,0,0,0
+	dc.w	0,$0EE,0,0,$088,0,$044,0,0,0,0,0,0,0,0,0
+	dc.w	0,$00E,0,0,$008,0,$004,0,0,0,0,0,0,0,0,0
 
 	include	bootinfo\bootfont94.asm
 	include	..\output\obj\modinfo.inc
