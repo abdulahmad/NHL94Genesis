@@ -78,6 +78,15 @@ diff -r -U2 a/src/engine/video94.asm b/src/engine/video94.asm
 +	nop
  	move.w	d5,(a6)+
  	move.w	(a0),d5
+@@ -706,6 +708,6 @@
+ setsortcords						;setup sort cord graphics: addframe for the 16 objects in OOlist order. a5
+ 									;= dmalist, a6 = sprite attribute table, d6 = link counter
+-	movea.w	#(OOlist-M68K_RAM),a4	;move OOlist into a4
+-	move.w	#$F,d0					;sortobj-1 (15 dec)
++	jmp	(PcsSetSort).l			;pcsprites mod: this loop with the ROM mapped once for every player's addframe2
++	nop
+ .top								;each sort object
+ 	clr.w	d1
 @@ -875,5 +877,5 @@
  	movea.l	#Sprites,a2				;sprite frame list
  	adda.l	jimdata(a2),a2			;add long word at offset 4 to a2 address. a2 now

@@ -556,7 +556,7 @@ PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartr
 	blo.s	.x
 	endif
 	tst.b	(PcsAF2).w				;the template's tables may sit past 2 MB: the ROM, until addframe2 ends
-	bne.s	.x
+	bne.s	.x						;(already: this addframe2's, or PcsSetSort's for all 16 objects)
 	st	(PcsAF2).w
 	addq.b	#1,(MapRomWanted).w		;PcsRomIn, inline (every player's addframe2)
 	move.b	#0,(PcsMapper).l
@@ -646,10 +646,36 @@ PcsRomOut							;the backup RAM back when no other reader wants the ROM. Keeps a
 	move.b	#1,(PcsMapper).l
 .r	rts
 
+PcsSetSort							;setsortcords, in place of its first two lines (jmp): the stock loop (addframe for
+									;the 16 objects in OOlist order), with the ROM mapped once around it for the players'
+									;addframe2 (PcsAF2 = 1: PcsFrameTable and PcsAF2Exit leave the mapping alone)
+	if	PcsTabHigh
+	move.b	#1,(PcsAF2).w
+	addq.b	#1,(MapRomWanted).w
+	move.b	#0,(PcsMapper).l
+	endif
+	movea.w	#(OOlist-M68K_RAM),a4
+	move.w	#$F,d0
+.top	clr.w	d1
+	move.b	(a4)+,d1
+	asl.w	#6,d1
+	movea.w	#(SortCords-M68K_RAM),a3
+	adda.w	d1,a3
+	jsr	(addframe).l
+	dbf	d0,.top
+	if	PcsTabHigh
+	clr.b	(PcsAF2).w
+	subq.b	#1,(MapRomWanted).w
+	bne.s	.r
+	move.b	#1,(PcsMapper).l
+.r
+	endif
+	rts
+
 PcsAF2Exit							;addframe2's end, in place of 'move.w (sp)+,attribute(a3) / rts': the backup RAM back
 									;if PcsFrameTable mapped the ROM
 	tst.b	(PcsAF2).w
-	beq.s	.r
+	bpl.s	.r						;0: not mapped; 1: PcsSetSort's (it maps the backup RAM back after the loop)
 	clr.b	(PcsAF2).w
 	subq.b	#1,(MapRomWanted).w		;PcsRomOut, inline
 	bne.s	.r
