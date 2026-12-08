@@ -305,11 +305,11 @@ SeasonStatsListDraw	;Draw the season player stats screen for team d7 (SeasonStat
 .prev
 	subq.w	#1,d7
 	bpl.w	.team
-	move.w	#LeaguePlayoffTeams-1,d7
+	SeasonLast	d7
 	bra.w	.team
 .next
 	addq.w	#1,d7
-	cmp.w	#LeaguePlayoffTeams,d7
+	SeasonCmp	d7
 	bne.w	.team
 	clr.w	d7
 	bra.w	.team
@@ -725,14 +725,14 @@ SeasonTeamStatsRun	;Season (or playoff, sflags11 bit 3) team stats screen: team 
 	bra.s	.wait
 .next
 	addq.w	#1,d7
-	cmp.w	#LeaguePlayoffTeams,d7
+	SeasonCmp	d7
 	bne.s	.team
 	clr.w	d7
 	bra.s	.team
 .prev
 	subq.w	#1,d7
 	bpl.w	.team
-	move.w	#LeaguePlayoffTeams-1,d7
+	SeasonLast	d7
 	bra.w	.team
 
 PrintSeasonTeamStats	;print the team stat rows from the record at StatBuf (a6): W,L,T,Pts, then per-game / percentage stats
@@ -968,6 +968,9 @@ LeagueLeadersScreen	;League Leaders screen (season menu): team / individual stat
 	move.w	(StatWork).w,d5
 	add.w	d5,d5
 	move.w	0(a0,d5.w),(StatWork+$A).w
+	IF LEAGUE=32
+	bsr.w	LeadersLastRow32
+	ENDIF
 .build
 	bsr.w	BuildLeaders
 .draw
@@ -994,6 +997,9 @@ LeagueLeadersScreen	;League Leaders screen (season menu): team / individual stat
 	move.w	(StatWork).w,d5
 	add.w	d5,d5
 	move.w	0(a0,d5.w),(StatWork+$A).w
+	IF LEAGUE=32
+	bsr.w	LeadersLastRow32
+	ENDIF
 	bra.s	.build
 .left
 	btst	#2,d1
@@ -1011,6 +1017,9 @@ LeagueLeadersScreen	;League Leaders screen (season menu): team / individual stat
 	move.w	(StatWork).w,d5
 	add.w	d5,d5
 	move.w	0(a0,d5.w),(StatWork+$A).w
+	IF LEAGUE=32
+	bsr.w	LeadersLastRow32
+	ENDIF
 	clr.w	(SeasonGameCount).w
 	move.w	#7,(StatWork+$6).w
 	bra.w	.build
@@ -1198,7 +1207,7 @@ TeamLeaderJumps
 LeadersPoints	;Points: 2*wins+ties per team, sort descending
 	movea.l	#StatBuf,a0
 	jsr	(ReadStandings).l
-	move.w	#LeaguePlayoffTeams-1,d3
+	SeasonLast	d3
 	clr.w	d4
 	movea.l	#picturebuf,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1224,7 +1233,7 @@ LeadersGoalsAvg	;Goals Avg: goals*100/games per team, sort descending
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#LeaguePlayoffTeams-1,d3
+	SeasonLast	d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1257,7 +1266,7 @@ LeadersGoalsAllowed	;Goals Allowed Avg: goals against*100/games per team, sort a
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#LeaguePlayoffTeams-1,d3
+	SeasonLast	d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+2*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1290,7 +1299,7 @@ LeadersPenMinAvg	;Unreferenced: penalty minutes*100/games per team, sort descend
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#LeaguePlayoffTeams-1,d3
+	SeasonLast	d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+3*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1321,7 +1330,7 @@ LeadersSavePct	;Save Percentage: (shots against - goals against)*100/shots again
 	move.l	#SRTeamStatsBytes,d1
 	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
-	move.w	#LeaguePlayoffTeams-1,d3
+	SeasonLast	d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+4*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1351,7 +1360,7 @@ LeadersShootPct	;Shooting Percentage: goals*100/shots per team, sort descending
 	move.l	#SRTeamStatsBytes,d1
 	movea.l	#TeamStatsBuf,a0
 	jsr	(ReadSRAM).l
-	move.w	#LeaguePlayoffTeams-1,d3
+	SeasonLast	d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+5*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1384,7 +1393,7 @@ LeadersShotsAvg	;Shots Avg: shots*100/games per team, sort descending
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#LeaguePlayoffTeams-1,d3
+	SeasonLast	d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+6*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1417,7 +1426,7 @@ LeadersShotsAllowed	;Shots Allowed Avg: shots against*100/games per team, sort a
 	jsr	(ReadSRAM).l
 	movea.l	#StandingsRecs,a0
 	jsr	(ReadStandings).l
-	move.w	#LeaguePlayoffTeams-1,d3
+	SeasonLast	d3
 	clr.w	d4
 	movea.l	#LeaderTeamTbls+7*LeaderTeamTblStride,a0
 	movea.l	#TeamLeaderValues,a1
@@ -1447,13 +1456,30 @@ BuildLeadersDone	;Shared exit of the team leader builders
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
+	IF LEAGUE=32
+LeadersLastRow32	;League Leaders (LEAGUE=32): the teams list's last row is the league's last team (StatWork 0: teams)
+	tst.w	(StatWork).w
+	bne.w	.players
+	move.w	d5,-(sp)
+	SeasonLast	d5
+	move.w	d5,(StatWork+$A).w
+	move.w	(sp)+,d5
+.players
+	rts
+	ENDIF
+
 SortLeadersDown	;League Leaders: bubble sort word values at TeamLeaderValues (25 pairs) descending, swapping index bytes at a0
 	movea.l	#TeamLeaderValues,a1
 .pass
 	clr.w	d1
 	clr.w	d0
 	clr.w	(TempWord1).w
+	IF LEAGUE=32
+	SeasonLast	d2
+	subq.w	#1,d2				;(the league's teams - 1 pairs)
+	ELSE
 	move.w	#$18,d2
+	ENDIF
 .cmp
 	move.w	0(a1,d1.w),d5
 	move.w	2(a1,d1.w),d6
@@ -1482,7 +1508,12 @@ SortLeadersUp	;League Leaders: same bubble sort, ascending
 	clr.w	d1
 	clr.w	d0
 	clr.w	(TempWord1).w
+	IF LEAGUE=32
+	SeasonLast	d2
+	subq.w	#1,d2				;(the league's teams - 1 pairs)
+	ELSE
 	move.w	#$18,d2
+	ENDIF
 .cmp
 	move.w	0(a1,d1.w),d5
 	move.w	2(a1,d1.w),d6
