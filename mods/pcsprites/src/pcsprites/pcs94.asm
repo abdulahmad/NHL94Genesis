@@ -24,6 +24,7 @@ PcsLstV		equ	PALflag+$6D0		;long: the visitors'
 PcsBuf		equ	PALflag+$6D4		;16 bytes: a String built for the boot screen
 PcsCLutH	equ	PALflag+$6E4		;long: the home jersey's crest cell -> colour slot table
 PcsCLutV	equ	PALflag+$6E8		;long: the visitors'
+PcsCartFL	equ	PALflag+$6EC		;long: the cartridge's frame list (Sprites + its jimdata), set at boot
 PcsCrestBuf	equ	PALflag+$700		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
 MapRomWanted	=	lognametext		;byte: how many of the main code's reads want the ROM at $200000 (an unused stock
 									;variable, cleared at Begin): VBlank code that maps the backup RAM back (organ,
@@ -77,6 +78,9 @@ PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
 PcsBoot								;Begin, before the boot screen (bootinfo mod): detect the SSF2 mapper and banks,
 									;and give bootinfo the rows to add to its page (PcsCheck)
 	movem.l	d0-d7/a0-a6,-(sp)
+	movea.l	#Sprites,a0
+	adda.l	jimdata(a0),a0
+	move.l	a0,(PcsCartFL).w		;PcsFrameTable compares with it every addframe2
 	bsr.w	PcsDetect
 	move.l	#PcsCheck,(PALflag+$988).w	;bootinfo's BiExtra
 	move.l	#'ROWS',(PALflag+$98C).w	;bootinfo's BiMagic
@@ -539,9 +543,7 @@ PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartr
 	bra.s	.h
 .v	move.l	(PcsTblV).w,d5
 .h	beq.s	.x
-	movea.l	#Sprites,a1
-	adda.l	jimdata(a1),a1
-	cmpa.l	a1,a2
+	cmpa.l	(PcsCartFL).w,a2
 	beq.s	.s
 	cmpi.w	#PcsFightInj,d4			;the fight mod's: 1-23 = 354-376, from 24 = 845 on
 	bhs.s	.i
@@ -549,10 +551,15 @@ PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartr
 	bra.s	.s
 .i	addi.w	#845-PcsFightInj,d4
 .s	movea.l	d5,a2
+	if	PcsTabHigh=0
+	cmpa.l	#$200000,a2				;a base template's tables sit below 2 MB here: no mapping needed
+	blo.s	.x
+	endif
 	tst.b	(PcsAF2).w				;the template's tables may sit past 2 MB: the ROM, until addframe2 ends
 	bne.s	.x
 	st	(PcsAF2).w
-	bsr.w	PcsRomIn
+	addq.b	#1,(MapRomWanted).w		;PcsRomIn, inline (every player's addframe2)
+	move.b	#0,(PcsMapper).l
 .x	add.w	d4,d4
 	rts
 PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, from the template
@@ -644,7 +651,9 @@ PcsAF2Exit							;addframe2's end, in place of 'move.w (sp)+,attribute(a3) / rts
 	tst.b	(PcsAF2).w
 	beq.s	.r
 	clr.b	(PcsAF2).w
-	bsr.s	PcsRomOut
+	subq.b	#1,(MapRomWanted).w		;PcsRomOut, inline
+	bne.s	.r
+	move.b	#1,(PcsMapper).l
 .r	move.w	(sp)+,attribute(a3)
 	rts
 
