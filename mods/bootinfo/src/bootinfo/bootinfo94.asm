@@ -70,8 +70,6 @@ BootInfo							;Begin: the two pages
 	movea.l	d0,a0
 	jsr	(a0)					;pcsprites: the cartridge check rows (13-23)
 .nox2
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,14,25,'PRESS START'
 	bsr.w	BiWait
 	lea	(BiPages).w,a2			;mods' help pages (pcsprites: SSF2 banks not reached; msu: no Mega CD)
 	moveq	#1,d5
@@ -136,22 +134,73 @@ BiSetup							;a blank 40-column screen with the small font and 4 text colours (
 	dbf	d1,.cp
 	rts
 
-BiWait							;fade in, about 4 seconds or Start, then black (interrupts off again)
+BiSecs	equ	8							;seconds a page waits for Start (Abdul 2026-12-08: twice the first 4)
+
+BiWait							;fade in, then a countdown on row 25: WAIT N SECONDS OR PRESS START, PRESS START
+								;flashing from 2 seconds in; Start (any button) or the end of it: black
+								;(interrupts off again)
 	move.b	#$40,(IO_CT1_CTRL+1).l	;pads: TH as output (Detect4WayPlay, after this screen, sets the ports up; without
 	move.b	#$40,(IO_CT2_CTRL+1).l	;this no button is read here)
 	move.w	#$18,(palcount).w
+	moveq	#BiSecs,d5				;d5 = seconds left
+	moveq	#0,d6					;d6 = 4-frame ticks since the countdown began
+.sec	moveq	#14,d7					;15 ticks = 1 second
+.wait	bsr.s	BiCount
 	move	#$2500,sr
-	moveq	#60,d7
-.wait	moveq	#4,d0
+	moveq	#4,d0
 	jsr	(waitx).l
+	move	#$2700,sr
 	tst.w	d1
 	bne.s	.out
+	addq.w	#1,d6
 	dbf	d7,.wait
-.out	jsr	(forceblack).l
+	subq.w	#1,d5
+	bne.s	.sec
+.out	move	#$2500,sr
+	jsr	(forceblack).l
 	moveq	#$18,d0
 	jsr	(waitx).l
 	move	#$2700,sr
 	rts
+
+BiCount							;row 25: WAIT d5 SECOND(S) OR, then PRESS START (yellow) shown, or blank on the
+								;off half of each 32 frames once d6 >= 30 ticks (2 seconds)
+	movem.l	d0-d3/a0-a1,-(sp)
+	lea	(BiBuf+2).w,a0
+	move.l	#'WAIT',(a0)+
+	move.b	#' ',(a0)+
+	move.w	d5,d0
+	bsr.w	BiNum
+	lea	.many(pc),a1
+	moveq	#23,d1					;PRESS START's column
+	cmp.w	#1,d5
+	bne.s	.c
+	lea	.one(pc),a1
+	moveq	#22,d1
+.c	move.b	(a1)+,(a0)+
+	bne.s	.c
+	move.w	d1,-(sp)
+	moveq	#5,d1
+	moveq	#25,d2
+	moveq	#0,d3					;white
+	bsr.w	BiTextRam
+	move.w	(sp)+,d1
+	lea	.press(pc),a0
+	cmp.w	#30,d6
+	blt.s	.p
+	btst	#3,d6
+	beq.s	.p
+	lea	.blank(pc),a0
+.p	moveq	#12,d0
+	move.w	#$4000,d3				;yellow
+	bsr.w	BiText
+	movem.l	(sp)+,d0-d3/a0-a1
+	rts
+.many	dc.b	' SECONDS OR ',0
+.one	dc.b	' SECOND OR ',0
+.press	dc.b	'PRESS START ',0
+.blank	dc.b	'            ',0
+	even
 
 BiText							;a0 = text (0 ends it), d0 = most chars, d1/d2 = x/y, d3 = attribute (palette line)
 	movem.l	d0-d4/a0-a1,-(sp)

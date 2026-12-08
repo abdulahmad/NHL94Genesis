@@ -113,9 +113,7 @@ MsuHelp	;bootinfo's extra page when no Mega CD / MSU-MD answered (bootinfo set t
 	String	CC_SetMapAndPosition,0,1,2,21,'THE NHL 94 SEGA CD CUE AND TRACKS'
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,2,23,'GO NEXT TO THE ROM, SAME NAME.'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,14,25,'PRESS START'
-	rts
+	rts							;(bootinfo's BiWait prints the countdown on row 25)
 
 MsuTryReady	;Z set if the driver is ready. Finishes init if the TOC completed after the boot wait
 	cmpi.w	#1,(MsuReady).w
