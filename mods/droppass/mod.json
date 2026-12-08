@@ -1,0 +1,13 @@
+{
+  "title": "Drop pass (NHL 95)",
+  "about": "NHL 95 Genesis's drop pass: press A while pulling the pad back (away from the goal he attacks) and the puck carrier leaves the puck behind: a soft pass along the ice, a quarter of the speed, to a team-mate trailing the play (four times as long to reach him), with a short tap of the stick and no pass sound. As 95G's input95.asm (doinput, dopass, passtoa0); the C port's Drop pass option 1 is the same. No new pictures: the cartridge's own swing. Not with nose4webrocketpass yet: both rewrite passtoa0's pass time.",
+  "include": [
+    "moves\\droppass94.asm"
+  ],
+  "needs": [
+    "moves"
+  ],
+  "conflicts": [
+    "nose4webrocketpass"
+  ]
+}

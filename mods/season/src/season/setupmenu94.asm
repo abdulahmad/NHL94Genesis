@@ -8,6 +8,7 @@
 ;	  Trade Players (8): Play Mode, Team 1, Team 2.
 ;	  New / Continue Season, Create, Sign, Release (6, 7, 9, $A, $B): Play Mode alone.
 ;	  Shootout (4): no Per. Length, User Records, Penalties, Line Changes or Fighting.
+;	  With the fight mod, Fighting is the line below Penalties (setuplines94.asm SXReal).
 ;	  No save RAM: no User Records.
 ;	The cursor also skips the lines a mode shows but does not let you change, as the cartridge does:
 ;	Continue Playoffs' teams, Team 2 in new playoffs (Team 1's frame holds both).
@@ -170,13 +171,20 @@ SMShown								;d0 = 1 when line d7 is in the menu in this Play Mode, else 0
 	beq.w	.no
 	cmp.w	#$C,d7
 	blt.w	.yes					;the teams and Goalies
-	cmp.w	#$12,d7
-	blt.w	.no						;User Records, Penalties, Line Changes
+	cmp.w	#$10,d7
+	blt.w	.no						;User Records, Penalties
+	IF MSU+FIGHT
+	jsr	(SXReal).l				;the line's own number (setuplines: Fighting sits above Line Changes)
+	cmp.w	#$10,d0
+	beq.w	.no						;Line Changes
 	IF FIGHT
-	cmp.w	#$12+2*MSU,d7			;no fights in a shootout
+	cmp.w	#SXFight,d0				;no fights in a shootout
 	beq.w	.no
 	ENDIF
 	bra.w	.yes
+	ELSE
+	bra.w	.no						;Line Changes
+	ENDIF
 .sram
 	cmp.w	#$C,d7					;User Records without save RAM
 	bne.w	.yes

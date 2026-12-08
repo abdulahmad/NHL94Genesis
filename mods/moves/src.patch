@@ -1,0 +1,28 @@
+diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -173,5 +173,5 @@
+ 	sub.w	(OldVcount).w,d7		;number of frames since last loop
+ 	beq.s	DoGameFrame
+-	move.w	(Vcount).w,(OldVcount).w
++	jsr	(MovesFrame).l			;moves mod: this move, then 95G's CheckNewCarrier and shot timer
+ 	bsr.w	periodicevents
+ 	bsr.w	updateplayers			;apply velocity and check collisions
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -375,5 +375,5 @@
+ 	andi.w	#7,d0
+ .nhor								;direction ready
+-	btst	#3,attribute(a3)		;x flip flag
++	jsr	(MovesSPAfixU).l		;moves mod: its animations' tables, then this btst (x flip flag)
+ 	beq.w	.nox					;branch if no flip
+ 	neg.w	d0
+@@ -792,6 +792,5 @@
+ 	andi.w	#7,d0
+ .1									;facedir mirrored for flipped animations (attribute bit 3)
+-	asl.w	#1,d0
+-	adda.w	0(a0,d0.w),a0
++	jsr	(MovesSPAfixH).l		;moves mod: its animations' tables, then these two
+ 	tst.b	SPAnum+1(a3)
+ 	movem.l	(sp)+,d0-d3/a0-a3

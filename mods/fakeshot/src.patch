@@ -1,0 +1,38 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -1025,5 +1025,5 @@
+ 	btst	#6,d2
+ 	beq.w	.8
+-	bset	#3,(sflags5).w
++	jsr	(FakeShotRel).l			;fakeshot mod: a fake shot in the attacking zone, else this bset
+ 	bra.w	setpassmode
+ .8									;bit 6 of d3 set or bit 6 of d2 clear
+@@ -1809,5 +1809,5 @@
+ ; initiate shot by player a3
+ SetShotMode							;initiate shot by player a3
+-	btst	#2,(BA_PS_flags).w		;check for PS or SO
++	jsr	(FakeShotPS).l			;fakeshot mod: check for PS or SO (not for a fake)
+ 	beq.w	.start					;branch if not
+ 	bclr	#2,(gmode2).w
+@@ -1829,9 +1829,9 @@
+ 	bsr.w	vtoa
+ 	move.w	#$F,(passspeed).w
+-	move.w	#SPAshotf,d1
+-	bsr.s	Findhittype
++	jsr	(FakeShotHit).l			;fakeshot mod: SPAshotf (or the fake's), Findhittype
+ 	beq.w	.ck1
+-	move.w	#SPAshotb,d1
+-	move.w	#$F,(passspeed).w		;minimum shot speed
++	jsr	(FakeShotB).l			;fakeshot mod: SPAshotb (or the fake's), minimum shot speed
++	nop
++	nop
+ .ck1								;forehand or backhand chosen: start the shot animation
+ 	bra.w	SetSPA
+@@ -1903,5 +1903,5 @@
+ doshot								;stick is at puck so launch puck toward goal
+ 	movem.l	d0-d7/a0-a3,-(sp)
+-	bclr	#4,(gmode2).w
++	jsr	(FakeShotEnd).l			;fakeshot mod: a fake ends here, else this bclr
+ 	btst	#pf3break,pflags3(a3)	;check if player on breakaway
+ 	beq.w	.cont

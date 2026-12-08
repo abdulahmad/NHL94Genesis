@@ -1,0 +1,46 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -657,5 +657,5 @@
+ 	cmpi.w	#SPAfallback,SPA(a2)
+ 	beq.w	rtss2
+-	cmpi.w	#SPAflip,SPA(a2)
++	jsr	(BlockFall).l			;shotblock mod: SPAflip, or 95 PC's sliding blocker
+ 	beq.w	rtss2
+ 	cmpa.l	(PlayerChked).w,a2		;compared to previous player checked
+@@ -1970,5 +1970,5 @@
+ 	bne.w	rtss2					;exit if so (goalie always lets the shot in)
+ .0									;clear offside
+-	bclr	#pfdoff,pflags(a2)
++	jsr	(BlockStick).l			;shotblock mod: this bclr, then 95 PC's blocker tests
+ 	move.w	(puckc).w,d1			;move puckc into d1
+ 	bmi.w	.nosteal				;branch if no puck carrier
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -1319,6 +1319,6 @@
+ 	bset	#pfalock,pflags(a3)		;lock animation
+ 	move.w	#SPAhook,d1				;move anim into d1 - normal hold check
+-	tst.w	impact(a3)				;check if impact = 0
+-	beq.w	SetSPA					;set anim if 0
++	jsr	(BlockHold).l			;shotblock mod: impact 0 = set anim (95 PC: the block when it may)
++	nop
+ 	movea.w	#(SortCords-M68K_RAM),a0	;move SortCord into a0
+ 	move.w	impactp(a3),d0			;move last impact player into d0
+@@ -5041,7 +5041,6 @@
+ 	bra.w	Acheck					;1 in 4: hold or hook on a0
+ .next								;next opponent
+-	adda.w	#SCstruct,a0			;move to next SCstruct
+-	dbf	d2,.0
+-	rts
++	jsr	(BlockC4C).l			;shotblock mod: next SCstruct, dbf d2; after the last, 95 PC's TryBlockShot and rts
++	bne.w	.0
+ ; assignment for catching pass
+ asspassrec							;assignment for catching a pass (apassrec)
+@@ -7113,5 +7112,5 @@
+ 	tst.w	frame(a0)
+ 	ble.w	.ex						;branch if <= 0
+-	movea.l	#HotList,a1				;move HotList address into a1
++	jsr	(BlockHotList).l		;shotblock mod: HotList (95 PC's for its block frames)
+ 	move.w	frame(a0),d0			;move frame into d0
+ 	add.w	d0,d0					;double d0

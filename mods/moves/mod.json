@@ -1,0 +1,8 @@
+{
+  "title": "NHL 95 moves (shared part)",
+  "about": "The part the fake shot, drop pass and shot block mods share: NHL 95 Genesis's GameFlags bits for the fake shot and drop pass (cleared whenever someone else gets the puck, as 95's CheckNewCarrier) and the moves' animations (95G's fake shot and drop pass, NHL 95 PC's four shot blocks; SPA values from MOVESPA, read through MovesSPAfixU and MovesSPAfixH after the cartridge's or the fight mod's table).",
+  "hidden": true,
+  "include": [
+    "moves\\moves94.asm"
+  ]
+}

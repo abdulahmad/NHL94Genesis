@@ -1,0 +1,26 @@
+{
+  "title": "PC player sprites (experimental)",
+  "about": "EXPERIMENTAL. The players drawn with NHL 95 PC's pictures (and PC-style pictures for the cartridge's own frames, NHLPA 93's fights and bleeding, NHL 95 PC's shot blocks) in shared jersey templates with a 15-colour palette per jersey (1993-94 uniforms) and a crest sprite in each jersey's colours. 7 templates on a 4 MB cartridge; with the SSF2 mapper (node mods/pcsprites/ssf2.js appends the banks: 10 MB) 12 more, one per 512 KB bank. With the season mod, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and a skater in it). A boot screen shows what the cartridge check found. Needs the data made by the jersey-templates scripts in output/pcs/ (see docs/README.md).",
+  "include": [
+    "pcsprites\\pcs94.asm"
+  ],
+  "includeHigh": [
+    "pcsprites\\pcspool.asm"
+  ],
+  "prebuild": "pcsprites.js",
+  "defines": {
+    "PCSPR": 1
+  },
+  "cost": {
+    "lowBytes": 30,
+    "codeBytes": 2938,
+    "highBytes": 862930,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "c98b2d6",
+    "missedPct": [8.5, 9.5, 8.6],
+    "missedStockPct": [7.2, 6.6, 5.7],
+    "lines": 25.6
+  }
+}

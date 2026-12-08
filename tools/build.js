@@ -424,8 +424,15 @@ fs.mkdirSync(OBJ, { recursive: true });
         const asmArgs = ['/p', '/m', '/g', '/o', 'd-', '/o', 's-', '/o', 'r+', '/o', 'l+', '/o', 'l.', '/o', 'ow+', '/o', 'op-',
             '/o', 'os+', '/o', 'oz+', '/o', 'omq-', '/o', 'oaq+', '/o', 'osq+',
             ...Object.entries(defs).flatMap(([k, v]) => ['/e', `${k}=${v}`]), `${src},${o}.raw.bin,${o},${o}`];
-        return WIN ? run(exe, asmArgs, { cwd: dir })
-            : run('wine', [exe, ...asmArgs], { cwd: dir, env: { ...process.env, WINEDEBUG: '-all' } });
+        // the arguments go in a response file (@file): SNASM's command line is short, and a ninth mod switch
+        // (all of them are passed, 0 when not picked) overflowed it and broke even the stock build
+        fs.writeFileSync(path.join(BUILD, `${oname}.rsp`), asmArgs.join(' '), 'latin1');
+        const rsp = [`@..\\output\\obj\\${oname}.rsp`];
+        const r = WIN ? run(exe, rsp, { cwd: dir })
+            : run('wine', [exe, ...rsp], { cwd: dir, env: { ...process.env, WINEDEBUG: '-all' } });
+        // (from the command line SNASM named the listing '<name> .lst'; the tools read that name)
+        const lst = () => { const a = path.join(BUILD, `${oname}.lst`), b = path.join(BUILD, `${oname} .lst`); if (fs.existsSync(a)) fs.renameSync(a, b); };
+        return Promise.resolve(r).then((x) => { lst(); return x; });
     };
     const defs = { CHECKSUM: checksum, LEAGUE: league };   // the mods' own switches are in modsrc/moddefs.inc
     // a mod with "relocate" (expansion: the league's pointers into the first 1 MB) gets the stock and this build's

@@ -312,7 +312,8 @@ SFightAvail	equ	PALflag+$680	;word set by the fight mod (or the port's fighting)
 SFightOpt	equ	PALflag+$682	;have a Fighting line; the game's Fighting, 0 On, 1 Off
 SeasonFight	equ	SeasonLine+1	;the season's Fighting (the header's pad byte: 0 = On in older saves)
 
-SeasonSetup	;SEASON SETUP screen: period length, penalties, line changes, playoffs, injuries, (Fighting,) schedule
+SeasonSetup	;SEASON SETUP screen: period length, penalties, (Fighting,) line changes, playoffs, injuries, schedule
+		;(rows: SelectedPlayerIdx; the setupvalues order stays, Fighting +5: SSIdx)
 	movem.l	d0-d7/a0-a6,-(sp)
 	clr.l	(setupvalues).w
 	clr.l	(setupvalues+4).w
@@ -361,6 +362,7 @@ SeasonSetup	;SEASON SETUP screen: period length, penalties, line changes, playof
 	beq.s	.loop
 	move.w	#3,(setupdir).w
 	move.w	(SelectedPlayerIdx).w,d0
+	bsr.w	SSIdx
 	movea.l	#setupvalues,a0
 	addq.b	#1,(a0,d0.w)
 	bsr.w	WrapSetupUp
@@ -368,6 +370,7 @@ SeasonSetup	;SEASON SETUP screen: period length, penalties, line changes, playof
 .left
 	move.w	#2,(setupdir).w
 	move.w	(SelectedPlayerIdx).w,d0
+	bsr.w	SSIdx
 	movea.l	#setupvalues,a0
 	subq.b	#1,(a0,d0.w)
 	bsr.w	WrapSetupDown
@@ -551,8 +554,24 @@ DrawSeasonSetup	;Print the setup lines
 	ble.s	.loop
 	rts
 
-PrintSetupValue	;Print the value of setup line d0, highlighted on the cursor line
+SSIdx	;d0 = the setupvalues index of SEASON SETUP row d0: with Fighting (setupvalues+5) its row is the one
+		;below Penalties (Abdul 2026-12-08), Line Changes, Playoffs and Injuries one row lower
+	tst.w	(SFightAvail).w
+	beq.s	.x
+	cmp.w	#2,d0
+	blt.s	.x
+	bne.s	.1
+	moveq	#5,d0
+	rts
+.1	cmp.w	#5,d0
+	bgt.s	.x
+	subq.w	#1,d0
+.x	rts
+
+PrintSetupValue	;Print the value of setup row d0, highlighted on the cursor row
 	movem.l	d0-d2/a0-a1,-(sp)
+	move.w	d0,-(sp)
+	bsr.s	SSIdx
 	movea.l	#setupvalues,a0
 	clr.w	d1
 	move.b	(a0,d0.w),d1
@@ -565,7 +584,8 @@ PrintSetupValue	;Print the value of setup line d0, highlighted on the cursor lin
 	adda.w	(a1),a1
 .1
 	dbf	d1,.loop
-	cmp.w	(SelectedPlayerIdx).w,d0
+	move.w	(sp)+,d2
+	cmp.w	(SelectedPlayerIdx).w,d2
 	bne.w	.2
 	bsr.w	PrintOptionHi
 	bra.w	.3
@@ -575,9 +595,10 @@ PrintSetupValue	;Print the value of setup line d0, highlighted on the cursor lin
 	movem.l	(sp)+,d0-d2/a0-a1
 	rts
 
-PrintSetupName	;Print the name of setup line d0, highlighted on the cursor line
+PrintSetupName	;Print the name of setup row d0, highlighted on the cursor row
 	movem.l	d0/a1,-(sp)
 	move.w	d0,-(sp)
+	bsr.w	SSIdx
 	movea.l	#SetupNameText,a1
 	bra.w	.1
 .loop

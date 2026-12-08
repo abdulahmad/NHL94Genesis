@@ -1,8 +1,7 @@
 diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
-index 9b51d48..7584671 100644
 --- a/src/front/optsetup94.asm
 +++ b/src/front/optsetup94.asm
-@@ -110,7 +110,7 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
+@@ -110,7 +110,7 @@
  	bne.w	.8						;not the goalie line
  	cmpi.w	#4,(OptPlayMode).w		;shootout?
  	bne.w	.6
@@ -11,15 +10,23 @@ index 9b51d48..7584671 100644
  	bra.w	.8
  .6									;OptPlayMode <> 4
  	tst.w	(ValidSRAM).w			;save RAM?
-@@ -155,6 +155,7 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
- .13									;shootout or no save RAM: skip the line
- 	move.w	#$FFFC,d0				;skip a line
- .14									;move the frame
-+		jsr	(SXShootoutUp).l	;setuplines: the first extra line back to Goalies in Shootout
+@@ -118,6 +118,7 @@
+ .7									;no save RAM: smaller frame
+ 	move.w	#4,d0					;4 lines
+ .8									;move the frame
++		jsr	(SXShootoutMove).l	;setuplines: Shootout skips the lines it has no use for
  	bsr.w	MoveMenuFrame
  	bsr.w	FixModeOptions			;print the options
  	bra.w	.loop
-@@ -287,9 +288,7 @@ MoveMenuFrame						;Move the menu frame by d0 (+2 / -2 lines). Shows 6 of the 9
+@@ -155,6 +156,7 @@
+ .13									;shootout or no save RAM: skip the line
+ 	move.w	#$FFFC,d0				;skip a line
+ .14									;move the frame
++		jsr	(SXShootoutMove).l	;setuplines: Shootout skips the lines it has no use for
+ 	bsr.w	MoveMenuFrame
+ 	bsr.w	FixModeOptions			;print the options
+ 	bra.w	.loop
+@@ -287,9 +289,7 @@
  	ble.w	.1
  	addq.w	#1,(setupfirstline).w	;scroll once more
  .1									;first line moved down when needed
@@ -30,7 +37,7 @@ index 9b51d48..7584671 100644
  .2									;first line clamped
  	move.w	(sp)+,d0
  .3									;moving up, or the scroll is done
-@@ -297,7 +296,7 @@ MoveMenuFrame						;Move the menu frame by d0 (+2 / -2 lines). Shows 6 of the 9
+@@ -297,7 +297,7 @@
  	bne.w	.4
  	move.w	(setupfirstline).w,(setupprevline).w	;no scroll: same first line
  .4									;previous line kept for the redraw check
@@ -39,18 +46,18 @@ index 9b51d48..7584671 100644
  	blt.w	.contplayoffs
  	sub.w	d0,d7
  .contplayoffs						;line clamped at the bottom
-@@ -431,6 +430,10 @@ ChangeOption						;add d2 to option d7 (d2 = 0: only limit it) and wrap it in it
+@@ -431,6 +431,10 @@
  									;playoffs has NumPlayoffTeams teams; the Players range depends on the mode
  									;and FourWayPlay. A new play mode starts the playoffs (ContinuePlayoffs /
  									;GoNewPlayoffs). Called from GameSetUp and PrintOptions
-+		cmp.w	#$12,d7
-+		blt.s	.sxline
-+		jmp	(SXChangeOption).l	;setuplines: an extra line is not in the OptPlayMode array
-+.sxline
++		cmp.w	#SXFirst,d7
++		blt.s	SXStockChange
++		jmp	(SXChangeOption).l	;setuplines: the lines from SXFirst (extra lines, Line Changes below Fighting)
++SXStockChange
  	tst.w	d7						;mode line?
  	bne.w	.2
  	movem.w	d0/d2,-(sp)
-@@ -595,7 +598,7 @@ PrintOptions						;Limit each option (ChangeOption with d2 = 0) and print the li
+@@ -595,7 +599,7 @@
  	blt.w	.0
  	bsr.w	PrintOptionValue		;print it
  .0									;value printed when on screen
@@ -59,11 +66,11 @@ index 9b51d48..7584671 100644
  	bne.s	.loop
  	bsr.w	PrintScrollMarks
  	move.w	d6,d7
-@@ -619,6 +622,11 @@ PrintOptionValue					;print the value of option d7 at x $11 on its line (past ro
+@@ -619,6 +623,11 @@
  	bgt.w	rtsSetup				;yes: off screen
  	subq.w	#1,(printy).w
  	move.w	#$11,(printx).w
-+		cmp.w	#$12,d7
++		cmp.w	#SXFirst,d7
 +		blt.w	.nosx
 +		jsr	(SXValue).l	;setuplines: an extra line's value d3 and its Strings a0
 +		bra.w	.loop
@@ -71,7 +78,7 @@ index 9b51d48..7584671 100644
  	cmp.w	#4,d7					;home team line?
  	beq.w	PrintOptTeamName		;print the team
  	cmp.w	#6,d7					;visitors line?
-@@ -649,7 +657,7 @@ PrintScrollMarks					;Print the scroll marks at x 2: '}' at row $19 when more li
+@@ -649,7 +658,7 @@
  									;else a space
  	move.w	#$19,(printy).w
  	movea.l	#ScrollClearTxt,a1
@@ -80,15 +87,16 @@ index 9b51d48..7584671 100644
  	beq.w	.0
  	cmpi.w	#4,(OptPlayMode).w		;shootout?
  	beq.w	.0
-@@ -792,6 +800,18 @@ OptionNames							;Option names; the last entry is an empty String (dc.w 4,0)
+@@ -791,7 +800,19 @@
+ 	String	'Goalies      '
  	String	'User Records '
  	String	'Penalties    '
++		IF FIGHT
++		String	'Fighting     '	;setuplines: Fighting below Penalties (Abdul 2026-12-08)
++		ENDIF
  	String	'Line Changes '
 +		IF MSU
 +		String	'CD Music     '
-+		ENDIF
-+		IF FIGHT
-+		String	'Fighting     '
 +		ENDIF
 +		IF CPU
 +		String	'CPU Opponent '
