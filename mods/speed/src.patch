@@ -1,8 +1,29 @@
 diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
-index 95bf474..4c698f0 100644
+index 95bf474..bb51562 100644
 --- a/src/engine/collide94.asm
 +++ b/src/engine/collide94.asm
-@@ -129,8 +129,7 @@ checkcx								;d4 = obj. # * 2 for possible collision so check x range and dist
+@@ -11,8 +11,9 @@ checkcoll							;d2 = new x coord, d3 = new y coord, a3 = struct of object. Chec
+ 									;collisions, then move a3 in the OOlist sort order by its y. If a player
+ 									;collision set collflag, restore the old x/y instead. Called from
+ 									;updateplayers
+-	clr.w	(collflag).w
+-	btst	#sfhor,(sflags).w		;check if in horiz mode
++	jmp	(FastCheckColl).l		;speed mod: the whole routine (6 bytes, as: clr.w	(collflag).w / btst	#sfhor,(sflags).w)
++	nop
++	nop
+ 	beq.w	.nhor1					;branch if not horizontal
+ 	exg	d2,d3
+ .nhor1								;no collision mode?
+@@ -88,7 +89,7 @@ checkcoll							;d2 = new x coord, d3 = new y coord, a3 = struct of object. Chec
+ checkplcoll							;check collision with other players. d2/d3 = x/y cords, a3 = struct. Walk
+ 									;up and down the OOlist from a3 and call checkcx for each object within
+ 									;$10 in y. Called from checkcoll
+-	btst	#pf2npc,pflags2(a3)		;no player collision?
++	jmp	(FastCheckPlColl).l		;speed mod: the whole routine (6 bytes, as: btst	#pf2npc,pflags2(a3))
+ 	bne.w	.ex
+ 	cmpi.w	#$B,SCnum(a3)
+ 	bgt.w	.ex
+@@ -129,8 +130,7 @@ checkcx								;d4 = obj. # * 2 for possible collision so check x range and dist
  									;collision. d2 = x, d5 = delta y, a3 = moving object. Opposing players add
  									;impact and run newcheck, checkint, checkcheck and checkfight (an rts);
  									;then momentum moves from a3 to a2. Called from checkplcoll

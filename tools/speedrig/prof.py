@@ -31,6 +31,7 @@ def main():
     ap.add_argument('rom'); ap.add_argument('lst')
     ap.add_argument('--frames', type=int, default=6000); ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--hot', default=''); ap.add_argument('--top', type=int, default=30)
+    ap.add_argument('--group', default='', help='routines (prefix match) whose self time is summed per game tick (updateplayers call)')
     a = ap.parse_args()
     tab, cnt = profile(a.rom, a.frames, a.seed)
     tab = tab.astype(np.float64)
@@ -43,6 +44,12 @@ def main():
     print(f'{a.frames} frames, {T / a.frames / LINE:.1f} lines a frame busy (262 = all)')
     for k, v in sorted(tot.items(), key=lambda x: -x[1])[:a.top]:
         print(f'{100 * v / T:5.1f}%  {v / a.frames / LINE:6.2f} lines  {k}')
+    if a.group:
+        ticks = int(cnt[L.addr('updateplayers') >> 1])
+        g = [p for p in a.group.split(',')]
+        sel = {k: v for k, v in tot.items() if any(k.replace('[vblank] ', '').startswith(p) for p in g)}
+        print(f'group {a.group}: {sum(sel.values()) / 7 / ticks:.0f} cycles a game tick ({ticks} ticks): ' +
+              ', '.join(f'{k} {v / 7 / ticks:.0f}' for k, v in sorted(sel.items(), key=lambda x: -x[1])))
     for name in filter(None, a.hot.split(',')):
         ent = L.addr(name)
         calls = int(cnt[ent >> 1])
