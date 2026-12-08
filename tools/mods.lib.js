@@ -132,7 +132,8 @@ function readLeague() {
 }
 
 // output/obj/modinfo.inc, written by every modded build for the boot screen (the pcsprites mod's): the league
-// (ModLeague: rosters.ini's name, else the folder's; the cartridge's "NHL 94"), the mods (ModList: their names, a parent's for its sub-mods), the
+// (ModLeague: rosters.ini's name, else the folder's; the cartridge's "NHL 94"), the mods (ModList: their short names as in the
+// ROM's file name, romLabel: no segacd- prefix, no dashes; a parent's for its sub-mods), the
 // build date (ModDate, YYYY-MM-DD), ModTeams, the league's team count, and ModName, the ROM's name (ROM_NAME, from
 // npm run mods' name; else "MODDED ROM"). Strings upper-case ASCII, no quotes.
 function modInfo(mods, env = process.env, date = new Date()) {
@@ -149,7 +150,7 @@ function modInfo(mods, env = process.env, date = new Date()) {
     const d = date.toISOString().slice(0, 10);
     return [';\tmodinfo.inc: written by tools/build.js for a modded build (the boot screen shows it)',
         `ModLeague\tdc.b\t'${txt(name) || 'LEAGUE'}',0`, '\teven',
-        `ModList\tdc.b\t'${txt(romNames(mods).filter((n) => !(mods.find((m) => m.name === n) || {}).hidden).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
+        `ModList\tdc.b\t'${txt(romNames(mods).filter((n) => !(mods.find((m) => m.name === n) || {}).hidden).map(romLabel).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
         `ModDate\tdc.b\t'${d}',0`, '\teven',
         `ModName\tdc.b\t'${txt(env.ROM_NAME || '', 24) || 'MODDED ROM'}',0`, '\teven',
         `ModTeams\tequ\t${teams}`, ''].join('\r\n');
