@@ -33,7 +33,7 @@ build lays the mods you pick over a copy of `src/`.
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
-Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu`, `fight`, `cpu` and `fourlines`
+Each mod's own `mod.json` has the full description, and its folder a README (`mods/<name>/README.md`, or `docs/README.md`) that says how it works, what it reads and, for any data it makes, every step's command ("A mod's own docs" below). `setuplines` is not in the list: it is a part of `msu`, `fight`, `cpu` and `fourlines`
 (their lines after Line Changes on the setup menu) and comes with any of them (`"hidden": true` in its `mod.json`). `moves` (the shared part of `fakeshot`, `droppass` and `shotblock`: 95's move flags and the moves' animations) is hidden the same way.
 
 ## Rink
@@ -169,12 +169,39 @@ everywhere. A section with no mods in it is not shown. `npm run check:mods` fail
    `git diff --no-index --no-prefix a/src b/src > mods/<name>/src.patch`.
 3. Keep hooks small: one `jsr (Routine).l` into the mod's own code is the usual shape, so the stock code moves as
    little as possible and other mods' hunks still find their lines.
-4. Run `npm run check:mods`. It checks that `src/` has no mod switches, that every mod's patch applies to `src/`
-   exactly, and that every combination of mods builds (`--quick`: each alone and all together).
+4. Write or update its README (below).
+5. Run `npm run check:mods`. It checks that `src/` has no mod switches, that every mod's patch applies to `src/`
+   exactly, that every mod is documented, and that every combination of mods builds (`--quick`: each alone and all together).
 
 When `src/` changes on `main` (a renamed label, a new comment), a hunk can stop matching. The `mods` GitHub
 workflow runs `node tools/checkMods.js --apply-only` on every push and pull request, so that shows up on the
 change that caused it. Fix the hunk in `mods/<name>/src.patch` in the same pull request.
+
+## A mod's own docs
+
+Every mod's folder holds a `README.md` (or `docs/README.md`) written so that someone who has never seen the mod, or
+their agent, can build it, change it and make its data again:
+
+- what it does, and how: the routines it hooks and the code it adds (a hook table by stock file and routine);
+- what the build reads that is not in the repo (your cartridge, another game's ROM or disc, a folder from another repo),
+  and where each is looked for;
+- every script that makes data, in order, with its command, what it reads and what it writes. That covers prebuilds
+  (run by the build), generators that write files in the mod (`src.patch`, `src/`, bundled pictures) and the tools behind
+  them, which live in the mod's own folder (`tools/` or `make/`), never only in a private copy. A script that writes
+  committed files says so, and is checked to give those files byte for byte;
+- its RAM, its cost, and how it was checked.
+
+No retail data goes in a mod's folder: scripts read the games at build time and write under `Extracted/`, `output/` or
+`modsrc/`. `npm run check:mods` fails a mod with no README, or whose docs do not name every `.js`, `.py` or `.sh` in its
+folder, `tools/` or `make/`. Generators kept in the mods today:
+
+| Mod | Generator | What it writes |
+| --- | --- | --- |
+| `nose4web` | `python3 mods/nose4web/tools/mkmods.py [name ...]` (from `tools/modspec.py`), `tools/doc.py` | every `nose4web*` mod's `mod.json`, `src.patch`, `src/` and prebuild; the table in docs/NOSE4WEB.md |
+| `scorebox92` | `python3 mods/scorebox92/tools/fetchLogos.py OUT`, then `node mods/scorebox92/scoreBox92.js --logos OUT` | `logos/*.png` |
+| `segacd-rosters` | `make/genrosters.py`, `make/featured.py`, then a `git diff` | `src.patch` |
+| `bootinfo` | `python3 mods/bootinfo/tools/font.py` | `src/bootinfo/bootfont94.asm` |
+| `pcsprites` | the scripts in `mods/pcsprites/tools/` (its docs/) | `output/pcs/` (never committed) |
 
 ## What fits
 

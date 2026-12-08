@@ -52,3 +52,8 @@ template. In play the home team's bank sits in window 6 ($300000), the visitors'
 
 Face-off close-up: one copy of its tiles serves both teams (no VRAM for a second), recoloured through a joint table per home/visitor pair (pcsfolut.bin). Bench doors still use the stock slot order. Shot blocks are in the data, no game code
 uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.
+
+## The prebuild
+
+`pcsprites.js` (the prebuild) makes nothing: it checks that `output/pcs/` holds every data file above and stops the build,
+naming what is missing, when it does not.
