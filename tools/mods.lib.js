@@ -69,6 +69,27 @@ function romNames(mods) {
     return mods.filter((m) => !covered.has(m.name)).map((m) => m.name);
 }
 
+// The ROM's file name (output/<file>): nhl94-<labels>.bin. A label is the mod's name without the "segacd-" prefix and
+// without dashes (segacd-fourway-play-fix -> fourwayplayfix); season with a league is season32. A pick that is a whole
+// preset is named after it (nhl94-allmods.bin). A name that would still be long (past ROM_NAME_MAX characters: Windows
+// paths stop at 260) becomes nhl94-<N>mods-<hash>.bin, and the build writes the mod list beside it (<file>.txt).
+const ROM_NAME_MAX = 80;
+function romLabel(name) { return name.replace(/^segacd-/, '').replace(/-/g, ''); }
+function romFile(mods, { dev = false, league = false } = {}) {
+    const names = romNames(mods);
+    const labels = names.map((n) => romLabel(n) + (n === 'season' && league ? '32' : ''));
+    const head = 'nhl94' + (dev ? '-dev' : '');
+    if (!labels.length) return { file: head + '.bin', labels, listed: false };
+    const key = (ms) => [...new Set(ms.map((m) => m.name))].sort().join(',');
+    let p = null;
+    try { p = presets().find((x) => x.mods.length && key(resolve(x.mods)) === key(mods)); } catch (e) { /* a broken preset names nothing */ }
+    if (p) return { file: `${head}-${romLabel(p.name)}${league && mods.some((m) => m.name === 'season') ? '32' : ''}.bin`, labels, listed: true, preset: p.name };
+    const base = `${head}-${labels.join('-')}`;
+    if (base.length + 4 <= ROM_NAME_MAX) return { file: base + '.bin', labels, listed: false };
+    const hash = require('crypto').createHash('sha1').update(labels.join(',')).digest('hex').slice(0, 6);
+    return { file: `${head}-${labels.length}mods-${hash}.bin`, labels, listed: true };
+}
+
 function readConfig() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).mods || []; } catch (e) { return []; }
 }
@@ -277,4 +298,4 @@ function preset(name) {
     return p;
 }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, readConfig, readSettings, readLeague, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
