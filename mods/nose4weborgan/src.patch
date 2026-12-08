@@ -1,0 +1,22 @@
+diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+index 61009d2..dd00676 100644
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -428,7 +428,7 @@ Pausemode							;Game is in pause mode now
+ .vb	cmp.w	(Vcount).w,d0			;Wait for the next vblank
+ 	beq.s	.vb
+ 	move.w	(sp)+,d0
+-	jsr	(p_turnoff).l				;shut off sound
++	jsr	(N4WPauseOff).l			;nose4weborgan: keep the organ song, then shut off sound
+ 	move.w	(sflags).w,-(sp)
+ 	bsr.w	seta2					;a2 = team of pausing controller
+ 	movea.l	#Pausemode_mlist,a0		;menu item list
+@@ -467,7 +467,7 @@ Pausemode							;Game is in pause mode now
+ 	move.w	#$18,(palcount).w
+ .wait	tst.w	(palcount).w		;wait for the palette fade to finish
+ 	bpl.s	.wait
+-	move.w	(Vcount).w,(OldVcount).w
++	jsr	(N4WPauseOn).l			;nose4weborgan: the organ song back, then OldVcount
+ 	rts
+ 
+ Pausemode_pall						;Draw routine for the pause menu.

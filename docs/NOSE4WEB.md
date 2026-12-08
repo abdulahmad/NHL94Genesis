@@ -1,0 +1,53 @@
+# NOSE4Web fixes as ROM mods
+
+[NOSE4Web](https://github.com/nhl94dotcom/NOSE4Web), by **Tickenest**, patches NHL '94 ROMs in the browser with fixes for
+the cartridge's own bugs and many league options. Most of the bugs were found and written up by the
+[NHL94 Match Viewer](https://github.com/nhl94dotcom/NHL94MatchViewer) project; some by smozoma, CoachMac, kingraph and others.
+The `nose4web` mods bring those fixes to this build, one mod each, grouped under the `nose4web` parent (like `segacd`).
+
+## Our own code
+
+NOSE4Web is GPL-3.0-or-later. These mods copy none of its code or patch bytes: each one is written here, in this
+repo's source, from the description of the bug (NOSE4Web's notes and the Match Viewer's write-ups, which are MIT).
+NOSE4Web's bytes were used only to check that a mod changes what its fix describes. That keeps this repo, the
+NHL94Genesis C port and the projects built on them free of GPL code, and it is why every mod names who found the bug
+and that NOSE4Web brought the fix to NHL 94 ROMs. If you add a nose4web mod, do the same: write it from the
+description, never paste NOSE4Web's hex or code, and fill in `credits` in its `mod.json`.
+
+## Recommended and not recommended
+
+`mod.json` `"recommended": true` marks a fix that NOSE4Web's "Recommended fixes" button turns on, as Abdul chose them
+(2026-12-08); `false` marks one that is an option. `npm run mods` and the Studio's Build ROM page show the badge and the
+credits line. Ticking `nose4web` ticks every recommended fix; the others are ticked one by one and are off in every
+preset.
+
+Abdul's changes to NOSE4Web's recommended set: the runaway speed fix is an option (not recommended); the one-timer open
+net fix and smozoma's legacy weight fix are not built. The three stars formula is not built yet (its weights come from
+smozROM, which is GPL).
+
+| Mod | Fix | Recommended | Credits |
+| --- | --- | --- | --- |
+| `nose4webaggression` | Aggression bug fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webassist` | Second assist fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webawareness` | Computer forwards' awareness fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webbcheck` | B-checks with penalties off | yes | Found by CoachMac (NHL94 forums) and the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webbenchhop` | Line change freeze fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer) (2026-12-04). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webcomeback` | Comeback bonus fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webonetimerassist` | One-timer assist fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4weborgan` | Organ music after a pause | yes | Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webpenaltyshot` | Penalty shot fixes | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webpowerplay` | Power play and penalty kill fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer) (the disassembly marks it a bug). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webpstable` | Penalty shot table fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webregainassist` | Regained puck assist fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webrepeatcheck` | Repeated checks fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webrocketpass` | Rocket pass fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webrunaway` | Runaway speed fix | no | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webshorthanded` | Short-handed lineup fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webstickshots` | Stick saves count as shots | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webweightfix` | Weight bug and C-then-B fix | yes | C-then-B found by smozoma; the all-from-120 fix by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+
+`nose4webtouch` (hidden) is the touch list the three assist fixes share: alone it does what the cartridge does.
+
+## RAM
+
+`nose4weborgan` keeps the organ song across a pause at `PALflag+$A00` to `PALflag+$A49`.
