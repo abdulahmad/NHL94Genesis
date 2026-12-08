@@ -1,5 +1,6 @@
 {
   "title": "Penalty shot table fix",
+  "section": "n4w-penalties",
   "about": "A penalty shot is named and recorded for the foul that caused it. The cartridge's table sits one entry early, so charging gets slashing's penalty shot, slashing roughing's and so on. Which fouls give a penalty shot does not change. In place, no ROM space.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
   "recommended": true,

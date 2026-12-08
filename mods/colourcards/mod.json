@@ -1,5 +1,6 @@
 {
   "title": "Colour player photos",
+  "section": "rink-players",
   "about": "The cartridge's 144 grey player photos in colour (15 colours each), on the game setup screen, the matchups and the player cards. Made at build from the faces in EA-NHL-Tools' NHL94-colored-faces (COLORED_FACES_DIR, or that folder beside this repo). A player with no photo keeps the grey generic picture. About 170 KB, laid after every other mod.",
   "include": [
     "colour\\colourcards94.asm"

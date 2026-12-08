@@ -1,5 +1,6 @@
 {
   "title": "Weight bug and C-then-B fix",
+  "section": "n4w-checking",
   "about": "Every bodycheck is judged from 120, as the computer's are. The cartridge starts a pad player's check from 240 and works the knockdown in one byte, which wraps when the man checked is 2+ weight steps heavier (light players flatten heavy ones: the weight bug). Pressing C then B just before contact made a pad player count as the computer (120), a much stronger check (C-then-B). From 120 nothing wraps and both are gone. Pad checks land more often than on the cartridge. In place, no ROM space.",
   "credits": "C-then-B found by smozoma; the all-from-120 fix by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
   "recommended": true,

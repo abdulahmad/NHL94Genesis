@@ -143,6 +143,7 @@ sub-mods); each sub-mod says `"group": "<parent>"` and is shown indented under i
 parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
+`section` names the mod's page (see Sections below).
 `needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `settings` lists choices the build reads from the environment
 (`[{"env": "LEAGUE_CREST", "title": "Centre ice crest", "choices": [{"value": "", "title": "Upright"}, ...]}]`, the first
 choice the default): the menu, `--set`, presets (`"settings": {...}`) and the NHL9X Studio's ROM mods page offer them. A prebuild gets the build's mods in `NHL94_MODS` (a,b,...), and its output lines that start with `warning ` are always shown. `includeTop` files go before
@@ -150,6 +151,15 @@ the stock code (expansion's `league.inc`), `first` puts the mod's include files 
 runs a script between a first assemble and the real one with the stock listing and this build's (expansion: its
 league's pointers into the first 1 MB follow the code the other mods move). `includeHigh` files are data laid after
 every other mod's code; they may pass 2 MB (see below).
+
+## Sections
+
+`mods/sections.json` lists the pages the mods are shown on, as `{"id", "title", "parent"}` (no parent: a page on the
+first screen). Every mod.json names its page in `"section"`. `npm run mods` opens on the first screen (the league and
+the top sections); Enter or Right opens a section, Left or Esc goes back, and each section shows how many of its mods
+are on ("5 of 20"; a family's parent mod, such as nose4web, is the switch, not counted). `--list` prints the same tree.
+The native port's Game page and NHL9X Studio's Build ROM page use the same section ids, so a mod sits in the same place
+everywhere. A section with no mods in it is not shown. `npm run check:mods` fails on a mod with no known section.
 
 ## Making or changing a mod
 

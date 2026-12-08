@@ -1,5 +1,6 @@
 {
   "title": "Sega CD EA SPORTS logo and voice",
+  "section": "segacd-look",
   "about": "The Sega CD's EA SPORTS screen in place of the cartridge's still splash: the logo goes up a piece at a time with the \"EA SPORTS, it's in the game\" voice, on the disc's timing (about 4 s); Start on pad 1 or 2 skips it (the disc has no skip). The voice plays through the cartridge's own sample player at the disc's rate. Needs STARTER.BIN from your own disc in cdbin/ (or SEGACD_DIR). About 70 KB.",
   "include": [
     "cdmods\\ealogo94.asm"

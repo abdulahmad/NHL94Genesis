@@ -1,5 +1,6 @@
 {
   "title": "Repeated checks fix",
+  "section": "n4w-checking",
   "about": "A player can knock down the same opponent again once he is back up. The cartridge ignores a checker on the player he last hit until some other pair's check lands, however long that takes. Now only while the man hit is still recovering. 8 bytes in place.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
   "recommended": true,
