@@ -591,8 +591,11 @@ CalendarBg	;Draw the calendar background
 
 	IF LEAGUE=32
 StandCol equ 2						;(the columns two places right: the playoff places beside the banners, PrintSpotMark)
+StandHead equ TXMAP3				;the titles and the column heads in the window (rows 0-8), the lines on map 1 4 pixels up
+	;and the banners on map 2: the text in the middle of its banner (StandingsCentre)
 	ELSE
 StandCol equ 0
+StandHead equ TXMAP1
 	ENDIF
 
 StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; start exits
@@ -603,16 +606,16 @@ StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; st
 	bclr	#2,(disflags).w
 	jsr	(PrintStandingsHelp).l
 	jsr	(printbigz).l
-	String	-(TXPRI+TXMAP1),$8,$2,'NHL STANDINGS'
+	String	-(TXPRI+StandHead),$8,$2,'NHL STANDINGS'
 	IF LEAGUE=32						;(8 teams a division: a row higher, the help a row lower)
 	cmpi.b	#2,(SeasonFormat+SFOvertime).l	;a shootout league: the T column is its overtime losses
 	beq.s	.otl
 	jsr	(printz).l
-	String	-(TXPRI+TXMAP1),$10+StandCol,$8,'W  L  T  Pts  GP  GR',$0
+	String	-(TXPRI+StandHead),$10+StandCol,$8,'W  L  T  Pts  GP  GR',$0
 	bra.s	.head
 .otl
 	jsr	(printz).l
-	String	-(TXPRI+TXMAP1),$10+StandCol,$8,'W  L OT  Pts  GP  GR',$0
+	String	-(TXPRI+StandHead),$10+StandCol,$8,'W  L OT  Pts  GP  GR',$0
 .head
 	ELSE
 	jsr	(printz).l
@@ -871,8 +874,13 @@ StandingsGfx	;Standings screen video set up and graphics
 	bset	#2,(disflags).w
 	bclr	#1,(disflags).w
 	move.w	#0,(VSCRLPM).w
+	IF LEAGUE=32
+	move.w	#$BC00,(VSPRITES).w		;(the window at $B000: in 40 columns its table starts on a $1000 boundary, StandingsCentre;
+	move.w	#$B000,(VmMap3).w		;as the cup screen's)
+	ELSE
 	move.w	#$B400,(VSPRITES).w
 	move.w	#$B800,(VmMap3).w
+	ENDIF
 	move.w	#5,(Map3col1).w
 	move.w	#$C000,(VmMap2).w
 	move.w	#6,(Map2col1).w
@@ -902,7 +910,26 @@ StandingsGfx	;Standings screen video set up and graphics
 	moveq	#0,d2					;no panel: text on the blue background (Abdul)
 	moveq	#$16,d3
 	jsr	(SeasonBackdrop).l
+	IF LEAGUE=32
+	bsr.w	StandingsCentre
+	ENDIF
 	rts
+
+	IF LEAGUE=32
+StandingsCentre	;LEAGUE=32: the standings' lines in the middle of their banners (Abdul 2026-12-08: "vertically align the text ... in
+	;the center of the banners"): the window over rows 0-8 holds the titles and the column heads (StandHead), map 1 (the lines,
+	;the places, the help) is scrolled 4 pixels up and the banners go on map 2 (DrawStandingsLogo). setVram puts it all back
+	move.w	(disflags).w,-(sp)
+	bset	#2,(disflags).w
+	movea.l	#Vdata,a0
+	move.w	#VDPR_WINX,Vctrl-Vdata(a0)
+	move.w	#VDPR_WINY+9,Vctrl-Vdata(a0)	;the window: rows 0-8, from the top
+	move.l	#VSRAM_W,Vctrl-Vdata(a0)		;map 1's vertical scroll (VSRAM 0)
+	move.w	#4,(a0)
+	move.w	#6,(Map3col1).w			;(the window: 64 cells a row)
+	move.w	(sp)+,(disflags).w
+	rts
+	ENDIF
 
 DrawStandings	;Draw the group title and the standings lines
 	move.w	#$28,d0
@@ -916,7 +943,26 @@ DrawStandings	;Draw the group title and the standings lines
 	move.w	(StandingsMode).w,d0
 	mulu.w	#SFTitleRoom,d0
 	adda.w	d0,a1
+	movea.l	#SpotText+8,a0				;(a copy for the window, StandHead: each $FF (map 1) a $FD (map 3))
+	move.w	(a1),d0
+	cmpi.w	#SFTitleRoom,d0
+	bls.w	.tlen
+	moveq	#SFTitleRoom,d0
+.tlen
+	move.w	d0,(a0)+
+	subq.w	#3,d0
+	addq.l	#2,a1
+.tcopy
+	move.b	(a1)+,d1
+	cmpi.b	#$FF,d1
+	bne.w	.tbyte
+	move.b	#-StandHead,d1
+.tbyte
+	move.b	d1,(a0)+
+	dbf	d0,.tcopy
+	movea.l	#SpotText+8,a1
 	jsr	(print).l
+	jsr	(SeasonRedraw).l			;(map 2 again: the last group's banners off)
 	ELSE
 	movea.l	#StandingsTitles,a1
 	move.w	(StandingsMode).w,d0
@@ -1021,8 +1067,12 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-DrawStandingsLogo	;Draw team d1's block
+DrawStandingsLogo	;Draw team d1's block (LEAGUE=32: on map 2, StandingsCentre)
 	movem.l	d0-d7/a0-a6,-(sp)
+	IF LEAGUE=32
+	move.w	(printm).w,-(sp)
+	move.w	#(TXMAP2-1)*4,(printm).w
+	ENDIF
 	clr.w	d0
 	asl.w	#1,d1
 	move.w	(teamblocksmapptr).w,d4
@@ -1035,6 +1085,9 @@ DrawStandingsLogo	;Draw team d1's block
 	moveq	#2,d3
 	moveq	#0,d5
 	jsr	(dobitmap).l
+	IF LEAGUE=32
+	move.w	(sp)+,(printm).w
+	ENDIF
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
