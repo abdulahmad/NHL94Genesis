@@ -24,7 +24,9 @@
         'stick_handling', 'shot_accuracy', 'endurance', 'shoot_or_pass', 'pass_accuracy', 'aggressiveness'];
     const GOALIE_COLS = ['weight', 'agility', 'speed', 'off_awareness', 'def_awareness', 'puck_control', 'unused1', 'glove_hand',
         'unused2', 'unused3', 'stick_right', 'stick_left', 'glove_right', 'glove_left'];
-    const LINES = ['SC1', 'SC2', 'CHK', 'PP1', 'PP2', 'PK1', 'PK2', 'L8', 'F4'];
+    // OFF = the line that plays with Line Changes Off (the cartridge's first record); a file with no OFF row (and an L8 row)
+    // is an older one: its rows are read by position, as the native port reads them
+    const LINES = ['OFF', 'SC1', 'SC2', 'CHK', 'PP1', 'PP2', 'PK1', 'PK2', 'L8', 'F4'];
     const SLOTS = ['G', 'LD', 'RD', 'LW', 'C', 'RW', 'X'];
     const PALETTES = ['home', 'away', 'logo', 'matchup', 'matchup2'];
     const ALTS = ['alt1', 'alt2', 'alt3', 'alt4', 'alt5', 'alt6', 'alt7', 'alt8'];
@@ -403,7 +405,7 @@
                 for (const [re, what] of CART_LEAVES)
                     if (re.test(k) && !seen.has(what)) { seen.add(what); warn(k.split('/').slice(0, re.source.includes('art') ? 3 : 1).join('/'), null, 'not on the cartridge: ' + what); }
             if (alts) warn('colours.csv', null, `not on the cartridge: ${alts} alternate jerseys (alt1 ... alt8; the cartridge has home and away)`);
-            if (hasF4) warn('lines.csv', null, 'not on the cartridge: the F4 fourth lines (the cartridge plays three forward lines)');
+            if (hasF4 && !opts.fourlines) warn('lines.csv', null, 'played only with the fourlines mod: the F4 fourth lines (the cartridge plays three forward lines)');
             if (ri.team1 || ri.team2) warn('rosters.ini', null, 'not on the cartridge: team1 and team2 (its setup screen starts on its own first teams)');
             if (ri.hiscore_screen) warn('rosters.ini', null, 'not on the cartridge: hiscore_screen');
             if (dv != null && !opts.season) warn('divisions.csv', null, 'read only with the season mod');
