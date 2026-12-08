@@ -4,29 +4,30 @@
 ;	Each logo is 4 tiles (16 x 16), made at build by scoreBox92.js from the league's logos: the home team's drawn in its
 ;	home colours (palette line 2), the visitors' in their away colours (line 3), a tile taking the crowd's line 1 or the
 ;	rink's line 0 where those draw it better.
-;	setupice: the two logos' 8 tiles go into VRAM right after the team blocks, and ExtraChars (the screen's free tiles
-;	from there on: referees, face-off close-up, replay) starts 8 tiles later. The logos' first tile is so always
-;	ExtraChars - 8 while the rink is up (setupice_highlight and the replay keep ExtraChars).
+;	The logos' 8 tiles live at VRAM tile Sb92Chars ($6D8-$6DF, VRAM $DB00-$DBFF): on the rink screens nothing uses
+;	$D000-$DBFF (plane B ends at $D000, the sprite table starts at $DC00). They are not put after the team blocks:
+;	that would push ExtraChars up, and the face-off close-up (FaceOffMap + FaceOffSprites from ExtraChars) already
+;	runs to tile $5FF, the last before plane B, so its last tiles would land in plane B and show as garbage.
+;	Sb92Draw DMAs the current teams' tiles each time it draws the box, so a highlight from another game (StartHL2
+;	changes HomeTeam / VisTeam) and any screen that used that VRAM in between still get the right logos.
 
 	include	..\output\obj\scorebox92.inc
 
-Sb92Load							;setupice, after setupTeamBlocksMap: d4 = the next free VRAM tile. The home logo's
-									;tiles at d4, the visitors' at d4 + 4, then ExtraChars = d4 + 8
+Sb92Chars	equ	$6D8					;VRAM tile of the home logo; the visitors' at +4
+
+Sb92Load							;the two teams' logo tiles (current HomeTeam / VisTeam) to Sb92Chars
 	movem.l	d0-d1/a0,-(sp)
 	move.w	(HomeTeam).w,d0
-	bsr.w	Sb92Team
+	bsr.s	Sb92Team
 	lea	16(a0),a0					;the home logo's tiles
-	move.w	d4,d1
+	move.w	#Sb92Chars,d1
 	bsr.s	.dma
 	move.w	(VisTeam).w,d0
-	bsr.w	Sb92Team
+	bsr.s	Sb92Team
 	lea	16+128(a0),a0				;the away logo's tiles
-	move.w	d4,d1
-	addq.w	#4,d1
+	move.w	#Sb92Chars+4,d1
 	bsr.s	.dma
-	addq.w	#8,d4
 	movem.l	(sp)+,d0-d1/a0
-	move.w	d4,(ExtraChars).w		;(the line the hook took the place of)
 	rts
 .dma								;4 tiles from a0 to VRAM tile d1
 	lsl.w	#5,d1
@@ -49,8 +50,8 @@ Sb92Draw							;printscores1, after the score box's frame: the two logos and the
 	move.w	(disflags).w,-(sp)
 	bset	#dfng,(disflags).w
 	clr.w	(printm).w				;map 1
-	move.w	(ExtraChars).w,d3
-	subq.w	#8,d3					;the home logo's first tile
+	bsr.w	Sb92Load				;the logos' tiles, for the teams on the ice now
+	move.w	#Sb92Chars,d3			;the home logo's first tile
 	move.w	(VisTeam).w,d0			;visitors on the left: their away logo, tiles d3 + 4
 	bsr.s	Sb92Team
 	lea	8(a0),a1					;its attributes
