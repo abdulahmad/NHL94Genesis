@@ -130,12 +130,12 @@ int main(int argc, char **argv)
         while (si < nsc && sc2[si].f == fr) pad = sc2[si++].p;
         r_run();
         if (getenv("SHOT")) { char b[16]; snprintf(b, sizeof b, ",%d,", fr); char l[512]; snprintf(l, sizeof l, ",%s,", getenv("SHOT")); if (strstr(l, b)) shot(fr); }
-        uint32_t idle = rd32(PALFLAG + 0x6E0), loops = rd32(PALFLAG + 0x6E4), lag = rd32(PALFLAG + 0x6E8);
+        uint32_t idle = rd32(PALFLAG + 0x740), loops = rd32(PALFLAG + 0x744), lag = rd32(PALFLAG + 0x748);
         int inloop = loops != last_loops; last_loops = loops;
         if (!inloop) { last_idle = idle; continue; }
         if (bench >= 0) {
             wr16(CONT1, 0); wr16(CONT2, 0); wr16(C1P, 0xFFFF); wr16(C2P, 0xFFFF);
-            wr16(PALFLAG + 0x6DE, 0xB700 | bench); if (level >= 0) { wr16(PALFLAG + 0x6C0, level); wr16(PALFLAG + 0x6C2, 0xC9A1); }
+            wr16(PALFLAG + 0x720, 0xB700 | bench); if (level >= 0) { wr16(PALFLAG + 0x702, level); wr16(PALFLAG + 0x704, 0xC9A1); }
         }
         if (!seeded) { seeded = 1; uint32_t sd = rd32(SEED) ^ (uint32_t)off * 0x9E3779B1u; wr16(SEED, sd >> 16); wr16(SEED + 2, sd); }
         int clock = (int16_t)rd16(CLOCK);
@@ -157,7 +157,7 @@ int main(int argc, char **argv)
         }
         last_clock = clock;
     }
-    if (getenv("CNT")) { printf("loops %u:", rd32(PALFLAG + 0x6E4)); for (int i = 0; i < 10; i++) printf(" %u", rd32(PALFLAG + 0x6F0 + 4 * i)); printf("\n"); }
+    if (getenv("CNT")) { printf("loops %u:", rd32(PALFLAG + 0x744)); for (int i = 0; i < 10; i++) printf(" %u", rd32(PALFLAG + 0x760 + 4 * i)); printf("\n"); }
     printf("end frame %d clock %d gsp %d score %d-%d gmode %04X\n", frames, (int16_t)rd16(CLOCK), (int16_t)rd16(GSP), (int16_t)rd16(TM1 + 0xC), (int16_t)rd16(TM2 + 0xC), rd16(GMODE));
     return 0;
 }

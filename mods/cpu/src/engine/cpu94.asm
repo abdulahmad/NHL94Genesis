@@ -26,23 +26,23 @@
 ;	values. The faster thinking only runs in frames with time to spare (CpuLate, CpuBusy): docs/cpu.md has the
 ;	measurements.
 
-CpuBase	equ	PALflag+$6BE		;byte: the smarter teams (bits) before this frame's special times
-CpuTick	equ	PALflag+$6BF		;byte: frames to the next look at the level and the pads
-CpuLevel	equ	PALflag+$6C0		;word: the CPU Opponent line, 0 Original, 1 Sharp, 2 Human-like
-CpuMagic	equ	PALflag+$6C2		;word: CPUKEY once CpuLevel was set (RAM is not cleared at power on)
-CpuTeams	equ	PALflag+$6C4		;byte: bit 0 home, bit 1 visitors: the teams that play smarter this frame
-CpuReact	equ	PALflag+$6C5		;byte: 1 half the cartridge's waits, 2 a human's (2 to 4 frames)
-CpuFlags	equ	PALflag+$6C6		;byte: the level's choices (cf bits)
-CpuShotOn	equ	PALflag+$6C7		;byte: a shot was on last frame
-CpuShots	equ	PALflag+$6C8		;6 bytes: each human team's shots by lane (home 3, visitors 3)
-CpuGoals	equ	PALflag+$6CE		;6 bytes: their goals by lane
-CpuLastLane	equ	PALflag+$6D4		;byte: the last shot's lane (0 left, 1 middle, 2 right)
-CpuLastTeam	equ	PALflag+$6D5		;byte: its team (1 / 2, 0 none)
-CpuLastScore	equ	PALflag+$6D6		;2 bytes: the scores last frame
-CpuShift	equ	PALflag+$6D8		;2 words: the x lean of home's / visitors' defenders
-CpuBusy	equ	PALflag+$6DC		;byte: frames left at the cartridge's pace (a frame ran late)
-CpuDirty	equ	PALflag+$6DD		;byte: a shot or goal was counted: work the leans out again
-CpuBench	equ	PALflag+$6DE		;word: a bench harness's $B7xx: only teams xx (bits) play smarter
+CpuBase	equ	PALflag+$700		;byte: the smarter teams (bits) before this frame's special times
+CpuTick	equ	PALflag+$701		;byte: frames to the next look at the level and the pads
+CpuLevel	equ	PALflag+$702		;word: the CPU Opponent line, 0 Original, 1 Sharp, 2 Human-like
+CpuMagic	equ	PALflag+$704		;word: CPUKEY once CpuLevel was set (RAM is not cleared at power on)
+CpuTeams	equ	PALflag+$706		;byte: bit 0 home, bit 1 visitors: the teams that play smarter this frame
+CpuReact	equ	PALflag+$707		;byte: 1 half the cartridge's waits, 2 a human's (2 to 4 frames)
+CpuFlags	equ	PALflag+$708		;byte: the level's choices (cf bits)
+CpuShotOn	equ	PALflag+$709		;byte: a shot was on last frame
+CpuShots	equ	PALflag+$70A		;6 bytes: each human team's shots by lane (home 3, visitors 3)
+CpuGoals	equ	PALflag+$710		;6 bytes: their goals by lane
+CpuLastLane	equ	PALflag+$716		;byte: the last shot's lane (0 left, 1 middle, 2 right)
+CpuLastTeam	equ	PALflag+$717		;byte: its team (1 / 2, 0 none)
+CpuLastScore	equ	PALflag+$718		;2 bytes: the scores last frame
+CpuShift	equ	PALflag+$71A		;2 words: the x lean of home's / visitors' defenders
+CpuBusy	equ	PALflag+$71E		;byte: frames left at the cartridge's pace (a frame ran late)
+CpuDirty	equ	PALflag+$71F		;byte: a shot or goal was counted: work the leans out again
+CpuBench	equ	PALflag+$720		;word: a bench harness's $B7xx: only teams xx (bits) play smarter
 
 CPUKEY	equ	$C9A1
 CPU_LATE_LINE	equ	170			;a frame whose logic ends past this line (or one that lagged) is a busy one
@@ -208,7 +208,7 @@ CpuHabits							;once a frame (Human-like): count each human team's shots and go
 	or.w	(awtmstruct+tmshots).w,d0
 	bne.s	.go
 	movea.w	#(CpuShotOn-M68K_RAM),a0	;a new game: nothing known yet
-	moveq	#($6DC-$6C7)-1,d0
+	moveq	#(CpuBusy-CpuShotOn)-1,d0
 .clr	clr.b	(a0)+
 	dbf	d0,.clr
 	rts

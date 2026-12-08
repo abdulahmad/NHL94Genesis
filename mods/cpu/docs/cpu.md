@@ -31,7 +31,7 @@ the instruction it replaced and returns.
 | `CPgoalie` | `cmpi.w #2,(gsp).w` | `CpuPull` |
 | `CCStart`, `checkagr` / `chkgoalie` | `btst #pfjoycon,pflags(a3)` / `(a2)` | `CpuPadA3` / `CpuPadA2` |
 
-RAM: `PALflag+$6BE` to `PALflag+$6DF` (docs/MODS.md "Mods and RAM").
+RAM: `PALflag+$700` to `PALflag+$721` (clear of `perf`'s overlay buffers, which reach `PALflag+$6CB`) (docs/MODS.md "Mods and RAM").
 
 ## What it costs
 

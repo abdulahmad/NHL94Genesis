@@ -1,7 +1,7 @@
-;	probe mod: idle spins (long), loops (long), lag frames (long) at PALflag+$6E0
-probe_idle	equ	PALflag+$6E0
-probe_loops	equ	PALflag+$6E4
-probe_lag	equ	PALflag+$6E8
+;	probe mod: idle spins (long), loops (long), lag frames (long) at PALflag+$740
+probe_idle	equ	PALflag+$740
+probe_loops	equ	PALflag+$744
+probe_lag	equ	PALflag+$748
 ProbeLoop
 	addq.l	#1,(probe_loops).w
 	move.l	d0,-(sp)

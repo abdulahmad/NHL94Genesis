@@ -7,7 +7,7 @@ Needs Linux, gcc, Python 3 and the Genesis Plus GX libretro core (Ubuntu: `apt i
 core path in `GPGX_CORE`).
 
 1. The probe: copy `probe/` to `mods/zprobe` (only while benching; do not commit it). It counts the game loop's idle
-   spins, its loops and its late frames in RAM at `PALflag+$6E0`.
+   spins, its loops and its late frames in RAM at `PALflag+$740`.
 2. Build the ROMs: `node tools/build.js --mods zprobe` (the cartridge) and `node tools/build.js --mods cpu,zprobe`.
 3. `gcc -O2 -o mods/cpu/bench/harness mods/cpu/bench/harness.c -ldl`
 4. `python3 mods/cpu/bench/bench.py 48 stock=output/nhl94-zprobe.bin:2: original=output/nhl94-setuplines-cpu-zprobe.bin:2:0 sharp=output/nhl94-setuplines-cpu-zprobe.bin:2:1 humanlike=output/nhl94-setuplines-cpu-zprobe.bin:2:2`
