@@ -163,7 +163,7 @@ function build(picks) {
     try { const r = lib.resolve(picks); order = r.map((m) => m.name); env = lib.settingsEnv(r, settings); } catch (e) { console.error(e.message); return 1; }
     if (leagueName) env.LEAGUE_SET = lib.league(leagueName).dir;
     env.ROM_NAME = romName;
-    console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}`);
+    console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}${order.includes('pcsprites') ? ` + output/${romFileFor(picks).replace(/\.bin$/, '-ssf2.bin')} (SSF2, 10 MB)` : ''}`);
     console.log(`  ${leagueText()}`);
     console.log(`  ${romNameText()}`);
     for (const m of lib.resolve(picks)) if (m.settings) console.log(`  ${m.name}: ${settingText(m)}`);
