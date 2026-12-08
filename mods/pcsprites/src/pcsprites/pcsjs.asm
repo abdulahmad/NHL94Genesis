@@ -280,3 +280,137 @@ PcsJsName							;d7 = side, d3 = jersey: '< name >' on row 9 under the side's ba
 	movea.w	#(PcsJBuf-M68K_RAM),a1
 	jmp	(printsmall).l
 
+;	---- the boot page's cartridge check (bootinfo mod), called through PcsCheck / PcsHelp with the ROM mapped
+
+PcsCheckH							;the cartridge check rows of the boot page (rows 13-23; bootinfo set the screen up)
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,13,'SSF2 MAPPER ..........'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,15,'ROM REACHABLE ........'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,17,'JERSEY TEMPLATES .....'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,19,'SPRITE SET ...........'
+	tst.w	(PcsMapOK).w
+	beq.s	.nf
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,28,13,'FOUND'
+	bra.s	.mb
+.nf	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,28,13,'NOT FOUND'
+.mb	movea.w	#(PcsBuf+2-M68K_RAM),a0	;'nn.n MB'
+	move.w	(PcsBanks).w,d0
+	lsr.w	#1,d0
+	bsr.w	PcsNum
+	move.b	#'.',(a0)+
+	move.b	#'0',(a0)+
+	btst	#0,(PcsBanks+1).w
+	beq.s	.w
+	move.b	#'5',-1(a0)
+.w	move.b	#' ',(a0)+
+	move.b	#'M',(a0)+
+	move.b	#'B',(a0)+
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#15,(printy).w
+	move.w	#$2000,(printa).w		;palette line 1 (green), 3 (red) when the banks are not all reachable
+	jsr	(PcsExtra).l
+	cmpi.w	#PcsNumExtra,d0
+	beq.s	.gr
+	move.w	#$6000,(printa).w
+.gr	jsr	(printsmall).l
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	jsr	(PcsExtra).l
+	addq.w	#PcsNumBase,d0
+	bsr.w	PcsNum
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#17,(printy).w
+	jsr	(printsmall).l
+	jsr	(PcsExtra).l
+	cmpi.w	#PcsNumExtra,d0
+	bne.s	.base
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,28,19,'FULL'
+	bra.s	.go
+.base	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,28,19,'BASE CART'
+.go	jsr	(printsmallz).l				;what the 4 MB cart holds and what only the SSF2 banks add
+	String	CC_SetMapAndPosition,0,1,5,21,'IN THE 4 MB CART .....'
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	moveq	#PcsNumBase,d0
+	bsr.w	PcsNum
+	bsr.w	.tpl
+	move.w	#21,(printy).w
+	jsr	(printsmall).l
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,23,'IN THE SSF2 BANKS ....'
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	moveq	#PcsNumExtra,d0
+	bsr.w	PcsNum
+	bsr.w	.tpl
+	move.w	#23,(printy).w
+	jsr	(PcsExtra).l
+	cmpi.w	#PcsNumExtra,d0
+	beq.s	.wh
+	move.w	#$6000,(printa).w		;red: not reachable on this cart
+.wh	jsr	(printsmall).l
+	rts
+.tpl	move.b	#' ',(a0)+				;' TEMPLATES' after the number, white, at x 28
+	lea	.tpt(pc),a1
+.tc	move.b	(a1)+,(a0)+
+	bne.s	.tc
+	subq.w	#1,a0
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#0,(printa).w
+	rts
+.tpt	dc.b	'TEMPLATES',0
+	even
+
+PcsHelpH								;bootinfo's extra page when the SSF2 banks are not all reachable
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,9,2,'SSF2 BANKS NOT REACHED'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,5,'THIS SYSTEM ONLY READS THE 4 MB BASE.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,7,'TEAMS WITHOUT A BASE TEMPLATE WEAR'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,9,'THE NEAREST ONE.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,2,1,2,12,'FOR MORE ACCURATE JERSEYS:'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,14,'THE 10 MB ROM, ON A SYSTEM WITH THE'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,16,'SEGA (SSF2) MAPPER:'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,3,18,'GENESIS PLUS GX, PICODRIVE,'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,3,20,'BLASTEM 2022+, MISTER, EVERDRIVE PRO'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,2,22,'NOT: GENS, MAME, BLASTEM 0.6.2'
+	rts							;(bootinfo's BiWait prints the countdown on row 25)
+
+PcsNum								;d0 = 0-99 as text at (a0)+
+	ext.l	d0
+	divu.w	#10,d0
+	tst.w	d0
+	beq.s	.u
+	addi.b	#'0',d0
+	move.b	d0,(a0)+
+.u	swap	d0
+	addi.b	#'0',d0
+	move.b	d0,(a0)+
+	rts
+
+PcsBufEnd							;a0 = past the text in PcsBuf: pad and set its length, a1 = the String
+	move.l	a0,d0
+	btst	#0,d0
+	beq.s	.e
+	clr.b	(a0)+
+.e	move.l	a0,d0
+	subi.w	#(PcsBuf-M68K_RAM),d0
+	move.w	d0,(PcsBuf).w
+	movea.w	#(PcsBuf-M68K_RAM),a1
+	rts
+
