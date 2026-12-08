@@ -6,7 +6,7 @@ CPORT = os.environ.get('NHL94_CPORT', os.path.abspath(os.path.join(os.path.dirna
 sys.path.insert(0, os.path.join(CPORT, 'tools', 'oracle'))
 from retro import Core  # noqa: E402
 
-PRESSES = [900 + 600 * k for k in range(5)]
+PRESSES = [900 + 600 * k for k in range(int(os.environ.get('SPEEDRIG_PRESSES', '5')))]   # (6 for a ROM with boot pages)
 PLAY = PRESSES[-1] + 600             # frame where random play starts
 
 

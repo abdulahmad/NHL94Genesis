@@ -40,3 +40,13 @@ faster copy of a stock routine gives the same result as the original, bit for bi
 
 A speed patch keeps every stock address where it was (it only overwrites code in place), so the
 pointers into the ROM that the recorded RAM holds stay valid in the speed ROM.
+
+## Notes
+
+- A ROM with boot pages (the bootinfo mod, any league or season build) needs one more START press:
+  `SPEEDRIG_PRESSES=6` for `record.py`, `prof.py` and `equiv.py` runs on it.
+- Writes to the Sega mapper (`$A130F1`, ROMs past 2 MB) are not in the recording's hardware log, so a call that
+  maps the ROM in or out (PC sprites, organ) shows as `extra hardware w $A130F1` with the stock ROM as well.
+  Compare the speed ROM's result with the stock ROM's on the same file: the same calls must pass.
+- Record from a build without `speed` and replay with the same mods plus `speed`; mods are laid in name order,
+  so only the code of mods after `speed` (bootinfo) moves.

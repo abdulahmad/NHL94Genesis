@@ -135,6 +135,7 @@ FastCheckColl
 	bne.w	.xx
 	cmpi.w	#$B,SCnum(a3)
 	bgt.w	.xx
+	;@GetHot{ (from here to @GetHot}: mods/speed/speedHooks.js puts a call to GetHot here when it is not the stock one)
 	movea.w	a3,a1					;GetHot inline: d0/d1 = the hot spot of a3's frame
 	clr.w	d0
 	clr.w	d1
@@ -159,6 +160,7 @@ FastCheckColl
 	beq.w	.hx
 	exg	d0,d1
 	neg.w	d1
+	;@GetHot}
 .hx
 	move.w	(a3),d2
 	move.w	Ypos(a3),d3
