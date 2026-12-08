@@ -9,7 +9,7 @@ InitPlayoffs	;LEAGUE=32: the league's format (SeasonFormat). SFSeeding 1: each d
 	movea.l	#SaveRAM+2*SRPOPairings,a3
 	cmpi.b	#1,(SeasonFormat+SFSeeding).l
 	bne.w	.seeds
-	movea.l	#StandingsGroupTbl,a5
+	movea.l	#SeasonFormat+SFGroups,a5	;(the first conference's two divisions, then the second's: 9 bytes each)
 	bsr.w	SeedConference
 	bsr.w	SeedConference
 	bra.w	.done
@@ -327,13 +327,16 @@ RoundWins32	;d6 = the wins a series of the round (SRPORound) needs: the league's
 	movem.l	(sp)+,d0/a0
 	rts
 
-SeedConference	;a5 = the conference's two StandingsGroupTbl entries (advanced), a3 = its 4 pairings (advanced). AwardIds: +0 and +8 the
-	;divisions by points, +$10 the wild card pool, +$20 the two division winners, +$22 / +$23 the divisions' counts
-	movea.l	(a5)+,a0
+SeedConference	;a5 = the conference's two divisions in SeasonFormat (count, 8 teams each; advanced), a3 = its 4 pairings (advanced).
+	;AwardIds: +0 and +8 the divisions by points, +$10 the wild card pool, +$20 the two division winners, +$22 / +$23 the
+	;divisions' counts
+	movea.l	a5,a0
+	lea	9(a5),a5
 	movea.l	#AwardIds,a1
 	bsr.w	SeedDivision
 	move.b	d0,(AwardIds+$22).l
-	movea.l	(a5)+,a0
+	movea.l	a5,a0
+	lea	9(a5),a5
 	movea.l	#AwardIds+8,a1
 	bsr.w	SeedDivision
 	move.b	d0,(AwardIds+$23).l
