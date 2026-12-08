@@ -590,7 +590,8 @@ CalendarBg	;Draw the calendar background
 	rts
 
 	IF LEAGUE=32
-StandCol equ 2						;(the columns two places right: the playoff places beside the banners, PrintSpotMark)
+StandCol equ 3						;(the columns three places right: the playoff places beside the banners, PrintSpotMark, a cell
+	;clear each side: Abdul 2026-12-08 "no pixel space between the banner and the text ... center that column")
 StandHead equ TXMAP3				;the titles and the column heads in the window (rows 0-8), the lines on map 1 4 pixels up
 	;and the banners on map 2: the text in the middle of its banner (StandingsCentre)
 	ELSE
@@ -990,7 +991,7 @@ DrawStandings	;Draw the group title and the standings lines
 	IF LEAGUE=32
 	move.w	(printy).w,-(sp)
 	addq.w	#1,(printy).w
-	move.w	#$D,(printx).w
+	move.w	#$E,(printx).w			;(a cell past the banner)
 	jsr	(PrintSpotMark).l
 	move.w	(sp)+,(printy).w
 	ENDIF
