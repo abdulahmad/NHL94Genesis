@@ -45,6 +45,11 @@ const label = (m) => name(m).padEnd(width);
 const c = { dim: sgr('2'), green: sgr('32'), yellow: sgr('33'), cyan: sgr('36'), bold: sgr('1'), inv: sgr('7') };
 
 // the needed-by closure of the ticked mods: name -> list of mods that pull it in
+// the ROM's file name for these picks (the same as tools/build.js names it: mods.lib.js romFile)
+function romFileFor(picks) {
+    const r = lib.resolve(picks);
+    return lib.romFile(r, { league: r.some((m) => m.defines && m.defines.LEAGUE) || process.env.LEAGUE === '32' }).file;
+}
 function pulled(ticked) {
     const by = new Map();
     const walk = (n, from) => {
@@ -122,7 +127,7 @@ function build(picks) {
     let order, env;
     try { const r = lib.resolve(picks); order = r.map((m) => m.name); env = lib.settingsEnv(r, settings); } catch (e) { console.error(e.message); return 1; }
     if (leagueName) env.LEAGUE_SET = lib.league(leagueName).dir;
-    console.log(`Building with ${order.join(', ')} -> output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin`);
+    console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}`);
     console.log(`  ${leagueText()}`);
     for (const m of lib.resolve(picks)) if (m.settings) console.log(`  ${m.name}: ${settingText(m)}`);
     return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', order.join(',')], { stdio: 'inherit', env: { ...process.env, ...env } }).status;
@@ -192,7 +197,7 @@ function keyMenu(ticked) {
         if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with ${m.name}`));
         const picks = [...ticked];
         let name;
-        try { name = picks.length ? `output/nhl94-${lib.romNames(lib.resolve(picks)).join('-')}.bin` : 'output/nhl94.bin (stock)'; }
+        try { name = picks.length ? `output/${romFileFor(picks)}` : 'output/nhl94.bin (stock)'; }
         catch (e) { name = c.yellow(e.message); }
         foot.push('', cut(`  Output: ${name}`));
         // the mod list scrolls when the window is too short for all of it
