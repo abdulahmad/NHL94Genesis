@@ -21,7 +21,9 @@ def profile(rom, frames, seed):
     play(core, frames, seed, lambda f: lib.prof_enable(1) if f == PLAY - 1 else None)
     tab = np.zeros(2 * N, dtype=np.uint32)
     lib.prof_get(tab.ctypes.data_as(C.c_void_p))
-    return tab
+    cnt = np.zeros(N, dtype=np.uint32)
+    lib.prof_counts(cnt.ctypes.data_as(C.c_void_p))
+    return tab, cnt
 
 
 def main():
@@ -30,7 +32,8 @@ def main():
     ap.add_argument('--frames', type=int, default=6000); ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--hot', default=''); ap.add_argument('--top', type=int, default=30)
     a = ap.parse_args()
-    tab = profile(a.rom, a.frames, a.seed).astype(np.float64)
+    tab, cnt = profile(a.rom, a.frames, a.seed)
+    tab = tab.astype(np.float64)
     L = Listing(a.lst)
     tot = {}
     for i in np.nonzero(tab)[0]:
@@ -41,7 +44,10 @@ def main():
     for k, v in sorted(tot.items(), key=lambda x: -x[1])[:a.top]:
         print(f'{100 * v / T:5.1f}%  {v / a.frames / LINE:6.2f} lines  {k}')
     for name in filter(None, a.hot.split(',')):
-        print(f'\n-- {name}: hottest instructions (lines a frame)')
+        ent = L.addr(name)
+        calls = int(cnt[ent >> 1])
+        cyc = sum(tab[i] + tab[N + i] for i in range(N) if (tab[i] or tab[N + i]) and L.name(i * 2) == name)
+        print(f'\n-- {name}: {calls} calls, {cyc / 7 / max(1, calls):.0f} cycles a call (self); hottest instructions (lines a frame)')
         rows = [(tab[i] + tab[N + i], i * 2) for i in range(N) if (tab[i] or tab[N + i]) and L.name(i * 2) == name]
         for v, pc in sorted(rows, reverse=True)[:a.top]:
             print(f'{v / a.frames / LINE:6.3f}  {pc:06X}  {L.lines.get(pc, "")[:90]}')

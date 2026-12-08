@@ -121,6 +121,7 @@ def main():
     ap.add_argument('--no-flags', action='store_true'); ap.add_argument('--allow', default='')
     ap.add_argument('--max-show', type=int, default=5)
     ap.add_argument('--cover', default='', help="the ROM's listing: report how much of the routine the calls ran")
+    ap.add_argument('--fast', default='', help='with --cover: the routine to report on (the fast copy) instead of the recorded one')
     a = ap.parse_args()
     allow = set(filter(None, a.allow.split(',')))
     m = Machine(open(a.rom, 'rb').read())
@@ -137,8 +138,9 @@ def main():
                 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
                 from lst import Listing
                 L = Listing(a.cover)
-                i = L.addrs.index(rec['pc'])
-                span = (rec['pc'], L.addrs[i + 1])
+                start = L.addr(a.fast) if a.fast else rec['pc']
+                i = L.addrs.index(start)
+                span = (start, L.addrs[i + 1])
                 insns = [x for x in L.lines if span[0] <= x < span[1]]
                 m.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, u: hit.add(ad), None, span[0], span[1] - 1)
             err = m.run(rec)
