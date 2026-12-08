@@ -24,29 +24,30 @@ MovesFrame							;DoGameFrame, in place of 'move.w (Vcount).w,(OldVcount).w': th
 
 MovesSPAfixU						;updateanim at .nhor, in place of 'btst #3,attribute(a3)' (a0 = the animation table
 									;and d1 its attributes, from the cartridge's SPAlist or the fight mod's): one of the
-									;moves' (SPA from MOVESPA) comes from MovesSPAlist, d1 too. Then the btst
-	bsr.s	MovesSPAfix
-	bcc.s	.x
-	move.w	SPAattr(a0),d1
+									;moves' (SPA from MOVESPA) comes from MovesSPAlist, d1 too. Then the btst. Runs for
+									;every animating player every frame: a 94 SPA (below MOVESPA) costs one compare
+	cmpi.w	#MOVESPA,SPA(a3)
+	bhs.s	.m
 .x	btst	#3,attribute(a3)
 	rts
-
-MovesSPAfixH						;doinput .held at .1, in place of 'asl.w #1,d0 / adda.w 0(a0,d0.w),a0'
-	bsr.s	MovesSPAfix
-	asl.w	#1,d0
-	adda.w	0(a0,d0.w),a0
-	rts
-
-MovesSPAfix							;a0 = MovesSPAlist's table for a moves SPA(a3) (carry set), else a0 kept (carry clear)
-	cmpi.w	#MOVESPA,SPA(a3)
-	blo.s	.no
-	cmpi.w	#MOVESPA+$1000,SPA(a3)
-	bhs.s	.no
+.m	cmpi.w	#MOVESPA+$1000,SPA(a3)
+	bhs.s	.x						;the fight mod's
 	movea.l	#MovesSPAlist-MOVESPA,a0
 	adda.w	SPA(a3),a0
-	ori	#1,ccr
+	move.w	SPAattr(a0),d1
+	btst	#3,attribute(a3)
 	rts
-.no	andi	#$FE,ccr
+
+MovesSPAfixH						;doinput .held at .1, in place of 'asl.w #1,d0 / adda.w 0(a0,d0.w),a0': a0 =
+									;MovesSPAlist's table for a moves SPA(a3) first
+	cmpi.w	#MOVESPA,SPA(a3)
+	blo.s	.x
+	cmpi.w	#MOVESPA+$1000,SPA(a3)
+	bhs.s	.x
+	movea.l	#MovesSPAlist-MOVESPA,a0
+	adda.w	SPA(a3),a0
+.x	asl.w	#1,d0
+	adda.w	0(a0,d0.w),a0
 	rts
 
 ;	---- the animations: NHL 95 Genesis's (frames95.asm), with the 94 cartridge's own swing frames (95 has the same ones)
