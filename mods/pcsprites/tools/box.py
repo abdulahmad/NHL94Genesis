@@ -1,0 +1,47 @@
+# penalty box men in the templates (exec'd at the end of gen5.py / gen6.py: needs TPL, OUT, tilebytes, ppv, np, struct)
+# pcsbox.bin  : per template (TPL order) 14 tiles: side view (crowd frames 1Ah-1Fh) 2x4, then front view (39h-3Eh) 2x3;
+#               crest pixels left clear (0)
+# pcsboxc.bin : the front view's crest map, 6 tiles x 64 pixels: crest cell + 1 (0 = the template's pixel)
+# pcscrowd.bin: a Crowd.anim-shaped frame table holding only the box men's frames, one piece each, tile word
+#               $8000 + 0 (home side view), 8 (home front), 14 / 22 (visitors): PcsCrowdTile adds the box men's VRAM
+_XB=ppv.load(paths.GAPS+'/XBOX.PPV')
+_CVS=set(CV)
+def _tiles(px,lut,crest=False):
+    h,w=px.shape; out=b''; cm=b''
+    for c in range(w//8):
+        for r in range(h//8):
+            blk=px[r*8:r*8+8,c*8:c*8+8]; idx=lut[blk].copy(); m=np.zeros((8,8),np.uint8)
+            for y in range(8):
+                for x in range(8):
+                    v=int(blk[y,x])
+                    if v==0xFF: idx[y,x]=0
+                    elif crest and v in _CVS: idx[y,x]=0; m[y,x]=((v-0xC0)>>4)*5+(v&15)+1
+            out+=tilebytes(idx); cm+=bytes(m.flatten())
+    return out,cm
+_box=b''
+for T in TPL:
+    a,_=_tiles(_XB[26][0],T['lut']); b,cmap=_tiles(_XB[57][0],T['lut'],True)
+    assert len(a)==8*32 and len(b)==6*32
+    _box+=a+b
+open(f'{OUT}/pcsbox.bin','wb').write(_box); open(f'{OUT}/pcsboxc.bin','wb').write(cmap)
+_A=open(paths.G94+'/Crowd.anim','rb').read()
+_fo=struct.unpack('>I',_A[4:8])[0]; _FT=_A[_fo:]
+_off=lambda k: struct.unpack('>H',_FT[k*2:k*2+2])[0]
+_nw=_off(1)//2; _nf=_nw-1          # offset words; frame 0 = none
+def _frame(k): return [struct.unpack('>hhHH',_FT[q:q+8]) for q in range(_off(k),_off(k+1),8)]
+_fr=[]
+for k in range(_nf):
+    p=_frame(k) if k else []
+    if 0x1A<=k<=0x1F or 0x39<=k<=0x3E:
+        side=k>=0x39; home=(k-(0x39 if side else 0x1A))>=3
+        x0=min(x for x,y,t,a in p); y1=max(y+((a&3)+1)*8 for x,y,t,a in p)
+        h=24 if side else 32
+        tile=0x8000+(14 if not home else 0)+(8 if side else 0)
+        p=[(x0,y1-h,tile,(0x4000 if home else 0x6000)|(6 if side else 7))]
+        _fr.append(p)
+    else: _fr.append([])          # (only the box men's frames are read from this table: PcsCrowdFr)
+_b0=_nw*2; _data=b''; _offs=[]
+for p in _fr: _offs.append(_b0+len(_data)); _data+=b''.join(struct.pack('>hhHH',*e) for e in p)
+_offs.append(_b0+len(_data))
+open(f'{OUT}/pcscrowd.bin','wb').write(b''.join(struct.pack('>H',o) for o in _offs)+_data)
+print('box men: templates',len(TPL),'crest pixels',sum(1 for v in cmap if v),'crowd frames',_nf)

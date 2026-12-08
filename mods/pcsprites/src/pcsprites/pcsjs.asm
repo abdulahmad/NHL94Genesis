@@ -53,7 +53,7 @@ PcsJsStepH							;d1 = side (0 home, 1 visitors), d0 = +1 / -1: that side's next
 	lsl.w	#2,d0
 	move.w	2(a1,d0.w),d3
 	addq.w	#2,d3					;home, away, the alternates
-	move.w	(a3),d2					;NHL Classic's order: the side's own jersey, the alternates, the other one.
+	move.w	(a3),d2					;the selector's order: the side's own jersey, the alternates, the other one.
 	cmp.w	d1,d2					;choice -> place: own 0, alternate k (choice 2 + k) 1 + k, the other last
 	bne.s	.o1
 	moveq	#0,d2
