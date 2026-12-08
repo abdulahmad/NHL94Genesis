@@ -1,5 +1,17 @@
 {
   "title": "Settings bug fix",
   "about": "A playoff or season game's start clears the shot chart with ClearShotData, which on the cartridge clears 228 words instead of its own 114, running on into the temporary password bits (tpassbits) and the FM driver's channel tables. This clears only its own buffer, as the Sega CD does. No ROM space.",
-  "group": "segacd"
+  "group": "segacd",
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 0,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "cf1786a",
+    "missedPct": [6.7, 6.7, 5.7],
+    "missedStockPct": [6.7, 6.7, 5.7],
+    "lines": 0.0
+  }
 }

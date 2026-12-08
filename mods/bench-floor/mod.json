@@ -3,5 +3,17 @@
   "about": "The floors of the benches, the gap between them, the penalty boxes and the timekeeper's stall in a near-black grey instead of clear (the cartridge lets the ice colour show there). One colour, the dark grey every team palette has, so it holds for every team. The bench tiles keep their numbers. No ROM space; a few VRAM tiles at most.",
   "needs": [
     "rink-art"
-  ]
+  ],
+  "cost": {
+    "lowBytes": 512,
+    "codeBytes": 0,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "cf1786a",
+    "missedPct": [7.9, 6.2, 7.3],
+    "missedStockPct": [6.7, 6.7, 5.7],
+    "lines": 5.2
+  }
 }
