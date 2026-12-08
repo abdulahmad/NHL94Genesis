@@ -176,7 +176,7 @@ adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination t
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `pcsprites` at `PALflag+$6C0`-`$87F`, `moves` at `PALflag+$890`-`$893`, `shotblock` at `PALflag+$900`-`$917`, `bootinfo` at `PALflag+$940`-`$98B` (boot only), `speed`'s self-check build at `PALflag+$8A0`-`$8FB`. A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `pcsprites` at `PALflag+$6C0`-`$87F`, `moves` at `PALflag+$890`-`$893`, `shotblock` at `PALflag+$900`-`$917`, `bootinfo` at `PALflag+$940`-`$98F` (boot only), `speed`'s self-check build at `PALflag+$8A0`-`$8FB`. A new mod
 takes its own range, clear of these.
 
 ## Presets

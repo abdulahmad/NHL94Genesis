@@ -1,9 +1,10 @@
 ;	bootinfo mod: the boot screen every modded ROM shows (Begin, after KillCrowd and the pcsprites cartridge check):
 ;	the league, team count, build date and mods (output/obj/modinfo.inc, written by tools/build.js), then the NHL94.com
-;	notice. Start skips a page. RAM: PALflag+$940-$98B (a String built for printsmall)
+;	notice. Start skips a page. RAM: PALflag+$940-$98F (a String built for printsmall)
 
 BiBuf		equ	PALflag+$940		;length word + up to 68 text bytes
-BiExtra		equ	PALflag+$988		;long: a routine that adds rows to page 1 (pcsprites' PcsCheck), else 0
+BiExtra		equ	PALflag+$988		;long: a routine that adds rows to page 1 (pcsprites' PcsCheck), used only when
+BiMagic		equ	PALflag+$98C		;long: 'ROWS' (Begin does not clear this RAM: power-on garbage must not be called)
 
 BootInfo							;Begin: the two pages
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -42,12 +43,18 @@ BootInfo							;Begin: the two pages
 	bsr.w	BiText
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,3,7,'MODS'
-	moveq	#24,d7					;mods down to row 23, or 11 when the cartridge check shares the page
-	move.l	(BiExtra).w,d0
-	beq.s	.nox
+	moveq	#0,d6					;the extra rows' routine, if one was given
+	cmpi.l	#'ROWS',(BiMagic).w
+	bne.s	.nox
+	move.l	(BiExtra).w,d6
+	clr.l	(BiMagic).w
+.nox	moveq	#24,d7					;mods down to row 23, or 11 when the cartridge check shares the page
+	tst.l	d6
+	beq.s	.nox1
 	moveq	#13,d7
-.nox	bsr.w	BiMods
-	move.l	(BiExtra).w,d0
+.nox1	move.l	d6,-(sp)
+	bsr.w	BiMods
+	move.l	(sp)+,d0
 	beq.s	.nox2
 	movea.l	d0,a0
 	jsr	(a0)					;pcsprites: the cartridge check rows (13-23)

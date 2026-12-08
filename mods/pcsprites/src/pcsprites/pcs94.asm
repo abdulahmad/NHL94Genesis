@@ -79,6 +79,7 @@ PcsBoot								;Begin, before the boot screen (bootinfo mod): detect the SSF2 ma
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr.w	PcsDetect
 	move.l	#PcsCheck,(PALflag+$988).w	;bootinfo's BiExtra
+	move.l	#'ROWS',(PALflag+$98C).w	;bootinfo's BiMagic
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
