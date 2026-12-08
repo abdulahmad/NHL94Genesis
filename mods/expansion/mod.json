@@ -7,6 +7,9 @@
   "include": [
     "expansion\\league_data.asm"
   ],
+  "includeHigh": [
+    "expansion\\league_files.asm"
+  ],
   "prebuild": "getLeague.js",
   "relocate": "relocLeague.js",
   "first": true,
@@ -34,6 +37,22 @@
           "value": "turned",
           "title": "Turned as arena",
           "about": "The roster set's art/ice/turned crest: the logo turned the way the team's arena paints it (falls back to art/ice where a team has none)."
+        }
+      ]
+    },
+    {
+      "env": "LEAGUE_FILES",
+      "title": "League files in the ROM",
+      "choices": [
+        {
+          "value": "",
+          "title": "Kept",
+          "about": "The league folder's own text files (rosters.ini and its .csv files, about 50 KB zipped) go in the ROM past the game's data, so the native port's romleague --export and NHL9XStudio's League editor can open the ROM again as this league."
+        },
+        {
+          "value": "none",
+          "title": "Left out",
+          "about": "Only the game's tables and pictures: a tool reading the ROM gets the league back from them, without what they don't keep (positions, conferences, PC jerseys, the schedule's dates)."
         }
       ]
     }
