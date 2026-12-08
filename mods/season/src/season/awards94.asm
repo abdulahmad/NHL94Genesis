@@ -539,7 +539,7 @@ ScanPresidents	;Presidents Trophy: the 26 teams by regular season points (ReadSt
 	jsr	(ReadStandings).l
 	move.b	(sp)+,(SeasonDay+1).w
 	movea.l	(sp)+,a0
-	move.w	#LeaguePlayoffTeams-1,d7
+	SeasonLast	d7
 	movea.l	#AwardIds,a1
 	movea.l	#AwardScores,a2
 	clr.w	(AwardCount).w
@@ -624,7 +624,7 @@ ScanAllPlayers	;Every player d1 of the 26 teams (d7): when the score routine a6 
 .nextteam
 	tst.w	(sp)+
 	addq.w	#1,d7
-	cmp.w	#LeaguePlayoffTeams,d7
+	SeasonCmp	d7
 	bge.w	.exit
 	move.w	d7,d1
 	mulu.w	#RosterSlots,d1

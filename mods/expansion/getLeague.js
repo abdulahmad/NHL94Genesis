@@ -16,12 +16,13 @@ const obj = path.join(ROOT, 'output', 'obj');
 const set = process.env.LEAGUE_SET || process.env.league_set;
 let dir = process.env.LEAGUE_DIR || process.env.league_dir;
 const season = (process.env.NHL94_MODS || '').split(',').includes('season');
+const fourlines = (process.env.NHL94_MODS || '').split(',').includes('fourlines');
 
 if (set) {
     const { checkFolder } = require('../../tools/league/check');
     const out = path.join(ROOT, 'output', 'league-build');
     fs.rmSync(out, { recursive: true, force: true });
-    const r = checkFolder(set, { season, out });
+    const r = checkFolder(set, { season, fourlines, out });
     for (const l of r.lines) console.log(l);
     if (r.errors) {
         console.error(`\n${set}: ${r.errors} rule${r.errors === 1 ? '' : 's'} broken for the cartridge${season ? ' with the season' : ''} (above). ` +

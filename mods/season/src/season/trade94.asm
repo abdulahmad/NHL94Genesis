@@ -556,7 +556,7 @@ ExtractTradedPlayer	;Take player TempWord1 out of team TradeFromTeam into the bu
 	move.w	(a3,d0.w),d0
 	subq.b	#1,(a0,d0.w)
 	jsr	(WriteTeamRoster).l
-	cmp.w	#LeaguePlayoffTeams-1,d7
+	SeasonCmpLast	d7
 	bgt.w	.injury
 	jsr	(ReadTeamPlayerStats).l
 	movea.l	#ThreeStars,a3
@@ -683,7 +683,7 @@ InsertTradedPlayer	;Put the player in the buffer a2 into team TradeToTeam at Tem
 	move.w	(a3,d0.w),d0
 	addq.b	#1,(a0,d0.w)
 	jsr	(WriteTeamRoster).l
-	cmp.w	#LeaguePlayoffTeams-1,d7
+	SeasonCmpLast	d7
 	bgt.w	.injury
 	jsr	(ReadTeamPlayerStats).l
 	movea.l	#ThreeStars,a3
@@ -2055,7 +2055,7 @@ MarkSeasonRosters	;Set bit 15 of every player's goals and shots words in save RA
 	addq.w	#1,d7
 	adda.l	#$68,a0
 	adda.l	#$68,a1
-	cmp.w	#LeaguePlayoffTeams,d7
+	SeasonCmp	d7
 	blt.s	.loop
 	jsr	(MakeSRAMChecksum).l
 	movem.l	(sp)+,d0-d7/a0-a6

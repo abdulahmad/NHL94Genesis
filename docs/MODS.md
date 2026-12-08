@@ -7,11 +7,13 @@ build lays the mods you pick over a copy of `src/`.
 | Mod | What it does |
 | --- | --- |
 | `arenas` | The shorter rinks of 1993 for their home teams: Boston Garden, Buffalo's Memorial Auditorium and Chicago Stadium. Whole tile rows of ice are left out and play skips over them, so no game constant, tile or line moves. Not with `expansion`. About 50 KB. See "Rink" below. |
+| `bootinfo` | Not in the menu: built into every ROM with at least one mod (`"always": true`; the stock ROM never has it). A page with the ROM's name (`npm run mods` N or `--name "..."`, else MODDED ROM), the league, its team count, the build date and the mods in a grid in a small 8x8 font (with `pcsprites`, its cartridge check on the same page: mapper, ROM size, templates, how many are in the 4 MB cart and how many only in the SSF2 banks), then help pages where something is missing (pcsprites: the SSF2 banks not reached, and what runs them; msu: no Mega CD found, and what CD music needs), then a page saying the ROM is free from the NHL94.com community and that anyone who paid for it was scammed. Start skips each page. The mods grid's 8x8 font is X11 misc-fixed 5x8 (public domain; `mods/bootinfo/tools/font.py`); the rest is the game's small font. Reads `output/obj/modinfo.inc`. |
 | `bench-floor` | The floors of the benches, the penalty boxes and the timekeeper's stall in a near-black grey instead of clear (the ice colour). See "Rink" below. |
 | `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
 | `cpu` | A CPU Opponent line on the game setup menu: Original (the cartridge's computer) or Human-like, the C port's smarter computer: quicker decisions and steering, good shots taken at once, no early face off jumps, a late goalie pull, and the pad player's rule values for its puck carrier and goalie. Original costs nothing measurable. [mods/cpu/docs/cpu.md](../mods/cpu/docs/cpu.md) |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_SET` (a league folder: `npm run league:new` makes one, `npm run league:check` lists every rule it breaks; [leagues/README.md](../leagues/README.md)) or `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
+| `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
 | `ice-white` | The ice near white instead of pale blue, with white glimmer and starbursts. Two palette words. See "Rink" below. |
 | `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
@@ -25,7 +27,7 @@ build lays the mods you pick over a copy of `src/`.
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
-Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu`, `fight` and `cpu`
+Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu`, `fight`, `cpu` and `fourlines`
 (their lines after Line Changes on the setup menu) and comes with any of them (`"hidden": true` in its `mod.json`).
 
 ## Rink
@@ -202,8 +204,7 @@ perfprobe can't share a ROM).
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`. A new mod
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `pcsprites` at `PALflag+$6C0`-`$87F`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`. A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` (not on main yet) at `PALflag+$6C0`-`$87F`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only). A new mod
 takes its own range, clear of these.
 
 ## Presets

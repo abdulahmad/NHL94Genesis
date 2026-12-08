@@ -28,3 +28,52 @@ seasonbgchars equ $FFFFE0B0			;first char of the EA SPORTS background tiles
 seasonpanel equ $FFFFE0B2			;x, y, width, height of the panel behind the text (words); width 0 = none
 seasongap equ $FFFFE0BA				;first and last row left clear in the window plane (word -1: none)
 starterbuf equ $FFFFE0BC			;8 bytes: SeasonStarterListPtr's copy of a team's saved first line set
+; The league's format (LEAGUE=32): SeasonFormat (season_divisions.inc), which the native port and romleague fill from the
+; league folder's format.ini and divisions.csv. Its bytes:
+SFTeams equ 0						;teams in the season: the first N (the playoff teams)
+SFLast equ 1						;N - 1
+SFDivisions equ 2					;divisions (1 to 6), in the standings' order: the first conference's, then the second's
+SFConfDivs equ 3					;divisions of the first conference
+SFSeeding equ 4						;the playoffs: 0 the top 8 of each conference, 1 division brackets, 2 the top 16 of the league
+SFSpots equ 5						;places each division is sure of
+SFWinnersFirst equ 6				;seeding 0: the division winners take the top seeds
+SFReseed equ 7						;after each round the best left plays the worst left (in each conference; seeding 2: the league)
+SFGames equ 8						;games a team plays
+SFConferences equ 9					;conferences (1 or 2)
+SFWins equ $A						;4 bytes: the wins a series needs, rounds 1 to 4 (4: best of 7, 3: 5, 2: 3, 1: one game)
+SFGroups equ $E						;6 divisions: a count byte, then 8 team bytes
+SFTitles equ $44					;6 Strings (the standings' titles, $FF,x,y,'CONFERENCE',$FF,x,y,'DIVISION'), SFTitleRoom bytes each
+SFTitleRoom equ 44
+SFBytes equ SFTitles+6*SFTitleRoom
+; SeasonLast / SeasonCount / SeasonCmp / SeasonCmpLast Dn: the season's last team, its team count, and cmp.w of Dn with
+; them (LEAGUE=32: the league's, SeasonFormat; else the cartridge's LeaguePlayoffTeams, the same bytes as before)
+SeasonLast MACRO
+	IF LEAGUE=32
+	moveq	#0,\1
+	move.b	(SeasonFormat+SFLast).l,\1
+	ELSE
+	move.w	#LeaguePlayoffTeams-1,\1
+	ENDIF
+	ENDM
+SeasonCount MACRO
+	IF LEAGUE=32
+	moveq	#0,\1
+	move.b	(SeasonFormat+SFTeams).l,\1
+	ELSE
+	move.w	#LeaguePlayoffTeams,\1
+	ENDIF
+	ENDM
+SeasonCmp MACRO
+	IF LEAGUE=32
+	cmp.b	(SeasonFormat+SFTeams).l,\1
+	ELSE
+	cmp.w	#LeaguePlayoffTeams,\1
+	ENDIF
+	ENDM
+SeasonCmpLast MACRO
+	IF LEAGUE=32
+	cmp.b	(SeasonFormat+SFLast).l,\1
+	ELSE
+	cmp.w	#LeaguePlayoffTeams-1,\1
+	ENDIF
+	ENDM

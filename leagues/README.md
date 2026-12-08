@@ -63,13 +63,14 @@ port's:
 |---|---|
 | Two teams or more after the playoff teams | the first two take the cartridge's All-Star numbers (ASE, ASW) |
 | The league fits in the ROM's second MB (it starts at $100000 and must end before $200000) | a league past 2 MB needs the save RAM switch, not built yet |
-| With the season: 32 playoff teams, 34 teams or more | the season mod plays a 32-team league (`LEAGUE=32`) |
-| With the season: `divisions.csv` with Pacific, Central, Atlantic and Metropolitan, 8 teams each | the season's standings |
+| With the season: 18 to 32 teams in the season (`playoff_teams`) | the season mod's league build (`LEAGUE=32`) plays up to 32 teams |
+| With the season: `divisions.csv` puts every team of the season in a division (2 to 8 teams each) | the season's standings |
+| With the season: `format.ini` (or the conferences in `divisions.csv`): 1 or 2 conferences of at most 3 divisions, names up to 20 / 14 letters, 16 playoff places, `division_spots` that fit each conference, a final of 7 games or 1 | how the league's season and playoffs run (the port's docs/ROSTERS.md "divisions.csv, format.ini and schedule.csv") |
 | With the season: `schedule.csv` in date order, only the 32 playoff teams, September 1 to June 30, 255 days at most, and 1 byte a day plus 2 a game within 4 KB | the season's schedule room |
 | `pcsprites-templates.csv` (the PC-style jerseys mod): each `template` a team's home or away jersey (`STL away`), `bank` 0 (a base template), 8 and up (an SSF2 bank) or empty (the build picks) | the templates the mod builds |
 | `pcsprites.csv`: `team`, `jersey` home or away, `base_template` empty (automatic) or a base template (bank 0) | the jersey's fallback on a cartridge without the SSF2 banks |
 
 And what a cartridge leaves out (said as warnings, never stopping the build): the full-colour art (`art/logos/rgba`,
 `art/logos/dark`, `art/ice/rgba`, `text`, `line`, `art/photos/colour`), the PC sprites' jerseys (`pcjerseys.csv`), the
-alternate jerseys (`colours.csv` alt1 ... alt8), the fourth lines (`lines.csv` F4), the shared art (`art/game`),
+alternate jerseys (`colours.csv` alt1 ... alt8), the fourth lines (`lines.csv` F4: played with the fourlines mod), the shared art (`art/game`),
 `rosters.ini`'s `team1`, `team2` and `hiscore_screen`, and `divisions.csv` / `schedule.csv` without the season.
