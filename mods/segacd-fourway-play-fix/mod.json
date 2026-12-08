@@ -1,5 +1,6 @@
 {
   "title": "4-way play bug fix",
+  "section": "segacd-fixes",
   "about": "Fixes how a playoff password brings back which pads control which teams when you play without the 4-way adaptor: the cartridge turns pad layout 1 or 2 into layout 4, so a continued playoff can hand the pads to the wrong teams. Read the way the Sega CD reads it (ReadPassBits remaps layouts only with the adaptor: 1 to 3, 2 to 4; ContinuePlayoffs subtracts 2 only above layout 2). With the adaptor nothing changes. The stock code gets 28 bytes shorter; 44 bytes after the first MB.",
   "include": [
     "cdmods\\password94.asm"

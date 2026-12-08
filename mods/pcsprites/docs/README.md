@@ -4,8 +4,8 @@ NHL 95 PC's player pictures on the cartridge, in shared jersey templates.
 
 ## Data (never committed)
 
-`output/pcs/` is made outside the repo by the jersey-templates scripts (gen4.py, geom.py, lut.py), from NHL 95 PC's
-sprite files, the PC-style gap pictures and the cartridge's own sprites:
+`output/pcs/` is made by the scripts in [../tools/](../tools/) from your NHL 95 PC disc, the PC-style gap pictures and the
+cartridge's own sprites. [PIPELINE.md](PIPELINE.md) gives every step with its command:
 
 | file | what |
 | --- | --- |
@@ -16,8 +16,8 @@ sprite files, the PC-style gap pictures and the cartridge's own sprites:
 | pcsteams.bin | per jersey (teams x home, away, then every team's alternates): SSF2 template (-1 none) + 16 colours, base template + 16 colours |
 | pcsalts.bin | per team: the jersey number of its first alternate, how many (words) |
 | pcsjname.bin | per jersey: its name for the jersey selector (length byte + 15; Home, Away, the league's name or Alternate / Alternate 2) |
-| pcsalut.bin | per jersey: its own Genesis palette slot -> template slot (SSF2, base), for the anthem skater |
-| pcsanthem.bin | the anthem skater, 24 x 40 (3 x 4 tiles + 3 x 1, column order) in the cartridge's slot roles |
+| pcsalut.bin | per jersey: two words, the anthem skater of its SSF2 half's template and of its base half's |
+| pcsanthem.bin | the anthem skater per template (TPL order), 24 x 40 (3 x 4 tiles + 3 x 1, column order): NHL 95 PC's anthem frame 369 through the template, as in-game frames |
 | pcstpl.bin | per template: its bank (0 = base) |
 | pcslut.bin | per jersey: stock palette slot -> template slot (SSF2, base), for the centre ice crest tiles |
 | pcsfolut.bin | per home team x visitors x (SSF2/base each): nibble remap table for the face-off close-up |
@@ -27,7 +27,7 @@ sprite files, the PC-style gap pictures and the cartridge's own sprites:
 
 With the season mod (its controller setup screen) each team picks its jersey: Up / Down on a pad that is on a team
 steps through Home, Away and the team's alternates. The screen moves for it: banners a row up and in, each side's
-skater (NHL 95 PC's anthem frame, backported to the cartridge's slot roles: pcsanthem.bin, drawn through the jersey's own-palette table pcsalut.bin) at the screen edge in palette line 2 (home) / 3 (visitors), the jersey's name on
+skater (NHL 95 PC's anthem frame 369 drawn in the jersey's template, as its in-game sprites: pcsanthem.bin, picked by pcsalut.bin) at the screen edge in palette line 2 (home) / 3 (visitors), the jersey's name on
 row 9 under the banner, pads stacked in their column from row 11. Lines 2 and 3 hold the skaters, so the pads and
 numbers are loaded through remaps into colours the screen leaves free in lines 0 and 1. The season file tests the
 `PCSPR` define (SNASM /e names are at most 8 letters). The choice is kept with its team and side (PcsJTeam/PcsJSel);
@@ -52,3 +52,8 @@ template. In play the home team's bank sits in window 6 ($300000), the visitors'
 
 Face-off close-up: one copy of its tiles serves both teams (no VRAM for a second), recoloured through a joint table per home/visitor pair (pcsfolut.bin). Bench doors still use the stock slot order. Shot blocks are in the data, no game code
 uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.
+
+## The prebuild
+
+`pcsprites.js` (the prebuild) makes nothing: it checks that `output/pcs/` holds every data file above and stops the build,
+naming what is missing, when it does not.

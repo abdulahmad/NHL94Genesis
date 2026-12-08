@@ -1,5 +1,6 @@
 {
   "title": "Realistic organ",
+  "section": "sound-music",
   "about": "In-game organ tunes on a Hammond-style FM patch with a hardware FM echo (each note again 18 frames later at 45% velocity, only on a free FM voice). About 66 KB of new sound data. The streams go after every other mod and may pass 2 MB (up to 4 MB, through the Sega mapper).",
   "include": [
     "sound\\organmap.asm"

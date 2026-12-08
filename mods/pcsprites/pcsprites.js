@@ -5,6 +5,6 @@ const dir = path.join(__dirname, '..', '..', 'output', 'pcs');
 const need = ['pcspool.bin', 'pcsteams.bin', 'pcstpl.bin', 'pcslut.bin', 'pcsgeom.bin', 'pcslst.bin', 'pcsclut.bin', 'pcscrest.bin', 'pcsfolut.bin', 'pcsnum.inc', 'pcsalts.bin', 'pcsjname.bin', 'pcsalut.bin', 'pcsanthem.bin'];
 const miss = need.filter(f => !fs.existsSync(path.join(dir, f)));
 if (miss.length) {
-    console.error(`pcsprites: ${dir} is missing ${miss.join(', ')}. Make it with the jersey-templates scripts (mods/pcsprites/docs/README.md).`);
+    console.error(`pcsprites: ${dir} is missing ${miss.join(', ')}. Make it with mods/pcsprites/tools (mods/pcsprites/docs/PIPELINE.md).`);
     process.exit(1);
 }

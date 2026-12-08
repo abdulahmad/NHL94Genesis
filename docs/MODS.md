@@ -22,7 +22,7 @@ build lays the mods you pick over a copy of `src/`.
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
-| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 7 templates on a 4 MB cartridge, 12 more with the SSF2 mapper. Every build with it writes BOTH cartridges: `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-ssf2.bin` (10 MB, the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/` (made outside the repo from your NHL 95 PC disc: [mods/pcsprites/docs/README.md](../mods/pcsprites/docs/README.md)). |
+| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 7 templates on a 4 MB cartridge, 12 more with the SSF2 mapper. Every build with it writes BOTH cartridges: `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-ssf2.bin` (10 MB, the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
 | `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
@@ -33,7 +33,7 @@ build lays the mods you pick over a copy of `src/`.
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
-Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu`, `fight`, `cpu` and `fourlines`
+Each mod's own `mod.json` has the full description, and its folder a README (`mods/<name>/README.md`, or `docs/README.md`) that says how it works, what it reads and, for any data it makes, every step's command ("A mod's own docs" below). `setuplines` is not in the list: it is a part of `msu`, `fight`, `cpu` and `fourlines`
 (their lines after Line Changes on the setup menu) and comes with any of them (`"hidden": true` in its `mod.json`). `moves` (the shared part of `fakeshot`, `droppass` and `shotblock`: 95's move flags and the moves' animations) is hidden the same way.
 
 ## Rink
@@ -143,6 +143,7 @@ sub-mods); each sub-mod says `"group": "<parent>"` and is shown indented under i
 parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
+`section` names the mod's page (see Sections below).
 `needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `settings` lists choices the build reads from the environment
 (`[{"env": "LEAGUE_CREST", "title": "Centre ice crest", "choices": [{"value": "", "title": "Upright"}, ...]}]`, the first
 choice the default): the menu, `--set`, presets (`"settings": {...}`) and the NHL9X Studio's ROM mods page offer them. A prebuild gets the build's mods in `NHL94_MODS` (a,b,...), and its output lines that start with `warning ` are always shown. `includeTop` files go before
@@ -150,6 +151,15 @@ the stock code (expansion's `league.inc`), `first` puts the mod's include files 
 runs a script between a first assemble and the real one with the stock listing and this build's (expansion: its
 league's pointers into the first 1 MB follow the code the other mods move). `includeHigh` files are data laid after
 every other mod's code; they may pass 2 MB (see below).
+
+## Sections
+
+`mods/sections.json` lists the pages the mods are shown on, as `{"id", "title", "parent"}` (no parent: a page on the
+first screen). Every mod.json names its page in `"section"`. `npm run mods` opens on the first screen (the league and
+the top sections); Enter or Right opens a section, Left or Esc goes back, and each section shows how many of its mods
+are on ("5 of 20"; a family's parent mod, such as nose4web, is the switch, not counted). `--list` prints the same tree.
+The native port's Game page and NHL9X Studio's Build ROM page use the same section ids, so a mod sits in the same place
+everywhere. A section with no mods in it is not shown. `npm run check:mods` fails on a mod with no known section.
 
 ## Making or changing a mod
 
@@ -159,12 +169,39 @@ every other mod's code; they may pass 2 MB (see below).
    `git diff --no-index --no-prefix a/src b/src > mods/<name>/src.patch`.
 3. Keep hooks small: one `jsr (Routine).l` into the mod's own code is the usual shape, so the stock code moves as
    little as possible and other mods' hunks still find their lines.
-4. Run `npm run check:mods`. It checks that `src/` has no mod switches, that every mod's patch applies to `src/`
-   exactly, and that every combination of mods builds (`--quick`: each alone and all together).
+4. Write or update its README (below).
+5. Run `npm run check:mods`. It checks that `src/` has no mod switches, that every mod's patch applies to `src/`
+   exactly, that every mod is documented, and that every combination of mods builds (`--quick`: each alone and all together).
 
 When `src/` changes on `main` (a renamed label, a new comment), a hunk can stop matching. The `mods` GitHub
 workflow runs `node tools/checkMods.js --apply-only` on every push and pull request, so that shows up on the
 change that caused it. Fix the hunk in `mods/<name>/src.patch` in the same pull request.
+
+## A mod's own docs
+
+Every mod's folder holds a `README.md` (or `docs/README.md`) written so that someone who has never seen the mod, or
+their agent, can build it, change it and make its data again:
+
+- what it does, and how: the routines it hooks and the code it adds (a hook table by stock file and routine);
+- what the build reads that is not in the repo (your cartridge, another game's ROM or disc, a folder from another repo),
+  and where each is looked for;
+- every script that makes data, in order, with its command, what it reads and what it writes. That covers prebuilds
+  (run by the build), generators that write files in the mod (`src.patch`, `src/`, bundled pictures) and the tools behind
+  them, which live in the mod's own folder (`tools/` or `make/`), never only in a private copy. A script that writes
+  committed files says so, and is checked to give those files byte for byte;
+- its RAM, its cost, and how it was checked.
+
+No retail data goes in a mod's folder: scripts read the games at build time and write under `Extracted/`, `output/` or
+`modsrc/`. `npm run check:mods` fails a mod with no README, or whose docs do not name every `.js`, `.py` or `.sh` in its
+folder, `tools/` or `make/`. Generators kept in the mods today:
+
+| Mod | Generator | What it writes |
+| --- | --- | --- |
+| `nose4web` | `python3 mods/nose4web/tools/mkmods.py [name ...]` (from `tools/modspec.py`), `tools/doc.py` | every `nose4web*` mod's `mod.json`, `src.patch`, `src/` and prebuild; the table in docs/NOSE4WEB.md |
+| `scorebox92` | `python3 mods/scorebox92/tools/fetchLogos.py OUT`, then `node mods/scorebox92/scoreBox92.js --logos OUT` | `logos/*.png` |
+| `segacd-rosters` | `make/genrosters.py`, `make/featured.py`, then a `git diff` | `src.patch` |
+| `bootinfo` | `python3 mods/bootinfo/tools/font.py` | `src/bootinfo/bootfont94.asm` |
+| `pcsprites` | the scripts in `mods/pcsprites/tools/` (its docs/) | `output/pcs/` (never committed) |
 
 ## What fits
 

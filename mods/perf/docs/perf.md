@@ -1,8 +1,8 @@
 # On-screen performance overlay
 
-`npm run build:perf` builds `output/nhl94-perf.bin`. It is a mod ROM. `npm run build:retail` does not include this code, and a retail build still matches the cartridge.
+`npm run build -- --mods perf` builds `output/nhl94-perf.bin`. It is a mod ROM. `npm run build:retail` does not include this code, and a retail build still matches the cartridge.
 
-The overlay is `src/perf94.asm`, included after the 1 MB fill in `src/nhl94.asm`, so the retail addresses below `$100000` stay put. Calls from the game into that code are `jsr (label).l`. Checksum validation is off, the same as `build:dev`, so the larger image boots.
+The overlay is `mods/perf/src/perf94.asm`, which the build includes after the 1 MB fill (its `mod.json` `include`), so the retail addresses below `$100000` stay put. Calls from the game into that code are `jsr (label).l`. Checksum validation is off, the same as `build:dev`, so the larger image boots.
 
 The first 90 game frames of each period draw nothing. That covers the faceoff fade. After that, three lines sit on the window plane (map 3) across the top four rows. The rink maps are not written. Pause, the intermission, and the return to the title turn the window back off.
 

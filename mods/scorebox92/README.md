@@ -26,6 +26,19 @@ Where the full-colour logos come from:
 
 The build lists, as warnings, teams that have no logo of their own.
 
+## Making the logos again
+
+The 26 files in `logos/` are made in two steps. Nothing but the 16 x 16 results is committed.
+
+| # | Command | Reads | Writes |
+| --- | --- | --- | --- |
+| 1 | `python3 mods/scorebox92/tools/fetchLogos.py OUT` (needs `pip install cairosvg pillow numpy` and network access) | nhl.com's standings of 1994-03-01 (`api-web.nhle.com`), which name each team's logo that season, and those SVGs (`assets.nhle.com`; the dark-background one where nhl.com has one in more than one colour) | `OUT/1993-94_TEAM.png`: each logo full colour, 96 x 96, clear round it (rendered 1024 wide, the trademark marks cleared, fitted into 92 x 92 at 8 times the size, averaged 8 x 8 in linear light); `OUT/svg/` caches the downloads |
+| 2 | `node mods/scorebox92/scoreBox92.js --logos OUT` | `OUT/1993-94_TEAM.png` (or `OUT/TEAM.png`; any size, transparent background) | `logos/TEAM.png`: `crestShrink` (step 1 above), opaque over black, 16 x 16 RGBA, written by `png.js` `writePng` |
+
+Checked 2026-12-08: step 1 gives the same 96 x 96 PNGs byte for byte as the ones the logos were first made from, and step 2
+gives today's 26 `logos/*.png` byte for byte. The all-star teams' logos are not in `logos/`: the build takes them from the
+cartridge's own setup screen logo (`cartLogo`, no rim).
+
 ## In the ROM
 
 - `printscores1`: after the score box's frame, `Sb92Draw` DMAs the logos of the two teams on the ice now (8 tiles) to

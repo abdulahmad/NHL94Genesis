@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // mods.js: pick the ROM mods in mods/ and build them (npm run mods). docs/MODS.md has the details.
-//   npm run mods                     text menu: Up/Down move, Space ticks or unticks, Enter builds, S saves only, Q quits
+//   npm run mods                     text menu, in pages (mods/sections.json, as the native port's Game page): Up/Down move,
+//                                    Enter/Right open a section or tick a mod, Left/Esc back, Space ticks, B builds, S saves only, Q quits
 //   npm run mods -- organ perf       no menu: build these (and save them as the picks)
 //   npm run mods -- --list           list the mods and the saved picks
 //   npm run mods -- --saved          build the saved picks (mods.config.json) without the menu
@@ -170,10 +171,26 @@ function build(picks) {
     return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', order.join(',')], { stdio: 'inherit', env: { ...process.env, ...env } }).status;
 }
 
+const tree = lib.sectionTree(mods);
+const onCount = (n, ticked, by) => { const ms = lib.sectionMods(n); return `${ms.filter((m) => ticked.has(m.name) || by.has(m.name)).length} of ${ms.length}`; };
+// every section heading and mod in page order (the order the key menu shows them in), loose mods first
+function walkTree(onNode, onMod) {
+    for (const m of tree.loose) onMod(m);
+    const go = (n, depth) => {          // (a family's parent mod first: it ticks the sections below it)
+        onNode(n, depth);
+        for (const m of n.mods) if (m.parent) onMod(m);
+        for (const x of n.children) go(x, depth + 1);
+        for (const m of n.mods) if (!m.parent) onMod(m);
+    };
+    for (const n of tree.roots) go(n, 0);
+}
+const treeOrder = []; walkTree(() => {}, (m) => treeOrder.push(m));
+
 function printList() {
     const saved = lib.readConfig();
     if (!mods.length) { console.log('No mods in mods/.'); return; }
-    for (const m of mods) console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${recBadge(m)}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}${m.credits ? `\n      ${c.dim('Credits: ' + m.credits)}` : ''}\n      ${c.dim(costText(m))}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
+    const one = (m) => console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${recBadge(m)}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}${m.credits ? `\n      ${c.dim('Credits: ' + m.credits)}` : ''}\n      ${c.dim(costText(m))}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
+    walkTree((n, depth) => console.log(`\n${'  '.repeat(depth)}${c.bold(n.title)}${c.dim(`  (${lib.sectionMods(n).filter((m) => saved.includes(m.name)).length} of ${lib.sectionMods(n).length} saved)`)}`), one);
     console.log(`\nSaved picks: ${saved.join(', ') || 'none'}`);
     console.log(`${leagueText()}${c.dim(`  (--league NAME: ${lib.leagues().map((l) => l.name || 'cartridge').join(', ')})`)}`);
     const ps = lib.presets();
@@ -185,7 +202,9 @@ function lineMenu(ticked) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const show = () => {
         const by = pulled(ticked);
-        mods.forEach((m, i) => console.log(`${String(i + 1).padStart(2)}. ${ticked.has(m.name) ? '[x]' : by.has(m.name) ? '[+]' : '[ ]'} ${label(m)} ${m.title || ''}${recBadge(m)}`));
+        let i = 0;
+        walkTree((n, depth) => console.log(`${'  '.repeat(depth)}${c.bold(n.title)}  ${c.green(onCount(n, ticked, by))}`),
+            (m) => console.log(`${String(++i).padStart(2)}. ${ticked.has(m.name) ? '[x]' : by.has(m.name) ? '[+]' : '[ ]'} ${label(m)} ${m.title || ''}${recBadge(m)}`));
         console.log(`    ${leagueText()}`);
         console.log(`    ${romNameText()}`);
         rl.question('Numbers to tick/untick (e.g. 1 3), l for the next league, n NAME to name the ROM, Enter to build, s to save only, q to quit: ', (a) => {
@@ -193,59 +212,82 @@ function lineMenu(ticked) {
             if (a === 'q') { rl.close(); process.exit(0); }
             if (a === '' || a === 's') { rl.close(); if (a === 's') flags.add('--no-build'); process.exit(build(mods.filter((m) => ticked.has(m.name)).map((m) => m.name)) || 0); }
             if (a.startsWith('n ')) { romName = a.slice(2).trim(); show(); return; }
-            for (const t of a.split(/[\s,]+/)) { if (t === 'l') { cycleLeague(ticked, 1); continue; } const m = mods[Number(t) - 1]; if (m) { toggle(ticked, m.name); if (m.name === 'expansion' && !ticked.has('expansion')) leagueName = ''; } }
+            for (const t of a.split(/[\s,]+/)) { if (t === 'l') { cycleLeague(ticked, 1); continue; } const m = treeOrder[Number(t) - 1]; if (m) { toggle(ticked, m.name); if (m.name === 'expansion' && !ticked.has('expansion')) leagueName = ''; } }
             show();
         });
     };
     show();
 }
 
+// the key menu: pages, as the native port's Game page (mods/sections.json). The first page lists the league and the
+// sections; a section lists its own sections (each with how many of its mods are on), then its mods. Enter or Right opens a
+// section, Left / Backspace / Esc goes back up.
 function keyMenu(ticked) {
     let at = 0;
+    const path_ = [];                                   // (the sections opened, the last the page shown; [] the first page)
+    const memo = [];                                    // (the row each page above was left at)
     const out = process.stdout;
     const width = () => (out.columns || 80) - 1;
     const cut = (s) => (s.replace(/\x1b\[[0-9;]*m/g, '').length > width() ? s.slice(0, width() - 1) + '…' : s);
+    const page = () => path_[path_.length - 1];
+    // the rows of the page shown: { league } | { node } | { mod }
+    const rowsOf = () => {
+        const n = page();
+        if (!n) return [{ league: true }, ...tree.roots.map((x) => ({ node: x })), ...tree.loose.map((m) => ({ mod: m }))];
+        return [...n.mods.filter((m) => m.parent).map((m) => ({ mod: m })), ...n.children.map((x) => ({ node: x })), ...n.mods.filter((m) => !m.parent).map((m) => ({ mod: m }))];
+    };
+    const right = (row, text, badge, sel) => {           // the row with badge at the right edge
+        const vis = text.replace(/\x1b\[[0-9;]*m/g, '').length;
+        if (badge && vis + badge.length + 2 < width()) text += ' '.repeat(width() - badge.length - vis) + (sel ? badge.replace(/\x1b\[[0-9;]*m/g, '') : badge);
+        return sel ? c.inv(cut(text)) : cut(text);
+    };
+    const open = (n) => { memo.push(at); path_.push(n); at = 0; };
+    const back = () => { if (!path_.length) return false; path_.pop(); at = memo.pop() || 0; return true; };
     // the menu is drawn on the terminal's alternate screen from the top each time, never taller than the window (a
     // drawing taller than the window scrolled it, and moving the cursor back up then started each redraw lower down)
     const draw = () => {
         const by = pulled(ticked);
-        const head = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Left/Right setting  N name the ROM  Enter build  S save only  Q quit'), c.cyan(cut('      ' + romNameText())), ''];
-        // row 0: the league (Left/Right or Space picks the next); then the mods
-        const lrow = `${at === 0 ? '>' : ' '}     ${c.cyan(leagueText())}`;
-        const rows = [at === 0 ? c.inv(cut(lrow)) : cut(lrow), ...mods.map((m, i) => {
+        const list = rowsOf();
+        if (at >= list.length) at = list.length - 1;
+        const crumb = ['NHL 94 mods', ...path_.map((n) => n.title)].join(' › ');
+        const head = [c.bold(crumb) + c.dim('   Up/Down move  Enter/Right open  Left/Esc back  Space tick  ,/. setting  N name  B build  S save  Q quit'), c.cyan(cut('      ' + romNameText())), ''];
+        const rows = list.map((r, i) => {
+            const sel = i === at, mark = sel ? '>' : ' ';
+            if (r.league) return sel ? c.inv(cut(`${mark}     ${leagueText()}`)) : cut(`${mark}     ${c.cyan(leagueText())}`);
+            if (r.node) return right(r, `${mark}     ${r.node.title} ›`, c.green(onCount(r.node, ticked, by)), sel);
+            const m = r.mod;
             const box = ticked.has(m.name) ? c.green('[x]') : by.has(m.name) ? c.yellow('[+]') : '[ ]';
-            const badge = costBadge(m);
-            let row = `${i + 1 === at ? '>' : ' '} ${box} ${label(m)} ${m.title || ''}${i + 1 === at ? recBadge(m).replace(/\x1b\[[0-9;]*m/g, '') : recBadge(m)}`;
-            const vis = row.replace(/\x1b\[[0-9;]*m/g, '').length;   // (the box's colour codes take no room)
-            if (badge && vis + badge.length + 2 < width()) row = row + ' '.repeat(width() - badge.length - vis) + (i + 1 === at ? badge : c.dim(badge));
-            return i + 1 === at ? c.inv(cut(row)) : cut(row);
-        })];
-        if (at === 0) {
+            const row = `${mark} ${box} ${m.title || m.name}${sel ? recBadge(m).replace(/\x1b\[[0-9;]*m/g, '') : recBadge(m)}`;
+            return right(r, row, c.dim(costBadge(m)), sel);
+        });
+        const r = list[at] || {};
+        const foot = [''];
+        if (r.league) {
             const ls = lib.leagues();
-            const foot0 = ['', ...wrapText('The league the ROM is built with: its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos. ' +
-                `The cartridge's own, or a league folder in leagues/ (npm run league:new -- NAME makes one) built in with the expansion mod. Leagues: ${ls.map((l) => l.title).join(', ')}.`, width() - 2).map((l) => '  ' + c.dim(l))];
-            const room0 = Math.max(3, (out.rows || 40) - head.length - foot0.length);
-            out.write('\x1b[H' + [...head, ...rows.slice(0, room0), ...foot0].slice(0, Math.max(1, (out.rows || 40))).map((l) => `\x1b[2K${l}`).join('\n') + '\x1b[J');
-            return;
+            foot.push(...wrapText('The league the ROM is built with: its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos. ' +
+                `The cartridge's own, or a league folder in leagues/ (npm run league:new -- NAME makes one) built in with the expansion mod. Leagues: ${ls.map((l) => l.title).join(', ')}.`, width() - 2).map((l) => '  ' + c.dim(l)));
+        } else if (r.node) {
+            foot.push('  ' + c.dim(`${r.node.title}: ${lib.sectionMods(r.node).map((m) => m.title || m.name).join(', ')}`));
+        } else if (r.mod) {
+            const m = r.mod, by2 = by.get(m.name);
+            foot.push(...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l)));
+            if (m.credits) foot.push(...wrapText('Credits: ' + m.credits, width() - 2).map((l) => '  ' + c.dim(l)));
+            foot.push(...wrapText(costText(m), width() - 2).map((l) => '  ' + c.dim(l)));
+            foot.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`${m.parent ? 'ticks' : 'needs'} ${m.needs.join(', ')}`) : '');
+            const cl = mods.filter((x) => (m.conflicts || []).includes(x.name) || (x.conflicts || []).includes(m.name)).map((x) => x.name);
+            if (cl.length) foot.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
+            if (m.settings) foot.push('  ' + c.cyan(settingText(m)) + c.dim('  (, and . to change)'));
+            if (m.needsEnv) foot.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
+            foot.push('  ' + c.dim(`mods/${m.name}`));
         }
-        const m = mods[at - 1];
-        const by2 = by.get(m.name);
-        const foot = ['', ...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l))];
-        if (m.credits) foot.push(...wrapText('Credits: ' + m.credits, width() - 2).map((l) => '  ' + c.dim(l)));
-        foot.push(...wrapText(costText(m), width() - 2).map((l) => '  ' + c.dim(l)));
-        foot.push(by2 ? '  ' + c.yellow(`[+] needed by ${by2.join(', ')}: built in with it`) : m.needs ? '  ' + c.dim(`needs ${m.needs.join(', ')} (ticked for you)`) : '');
-        const cl = mods.filter((x) => (m.conflicts || []).includes(x.name) || (x.conflicts || []).includes(m.name)).map((x) => x.name);
-        if (cl.length) foot.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
-        if (m.settings) foot.push('  ' + c.cyan(settingText(m)) + c.dim('  (Left/Right to change)'));
-        if (m.needsEnv) foot.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
-        if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with ${m.name}`));
+        if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with it`));
         const picks = [...ticked];
         let name;
         try { name = picks.length ? `output/${romFileFor(picks)}` : 'output/nhl94.bin (stock)'; }
         catch (e) { name = c.yellow(e.message); }
         foot.push('', cut(`  Output: ${name}`));
         if (picks.length) { try { foot.push(cut(`  ${costTotal(picks)}`)); } catch (e) { /* (a clash: said above) */ } }
-        // the mod list scrolls when the window is too short for all of it
+        // the list scrolls when the window is too short for all of it
         const room = Math.max(3, (out.rows || 40) - head.length - foot.length);
         const first = rows.length <= room ? 0 : Math.min(Math.max(0, at - Math.floor(room / 2)), rows.length - room);
         const lines = [...head, ...rows.slice(first, first + room), ...foot].slice(0, Math.max(1, (out.rows || 40)));
@@ -277,18 +319,23 @@ function keyMenu(ticked) {
         if (run) code = build(mods.filter((m) => ticked.has(m.name)).map((m) => m.name)) || 0;
         process.exit(code);
     };
+    const tick = (m) => { toggle(ticked, m.name); if (m.name === 'expansion' && !ticked.has('expansion')) leagueName = ''; };
     process.stdin.on('keypress', (s, k) => {
         k = k || {};
+        const list = rowsOf(), r = list[at] || {};
+        dropped = k.name === 'space' || k.name === 'return' || k.name === 'enter' ? dropped : [];
         if (k.ctrl && k.name === 'c') done(130);
-        else if (k.name === 'up' || k.name === 'k') { at = (at + mods.length) % (mods.length + 1); dropped = []; }
-        else if (k.name === 'down' || k.name === 'j') { at = (at + 1) % (mods.length + 1); dropped = []; }
-        else if (at === 0 && (k.name === 'space' || k.name === 'left' || k.name === 'right')) cycleLeague(ticked, k.name === 'left' ? -1 : 1);
-        else if (k.name === 'space') { toggle(ticked, mods[at - 1].name); if (mods[at - 1].name === 'expansion' && !ticked.has('expansion')) leagueName = ''; }
-        else if (k.name === 'left' || k.name === 'right') cycleSetting(mods[at - 1], k.name === 'left' ? -1 : 1);
-        else if (k.name === 'return' || k.name === 'enter') return done(0, true);
+        else if (k.name === 'up' || k.name === 'k') at = (at + list.length - 1) % list.length;
+        else if (k.name === 'down' || k.name === 'j') at = (at + 1) % list.length;
+        else if (r.league && (k.name === 'space' || k.name === 'left' || k.name === 'right' || k.name === 'return' || k.name === 'enter')) cycleLeague(ticked, k.name === 'left' ? -1 : 1);
+        else if (r.node && (k.name === 'right' || k.name === 'return' || k.name === 'enter' || k.name === 'space')) open(r.node);
+        else if (r.mod && (k.name === 'space' || k.name === 'return' || k.name === 'enter')) tick(r.mod);
+        else if (r.mod && (s === ',' || s === '.')) cycleSetting(r.mod, s === ',' ? -1 : 1);
+        else if (k.name === 'left' || k.name === 'backspace' || k.name === 'escape') { if (!back() && k.name === 'escape') return done(0); }
+        else if (k.name === 'b') return done(0, true);
         else if (k.name === 's') { flags.add('--no-build'); return done(0, true); }
         else if (k.name === 'n') return askName();
-        else if (k.name === 'q' || k.name === 'escape') return done(0);
+        else if (k.name === 'q') return done(0);
         draw();
     });
     draw();
