@@ -414,6 +414,210 @@ DivisionPairs	;The division a1's pairings to a3: its first v d4, its second v it
 	move.w	d0,(a3)+
 	rts
 
+SpotCodes equ AwardIds+$1C0				;PlayoffSpots: a byte a team (LEAGUE=32 teams 0-33)
+SpotText equ AwardIds+$1E4				;PrintSpotMark: a print string (length word, 3 characters, pad)
+
+PlayoffSpots	;SpotCodes = each team's playoff place by the regular season's standings now (the league's format, as InitPlayoffs
+	;seeds it): 0 none; SFSeeding 1: $10 * (division + 1) + its place (1 to SFSpots), $F1 / $F2 the conference's wild cards;
+	;SFSeeding 0: the conference seed 1 to 8; 2: the league seed 1 to 16
+	movem.l	d0-d7/a0-a6,-(sp)
+	movea.l	#SpotCodes,a0
+	moveq	#33,d0
+.clr
+	clr.b	(a0)+
+	dbf	d0,.clr
+	move.b	(SeasonDay+1).w,-(sp)		;(the regular season's standings, in the playoffs too: ReseedRound)
+	bclr	#5,(SeasonDay+1).w
+	movea.l	#StandingsBuf,a0
+	jsr	(ReadStandings).l
+	move.b	(sp)+,(SeasonDay+1).w
+	bsr.w	CalcSeedPoints
+	cmpi.b	#1,(SeasonFormat+SFSeeding).l
+	beq.w	.divs
+	bsr.w	SeedOrder
+	movea.l	#SeedList,a0
+	movea.l	#SpotCodes,a1
+	clr.w	d1
+.seed
+	clr.w	d0
+	move.b	(a0,d1.w),d0
+	move.w	d1,d2
+	addq.w	#1,d2
+	cmpi.b	#2,(SeasonFormat+SFSeeding).l
+	beq.w	.put
+	cmpi.w	#8,d2
+	ble.w	.put
+	subq.w	#8,d2
+.put
+	cmpi.w	#34,d0
+	bcc.w	.nextseed
+	move.b	d2,(a1,d0.w)
+.nextseed
+	addq.w	#1,d1
+	cmpi.w	#16,d1
+	blt.s	.seed
+	bra.w	.exit
+.divs
+	clr.w	d6						;d6 = the conference's first division, d7 = its divisions
+	clr.w	d7
+	move.b	(SeasonFormat+SFConfDivs).l,d7
+	bsr.w	SpotsConference
+	move.w	d7,d6
+	clr.w	d7
+	move.b	(SeasonFormat+SFDivisions).l,d7
+	sub.w	d6,d7
+	ble.w	.exit
+	bsr.w	SpotsConference
+.exit
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+SpotsConference	;PlayoffSpots, SFSeeding 1: the conference of divisions d6 to d6 + d7 - 1: each division's top SFSpots, then wild
+	;cards from the rest by points until 8 are in
+	movem.l	d0-d7/a0-a6,-(sp)
+	movea.l	#SeedPool,a6
+	clr.w	d5						;d5 = places taken
+	move.w	d6,d3
+	add.w	d6,d7					;d7 = past the last division
+.div
+	cmp.w	d7,d3
+	bge.w	.wild
+	move.w	d3,d0
+	mulu.w	#9,d0
+	movea.l	#SeasonFormat+SFGroups,a0
+	adda.w	d0,a0
+	movea.l	#SeedDiv,a1
+	movem.l	d1-d7/a2-a6,-(sp)
+	bsr.w	SeedDivision
+	movem.l	(sp)+,d1-d7/a2-a6
+	clr.w	d1
+	move.b	(SeasonFormat+SFSpots).l,d1
+	cmp.w	d0,d1
+	ble.w	.1
+	move.w	d0,d1
+.1
+	movea.l	#SeedDiv,a1
+	movea.l	#SpotCodes,a2
+	clr.w	d4
+.team
+	cmp.w	d0,d4
+	bge.w	.nextdiv
+	clr.w	d2
+	move.b	(a1,d4.w),d2
+	cmp.w	d1,d4
+	bge.w	.pool
+	move.w	d3,d6					;$10 * (division + 1) + place
+	addq.w	#1,d6
+	lsl.w	#4,d6
+	add.w	d4,d6
+	addq.w	#1,d6
+	move.b	d6,(a2,d2.w)
+	addq.w	#1,d5
+	bra.w	.nextteam
+.pool
+	move.b	d2,(a6)+
+.nextteam
+	addq.w	#1,d4
+	bra.s	.team
+.nextdiv
+	addq.w	#1,d3
+	bra.w	.div
+.wild
+	move.l	a6,d0
+	sub.l	#SeedPool,d0				;d0 = the pool
+	cmpi.w	#2,d0
+	blt.w	.2
+	move.w	d0,(SeedCount).w
+	movea.l	#SeedPool,a0
+	bsr.w	SortSeedsKeep
+.2
+	moveq	#8,d1
+	sub.w	d5,d1					;d1 = the wild cards
+	cmp.w	d0,d1
+	ble.w	.3
+	move.w	d0,d1
+.3
+	movea.l	#SeedPool,a0
+	movea.l	#SpotCodes,a2
+	clr.w	d4
+.card
+	cmp.w	d1,d4
+	bge.w	.exit
+	clr.w	d2
+	move.b	(a0,d4.w),d2			;$F1, $F2 ...
+	move.w	d4,d6
+	addi.w	#$F1,d6
+	move.b	d6,(a2,d2.w)
+	addq.w	#1,d4
+	bra.s	.card
+.exit
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+PrintSpotMark	;Print team d1's playoff place (SpotCodes, PlayoffSpots) at printx / printy, 3 characters: P1 (the division's first
+	;letter, from its standings title), WC1, a seed 1 to 16, or blanks. Division places and seeds in the help line's colour
+	movem.l	d0-d7/a0-a6,-(sp)
+	movea.l	#SpotText,a1
+	move.w	#6,(a1)
+	move.l	#$20202000,2(a1)			;(3 blanks and the pad)
+	movea.l	#SpotCodes,a0
+	clr.w	d0
+	move.b	(a0,d1.w),d0
+	beq.w	.print
+	cmpi.w	#$F0,d0
+	bcs.w	.notwild
+	move.b	#'W',2(a1)
+	move.b	#'C',3(a1)
+	subi.b	#$F0-'0',d0
+	move.b	d0,4(a1)
+	bra.w	.white
+.notwild
+	cmpi.w	#$10,d0
+	bcs.w	.seed
+	move.w	d0,d2					;the division's letter: past its title's conference part ($FF,x,y,'...',$FF,x,y,'D...')
+	lsr.w	#4,d2
+	subq.w	#1,d2
+	mulu.w	#SFTitleRoom,d2
+	movea.l	#SeasonFormat+SFTitles+5,a0	;(past the length word and $FF,x,y)
+	adda.w	d2,a0
+	moveq	#SFTitleRoom-6,d3
+.find
+	cmpi.b	#$FF,(a0)+
+	beq.w	.found
+	dbf	d3,.find
+	bra.w	.letter
+.found
+	addq.l	#2,a0
+.letter
+	move.b	(a0),2(a1)
+	andi.b	#$F,d0
+	addi.b	#'0',d0
+	move.b	d0,3(a1)
+	bra.w	.yellow
+.seed
+	cmpi.w	#10,d0
+	bcs.w	.one
+	move.b	#'1',2(a1)
+	subi.b	#10-'0',d0
+	move.b	d0,3(a1)
+	bra.w	.yellow
+.one
+	addi.b	#'0',d0
+	move.b	d0,2(a1)
+.yellow
+	move.w	(smallfontchars).w,-(sp)
+	move.w	(smallfont2chars).w,(smallfontchars).w
+	jsr	(print).l
+	move.w	(sp)+,(smallfontchars).w
+	bra.w	.exit
+.white
+.print
+	jsr	(print).l
+.exit
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+
 	ELSE
 InitPlayoffs	;Seed the playoffs: the two conferences (ConferenceTeams1 / 2) sorted by points (SortSeeds), 1 v 8 ... 4 v 5 to save RAM SRPOPairings
 	movem.l	d0-d7/a0-a6,-(sp)
