@@ -2243,6 +2243,12 @@ DrawGamesToday	;Draw the date, the day's games and the arrows
 	jsr	(printz).l
 	String	-TXMAP1,$3,$8,' '
 .7
+	IF LEAGUE=32
+	btst	#5,(SeasonFlags).w
+	beq.w	.nospots
+	jsr	(PlayoffSpots).l			;(the playoffs: each team's place beside its banner, PrintSpotMark)
+.nospots
+	ENDIF
 	movea.l	#SeasonTeams,a0
 	clr.w	d1
 	move.b	1(a0),d3
@@ -2298,6 +2304,21 @@ DrawGamesToday	;Draw the date, the day's games and the arrows
 	clr.w	d1
 	move.b	1(a0,d0.w),d1
 	bsr.w	DrawGameLogo
+	IF LEAGUE=32
+	btst	#5,(SeasonFlags).w
+	beq.w	.nomarks
+	move.w	#$1A,(printx).w
+	movea.l	#GameRowsTbl5,a1
+	move.b	(a1,d2.w),(printy+1).w
+	jsr	(PrintSpotMark).l
+	move.w	#$1A,(printx).w
+	movea.l	#GameRowsTbl6,a1
+	move.b	(a1,d2.w),(printy+1).w
+	clr.w	d1
+	move.b	(a0,d0.w),d1
+	jsr	(PrintSpotMark).l
+.nomarks
+	ENDIF
 	movea.l	#GameRowsTbl4,a1
 	move.b	(a1,d2.w),(printy+1).w
 	move.w	#$13,(printx).w

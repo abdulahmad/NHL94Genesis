@@ -589,6 +589,12 @@ CalendarBg	;Draw the calendar background
 	bsr.w	CalendarGrid			;and the 95 grid
 	rts
 
+	IF LEAGUE=32
+StandCol equ 2						;(the columns two places right: the playoff places beside the banners, PrintSpotMark)
+	ELSE
+StandCol equ 0
+	ENDIF
+
 StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; start exits
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	#ControllerBgMap,(screenarg).l
@@ -602,11 +608,11 @@ StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; st
 	cmpi.b	#2,(SeasonFormat+SFOvertime).l	;a shootout league: the T column is its overtime losses
 	beq.s	.otl
 	jsr	(printz).l
-	String	-(TXPRI+TXMAP1),$10,$8,'W  L  T  Pts  GP  GR',$0
+	String	-(TXPRI+TXMAP1),$10+StandCol,$8,'W  L  T  Pts  GP  GR',$0
 	bra.s	.head
 .otl
 	jsr	(printz).l
-	String	-(TXPRI+TXMAP1),$10,$8,'W  L OT  Pts  GP  GR',$0
+	String	-(TXPRI+TXMAP1),$10+StandCol,$8,'W  L OT  Pts  GP  GR',$0
 .head
 	ELSE
 	jsr	(printz).l
@@ -926,12 +932,22 @@ DrawStandings	;Draw the group title and the standings lines
 	ELSE
 	String	-TXMAP1,$2,$A,$0
 	ENDIF
+	IF LEAGUE=32
+	jsr	(PlayoffSpots).l			;(the playoff places beside the banners: P1, WC1, a seed)
+	ENDIF
 	bra.w	.1
 .loop
 	clr.w	d1
 	move.b	(a4,d6.w),d1
 	bsr.w	DrawStandingsLogo
 	bsr.w	PrintStandingsLine
+	IF LEAGUE=32
+	move.w	(printy).w,-(sp)
+	addq.w	#1,(printy).w
+	move.w	#$D,(printx).w
+	jsr	(PrintSpotMark).l
+	move.w	(sp)+,(printy).w
+	ENDIF
 	addq.w	#2,(printy).w
 	move.w	#2,(printx).w
 	addq.w	#1,d6
@@ -959,15 +975,15 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	move.w	#2,d1
 	move.b	(a4,d5.w),d0
 	jsr	(PushNumberWidth).l
-	move.w	#$F,(printx).w
+	move.w	#$F+StandCol,(printx).w
 	jsr	(print).l
 	move.b	2(a4,d5.w),d0
 	jsr	(PushNumberWidth).l
-	move.w	#$12,(printx).w
+	move.w	#$12+StandCol,(printx).w
 	jsr	(print).l
 	move.b	1(a4,d5.w),d0
 	jsr	(PushNumberWidth).l
-	move.w	#$15,(printx).w
+	move.w	#$15+StandCol,(printx).w
 	jsr	(print).l
 	clr.w	d0
 	move.b	(a4,d5.w),d0
@@ -977,7 +993,7 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	add.w	d1,d0
 	move.w	#3,d1
 	jsr	(PushNumberWidth).l
-	move.w	#$19,(printx).w
+	move.w	#$19+StandCol,(printx).w
 	jsr	(print).l
 	clr.w	d0
 	move.b	(a4,d5.w),d0
@@ -989,7 +1005,7 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	add.w	d1,d0
 	move.w	#2,d1
 	jsr	(PushNumberWidth).l
-	move.w	#$1E,(printx).w
+	move.w	#$1E+StandCol,(printx).w
 	jsr	(print).l
 	move.w	d0,-(sp)
 	move.w	d0,d1
@@ -999,7 +1015,7 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	move.w	d1,d0
 	move.w	#2,d1
 	jsr	(PushNumberWidth).l
-	move.w	#$22,(printx).w
+	move.w	#$22+StandCol,(printx).w
 	jsr	(print).l
 	move.w	(sp)+,(printy).w
 	movem.l	(sp)+,d0-d7/a0-a6
