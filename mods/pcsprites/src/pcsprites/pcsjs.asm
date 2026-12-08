@@ -115,34 +115,29 @@ PcsJsSide							;d1 = side (0 home, 1 visitors): its jersey's colours, skater an
 	move.w	d3,-(sp)				;the jersey, for its name
 	move.w	(disflags).w,-(sp)
 	bset	#dfng,(disflags).w
-;	the anthem skater (PcsAnthem: 24 x 40 in the cartridge's slot roles) through the jersey's own-palette table
-;	(PcsALut) into PcsJChars (+16 for the visitors), sprites 0-1 (home) / 2-3 of the sprite table
+;	the anthem skater: NHL 95 PC's anthem frame drawn through the jersey's template (PcsAnthem, 480 bytes a template;
+;	PcsALut: per jersey the SSF2 half's and the base half's template) into PcsJChars (+16 for the visitors), sprites
+;	0-1 (home) / 2-3 of the sprite table
 	lea	PcsALut,a4
 	move.w	d3,d0
-	lsl.w	#5,d0
-	adda.w	d0,a4
+	add.w	d0,d0
+	add.w	d0,d0
+	move.w	0(a4,d0.w),d5			;the SSF2 half's template
 	tst.w	d2
 	bne.s	.fu
-	lea	16(a4),a4				;the base template's half
-.fu	move.w	#PcsJChars,d4
+	move.w	2(a4,d0.w),d5			;the base template
+.fu	mulu.w	#480,d5
+	lea	PcsAnthem,a1
+	adda.l	d5,a1
+	move.w	#PcsJChars,d4
 	tst.w	d7
 	beq.s	.ch
 	addi.w	#16,d4
 .ch	move.w	d4,d0
 	lsl.w	#5,d0
 	jsr	(Vmaddr).l				;a0 = Vdata
-	lea	PcsAnthem,a1
-	move.w	#15*16-1,d1				;15 tiles, a word (4 pixels) at a time
-.w	move.w	(a1)+,d5
-	moveq	#3,d6
-.px	rol.w	#4,d5					;each pixel, left first, into the low nibble, through the table
-	moveq	#0,d0
-	move.b	d5,d0
-	andi.w	#$F,d0
-	andi.w	#$FFF0,d5
-	or.b	0(a4,d0.w),d5
-	dbf	d6,.px
-	move.w	d5,(a0)
+	move.w	#15*8-1,d1				;15 tiles
+.w	move.l	(a1)+,(a0)
 	dbf	d1,.w
 	move.w	d7,d0					;the two sprites: slots side x 2, +1
 	lsl.w	#4,d0
