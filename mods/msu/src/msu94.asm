@@ -86,9 +86,34 @@ MsuInit	;Called from Begin after the RAM clear. CD music On if the driver loads,
 .fail
 	clr.w	(MsuReady).w
 	move.w	#1,(MsuMusic).w
+	move.l	#MsuHelp,(PALflag+$99C).w	;bootinfo's boot screen adds MsuHelp's page
+	move.l	#'PAGE',(PALflag+$998).w
 .out
 	movem.l	(sp)+,d0-d2
 	rts
+
+MsuHelp	;bootinfo's extra page when no Mega CD / MSU-MD answered (bootinfo set the screen up)
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,11,2,'CD MUSIC NOT FOUND'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,5,'THIS ROM CAN PLAY THE NHL 94 SEGA CD'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,7,'MUSIC (MSU-MD), BUT NO MEGA CD WAS'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,9,'FOUND. THE CARTRIDGE MUSIC PLAYS.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,2,1,2,12,'FOR CD MUSIC:'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,3,14,'MEGA EVERDRIVE PRO OR MEGASD'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,3,16,'WITH A MEGA CD, OR GENESIS PLUS GX'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,3,18,'(RETROARCH) WITH A SEGA CD BIOS.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,21,'THE NHL 94 SEGA CD CUE AND TRACKS'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,23,'GO NEXT TO THE ROM, SAME NAME.'
+	rts							;(bootinfo's BiWait prints the countdown on row 25)
 
 MsuTryReady	;Z set if the driver is ready. Finishes init if the TOC completed after the boot wait
 	cmpi.w	#1,(MsuReady).w

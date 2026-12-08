@@ -1,0 +1,7 @@
+diff -r -U2 a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -27,2 +27,3 @@
++	jsr	(BootInfo).l				;bootinfo mod: league, date, mods, then the NHL94.com notice
+ 	jsr	(Detect4WayPlay).l
+ 	move.w	#$FFFF,(PadControlBits34).w
