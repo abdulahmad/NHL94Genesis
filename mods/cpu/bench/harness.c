@@ -5,7 +5,7 @@
  * usage: harness CORE ROM FRAMES MASK SEED [PERIOD_SECONDS] [LEVEL]
  *   MASK: the teams that play the CPU Opponent level (1 home, 2 away, 3 both; CpuBench), -1 no pokes at all
  *   SEED: XORed into the game's random seed at the first game frame, so each game plays out differently
- *   LEVEL: CpuLevel to poke (0 Original, 1 Sharp, 2 Human-like); left out, none (a ROM without the mod)
+ *   LEVEL: CpuLevel to poke (0 Original, 1 Human-like); left out, none (a ROM without the mod)
  * The RAM addresses are the stock ROM's (ram94.asm; PALflag from the listing). */
 #include <dlfcn.h>
 #include <stdio.h>
