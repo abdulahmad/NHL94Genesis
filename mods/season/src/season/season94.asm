@@ -20,7 +20,8 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	beq.w	.0
 	clr.w	(SaveRAM+2*SRSeasonMark).l
 	jsr	(MakeSRAMChecksum).l
-	bra.w	.playoffs
+	jsr	(ReadSeasonHeader).l		;a save reopened at the season's end: the header is not in RAM yet (GamesToday reads it),
+	bra.w	.playoffs					;and .playoffs writes it back (without SeasonFlags bit 3 the playoffs read the regular schedule)
 .0
 	btst	#3,(GameFlags).w
 	beq.w	.exit
