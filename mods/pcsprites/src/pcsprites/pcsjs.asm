@@ -118,6 +118,9 @@ PcsJsSide							;d1 = side (0 home, 1 visitors): its jersey's colours, skater an
 ;	the anthem skater: NHL 95 PC's anthem frame drawn through the jersey's template (PcsAnthem, 480 bytes a template;
 ;	PcsALut: per jersey the SSF2 half's and the base half's template) into PcsJChars (+16 for the visitors), sprites
 ;	0-1 (home) / 2-3 of the sprite table
+	move.w	d2,-(sp)
+	jsr	(PcsCLutOf).l				;a1 = the jersey's crest cell table for this half (d1 used)
+	movea.l	a1,a3
 	lea	PcsALut,a4
 	move.w	d3,d0
 	add.w	d0,d0
@@ -136,9 +139,33 @@ PcsJsSide							;d1 = side (0 home, 1 visitors): its jersey's colours, skater an
 .ch	move.w	d4,d0
 	lsl.w	#5,d0
 	jsr	(Vmaddr).l				;a0 = Vdata
-	move.w	#15*8-1,d1				;15 tiles
-.w	move.l	(a1)+,(a0)
+	lea	PcsACrest,a2				;15 tiles, a word at a time: the crest's nibbles in the jersey's colours
+	moveq	#0,d5					;the word's first nibble
+	move.w	#15*16-1,d1
+.w	move.w	(a1)+,d0
+.pt	move.w	(a2),d6
+	sub.w	d5,d6
+	cmpi.w	#3,d6
+	bhi.s	.wo					;not in this word (the $FFFF end never is)
+	neg.w	d6
+	addq.w	#3,d6
+	lsl.w	#2,d6					;the nibble's shift
+	moveq	#15,d2
+	lsl.w	d6,d2
+	not.w	d2
+	and.w	d2,d0
+	moveq	#0,d2
+	move.b	2(a2),d2
+	move.b	0(a3,d2.w),d2
+	andi.w	#15,d2
+	lsl.w	d6,d2
+	or.w	d2,d0
+	addq.w	#4,a2
+	bra.s	.pt
+.wo	move.w	d0,(a0)
+	addq.w	#4,d5
 	dbf	d1,.w
+	move.w	(sp)+,d2
 	move.w	d7,d0					;the two sprites: slots side x 2, +1
 	lsl.w	#4,d0
 	add.w	(VSPRITES).w,d0

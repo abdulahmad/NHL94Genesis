@@ -12,6 +12,9 @@ PcsALut								;per jersey: two words, the anthem skater of its SSF2 half's temp
 	incbin	..\output\pcs\pcsalut.bin
 PcsAnthem							;the controller setup's skater: NHL 95 PC's anthem frame 369 in each template (TPL order),
 	incbin	..\output\pcs\pcsanthem.bin	;480 bytes: 3 x 4 tiles then 3 x 1 (column order)
+PcsACrest							;its crest pixels: nibble number word, crest cell + 1, 0 (nibble order, $FFFF ends).
+	incbin	..\output\pcs\pcsacrest.bin	;each jersey's colours come from PcsCLut as the tiles go to VRAM
+	even
 PcsTpl								;per template: its bank (0 = base)
 	incbin	..\output\pcs\pcstpl.bin
 	even
