@@ -1,0 +1,22 @@
+diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
+index a8ade4c..171e8ba 100644
+--- a/src/engine/scoreboard94.asm
++++ b/src/engine/scoreboard94.asm
+@@ -610,7 +610,7 @@ InitScores							;initialize other games scores/period in playoffs. Called from
+ 	btst	#gsfso,gsflags(a0)		;gsfso
+ 	bne.w	.next					;series already over
+ 	clr.w	gsper(a0)				;gsper
+-	moveq	#3,d0
++	moveq	#4,d0					;ticker: 0-3 periods, so a close game can reach its highlight at the pregame
+ 	bsr.w	randomd0				;random 0-2: score that many plus one periods
+ 	bra.w	.1
+ .0									;score one more period
+@@ -620,7 +620,7 @@ InitScores							;initialize other games scores/period in playoffs. Called from
+ .next								;next game
+ 	suba.w	#gssize,a0				;gssize
+ 	dbf	d1,.top						;next game
+-	rts
++	jmp	(TickerAfterInit).l		;ticker: one close 3rd period for the pregame's highlight (mods/ticker)
+ UpdateScores						;update ticker score values. Called from PeriodOver
+ 	bsr.w	GetShifter				;d1 = highest game index
+ 	move.w	d1,(TickerNum).w		;restart the ticker
