@@ -71,6 +71,6 @@ port's:
 | `pcsprites.csv`: `team`, `jersey` home or away, `base_template` empty (automatic) or a base template (bank 0) | the jersey's fallback on a cartridge without the SSF2 banks |
 
 And what a cartridge leaves out (said as warnings, never stopping the build): the full-colour art (`art/logos/rgba`,
-`art/logos/dark`, `art/ice/rgba`, `text`, `line`, `art/photos/colour`), the PC sprites' jerseys (`pcjerseys.csv`), the
+`art/logos/dark`, `art/ice/rgba`, `text`, `line`, `art/photos/colour`, `full48`), the PC sprites' jerseys (`pcjerseys.csv`), the
 alternate jerseys (`colours.csv` alt1 ... alt8), the fourth lines (`lines.csv` F4: played with the fourlines mod), the shared art (`art/game`),
 `rosters.ini`'s `team1`, `team2` and `hiscore_screen`, and `divisions.csv` / `schedule.csv` without the season.
