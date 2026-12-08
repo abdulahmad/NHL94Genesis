@@ -55,6 +55,25 @@ for (const m of lib.list()) for (const st of m.settings || []) {
     say(ok, `${m.name}: setting ${st.env} (${(st.choices || []).map((x) => x.title).join(' / ')})`);
 }
 
+// every mod is documented in its own folder: a README.md (or docs/README.md) that says how it works, and every script
+// that makes its data (the prebuild, any .js / .py / .sh in the mod's folder or its tools/ and make/) named in its docs, so
+// anyone can make the data again (docs/MODS.md "A mod's own docs")
+for (const m of mods) {
+    const readme = ['README.md', 'docs/README.md'].map((f) => path.join(m.dir, f)).find((f) => fs.existsSync(f));
+    if (!readme) { say(false, `${m.name}: no README.md (or docs/README.md) in mods/${m.name}/`); continue; }
+    const mds = [];
+    const walkMd = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'src') walkMd(p); } else if (/\.md$/i.test(e.name)) mds.push(fs.readFileSync(p, 'utf8')); } };
+    walkMd(m.dir);
+    const text = mds.join('\n');
+    const scripts = [];
+    for (const sub of ['', 'tools', 'make']) {
+        const d = path.join(m.dir, sub);
+        if (fs.existsSync(d) && fs.statSync(d).isDirectory()) for (const f of fs.readdirSync(d)) if (/\.(js|py|sh)$/.test(f)) scripts.push(f);
+    }
+    const missing = scripts.filter((f) => !text.includes(f));
+    say(!missing.length, missing.length ? `${m.name}: its docs do not name ${missing.join(', ')} (say what each script does and its command)` : `${m.name}: documented (${path.relative(m.dir, readme)}${scripts.length ? `, ${scripts.length} scripts` : ''})`);
+}
+
 // 2. builds
 // every preset (mods/presets.json) names mods that exist and can be built together
 for (const p of lib.presets()) {

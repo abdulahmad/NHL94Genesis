@@ -1,0 +1,536 @@
+# The nose4web mods: our own source changes for the fixes NOSE4Web carries, written from the bug descriptions.
+T = '\t'
+BY = 'Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.'
+MV = 'the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer)'
+
+PARENT = {
+    'title': 'NOSE4Web fixes',
+    'about': "Ticks every fix NOSE4Web's \"recommended fixes\" button turns on that is built here: bugs in the cartridge's "
+             "own code, mostly found by the NHL94 Match Viewer project. Each one is also a mod of its own (nose4web...), "
+             "so you can pick only some. NOSE4Web's options that are not recommended are separate mods marked "
+             "\"not recommended\" and are never ticked by this. Our own code, written from the bug descriptions; "
+             "credit to Tickenest (NOSE4Web) and each fix's finders (docs/NOSE4WEB.md).",
+    'credits': 'NOSE4Web by Tickenest; fixes found by ' + MV + ', smozoma, CoachMac and others (docs/NOSE4WEB.md).',
+    'parent': True,
+    'recommended': True,
+}
+
+RUNAWAY_ASM = f""";{T}nose4webrunaway: the runaway speed fix (mods/nose4webrunaway). Our own code.
+;{T}pfdoff (pflags bit 0) makes a skater slow by 1/512 of his speed a frame instead of 1/64. These clear it where the
+;{T}cartridge forgets to: at the end of a fall, and when a one-timer ends (hit or miss).
+
+N4WFallEnd{T}{T}{T}{T}{T}{T}{T};the end of a fall animation: pf3fall cleared as before, and pfdoff with it when
+{T}{T}{T}{T}{T}{T}{T}{T}{T};a fall is what is ending (called from the animation code in place of its bclr)
+{T}bclr{T}#pf3fall,pflags3(a3)
+{T}beq.s{T}.0
+{T}bclr{T}#pfdoff,pflags(a3){T};the slide after the fall is over
+.0
+{T}rts
+
+N4WEndOneTimer{T}{T}{T}{T}{T}{T}{T};EndOneTimer's first bclr, and pfdoff with it: a one-timer that missed the puck
+{T}{T}{T}{T}{T}{T}{T}{T}{T};never reaches puckstick, which clears it for one that hits
+{T}bclr{T}#pf3onetimer,pflags3(a3)
+{T}bclr{T}#pfdoff,pflags(a3)
+{T}rts
+"""
+
+POWERPLAY_JS = r"""// nose4webpowerplay prebuild: the cartridge's teams play with the power play and penalty kill ratings EA gave them.
+// Each team's scouting byte srpppk (the second byte of its .sr ratings) holds the power play rating in its high
+// nibble and the penalty kill rating in its low one, as the rosters were written, but setplayer reads them the other
+// way round (the disassembly marks it "(bug)"). Swapping the two nibbles of each cartridge team's byte makes the
+// game read the ratings EA meant. League folders (the expansion mod) keep their pp and pk columns as written: those
+// already mean what the game reads. Our own code; NOSE4Web fixes it in the code instead.
+const fs = require('fs');
+const path = require('path');
+const mods = (process.env.NHL94_MODS || '').split(',');
+const file = path.join(__dirname, '..', '..', 'modsrc', 'teamdata94.asm');
+let t = fs.readFileSync(file, 'latin1');
+let n = 0;
+t = t.replace(/(\n\.sr[^\n]*\n(?:;[^\n]*\n)*\s*dc\.w\s+\$[0-9A-Fa-f]{2})([0-9A-Fa-f])([0-9A-Fa-f])/g, (all, head, hi, lo) => { n++; return head + lo + hi; });
+if (n !== 28) { console.error(`nose4webpowerplay: expected 28 teams' scouting bytes in modsrc/teamdata94.asm, found ${n}`); process.exit(1); }
+fs.writeFileSync(file, t, 'latin1');
+console.log(`nose4webpowerplay: power play / penalty kill nibbles swapped for ${n} teams${mods.includes('expansion') ? ' (the league folder\'s teams keep their own columns)' : ''}`);
+"""
+
+INSTIG_JS = r"""// nose4webinstigator prebuild: with the fight mod, the instigator's minor goes to the player who started the fight,
+// not to a teammate who serves it (NHLPA 93's way, which the fight mod keeps). Edits the fight mod's FightSetInst in
+// modsrc/engine/fight94.asm: after its roll for the penalty, AddPenalty2 $2A for a3 (the instigator) and return.
+// Our own code.
+const fs = require('fs');
+const path = require('path');
+const file = path.join(__dirname, '..', '..', 'modsrc', 'engine', 'fight94.asm');
+let t = fs.readFileSync(file, 'latin1');
+const at = t.indexOf('\nFightSetInst');
+const roll = /\tbne\.w\tFightRts[^\r\n]*3 of 4 times no penalty[^\r\n]*\r?\n/.exec(t.slice(at));
+if (at < 0 || !roll) { console.error('nose4webinstigator: FightSetInst\'s penalty roll not found in modsrc/engine/fight94.asm'); process.exit(1); }
+const end = at + roll.index + roll[0].length;
+t = t.slice(0, end) + '\tmove.l\t#$2A,d0\t\t\t\t\t;nose4webinstigator: the instigator minor to the fighter who started it (a3)\r\n\tjmp\t(AddPenalty2).l\r\n' + t.slice(end);
+// NHL 92's and the hybrid fights (FIGHT_STYLE 92 / hybrid) go through FightInst92: the same, after its shoulder check test
+const at92 = t.indexOf('\nFightInst92');
+if (at92 >= 0) {
+  const chk = /\n\.chk[^\r\n]*a3 started it[^\r\n]*\r?\n/.exec(t.slice(at92));
+  if (!chk) { console.error('nose4webinstigator: FightInst92\'s .chk not found in modsrc/engine/fight94.asm'); process.exit(1); }
+  const e92 = at92 + chk.index + chk[0].length;
+  t = t.slice(0, e92) + '\tmove.l\t#$2A,d0\t\t\t\t\t;nose4webinstigator: the instigator minor to the fighter who started it (a3)\r\n\tjmp\t(AddPenalty2).l\r\n' + t.slice(e92);
+}
+fs.writeFileSync(file, t, 'latin1');
+console.log('nose4webinstigator: the instigator serves his own minor');
+"""
+
+AWARE_JS = r"""// nose4webawareness prebuild: asswingo and asscentero reload their decision timer from Offensive Awareness (aioff),
+// not Defensive (aidef). A prebuild, not a src.patch, because the cpu mod replaces the same lines with its own wait
+// (jsr CpuAidef, which loads aidef and goes on to CpuReload): with it, the line becomes the aioff load and CpuReload.
+// Our own code.
+const fs = require('fs');
+const path = require('path');
+const file = path.join(__dirname, '..', '..', 'modsrc', 'engine', 'logic94.asm');
+let t = fs.readFileSync(file, 'latin1');
+const tag = ';nose4webawareness: OfA, as offence jobs read (was aidef)';
+let n = 0;
+for (const label of ['asswingo', 'asscentero']) {
+    const at = t.search(new RegExp('^' + label + '\\b', 'm'));
+    if (at < 0) { console.error(`nose4webawareness: no ${label} in modsrc/engine/logic94.asm`); process.exit(1); }
+    const rest = t.slice(at);
+    const m = /^\tmove\.b\taidef\(a3\),temp1\(a3\)[^\r\n]*|^\tjsr\t\(CpuAidef\)\.l[^\r\n]*/m.exec(rest);
+    if (!m || m.index > 4000) { console.error(`nose4webawareness: ${label}'s timer reload not found`); process.exit(1); }
+    const cpu = m[0].includes('CpuAidef');
+    const line = cpu ? `\tmove.b\taioff(a3),temp1(a3)\t\t${tag}\r\n\tjsr\t(CpuReload).l\t\t\t;cpu mod: its decision wait` : `\tmove.b\taioff(a3),temp1(a3)\t\t${tag}`;
+    t = t.slice(0, at + m.index) + line + t.slice(at + m.index + m[0].length);
+    n++;
+}
+fs.writeFileSync(file, t, 'latin1');
+console.log(`nose4webawareness: ${n} timer reloads read Offensive Awareness`);
+"""
+
+MODS = [
+    dict(name='nose4webweightfix', recommended=True, title='Weight bug and C-then-B fix',
+         about="Every bodycheck is judged from 120, as the computer's are. The cartridge starts a pad player's check from 240 "
+               "and works the knockdown in one byte, which wraps when the man checked is 2+ weight steps heavier (light "
+               "players flatten heavy ones: the weight bug). Pressing C then B just before contact made a pad player count "
+               "as the computer (120), a much stronger check (C-then-B). From 120 nothing wraps and both are gone. Pad checks "
+               "land more often than on the cartridge. In place, no ROM space.",
+         credits='C-then-B found by smozoma; the all-from-120 fix by ' + MV + '. ' + BY,
+         edits=[('engine/collide94.asm', 405, 407, 'asl.w',
+                 f".PlayerControlled{T}{T}{T}{T}{T};(entry point inside CCStart). The cartridge doubles d0 to 240 here\n"
+                 f"{T}{T}{T}{T}{T}{T}{T}{T}{T};nose4webweightfix: every check from 120, so the byte sum below never wraps\n"
+                 f"{T}nop{T}{T}{T}{T}{T}{T}{T}{T};(was asl.w #1,d0)")]),
+    dict(name='nose4webcomeback', recommended=True, title='Comeback bonus fix',
+         about="A team tied or behind in the third period gets its comeback boost in the second half of the period, as meant. "
+               "The cartridge tests the clock the wrong way round (bgt for blt), so the boost comes while more than half the "
+               "period is left and goes for the rest. Overtime is not affected. In place, no ROM space.",
+         credits='Found by ' + MV + '. ' + BY,
+         edits=[('engine/collide94.asm', 2866, 2866, 'bgt.w',
+                 f"{T}blt.w{T}.playdatamove{T}{T}{T};nose4webcomeback: no bonus while more than half the period is left (was bgt)")]),
+    dict(name='nose4webaggression', recommended=True, title='Aggression bug fix',
+         about="Penalties rise with the Aggression rating, 6 taking the most and 0 the fewest. The cartridge keeps only the low "
+               "4 bits of the working value, so it wraps round and some low ratings take the most penalties. Clamped to 0-$1E "
+               "and halved instead (0-15). In place, no ROM space.",
+         credits='Found by ' + MV + '. ' + BY,
+         edits=[('engine/collide94.asm', 2994, 2995, 'aggress',
+                 f"{T}bsr.w{T}ClampNibble{T}{T}{T}{T};nose4webaggression: clamp to 0-$1E and halve, so Agr rises with\n"
+                 f"{T}lsr.b{T}#1,d3{T}{T}{T}{T}{T};the rating instead of wrapping round at 16 (was move.b / andi.b #$F)\n"
+                 f"{T}move.b{T}d3,aggress(a3)")]),
+    dict(name='nose4webpowerplay', recommended=True, title='Power play and penalty kill fix',
+         about="The cartridge's teams play with the power play and penalty kill ratings EA gave them. setplayer reads the two "
+               "halves of each team's byte the wrong way round; this swaps the halves of the 28 cartridge teams' bytes so the game "
+               "reads what was meant. League folders (expansion) keep their pp and pk columns as written. No code changes.",
+         credits='Found by ' + MV + ' (the disassembly marks it a bug). ' + BY,
+         prebuild='powerplay.js', extra={'powerplay.js': POWERPLAY_JS}),
+    dict(name='nose4webbcheck', recommended=True, title='B-checks with penalties off',
+         about="With penalties off, a pad player's B-check (the sweep) trips as it does with penalties on. The cartridge's "
+               "Penalties Off adds an extra roll that makes most of them do nothing. Nothing changes with penalties on. "
+               "In place, no ROM space.",
+         credits='Found by CoachMac (NHL94 forums) and ' + MV + '. ' + BY,
+         edits=[('engine/collide94.asm', 598, 599, '.checkdir',
+                 f"{T}tst.w{T}(OptPen).w\n{T}bra.w{T}.checkdir{T}{T}{T}{T};nose4webbcheck: penalties off plays as penalties on (was bne)")]),
+    dict(name='nose4webpstable', recommended=True, title='Penalty shot table fix',
+         about="A penalty shot is named and recorded for the foul that caused it. The cartridge's table sits one entry early, "
+               "so charging gets slashing's penalty shot, slashing roughing's and so on. Which fouls give a penalty shot does "
+               "not change. In place, no ROM space.",
+         credits='Found by ' + MV + '. ' + BY,
+         edits=[('tables94.asm', 279, 282, 'PenShotPenalties',
+                 f"PenShotPenalties{T}{T}{T}{T}{T};the penalty shot penalty number for penalty number d0 (word offset), -1\n"
+                 f"{T}{T}{T}{T}{T}{T}{T}{T}{T};none. Used by PenShotChk. nose4webpstable: each foul's own penalty shot (the\n"
+                 f"{T}{T}{T}{T}{T}{T}{T}{T}{T};cartridge's entries sit one word early)\n"
+                 f"{T}dc.w{T}-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1{T};$00-$14\n"
+                 f"{T}dc.w{T}PenChargingPS,PenSlashingPS,PenRoughingPS,PenCrossChkPS{T};$16-$1C\n"
+                 f"{T}dc.w{T}PenHookingPS,PenTrippingPS,PenInterferencePS,-1{T};$1E-$24 (holding: none)\n"
+                 f"{T}dc.w{T}-1,-1,-1,-1,-1{T}{T}{T}{T}{T};$26-$2E")]),
+    dict(name='nose4webawareness', recommended=True, title="Computer forwards' awareness fix",
+         about="Computer wingers and centres on offence time their decisions by their Offensive Awareness, as every other "
+               "offence job does. The cartridge reloads their timer from Defensive Awareness. A small change (the timer runs "
+               "7 to 15 frames). In place, no ROM space. With the cpu mod, its decision wait reads Offensive Awareness there too.",
+         credits='Found by ' + MV + '. ' + BY,
+         # a prebuild, not edits: the cpu mod replaces the same two lines (awareness.js handles both)
+         prebuild='awareness.js', extra={'awareness.js': AWARE_JS}),
+    dict(name='nose4webrunaway', recommended=False, title='Runaway speed fix',
+         about="A skater no longer shoots off at up to twice top speed. The glide flag (pfdoff) that lets a pass receiver or a "
+               "falling player slide is left on in three ways: a pad player taking over a pass receiver, getting up from a fall, "
+               "and a one-timer that misses. Each now clears it. 22 bytes after the first MB.",
+         credits='Found by ' + MV + '. ' + BY,
+         include=['n4w\\runaway94.asm'], files={'n4w/runaway94.asm': RUNAWAY_ASM},
+         edits=[('engine/logic94.asm', 5053, 5053, 'assexit',
+                 f"{T}bne.w{T}.exit{T}{T}{T}{T}{T};nose4webrunaway: via the exit that clears pfdoff (was bne.w assexit)"),
+                ('engine/logic94.asm', 400, 400, 'pf3fall',
+                 f"{T}jsr{T}(N4WFallEnd).l{T}{T}{T};nose4webrunaway: clear the fall flag, and pfdoff when a fall ends"),
+                ('helpers94.asm', 58, 58, 'pf3onetimer',
+                 f"{T}jsr{T}(N4WEndOneTimer).l{T}{T};nose4webrunaway: clear pf3onetimer and pfdoff")]),
+    dict(name='nose4webpenaltyshot', recommended=True, title='Penalty shot fixes',
+         about="A penalty shot stopped by a whistle that is not its own (the puck over the glass, the net knocked off) is not "
+               "taken all over again, and the puck can no longer float through the net and the boards (the ghost puck: a puck "
+               "over the glass after the award whistle kept its no-collision mode). The stock code gets 12 bytes shorter.",
+         credits='Found by ' + MV + '. ' + BY,
+         edits=[('engine/logic94.asm', 5156, 5160, 'BA_PS_flags',
+                 f".initflags{T}{T}{T}{T}{T}{T}{T};attempt counted: clear the penalty shot state flags. nose4webpenaltyshot:\n"
+                 f"{T}andi.b{T}#%10000011,(BA_PS_flags).w{T};bits 2-6, so bit 3 (pending) too: no retake after an outside whistle"),
+                ('engine/collide94.asm', 2672, 2673, 'movem.l',
+                 f"{T}movem.l{T}d0-d5/a0-a3,-(sp)\n"
+                 f"{T}bclr{T}#pfnc,(SortCords+(puckscnum*SCstruct)+pflags).w{T};nose4webpenaltyshot: the puck collides again (no ghost puck)\n"
+                 f"{T}movea.w{T}tmsort(a2),a3")]),
+    dict(name='nose4webrepeatcheck', recommended=True, title='Repeated checks fix',
+         about="A player can knock down the same opponent again once he is back up. The cartridge ignores a checker on the "
+               "player he last hit until some other pair's check lands, however long that takes. Now only while the man hit is "
+               "still recovering. 8 bytes in place.",
+         credits='Found by ' + MV + '. ' + BY,
+         edits=[('engine/collide94.asm', 665, 665, 'rts',
+                 f"{T}tst.w{T}nopuck(a2){T}{T}{T}{T};nose4webrepeatcheck: the same pair is ignored only while the man\n"
+                 f"{T}beq.w{T}.cont{T}{T}{T}{T}{T};hit is still down or wobbling (nopuck / nopuckb counting)\n"
+                 f"{T}rts{T}{T}{T}{T}{T}{T}{T}{T};exit if both players are the same as last Fall Down attempt")]),
+    dict(name='nose4webbenchhop', recommended=True, title='Line change freeze fix',
+         about="A penalty called while a player hops the boards for a line change no longer freezes the game. With the team "
+               "short-handed by then, no one is named to come on (newpnum $FF) and setplayer looked for player $FF far past the "
+               "roster. Now the skater just stays off. 6 bytes in place.",
+         credits='Found by ' + MV + ' (2026-12-04). ' + BY,
+         edits=[('engine/logic94.asm', 2337, 2337, 'setplayer',
+                 f"{T}tst.b{T}d3{T}{T}{T}{T}{T}{T};nose4webbenchhop: no one to bring on (a penalty cleared newpnum)?\n"
+                 f"{T}bmi.s{T}.n4wnobody\n"
+                 f"{T}jmp{T}setplayer\n"
+                 f".n4wnobody{T}{T}{T}{T}{T}{T}{T};nobody comes on: this object stays off the ice\n"
+                 f"{T}move.b{T}d3,pnum(a3)\n"
+                 f"{T}rts")]),
+]
+
+TOUCH_ASM = f""";{T}nose4webtouch: the touch list that credits the scorer and the assists, shared by the nose4web assist fixes
+;{T}(mods/nose4webtouch). Our own code. With none of N4W_ASSIST2, N4W_REGAIN, N4W_ONETIMER set it does what the
+;{T}cartridge does. d0 = the player's roster offset (word), a0 = his team's struct.
+
+N4WTouchList{T}{T}{T}{T}{T}{T}{T};a2touchpuck's list: a new last touch moves the others down
+{T}cmp.w{T}tmtouch1(a0),d0{T}{T};already the last touch?
+{T}bne.s{T}.new
+{T}if N4W_REGAIN
+{T}bclr{T}#tmflast,tmflags(a0){T};nose4webregainassist: he won the puck back himself, so his touch stands and the
+{T}endif{T}{T}{T}{T}{T}{T}{T};next one moves it down to the first assist
+{T}rts
+.new
+{T}bclr{T}#tmflast,tmflags(a0){T};the first touch after a change of possession only replaces the last touch
+{T}bne.s{T}.st
+{T}if N4W_ASSIST2
+{T}cmp.w{T}tmtouch2(a0),d0{T}{T};nose4webassist: the first assist taking it back (a give and go) keeps the
+{T}beq.s{T}.keep{T}{T}{T}{T}{T};second assist as it is
+{T}endif
+{T}move.w{T}tmtouch2(a0),tmtouch3(a0){T};first assist becomes second assist
+.keep
+{T}move.w{T}tmtouch1(a0),tmtouch2(a0){T};last touch becomes first assist
+.st
+{T}move.w{T}d0,tmtouch1(a0){T}{T};this player is the last touch
+{T}cmp.w{T}tmtouch3(a0),d0{T}{T};also the second assist?
+{T}bne.s{T}.0
+{T}st{T}tmtouch3(a0){T}{T}{T}{T};then clear the second assist
+.0
+{T}rts
+
+N4WOneTimerTouch{T}{T}{T}{T}{T}{T};onetimershot's list
+{T}if N4W_ONETIMER
+{T}bra.w{T}N4WTouchList{T}{T}{T};nose4webonetimerassist: as any other touch, so a shooter whose stick already
+{T}else{T}{T}{T}{T}{T}{T}{T};touched the pass keeps his assists
+{T}move.w{T}tmtouch2(a0),tmtouch3(a0){T};the cartridge: always move the list down
+{T}move.w{T}tmtouch1(a0),tmtouch2(a0)
+{T}move.w{T}d0,tmtouch1(a0)
+{T}rts
+{T}endif
+"""
+
+STICK_ASM = f""";{T}nose4webstickshots: a shot the goalie's stick knocks away counts as a shot (mods/nose4webstickshots). Our own code.
+
+N4WStickShot{T}{T}{T}{T}{T}{T}{T};a2 = the player whose stick the puck hit
+{T}tst.w{T}position(a2){T}{T}{T};the goalie?
+{T}bne.s{T}.0
+{T}btst{T}#sf2shot,(sflags2).w{T};and a shot?
+{T}beq.s{T}.0
+{T}movem.l{T}d0-d7/a0-a6,-(sp)
+{T}move.w{T}(Crowdlevel).w,-(sp){T};the shot is counted (team, shooter, goalie), but the crowd is left as it
+{T}move.w{T}(CwdExciteLvl).w,-(sp){T};was: the crowd's level changes the skaters' speed, and this is a stats fix
+{T}jsr{T}(ChkShotStat).l
+{T}move.w{T}(sp)+,(CwdExciteLvl).w
+{T}move.w{T}(sp)+,(Crowdlevel).w
+{T}movem.l{T}(sp)+,d0-d7/a0-a6
+.0
+{T}rts
+"""
+
+PASS_ASM = f""";{T}nose4webrocketpass: the pass time in 1/64 s (mods/nose4webrocketpass). Our own code.
+;{T}passtoa0 works out when the puck meets the receiver in whole 1/8 s and then sends the puck at the speed that
+;{T}covers the distance in that time; cutting a time of 1.9 eighths down to 1 sends the puck at nearly twice its speed.
+;{T}This works the time out in 1/64 s, the same way, and passtoa0 uses it in 1/64 s.
+;{T}In: d0 = square root of the discriminant, d4 = j, d5 = k. Out: d2 = time in 1/64 s (8 to 192: 1/8 s to 3 s,
+;{T}the cartridge's limits), puckvz set from it as before. d1, d3, d5 changed.
+
+N4WPassTime
+{T}asr.w{T}#2,d5{T}{T}{T}{T}{T};k / 4, as the cartridge
+{T}bne.s{T}.k
+{T}moveq{T}#1,d5{T}{T}{T}{T}{T};no divide by zero
+.k
+{T}moveq{T}#1,d3{T}{T}{T}{T}{T};the two roots: + then - the square root
+.try
+{T}move.w{T}d0,d2
+{T}sub.w{T}d4,d2{T}{T}{T}{T}{T};root - j
+{T}beq.s{T}.min{T}{T}{T}{T}{T};no time: the shortest
+{T}move.w{T}d2,d1
+{T}eor.w{T}d5,d1
+{T}bmi.s{T}.next{T}{T}{T}{T}{T};signs differ: this root's time is negative
+{T}ext.l{T}d2
+{T}asl.l{T}#3,d2{T}{T}{T}{T}{T};x 8: the time in 1/64 s, not 1/8
+{T}divs.w{T}d5,d2
+{T}bvs.s{T}.max
+{T}cmpi.w{T}#8,d2
+{T}blt.s{T}.min
+{T}cmpi.w{T}#192,d2
+{T}bgt.s{T}.max
+{T}bra.s{T}.set
+.next
+{T}neg.w{T}d0{T}{T}{T}{T}{T}{T};the other root
+{T}dbf{T}d3,.try
+.max{T}{T}{T}{T}{T}{T}{T}{T};no positive time (as the cartridge, which falls to its 3 s limit) or past 3 s
+{T}move.w{T}#192,d2
+{T}bra.s{T}.set
+.min
+{T}moveq{T}#8,d2{T}{T}{T}{T}{T};at least 1/8 s, as the cartridge
+.set
+{T}move.w{T}d2,d1
+{T}lsr.w{T}#3,d1{T}{T}{T}{T}{T};puckvz in 1/8 s as before, at most $C
+{T}cmpi.w{T}#$C,d1
+{T}bls.s{T}.vz
+{T}moveq{T}#$C,d1
+.vz
+{T}move.b{T}d1,(puckvz).w
+{T}rts
+"""
+
+CMV = 'Found by ' + MV + '. ' + BY
+MODS += [
+    dict(name='nose4webtouch', hidden=True, title='NOSE4Web assist fixes: the touch list',
+         about="A part of the nose4web assist fixes: a2touchpuck's and onetimershot's touch lists go through one routine "
+               "(N4WTouchList) that each assist fix switches a piece of. Alone it does what the cartridge does.",
+         credits=BY,
+         include=['n4w\\touch94.asm'], files={'n4w/touch94.asm': TOUCH_ASM},
+         edits=[('engine/logic94.asm', 6634, 6644, 'tmtouch3',
+                 f"{T}jsr{T}(N4WTouchList).l{T}{T}{T};nose4webtouch: the touch list (the cartridge's, unless an assist fix is picked)"),
+                ('engine/onetimer94.asm', 455, 457, 'tmtouch1',
+                 f"{T}jsr{T}(N4WOneTimerTouch).l{T}{T};nose4webtouch: the one-timer's touch list")]),
+    dict(name='nose4webassist', recommended=True, title='Second assist fix',
+         about="A give and go no longer loses the second assist. When the first assist takes the puck back from the scorer, "
+               "the cartridge moved him down to second assist, found him there again as the scorer's teammate, and cleared it: "
+               "C to B to A to B to A, goal by A, gave B one assist and no one the second. Now C keeps it.",
+         credits=CMV, needs=['nose4webtouch'], defines={'N4W_ASSIST2': 1}),
+    dict(name='nose4webregainassist', recommended=True, title='Regained puck assist fix',
+         about="A player who wins the puck back himself and then passes to the scorer gets his assist. Winning the puck "
+               "starts a new list in which the next touch only replaces the last one; when the player who won it was "
+               "already the last touch, that state was never cleared, so his own pass wiped him off the list.",
+         credits=CMV, needs=['nose4webtouch'], defines={'N4W_REGAIN': 1}),
+    dict(name='nose4webonetimerassist', recommended=True, title='One-timer assist fix',
+         about="A one-timer goal keeps its assists when the shooter's stick touched the pass first. The one-timer moved "
+               "the touch list down without looking, so the shooter, already the last touch, became his own first assist "
+               "(dropped) and pushed the real passer out. Now it uses the same list rules as every other touch.",
+         credits=CMV, needs=['nose4webtouch'], defines={'N4W_ONETIMER': 1}),
+    dict(name='nose4webstickshots', recommended=True, title='Stick saves count as shots',
+         about="A shot the goalie's stick knocks away now counts as a shot on goal (team, shooter and goalie), as one he "
+               "catches or that hits the post already does. Statistics only: the crowd is left as it was.",
+         credits=CMV, include=['n4w\\stickshot94.asm'], files={'n4w/stickshot94.asm': STICK_ASM},
+         edits=[('engine/collide94.asm', 2039, 2039, 'a2touchpuck',
+                 f"{T}jsr{T}(N4WStickShot).l{T}{T}{T};nose4webstickshots: a shot off the goalie's stick is a shot\n"
+                 f"{T}bsr.w{T}a2touchpuck{T}{T}{T}{T};deflect")]),
+    dict(name='nose4webshorthanded', recommended=True, title='Short-handed lineup fix',
+         about="A team always keeps at least three skaters, however many of its players go to the box. When no player on "
+               "the ice was free for a change, setpersonel's search ran on through memory (its count wrapped) and put the "
+               "player on a random object, and a penalty ending with six already on the ice searched past the team. "
+               "Both searches now stop where they should.",
+         credits=CMV,
+         edits=[('engine/collide94.asm', 2561, 2569, 'dbpl',
+                 f".4{T}{T}{T}{T}{T}{T}{T}{T}{T};nose4webshorthanded: the first sort obj with no requested player and a\n"
+                 f"{T}adda.w{T}#SCstruct,a3{T}{T}{T};position wins; the count can no longer wrap\n"
+                 f"{T}tst.b{T}newpnum(a3)\n"
+                 f"{T}bpl.s{T}.n4wnext\n"
+                 f"{T}movea.w{T}a3,a0\n"
+                 f"{T}tst.w{T}position(a3)\n"
+                 f"{T}bpl.s{T}.n4wfound\n"
+                 f".n4wnext\n"
+                 f"{T}dbf{T}d3,.4\n"
+                 f".n4wfound"),
+                ('engine/penalty94.asm', 867, 867, 'movem.l',
+                 f"{T}movem.l{T}d0-d3/a0-a3,-(sp)\n"
+                 f"{T}cmpi.w{T}#6,tmap(a2){T}{T}{T};nose4webshorthanded: six on the ice already? then no one is let out\n"
+                 f"{T}bge.w{T}.n4wfull"),
+                ('engine/penalty94.asm', 890, 890, 'movem.l',
+                 f".n4wfull\n{T}movem.l{T}(sp)+,d0-d3/a0-a3")]),
+    dict(name='nose4webrocketpass', recommended=True, title='Rocket pass fix',
+         about="Passes travel at their proper speed. The cartridge works out the time to the receiver in whole eighths of a "
+               "second, cut down, and then sends the puck fast enough to arrive in that time: a pass due in 1.9 eighths was "
+               "sent at nearly twice its speed (the rocket pass). The time is now worked out in 1/64 s.",
+         credits=CMV, include=['n4w\\pass94.asm'], files={'n4w/pass94.asm': PASS_ASM},
+         edits=[('engine/logic94.asm', 1593, 1619, 'asl.w',
+                 f"{T}jsr{T}(N4WPassTime).l{T}{T}{T};nose4webrocketpass: d2 = time in 1/64 s, puckvz set\n"
+                 f"{T}move.w{T}d2,d0{T}{T}{T}{T}{T};receiver temp1(a0) = time - 10, puck lockout = that - 6"),
+                ('engine/logic94.asm', 1626, 1626, 'asr.l', f"{T}asr.l{T}#4,d0{T}{T}{T}{T}{T};nose4webrocketpass: time in 1/64 s"),
+                ('engine/logic94.asm', 1631, 1631, 'asr.l', f"{T}asr.l{T}#4,d1{T}{T}{T}{T}{T};nose4webrocketpass"),
+                ('engine/logic94.asm', 1635, 1635, 'mulu.w', f"{T}mulu.w{T}#$F,d2{T}{T}{T}{T}{T};nose4webrocketpass: 60*2/8 for 1/64 s")]),
+]
+
+FODOTS_ASM = f""";{T}nose4webfodots: every faceoff on one of the nine dots (mods/nose4webfodots). Our own code.
+;{T}After a goal: centre ice (the cartridge's own). After a penalty: the end zone dot of the penalised player's own end,
+;{T}on the side the puck was. Any other stoppage: the nearest of the four neutral zone dots or the four end zone dots.
+;{T}Dots: end zones x +-70, y +-206; neutral zone x +-70, y +-65 (the cartridge's own .xspot/.yspot and .nux/.nuy).
+
+N4WFoDots{T}{T}{T}{T}{T}{T}{T};Stop4Pen: d0/d1 = the cartridge's spot (x clamped, sign kept), a0 = entry +2.
+{T}{T}{T}{T}{T}{T}{T}{T}{T};Stores fox/foy
+{T}movem.l{T}d2/a1,-(sp)
+{T}moveq{T}#0,d2
+{T}move.b{T}-2(a0),d2{T}{T}{T};the stoppage
+{T}cmpi.w{T}#PenGoal,d2
+{T}beq.s{T}.store{T}{T}{T}{T}{T};a goal: centre ice, as the cartridge
+{T}cmpi.w{T}#PenCharging,d2
+{T}blt.s{T}.near
+{T}cmpi.w{T}#PenDelay,d2
+{T}bgt.s{T}.near
+{T}move.b{T}-1(a0),d2{T}{T}{T};a penalty: the penalised player's own end
+{T}ext.w{T}d2
+{T}asl.w{T}#scsize,d2
+{T}movea.w{T}#(SortCords-M68K_RAM),a1
+{T}move.w{T}#$CE,d1
+{T}btst{T}#pfgoal,pflags(a1,d2.w){T};shoots at the top goal: his own end is the bottom
+{T}beq.s{T}.side
+{T}neg.w{T}d1
+{T}bra.s{T}.side
+.near{T}{T}{T}{T}{T}{T}{T}{T};the nearest dot: by y the neutral zone (+-65) or the end zone (+-206)
+{T}move.w{T}d1,d2
+{T}bpl.s{T}.ay
+{T}neg.w{T}d2
+.ay
+{T}cmpi.w{T}#136,d2{T}{T}{T}{T};halfway between 65 and 206
+{T}blt.s{T}.nz
+{T}move.w{T}#$CE,d2
+{T}bra.s{T}.sy
+.nz
+{T}moveq{T}#$41,d2
+.sy
+{T}tst.w{T}d1
+{T}bpl.s{T}.py
+{T}neg.w{T}d2
+.py
+{T}move.w{T}d2,d1
+.side{T}{T}{T}{T}{T}{T}{T}{T};x: the dot on the puck's side
+{T}tst.w{T}d0
+{T}bmi.s{T}.l
+{T}moveq{T}#$46,d0
+{T}bra.s{T}.store
+.l
+{T}moveq{T}#-$46,d0
+.store
+{T}move.w{T}d0,(fox).w
+{T}move.w{T}d1,(foy).w
+{T}movem.l{T}(sp)+,d2/a1
+{T}rts
+"""
+
+HYBRID_ASM = f""";{T}nose4webhybridicing: hybrid icing (mods/nose4webhybridicing). Our own code.
+;{T}When an iced puck crosses the goal line, the linesman looks at once: if a skater of the team that iced it is nearer
+;{T}the end zone dot on the puck's side than every skater of the other team, icing is waved off; otherwise (a tie too)
+;{T}it is called. Goalies and players off the ice are not in the race. The cartridge waits for a touch instead.
+
+N4WHybridIcing{T}{T}{T}{T}{T}{T};PuckIChk, the puck past the goal line outside the crease width
+{T}movem.l{T}d0-d7/a0-a3,-(sp)
+{T}move.w{T}#$46,d4{T}{T}{T}{T};the dot: x +-70 on the puck's side, y +-206 at this end
+{T}tst.w{T}(puckx).w
+{T}bpl.s{T}.dx
+{T}neg.w{T}d4
+.dx
+{T}move.w{T}#$CE,d5
+{T}tst.w{T}(pucky).w
+{T}bpl.s{T}.dy
+{T}neg.w{T}d5
+.dy
+{T}clr.w{T}d0
+{T}move.b{T}(icingPlayer).w,d0
+{T}asl.w{T}#scsize,d0
+{T}movea.w{T}#(SortCords-M68K_RAM),a1
+{T}adda.w{T}d0,a1{T}{T}{T}{T}{T};a1 = the player who iced it
+{T}moveq{T}#-1,d6{T}{T}{T}{T}{T};nearest of his team (squared distance)
+{T}moveq{T}#-1,d7{T}{T}{T}{T}{T};nearest of the other team
+{T}movea.w{T}#(SortCords-M68K_RAM),a0
+{T}moveq{T}#11,d3{T}{T}{T}{T}{T};the 12 players
+.each
+{T}tst.w{T}position(a0)
+{T}ble.s{T}.next{T}{T}{T}{T}{T};a goalie or off the ice
+{T}move.w{T}(a0),d0{T}{T}{T}{T};Xpos
+{T}sub.w{T}d4,d0
+{T}muls.w{T}d0,d0
+{T}move.w{T}Ypos(a0),d1
+{T}sub.w{T}d5,d1
+{T}muls.w{T}d1,d1
+{T}add.l{T}d1,d0
+{T}move.b{T}pflags(a0),d1
+{T}move.b{T}pflags(a1),d2
+{T}eor.b{T}d2,d1
+{T}btst{T}#pfteam,d1
+{T}bne.s{T}.other
+{T}cmp.l{T}d6,d0
+{T}bhs.s{T}.next
+{T}move.l{T}d0,d6
+{T}bra.s{T}.next
+.other
+{T}cmp.l{T}d7,d0
+{T}bhs.s{T}.next
+{T}move.l{T}d0,d7
+.next
+{T}adda.w{T}#SCstruct,a0
+{T}dbf{T}d3,.each
+{T}cmp.l{T}d7,d6
+{T}bhs.s{T}.call{T}{T}{T}{T}{T};the other team as near or nearer (or no one): icing
+{T}bclr{T}#ifok,(iflags).w{T}{T};the icing team wins the race: waved off
+{T}bra.s{T}.x
+.call
+{T}movea.l{T}a1,a3
+{T}move.w{T}#PenIcing,d0
+{T}jsr{T}(AddPenalty).l
+{T}bclr{T}#ifok,(iflags).w{T}{T};called once: no second call from a later touch
+.x
+{T}movem.l{T}(sp)+,d0-d7/a0-a3
+{T}rts
+"""
+
+MODS += [
+    dict(name='nose4webfodots', recommended=False, title='Faceoffs on the dots',
+         about="Every faceoff on one of the nine dots, as in today's NHL: centre ice after a goal, the penalised team's end "
+               "after a penalty, and otherwise the nearest of the four neutral zone dots or the four end zone dots (the "
+               "cartridge drops the puck near where play stopped). A league rule: a league folder's format.ini "
+               "[rules] faceoff_dots = 1 ticks it.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         include=['n4w\\fodots94.asm'], files={'n4w/fodots94.asm': FODOTS_ASM},
+         edits=[('engine/penalty94.asm', 494, 495, 'foy',
+                 f"{T}jsr{T}(N4WFoDots).l{T}{T}{T};nose4webfodots: store a faceoff dot")]),
+    dict(name='nose4webhybridicing', recommended=False, title='Hybrid icing',
+         about="Icing is decided as the puck crosses the goal line, by who is nearer the end zone dot: a skater of the team "
+               "that iced it waves it off, the other team (or a tie) gets it called. The cartridge calls it when the "
+               "other team touches the puck first. A league rule: a league folder's format.ini [rules] icing = hybrid ticks it.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         include=['n4w\\hybridicing94.asm'], files={'n4w/hybridicing94.asm': HYBRID_ASM},
+         edits=[('engine/logic94.asm', 6717, 6718, 'ifcgl',
+                 f"{T}jmp{T}(N4WHybridIcing).l{T}{T};nose4webhybridicing: call it or wave it off now")]),
+]
+
+MODS += [
+    dict(name='nose4webinstigator', recommended=False, title='Instigator minutes to the fighter',
+         about="With the fight mod: the instigator's minor goes to the player who started the fight, as in today's NHL, "
+               "not to a teammate who serves it (NHLPA 93's way, which the fight mod keeps).",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         needs=['fight'], prebuild='instigator.js', extra={'instigator.js': INSTIG_JS}),
+]
