@@ -227,6 +227,11 @@ function main() {
         process.exit(1);
     }
     const L = [';fight93.asm: written by mods/fight/extractFight93.js from your NHLPA Hockey 93 cartridge. Not in git.'];
+    // the fight mod's setting FIGHT_STYLE (mod.json settings): who starts a fight, as the native port's Fighting row's choices
+    const STYLES = { '': 0, '93': 0, '92': 1, hybrid: 2 };
+    const style = (process.env.FIGHT_STYLE || '').trim().toLowerCase();
+    if (!(style in STYLES)) { console.error(`fight: FIGHT_STYLE=${process.env.FIGHT_STYLE} is not one of 93, 92, hybrid`); process.exit(1); }
+    L.push(`FightStyle\tequ\t${STYLES[style]}\t\t\t\t;FIGHT_STYLE: 0 NHL 93's (hard hits, the fight ratings), 1 NHL 92's (a roll on aggression and the hit), 2 hybrid (93's hits and ratings, 92's roll)`);
     const { anim, table, shift } = found;
     // the frames' sprite entries, and the tile runs they use (each copied once, in order): the fight frames, then the
     // injured-on-the-ice ones
@@ -291,7 +296,7 @@ function main() {
     L.push('FightRateTable\t\t\t\t\t;name hash (sorted), rating (even, NHLPA 93\'s scale): 4 bytes each');
     for (let i = 0; i < R.rows.length; i += 8) L.push('\tdc.w\t' + R.rows.slice(i, i + 8).map(([k, e]) => `${h(k)},${h(e.v)}`).join(','));
     fs.writeFileSync(file, L.join('\r\n') + '\r\n', 'latin1');
-    console.log(`fight: ${frames.length} NHLPA 93 frames, ${next} tiles, ${R.rows.length} fight ratings (${R.how[93]} from NHLPA 93 of ${R.players}), from ${path.basename(from)}`);
+    console.log(`fight: ${['NHL 93', 'NHL 92', 'hybrid'][STYLES[style]]} fights, ${frames.length} NHLPA 93 frames, ${next} tiles, ${R.rows.length} fight ratings (${R.how[93]} from NHLPA 93 of ${R.players}), from ${path.basename(from)}`);
 }
 if (require.main === module) main();
 module.exports = { readTeams, hashOf, ratings, find93 };
