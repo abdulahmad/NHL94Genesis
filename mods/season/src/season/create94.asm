@@ -2519,7 +2519,14 @@ FreeAgentLoop	;SignFreeAgents: input loop
 	btst	#4,d1
 	beq.w	.6
 	addq.w	#1,(TradeData+$C).l
+	IF LEAGUE=32
+	movem.w	d0,-(sp)
+	move.w	(TradeData+$C).l,d0
+	SeasonCmp	d0
+	movem.w	(sp)+,d0				;(movem keeps the flags)
+	ELSE
 	cmpi.w	#LeaguePlayoffTeams,(TradeData+$C).l
+	ENDIF
 	blt.w	FreeAgentLoop
 	clr.w	(TradeData+$C).l
 	bra.w	FreeAgentLoop
@@ -2528,7 +2535,12 @@ FreeAgentLoop	;SignFreeAgents: input loop
 	beq.w	.7
 	subq.w	#1,(TradeData+$C).l
 	bpl.w	FreeAgentLoop
+	IF LEAGUE=32
+	clr.w	(TradeData+$C).l
+	move.b	(SeasonFormat+SFLast).l,(TradeData+$D).l
+	ELSE
 	move.w	#LeaguePlayoffTeams-1,(TradeData+$C).l
+	ENDIF
 	bra.w	FreeAgentLoop
 .7
 	btst	#7,d1
@@ -2946,7 +2958,14 @@ ReleaseLoop	;ReleasePlayers: input loop
 	clr.w	(TradeData+$4).l
 	move.w	#5,(TradeData+$6).l
 	addq.w	#1,(TradeData+$C).l
+	IF LEAGUE=32
+	movem.w	d0,-(sp)
+	move.w	(TradeData+$C).l,d0
+	SeasonCmp	d0
+	movem.w	(sp)+,d0				;(movem keeps the flags)
+	ELSE
 	cmpi.w	#LeaguePlayoffTeams,(TradeData+$C).l
+	ENDIF
 	blt.w	ReleaseRedraw
 	clr.w	(TradeData+$C).l
 	bra.w	ReleaseRedraw
@@ -2958,7 +2977,12 @@ ReleaseLoop	;ReleasePlayers: input loop
 	move.w	#5,(TradeData+$6).l
 	subq.w	#1,(TradeData+$C).l
 	bpl.w	ReleaseRedraw
+	IF LEAGUE=32
+	clr.w	(TradeData+$C).l
+	move.b	(SeasonFormat+SFLast).l,(TradeData+$D).l
+	ELSE
 	move.w	#LeaguePlayoffTeams-1,(TradeData+$C).l
+	ENDIF
 	bra.w	ReleaseRedraw
 .7
 	btst	#7,d1

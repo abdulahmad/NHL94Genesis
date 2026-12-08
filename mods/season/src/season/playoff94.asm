@@ -1,26 +1,342 @@
 ;	Playoff seeding, schedule, series tracking, and PlayoffTreeScreen. Ported from NHL 95 awards95.asm.
 	IF LEAGUE=32
-InitPlayoffs	;LEAGUE=32, today's NHL: in each conference (StandingsGroup0 + 1, 2 + 3) the top 3 of each division and 2 wild cards;
-	;the division winner with more points plays the second wild card, the other the first; 2 v 3 in each division
+InitPlayoffs	;LEAGUE=32: the league's format (SeasonFormat). SFSeeding 1: each division's bracket (SeedConference: the top 3 of each
+	;division and 2 wild cards, or the top 4); 0: the top 8 of each conference, 2: the top 16 of the league (SeedOrder, PairSeeds)
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#StandingsBuf,a0
 	jsr	(ReadStandings).l
 	bsr.w	CalcSeedPoints
 	movea.l	#SaveRAM+2*SRPOPairings,a3
-	movea.l	#StandingsGroupTbl,a5
+	cmpi.b	#1,(SeasonFormat+SFSeeding).l
+	bne.w	.seeds
+	movea.l	#SeasonFormat+SFGroups,a5	;(the first conference's two divisions, then the second's: 9 bytes each)
 	bsr.w	SeedConference
 	bsr.w	SeedConference
+	bra.w	.done
+.seeds
+	bsr.w	SeedOrder
+	bsr.w	PairSeeds
+.done
 	jsr	(MakeSRAMChecksum).l
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-SeedConference	;a5 = the conference's two StandingsGroupTbl entries (advanced), a3 = its 4 pairings (advanced). AwardIds: +0 and +8 the
-	;divisions by points, +$10 the wild card pool, +$20 the two division winners, +$22 / +$23 the divisions' counts
-	movea.l	(a5)+,a0
+SeedList equ AwardIds+$100				;(LEAGUE=32 seeding scratch, in the award candidates' room) the 16 seeds
+SeedWin equ AwardIds+$110				;a conference's division winners
+SeedRest equ AwardIds+$118				;its other sure places, then the best of the pool
+SeedPool equ AwardIds+$140				;the rest of its teams (or the league's)
+SeedDiv equ AwardIds+$160				;a division, sorted
+SeedTeams equ AwardIds+$170				;ReseedRound: a group's teams
+SeedRanks equ AwardIds+$180				;and their places in SeedList
+
+SeedOrder	;SeedList = the 16 playoff teams in seed order: the first conference's 1 to 8, then the second's (SFSeeding 2: the
+	;league's 1 to 16), from SeedPoints / SeedGames (CalcSeedPoints)
+	movem.l	d0-d7/a0-a6,-(sp)
+	cmpi.b	#2,(SeasonFormat+SFSeeding).l
+	bne.w	.conf
+	SeasonCount	d0
+	move.w	d0,(SeedCount).w
+	movea.l	#SeedPool,a0
+	clr.w	d1
+.all
+	move.b	d1,(a0)+
+	addq.w	#1,d1
+	cmp.w	d0,d1
+	blt.s	.all
+	movea.l	#SeedPool,a0
+	bsr.w	SortSeedsKeep
+	movea.l	#SeedList,a0
+	movea.l	#SeedPool,a1
+	moveq	#15,d0
+	bsr.w	CopyBytes
+	bra.w	.exit
+.conf
+	movea.l	#SeedList,a4
+	moveq	#0,d6
+	moveq	#0,d7
+	move.b	(SeasonFormat+SFConfDivs).l,d7
+	bsr.w	SeedConf8
+	movea.l	#SeedList+8,a4
+	move.w	d7,d6
+	moveq	#0,d7
+	move.b	(SeasonFormat+SFDivisions).l,d7
+	sub.w	d6,d7
+	bsr.w	SeedConf8
+.exit
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+SeedConf8	;The conference of divisions d6 (the first) to d6 + d7 - 1: its 8 seeds to a4. Each division's top SFSpots are in, the
+	;rest of the 8 the pool's best; SFWinnersFirst (and SFSpots): the division winners take the top seeds
+	movem.l	d0-d7/a0-a6,-(sp)
+	movea.l	#SeedWin,a3				;a3, a5, a6: the winners, the other sure places, the pool
+	movea.l	#SeedRest,a5
+	movea.l	#SeedPool,a6
+	move.w	d6,d3					;d3 = the division, d2 = past the last
+	move.w	d6,d2
+	add.w	d7,d2
+.div
+	cmp.w	d2,d3
+	bge.w	.divsdone
+	move.w	d3,d0
+	mulu.w	#9,d0
+	movea.l	#SeasonFormat+SFGroups,a0
+	adda.w	d0,a0
+	movea.l	#SeedDiv,a1
+	movem.l	d2-d3/a3,-(sp)
+	bsr.w	SeedDivision			;SeedDiv = the division by points, d0 = its teams
+	movem.l	(sp)+,d2-d3/a3
+	moveq	#0,d1
+	move.b	(SeasonFormat+SFSpots).l,d1	;d1 = its sure places
+	cmp.w	d0,d1
+	ble.w	.spots
+	move.w	d0,d1
+.spots
+	movea.l	#SeedDiv,a1
+	clr.w	d4
+.team
+	cmp.w	d0,d4
+	bge.w	.nextdiv
+	move.b	(a1,d4.w),d5
+	tst.w	d4
+	bne.w	.notfirst
+	tst.w	d1
+	beq.w	.pool
+	move.b	d5,(a3)+				;the winner
+	bra.w	.nextteam
+.notfirst
+	cmp.w	d1,d4
+	bge.w	.pool
+	move.b	d5,(a5)+				;a sure place
+	bra.w	.nextteam
+.pool
+	move.b	d5,(a6)+
+.nextteam
+	addq.w	#1,d4
+	bra.s	.team
+.nextdiv
+	addq.w	#1,d3
+	bra.w	.div
+.divsdone
+	move.l	a6,d0					;the pool by points, its best to SeedRest until 8 are in
+	sub.l	#SeedPool,d0
+	cmpi.w	#2,d0
+	blt.w	.poolsorted
+	move.w	d0,(SeedCount).w
+	movea.l	#SeedPool,a0
+	bsr.w	SortSeedsKeep
+.poolsorted
+	move.l	a3,d5					;d5 = the winners
+	sub.l	#SeedWin,d5
+	movea.l	#SeedPool,a1
+.fill
+	move.l	a5,d0
+	sub.l	#SeedRest,d0
+	add.w	d5,d0
+	cmpi.w	#8,d0
+	bge.w	.full
+	move.b	(a1)+,(a5)+
+	bra.s	.fill
+.full
+	moveq	#1,d4					;d4 1: all 8 by points
+	tst.b	(SeasonFormat+SFWinnersFirst).l
+	beq.w	.join
+	tst.b	(SeasonFormat+SFSpots).l
+	beq.w	.join
+	clr.w	d4						;the winners first, by points, then the rest by points
+	cmpi.w	#2,d5
+	blt.w	.w1
+	move.w	d5,(SeedCount).w
+	movea.l	#SeedWin,a0
+	bsr.w	SortSeedsKeep
+.w1
+	moveq	#8,d0
+	sub.w	d5,d0
+	cmpi.w	#2,d0
+	blt.w	.join
+	move.w	d0,(SeedCount).w
+	movea.l	#SeedRest,a0
+	bsr.w	SortSeedsKeep
+.join
+	movea.l	#SeedWin,a0				;the rest after the winners (SeedWin has room for 8)
+	adda.w	d5,a0
+	movea.l	#SeedRest,a1
+	moveq	#7,d0
+	sub.w	d5,d0
+	bsr.w	CopyBytes
+	tst.w	d4
+	beq.w	.out
+	move.w	#8,(SeedCount).w
+	movea.l	#SeedWin,a0
+	bsr.w	SortSeedsKeep
+.out
+	movea.l	a4,a0
+	movea.l	#SeedWin,a1
+	moveq	#7,d0
+	bsr.w	CopyBytes
+.exit
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+SortSeedsKeep	;SortSeeds, every register kept
+	movem.l	d0-d7/a0-a6,-(sp)
+	bsr.w	SortSeeds
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+PairSeeds	;The first round's pairings (a3, save RAM SRPOPairings) from SeedList: each conference 1 v 8, 4 v 5, 2 v 7, 3 v 6 (the
+	;fixed bracket's order: the winners of each two series next to each other meet); SFSeeding 2: 1 v 16, 8 v 9 ... over the league
+	movem.l	d0-d2/a0-a1,-(sp)
+	movea.l	#SeedPositions,a0
+	cmpi.b	#2,(SeasonFormat+SFSeeding).l
+	bne.w	.1
+	adda.w	#16,a0
+.1
+	movea.l	#SeedList,a1
+	moveq	#15,d1
+.pair
+	clr.w	d2
+	move.b	(a0)+,d2
+	clr.w	d0
+	move.b	(a1,d2.w),d0
+	move.w	d0,(a3)+
+	dbf	d1,.pair
+	movem.l	(sp)+,d0-d2/a0-a1
+	rts
+
+SeedPositions	;the seed (SeedList place) at each first-round pairing place: by conference, then over the league
+	dc.b	0,7,3,4,1,6,2,5,8,15,11,12,9,14,10,13
+	dc.b	0,15,7,8,3,12,4,11,1,14,6,9,2,13,5,10
+
+SeedIndex	;d0 = the team d0's place in SeedList (16: none)
+	movem.l	d1/a0,-(sp)
+	movea.l	#SeedList,a0
+	clr.w	d1
+.find
+	cmp.b	(a0,d1.w),d0
+	beq.w	.found
+	addq.w	#1,d1
+	cmpi.w	#16,d1
+	blt.s	.find
+.found
+	move.w	d1,d0
+	movem.l	(sp)+,d1/a0
+	rts
+
+ReseedRound	;LEAGUE=32, SFReseed: the round's pairings (SRPORound, CollectSeriesWinners') again, in each conference (SFSeeding 2:
+	;over the league) the best seed left v the worst left, the second best v the second worst. Seeds as the playoffs began:
+	;the regular season's standings (SeedOrder)
+	movem.l	d0-d7/a0-a6,-(sp)
+	tst.b	(SeasonFormat+SFReseed).l
+	beq.w	.exit
+	cmpi.b	#1,(SeasonFormat+SFSeeding).l
+	beq.w	.exit
+	move.b	(SeasonDay+1).w,-(sp)
+	bclr	#5,(SeasonDay+1).w
+	movea.l	#StandingsBuf,a0
+	jsr	(ReadStandings).l
+	move.b	(sp)+,(SeasonDay+1).w
+	bsr.w	CalcSeedPoints
+	bsr.w	SeedOrder
+	move.w	(SaveRAM+2*(SRPORound+1)).l,d0
+	andi.w	#$FF,d0
+	add.w	d0,d0
+	movea.l	#SaveRAM+2*SRPOPairings,a0
+	movea.l	#RoundSeriesOffsets,a1
+	adda.w	(a1,d0.w),a0
+	movea.l	#SeriesCountTbl,a1
+	move.w	(a1,d0.w),d5
+	add.w	d5,d5					;d5 = the round's teams
+	move.w	d5,d6					;d6 = a group's
+	cmpi.b	#2,(SeasonFormat+SFSeeding).l
+	beq.w	.size
+	lsr.w	#1,d6
+.size
+	cmpi.w	#4,d6
+	blt.w	.exit
+.group
+	clr.w	d1
+.rank
+	move.w	d1,d2
+	add.w	d2,d2
+	move.w	(a0,d2.w),d0
+	movea.l	#SeedTeams,a1
+	move.b	d0,(a1,d1.w)
+	bsr.w	SeedIndex
+	movea.l	#SeedRanks,a1
+	move.b	d0,(a1,d1.w)
+	addq.w	#1,d1
+	cmp.w	d6,d1
+	blt.s	.rank
+.pass
+	clr.w	d4						;(bubble sort by place in SeedList: the best first)
+	clr.w	d1
+.cmp
+	movea.l	#SeedRanks,a1
+	move.b	(a1,d1.w),d2
+	cmp.b	1(a1,d1.w),d2
+	bls.w	.inorder
+	move.b	1(a1,d1.w),(a1,d1.w)
+	move.b	d2,1(a1,d1.w)
+	movea.l	#SeedTeams,a1
+	move.b	(a1,d1.w),d2
+	move.b	1(a1,d1.w),(a1,d1.w)
+	move.b	d2,1(a1,d1.w)
+	moveq	#1,d4
+.inorder
+	addq.w	#1,d1
+	move.w	d6,d2
+	subq.w	#1,d2
+	cmp.w	d2,d1
+	blt.s	.cmp
+	tst.w	d4
+	bne.s	.pass
+	clr.w	d1
+.write
+	movea.l	#SeedTeams,a1
+	clr.w	d0
+	move.b	(a1,d1.w),d0
+	move.w	d0,(a0)+
+	move.w	d6,d2
+	subq.w	#1,d2
+	sub.w	d1,d2
+	move.b	(a1,d2.w),d0
+	move.w	d0,(a0)+
+	addq.w	#1,d1
+	move.w	d6,d2
+	lsr.w	#1,d2
+	cmp.w	d2,d1
+	blt.s	.write
+	sub.w	d6,d5
+	bgt.w	.group
+	jsr	(MakeSRAMChecksum).l
+.exit
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+RoundWins32	;d6 = the wins a series of the round (SRPORound) needs: the league's (SFWins), 1 without best of seven (SeasonFlags bit 1)
+	movem.l	d0/a0,-(sp)
+	moveq	#1,d6
+	btst	#1,(SeasonDay+1).w
+	beq.w	.exit
+	move.w	(SaveRAM+2*(SRPORound+1)).l,d0
+	andi.w	#3,d0
+	movea.l	#SeasonFormat+SFWins,a0
+	move.b	(a0,d0.w),d6
+.exit
+	movem.l	(sp)+,d0/a0
+	rts
+
+SeedConference	;a5 = the conference's two divisions in SeasonFormat (count, 8 teams each; advanced), a3 = its 4 pairings (advanced).
+	;AwardIds: +0 and +8 the divisions by points, +$10 the wild card pool, +$20 the two division winners, +$22 / +$23 the
+	;divisions' counts
+	movea.l	a5,a0
+	lea	9(a5),a5
 	movea.l	#AwardIds,a1
 	bsr.w	SeedDivision
 	move.b	d0,(AwardIds+$22).l
-	movea.l	(a5)+,a0
+	movea.l	a5,a0
+	lea	9(a5),a5
 	movea.l	#AwardIds+8,a1
 	bsr.w	SeedDivision
 	move.b	d0,(AwardIds+$23).l
@@ -53,6 +369,12 @@ SeedConference	;a5 = the conference's two StandingsGroupTbl entries (advanced), 
 	bsr.w	SortSeeds
 	clr.w	d2
 	clr.w	d3
+	cmpi.b	#4,(SeasonFormat+SFSpots).l
+	bne.w	.wild
+	move.b	(AwardIds+3).l,d2			;(the top 4 of each division: 1 v 4, 2 v 3)
+	move.b	(AwardIds+$B).l,d3
+	bra.w	.3
+.wild
 	move.b	(AwardIds+$11).l,d2			;the second wild card: the first division's, if its winner has more points
 	move.b	(AwardIds+$10).l,d3
 	move.b	(AwardIds+$20).l,d0
@@ -289,6 +611,9 @@ NextPlayoffRound	;Next playoff round: the winners of the last round (CollectSeri
 	tst.b	d0
 	beq.w	.first
 	bsr.w	CollectSeriesWinners
+	IF LEAGUE=32
+	bsr.w	ReseedRound
+	ENDIF
 .first
 	bsr.w	InitPlayoffSeries
 	bsr.w	BuildPlayoffDayGames
@@ -342,19 +667,26 @@ BuildPlayoffDayGames	;The games of day SeasonDay: the series of the round not ye
 	movea.l	#SaveRAM+2*(SRPOSeries+4),a4
 .series
 	move.w	2(a4),d1
+	IF LEAGUE=32
+	bsr.w	RoundWins32				;(the league's series lengths)
+	ELSE
 	move.b	#4,d6
 	btst	#1,(SeasonDay+1).w
 	bne.w	.3
 	move.b	#1,d6
 .3
+	ENDIF
 	cmp.b	d6,d1
 	bge.w	.next
 	move.w	6(a4),d1
+	IF LEAGUE=32
+	ELSE
 	move.b	#4,d6
 	btst	#1,(SeasonDay+1).w
 	bne.w	.4
 	move.b	#1,d6
 .4
+	ENDIF
 	cmp.b	d6,d1
 	bge.w	.next
 	move.w	(a1),(a2)+
@@ -518,6 +850,15 @@ PlayoffTreeScreen	;Playoff tree: the series (gstruct), bosgames, gamelevel and t
 	bne.w	.1
 	move.w	#7,(bosgames).w
 .1
+	IF LEAGUE=32
+	move.l	d6,-(sp)
+	bsr.w	RoundWins32
+	cmpi.b	#1,d6
+	bne.w	.bestof
+	move.w	#7,(bosgames).w			;(a one-game round: no series)
+.bestof
+	move.l	(sp)+,d6
+	ENDIF
 	move.l	(SaveRAM+2*SRPORound).l,d0
 	andi.w	#$FF,d0
 	move.w	d0,(gamelevel).w
