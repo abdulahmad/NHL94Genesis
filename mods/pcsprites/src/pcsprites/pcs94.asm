@@ -30,8 +30,7 @@ PcsJTeam	equ	PALflag+$8B0		;2 words: the home / visitors team + 1 a jersey choic
 PcsJSel		equ	PALflag+$8B4		;2 words: that side's jersey: 0 home, 1 away, 2 on = the team's alternates
 PcsJBuf		equ	PALflag+$8B8		;String: the selector's name line (length word + 28 bytes)
 PcsJFont	equ	$4E0				;controller setup: the white small font (line 1 colour 13, black shade)
-PcsJChars	equ	$540				;controller setup: the home skater's chars, the visitors' 32 later
-PcsJFrame	equ	21					;the skater shown: SPAglide facing the viewer (the anthem's)
+PcsJChars	equ	$540				;controller setup: the home skater's 15 chars, the visitors' 16 later
 PcsCrestBuf	equ	PALflag+$700		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
 MapRomWanted	=	lognametext		;byte: how many of the main code's reads want the ROM at $200000 (an unused stock
 									;variable, cleared at Begin): VBlank code that maps the backup RAM back (organ,
@@ -674,7 +673,7 @@ PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, f
 
 ;	---- the controller setup's jersey selector (season mod's screen, when this mod is in: PCSPRITES). Visitors on the
 ;	left (their banner at x 3), home on the right (x $1A); each side's skater (frame PcsJFrame in the jersey) at the
-;	screen edge in line 2 (home) / 3 (visitors), the jersey's name on row 9 under the banner between yellow arrows
+;	screen edge (NHL 95 PC's anthem skater) in line 2 (home) / 3 (visitors), the jersey's name on row 9 under the banner between yellow arrows
 
 PcsJsStart							;the screen is set up (fonts, banners, backdrop): first choices, the white font, both sides
 	bsr.w	PcsRomIn
@@ -725,15 +724,37 @@ PcsJsStep							;d1 = side (0 home, 1 visitors), d0 = +1 / -1: that side's next 
 	lsl.w	#2,d0
 	move.w	2(a1,d0.w),d3
 	addq.w	#2,d3					;home, away, the alternates
-	move.w	(a3),d2
-	add.w	d5,d2
+	move.w	(a3),d2					;NHL Classic's order: the side's own jersey, the alternates, the other one.
+	cmp.w	d1,d2					;choice -> place: own 0, alternate k (choice 2 + k) 1 + k, the other last
+	bne.s	.o1
+	moveq	#0,d2
+	bra.s	.o3
+.o1	cmpi.w	#2,d2
+	blo.s	.o2
+	subq.w	#1,d2
+	bra.s	.o3
+.o2	move.w	d3,d2
+	subq.w	#1,d2
+.o3	add.w	d5,d2
 	bpl.s	.lo
 	move.w	d3,d2
 	subq.w	#1,d2
 .lo	cmp.w	d3,d2
 	blo.s	.ok
 	moveq	#0,d2
-.ok	move.w	d2,(a3)
+.ok	tst.w	d2						;place -> choice
+	bne.s	.c1
+	move.w	d1,d2
+	bra.s	.c3
+.c1	move.w	d3,d0
+	subq.w	#1,d0
+	cmp.w	d0,d2
+	beq.s	.c2
+	addq.w	#1,d2
+	bra.s	.c3
+.c2	moveq	#1,d2
+	sub.w	d1,d2
+.c3	move.w	d2,(a3)
 	bsr.w	PcsJsSide
 	move.w	#$64,(palcount).w		;the new colours now
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -777,119 +798,71 @@ PcsJsSide							;d1 = side (0 home, 1 visitors): its jersey's colours, skater an
 	move.w	d3,-(sp)				;the jersey, for its name
 	move.w	(disflags).w,-(sp)
 	bset	#dfng,(disflags).w
-;	the frame's pieces: tiles to PcsJChars (+32 for the visitors), sprites 0-7 (home) / 8-15 of the sprite table
-	movea.l	a1,a4					;the tile list (base template) or 0
-	move.w	#PcsJFrame*2,d0
-	move.w	0(a2,d0.w),d5			;the first piece
-	move.w	2(a2,d0.w),d6			;past the last
-	movea.l	a2,a5
-	adda.w	d5,a5					;a5 = the piece
-	sub.w	d5,d6
-	lsr.w	#3,d6					;d6 = pieces
-	move.w	#PcsJChars,d4			;d4 = the next char
+;	the anthem skater (PcsAnthem: 24 x 40 in the cartridge's slot roles) through the jersey's own-palette table
+;	(PcsALut) into PcsJChars (+16 for the visitors), sprites 0-1 (home) / 2-3 of the sprite table
+	lea	PcsALut,a4
+	move.w	d3,d0
+	lsl.w	#5,d0
+	adda.w	d0,a4
+	tst.w	d2
+	bne.s	.fu
+	lea	16(a4),a4				;the base template's half
+.fu	move.w	#PcsJChars,d4
 	tst.w	d7
 	beq.s	.ch
-	addi.w	#32,d4
-.ch	moveq	#0,d5					;d5 = sprite slot in this side's 8
-.piece
-	subq.w	#1,d6
-	bmi.w	.pad
-	move.w	4(a5),d0				;the tile word
-	cmpi.w	#$C000,d0				;a crest piece: left out on this screen
-	bhs.w	.skip
-	moveq	#0,d1
-	move.w	6(a5),d1
-	andi.w	#$F,d1					;VDP size: width - 1 in bits 2-3, height - 1 in bits 0-1
-	move.w	d1,d2
-	lsr.w	#2,d2
-	addq.w	#1,d2
-	move.w	d1,d3
-	andi.w	#3,d3
-	addq.w	#1,d3
-	mulu.w	d3,d2					;d2 = tiles
-	movea.l	a4,a0
-	cmpa.l	#0,a0
-	beq.s	.bank
-	move.l	a5,d0					;base template: the piece's number -> its tile in the pool
-	subi.l	#PcsGeom,d0
-	sub.w	(PcsGeom).l,d0
-	lsr.l	#2,d0
-	moveq	#0,d3
-	move.w	0(a0,d0.l),d3
-	lsl.l	#5,d3
-	addi.l	#PcsPool,d3
-	bra.s	.src
-.bank	moveq	#0,d3					;SSF2 bank: tiles from the bank's start
-	move.w	4(a5),d3
-	lsl.l	#5,d3
-	move.l	a5,d0
-	andi.l	#$380000,d0
-	add.l	d0,d3
-.src	movea.l	d3,a1
-	move.w	d4,d0
+	addi.w	#16,d4
+.ch	move.w	d4,d0
 	lsl.w	#5,d0
 	jsr	(Vmaddr).l				;a0 = Vdata
-	move.w	d2,d3
-	lsl.w	#3,d3
-	subq.w	#1,d3
-.tl	move.l	(a1)+,(a0)
-	dbf	d3,.tl
-	move.w	d7,d0					;the sprite: slot (side x 8 + d5) of the table
-	lsl.w	#3,d0
-	add.w	d5,d0
-	move.w	d0,d3
-	lsl.w	#3,d0
+	lea	PcsAnthem,a1
+	move.w	#15*16-1,d1				;15 tiles, a word (4 pixels) at a time
+.w	move.w	(a1)+,d5
+	moveq	#3,d6
+.px	rol.w	#4,d5					;each pixel, left first, into the low nibble, through the table
+	moveq	#0,d0
+	move.b	d5,d0
+	andi.w	#$F,d0
+	andi.w	#$FFF0,d5
+	or.b	0(a4,d0.w),d5
+	dbf	d6,.px
+	move.w	d5,(a0)
+	dbf	d1,.w
+	move.w	d7,d0					;the two sprites: slots side x 2, +1
+	lsl.w	#4,d0
 	add.w	(VSPRITES).w,d0
 	jsr	(Vmaddr).l
-	move.w	2(a5),d0				;y
-	addi.w	#128+69,d0				;the frame's origin on y 69 (the skater on rows 6-10)
-	move.w	d0,(a0)
-	move.w	d1,d0					;size, link to the next slot (the last of the 16: 0)
-	lsl.w	#8,d0
-	addq.w	#1,d3
-	cmpi.w	#16,d3
-	blo.s	.ln
-	moveq	#0,d3
-.ln	or.w	d3,d0
-	move.w	d0,(a0)
-	move.w	6(a5),d0				;priority and flips of the piece, this side's line, the char
-	andi.w	#$9800,d0
-	ori.w	#$4000,d0
+	move.w	d7,d3
+	add.w	d3,d3					;d3 = the first slot
+	move.w	#$4000,d1				;line 2 (home) / 3 (visitors)
 	tst.w	d7
-	beq.s	.ln2
-	ori.w	#$6000,d0
-.ln2	add.w	d4,d0
-	move.w	d0,(a0)
-	move.w	(a5),d0					;x: the visitors' skater centred on x 12, the home one on 308
-	addi.w	#128+308,d0
+	beq.s	.ln
+	move.w	#$6000,d1
+.ln	move.w	#296+128,d6				;x: home at the right edge, the visitors at the left
 	tst.w	d7
 	beq.s	.x
-	subi.w	#308-12,d0
-.x	move.w	d0,(a0)
-	add.w	d2,d4
-	addq.w	#1,d5
-.skip	addq.w	#8,a5
-	cmpi.w	#8,d5
-	blo.w	.piece
-.pad								;this side's other slots: off screen, still linked
-	cmpi.w	#8,d5
-	bhs.s	.nm
-	move.w	d7,d0
-	lsl.w	#3,d0
-	add.w	d5,d0
-	move.w	d0,d3
-	lsl.w	#3,d0
-	add.w	(VSPRITES).w,d0
-	jsr	(Vmaddr).l
-	clr.w	(a0)
-	addq.w	#1,d3
-	cmpi.w	#16,d3
-	blo.s	.ln3
-	moveq	#0,d3
-.ln3	move.w	d3,(a0)
-	clr.l	(a0)
-	addq.w	#1,d5
-	bra.s	.pad
+	move.w	#0+128,d6
+.x	move.w	#48+128,(a0)			;top: 3 x 4 tiles from y 48
+	move.w	d3,d0
+	addq.w	#1,d0
+	ori.w	#$B00,d0
+	move.w	d0,(a0)
+	move.w	d4,d0
+	or.w	d1,d0
+	move.w	d0,(a0)
+	move.w	d6,(a0)
+	move.w	#80+128,(a0)			;feet: 3 x 1 tiles at y 80, linked to the other side's (the last: 0)
+	move.w	d3,d0
+	addq.w	#2,d0
+	cmpi.w	#4,d0
+	blo.s	.k
+	moveq	#0,d0
+.k	ori.w	#$800,d0
+	move.w	d0,(a0)
+	move.w	d4,d0
+	addi.w	#12,d0
+	or.w	d1,d0
+	move.w	d0,(a0)
+	move.w	d6,(a0)
 .nm	move.w	(sp)+,(disflags).w
 	move.w	(sp)+,d3
 	bra.w	PcsJsName
