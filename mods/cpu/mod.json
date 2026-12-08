@@ -1,0 +1,13 @@
+{
+  "title": "Smarter CPU opponent",
+  "about": "A CPU Opponent line on the game setup menu: Original (the cartridge's computer), Sharp or Human-like. Sharp thinks again twice as soon, steers twice as often, never jumps a face off and pulls its goalie down 1 late. Human-like thinks at a human's pace (2 to 4 frames), steers every 3 frames, takes the good shots at once (the open side, a goalie down or moving across), aims its face offs back to a defenceman, leans its defence toward the side you shoot from most, and plays its puck carrier and goalie by the pad player's rule values. Skating, shots, hits, saves and ratings stay the cartridge's; a team with a pad on it keeps the cartridge's computer for its team-mates. The faster thinking only runs in frames with time to spare, and Original costs nothing measurable; mods/cpu/docs/cpu.md has the measurements and the bench.",
+  "include": [
+    "engine\\cpu94.asm"
+  ],
+  "needs": [
+    "setuplines"
+  ],
+  "defines": {
+    "CPU": 1
+  }
+}

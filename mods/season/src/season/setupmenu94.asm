@@ -4,7 +4,7 @@
 ;	stays One - Home (1), never Demo. From GameSetUpSeason in place of the cartridge's GameSetUpMenu,
 ;	whose routines it calls (ChangeOption, PrintOptionValue, SetFrameRect ...). Line d7 = 2 * the line,
 ;	the offset from OptPlayMode, as in optsetup94.asm; the menu's row of a line = the shown lines before
-;	it. The lines (the extra ones from $12 are the msu / fight mods', setuplines94.asm):
+;	it. The lines (the extra ones from $12 are the msu / fight / cpu mods', setuplines94.asm):
 ;	  Trade Players (8): Play Mode, Team 1, Team 2.
 ;	  New / Continue Season, Create, Sign, Release (6, 7, 9, $A, $B): Play Mode alone.
 ;	  Shootout (4): no Per. Length, User Records, Penalties, Line Changes or Fighting.
@@ -13,7 +13,7 @@
 ;	Continue Playoffs' teams, Team 2 in new playoffs (Team 1's frame holds both).
 
 SMRows	equ	6							;menu rows on the screen
-SMLast	equ	$10+2*(MSU+FIGHT)			;the last line's d7 (Line Changes, or the last extra line)
+SMLast	equ	$10+2*(MSU+FIGHT+CPU)		;the last line's d7 (Line Changes, or the last extra line)
 
 SeasonSetupMenu						;GameSetUpMenu with the shown lines. Jumped to from GameSetUpSeason
 	jsr	(ReadLineData).l
