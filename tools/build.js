@@ -443,7 +443,13 @@ fs.mkdirSync(OBJ, { recursive: true });
     const r = await assemble(name, SRCDIR, defs);
     fs.writeFileSync(logPath, r.out, 'latin1');
     const lines = r.out.split(/\r\n|\n|\r/);
-    const sum = r.out.match(/(\d+) error\(s\) from (\d+) lines in ([\d.]+) seconds/);
+    let sum = r.out.match(/(\d+) error\(s\) from (\d+) lines in ([\d.]+) seconds/);
+    // (under wine a long command line, one define per mod, can overwrite the summary's "N error(s) from" on its console
+    // line: then its "lines in" part and no error lines mean none; any error prints "Errors during pass" or the line)
+    if (!sum) {
+        const tail = r.out.match(/ (\d+) lines in ([\d.]+) seconds/);
+        if (tail && !/error|illegal|multiply defined|undefined/i.test(r.out.replace(/0 error\(s\)/g, ''))) sum = [null, '0', tail[1], tail[2]];
+    }
     const warnings = lines.filter((l) => /warning/i.test(l)).length;
     const short = lines.filter((l) => /SHORTCALL /.test(l));
     if (short.length) {

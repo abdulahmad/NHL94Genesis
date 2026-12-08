@@ -13,7 +13,8 @@
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
 //                 are its sub-mods, and the ROM is named after it), "needsFiles": [...] (Sega CD disc files its
 //                 prebuild reads from SEGACD_DIR, else cdbin/), "hidden": true (a part that other mods list in
-//                 "needs", left out of the menu and of check:mods' own combinations), "settings": [{"env": "VAR",
+//                 "needs", left out of the menu and of check:mods' own combinations), "always": true (built into
+//                 every ROM with at least one mod, applied last, left out of the ROM's name: the boot screen), "settings": [{"env": "VAR",
 //                 "title": "...", "choices": [{"value": "", "title": "..."}, ...]}] (a choice the mod's build reads
 //                 from the environment: the menu cycles it, mods.config.json keeps it, the build sets VAR; the first
 //                 choice is the default)}
@@ -49,6 +50,8 @@ function resolve(names) {
         out.push(m);
     };
     for (const n of [...names].sort()) add(n);   // one order for a set of mods: the same ROM and name whatever order they were asked in
+    // an "always" mod (the boot screen) comes with any mod, last, so its patch lies over the others'
+    if (out.length) for (const m of all.values()) if (m.always && !out.includes(m)) out.push(m);
     const bad = clashes(out.map((m) => m.name));
     if (bad.length) throw new Error(`these mods cannot be built together: ${bad.map((b) => b.join(' and ')).join('; ')}`);
     return out;
@@ -66,7 +69,7 @@ function clashes(names) {
 // needs, so they are left out of the name when it is there
 function romNames(mods) {
     const covered = new Set(mods.filter((m) => m.parent).flatMap((m) => m.needs || []));
-    return mods.filter((m) => !covered.has(m.name) && !m.hidden).map((m) => m.name);   // (a hidden part is named by the mod that needs it)
+    return mods.filter((m) => !covered.has(m.name) && !m.always && !m.hidden).map((m) => m.name);   // (a hidden part is named by the mod that needs it)
 }
 
 // The ROM's file name (output/<file>): nhl94-<labels>.bin. A label is the mod's name without the "segacd-" or
@@ -120,13 +123,18 @@ function league(name) {
     if (!hit) throw new Error(`no league '${name}': a folder in leagues/ (npm run league:new -- NAME makes one) or a league folder's path; leagues: ${all.slice(1).map((l) => l.name).join(', ') || 'none yet'}`);
     return hit;
 }
+// the ROM's name for the boot screen (mods.config.json "romName"; '' = "MODDED ROM")
+function readRomName() {
+    try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).romName || ''; } catch (e) { return ''; }
+}
 function readLeague() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).league || ''; } catch (e) { return ''; }
 }
 
 // output/obj/modinfo.inc, written by every modded build for the boot screen (the pcsprites mod's): the league
 // (ModLeague: rosters.ini's name, else the folder's; the cartridge's "NHL 94"), the mods (ModList: their names, a parent's for its sub-mods), the
-// build date (ModDate, YYYY-MM-DD) and ModTeams, the league's team count. Strings upper-case ASCII, no quotes.
+// build date (ModDate, YYYY-MM-DD), ModTeams, the league's team count, and ModName, the ROM's name (ROM_NAME, from
+// npm run mods' name; else "MODDED ROM"). Strings upper-case ASCII, no quotes.
 function modInfo(mods, env = process.env, date = new Date()) {
     const txt = (s, n = 64) => String(s).toUpperCase().replace(/[^ -~]|['"]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
     const exp = mods.some((m) => m.name === 'expansion');
@@ -141,8 +149,9 @@ function modInfo(mods, env = process.env, date = new Date()) {
     const d = date.toISOString().slice(0, 10);
     return [';\tmodinfo.inc: written by tools/build.js for a modded build (the boot screen shows it)',
         `ModLeague\tdc.b\t'${txt(name) || 'LEAGUE'}',0`, '\teven',
-        `ModList\tdc.b\t'${txt(romNames(mods).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
+        `ModList\tdc.b\t'${txt(romNames(mods).filter((n) => !(mods.find((m) => m.name === n) || {}).hidden).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
         `ModDate\tdc.b\t'${d}',0`, '\teven',
+        `ModName\tdc.b\t'${txt(env.ROM_NAME || '', 24) || 'MODDED ROM'}',0`, '\teven',
         `ModTeams\tequ\t${teams}`, ''].join('\r\n');
 }
 
@@ -150,10 +159,11 @@ function modInfo(mods, env = process.env, date = new Date()) {
 function readSettings() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).settings || {}; } catch (e) { return {}; }
 }
-function writeConfig(names, settings, leagueName) {
+function writeConfig(names, settings, leagueName, romName) {
     const s = Object.fromEntries(Object.entries(settings || {}).filter(([, v]) => v !== '' && v != null));
     const o = { mods: names };
     if (leagueName) o.league = leagueName;
+    if (romName) o.romName = romName;
     if (Object.keys(s).length) o.settings = s;
     fs.writeFileSync(CONFIG, JSON.stringify(o, null, 2) + '\n');
 }
@@ -266,7 +276,9 @@ function prepare(mods) {
     // A modded ROM keeps no retail addresses, so the fill only pads when there is room.
     const fill = /^(\s+)dcb\.b\s+\$100000-\*,\$FF.*$/m;
     if (!fill.test(main)) throw new Error('nhl94.asm: the 1 MB fill line (dcb.b $100000-*,$FF) is missing');
-    main = main.replace(fill, (l, ws) => `${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
+    // (ModsLowEnd / ModsCodeEnd / ModsRomEnd: where the first MB's code, the mods' code and the whole ROM end, for
+    // tools/modcost.py's ROM space numbers; labels only, no bytes)
+    main = main.replace(fill, (l, ws) => `ModsLowEnd${eol}${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
     const lines = [];
     const order = [...mods.filter((m) => m.first), ...mods.filter((m) => !m.first)];   // "first": its code right at $100000
     for (const m of order) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
@@ -279,7 +291,7 @@ function prepare(mods) {
     }
     // code and data the game reads with the backup RAM mapped in must stay below $200000; only "includeHigh"
     // files (data read with the backup RAM switched out) may pass it, up to the cartridge's 4 MB
-    lines.push('\tIF $200000<*', '\t\tinform\t3,"The mods\' code overlaps backup RAM at $200000 (only includeHigh data may go past 2 MB)"', '\tENDIF');
+    lines.push('ModsCodeEnd', '\tIF $200000<*', '\t\tinform\t3,"The mods\' code overlaps backup RAM at $200000 (only includeHigh data may go past 2 MB)"', '\tENDIF');
     for (const m of order) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
     lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
     fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');
@@ -298,4 +310,4 @@ function preset(name) {
     return p;
 }
 
-module.exports = { ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

@@ -2,9 +2,9 @@
 ;	optsetup94.asm's hooks (src.patch) call these; the line names are in OptionNames (IF MSU / IF FIGHT there).
 ;	A line's value is a word printed from its Strings list (On / Off lines: 0 On, 1 Off from UserRecValues),
 ;	and its mod's handler changes it. MSU, FIGHT and CPU are the msu, fight and cpu mods' defines (1 when
-;	picked, 0 when not).
+;	picked, 0 when not); FOURLINES the fourlines mod's (Lines).
 
-SXCount	equ	MSU+FIGHT+CPU			;the extra lines
+SXCount	equ	MSU+FIGHT+CPU+FOURLINES	;the extra lines
 SXEnd	equ	$12+2*SXCount			;the line after the last
 SXFirstMax	equ	3+SXCount			;setupfirstline's most (6 lines shown)
 	IF SXCount
@@ -24,6 +24,9 @@ SXLines								;each extra line from $12: its handler (ChangeOption: d7 the line
 	ENDIF
 	IF CPU
 	dc.l	CpuChangeOption,CpuLevel,CpuValues
+	ENDIF
+	IF FOURLINES
+	dc.l	L4ChangeOption,L4Opt,L4Values
 	ENDIF
 
 SXChangeOption						;ChangeOption on extra line d7 (from its jmp): the line's handler

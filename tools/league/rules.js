@@ -24,7 +24,9 @@
         'stick_handling', 'shot_accuracy', 'endurance', 'shoot_or_pass', 'pass_accuracy', 'aggressiveness'];
     const GOALIE_COLS = ['weight', 'agility', 'speed', 'off_awareness', 'def_awareness', 'puck_control', 'unused1', 'glove_hand',
         'unused2', 'unused3', 'stick_right', 'stick_left', 'glove_right', 'glove_left'];
-    const LINES = ['SC1', 'SC2', 'CHK', 'PP1', 'PP2', 'PK1', 'PK2', 'L8', 'F4'];
+    // OFF = the line that plays with Line Changes Off (the cartridge's first record); a file with no OFF row (and an L8 row)
+    // is an older one: its rows are read by position, as the native port reads them
+    const LINES = ['OFF', 'SC1', 'SC2', 'CHK', 'PP1', 'PP2', 'PK1', 'PK2', 'L8', 'F4'];
     const SLOTS = ['G', 'LD', 'RD', 'LW', 'C', 'RW', 'X'];
     const PALETTES = ['home', 'away', 'logo', 'matchup', 'matchup2'];
     const ALTS = ['alt1', 'alt2', 'alt3', 'alt4', 'alt5', 'alt6', 'alt7', 'alt8'];
@@ -558,7 +560,7 @@
                     if (span > 255) err('schedule.csv', null, `${span} days from the first game to the last: 255 at most`);
                     if (1 + span + 2 * games > 0x1000) err('schedule.csv', null, `${games} games over ${span} days take ${1 + span + 2 * games} bytes: the season has room for 4096 (a byte a day and 2 a game)`);
                     if (games > 2048) err('schedule.csv', null, `${games} games: 2048 at most`);
-                    for (const t of inSeason) if (!perTeam.has(t.abbr.toUpperCase())) err('schedule.csv', null, `${t.abbr} has no games`);
+                    for (const t of inSeason) if (!perTeam.has(t.abbr.toUpperCase())) seasonIssue('schedule.csv', null, `${t.abbr} has no games`);
                     const most = Math.max(...perTeam.values());
                     if (most > 120) err('schedule.csv', null, `a team plays ${most} games: 120 at most`);
                 } else err('schedule.csv', null, 'no games');
@@ -619,7 +621,7 @@
                 for (const [re, what] of CART_LEAVES)
                     if (re.test(k) && !seen.has(what)) { seen.add(what); warn(k.split('/').slice(0, re.source.includes('art') ? 3 : 1).join('/'), null, 'not on the cartridge: ' + what); }
             if (alts) warn('colours.csv', null, `not on the cartridge: ${alts} alternate jerseys (alt1 ... alt8; the cartridge has home and away)`);
-            if (hasF4) warn('lines.csv', null, 'not on the cartridge: the F4 fourth lines (the cartridge plays three forward lines)');
+            if (hasF4 && !opts.fourlines) warn('lines.csv', null, 'played only with the fourlines mod: the F4 fourth lines (the cartridge plays three forward lines)');
             if (ri.team1 || ri.team2) warn('rosters.ini', null, 'not on the cartridge: team1 and team2 (its setup screen starts on its own first teams)');
             if (ri.hiscore_screen) warn('rosters.ini', null, 'not on the cartridge: hiscore_screen');
             if (dv != null && !opts.season) warn('divisions.csv', null, 'read only with the season mod');

@@ -14,5 +14,17 @@
     "segacd-settings-fix",
     "segacd-skating"
   ],
-  "parent": true
+  "parent": true,
+  "cost": {
+    "lowBytes": -928,
+    "codeBytes": 185040,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "cf1786a",
+    "missedPct": [7.8, 7.8, 7.0],
+    "missedStockPct": [6.7, 6.7, 5.7],
+    "lines": 12.8
+  }
 }

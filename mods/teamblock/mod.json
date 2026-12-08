@@ -4,5 +4,17 @@
   "include": [
     "teambitmapvram.asm"
   ],
-  "prebuild": "packTeamBitmaps.js"
+  "prebuild": "packTeamBitmaps.js",
+  "cost": {
+    "lowBytes": -22,
+    "codeBytes": 36402,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "cf1786a",
+    "missedPct": [6.9, 6.9, 7.1],
+    "missedStockPct": [6.7, 6.7, 5.7],
+    "lines": 6.3
+  }
 }

@@ -80,7 +80,7 @@ index 9b51d48..7584671 100644
  	beq.w	.0
  	cmpi.w	#4,(OptPlayMode).w		;shootout?
  	beq.w	.0
-@@ -792,6 +800,15 @@ OptionNames							;Option names; the last entry is an empty String (dc.w 4,0)
+@@ -792,6 +800,18 @@ OptionNames							;Option names; the last entry is an empty String (dc.w 4,0)
  	String	'User Records '
  	String	'Penalties    '
  	String	'Line Changes '
@@ -92,6 +92,9 @@ index 9b51d48..7584671 100644
 +		ENDIF
 +		IF CPU
 +		String	'CPU Opponent '
++		ENDIF
++		IF FOURLINES
++		String	'Lines        '
 +		ENDIF
  	dc.w	4,0
  setoptions							;options screen display: build the game setup screen only: vblank vram

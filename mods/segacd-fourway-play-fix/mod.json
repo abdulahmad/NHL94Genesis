@@ -4,5 +4,17 @@
   "include": [
     "cdmods\\password94.asm"
   ],
-  "group": "segacd"
+  "group": "segacd",
+  "cost": {
+    "lowBytes": -28,
+    "codeBytes": 38,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 3, 7],
+    "measured": "2026-12-08",
+    "commit": "cf1786a",
+    "missedPct": [6.7, 6.7, 5.7],
+    "missedStockPct": [6.7, 6.7, 5.7],
+    "lines": 0.0
+  }
 }
