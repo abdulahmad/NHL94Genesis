@@ -121,10 +121,10 @@ BiSetup							;a blank 40-column screen with the small font and 4 text colours (
 	jsr	(setVram_0).l
 	moveq	#1,d4
 	jsr	(AddSmallFont).l
-	move.w	#BiGrey,d4				;the small font again in light grey (colour 2 of line 0, no shade): the countdown
+	move.w	#BiGrey,d4				;the small font again in light grey (colour 3 of line 0, no shadow): the countdown
 	movea.l	#SmallFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.b	$02,$23,$05,$07,$89,$AB,$CD,$EF	;(1 -> 2; shade pixels 4/6 left out: no shadow)
+	dc.b	$03,$03,$45,$67,$89,$AB,$CD,$EF	;(1 -> 3; its shadow pixels 2 left out)
 	clr.l	(remapTablePtr).w		;(the next DecompressGraphics plain again)
 	move.w	#1,(smallfontchars).w	;(the white font's, as AddSmallFont set it)
 	clr.w	(printfontset).w
@@ -341,9 +341,9 @@ BiGrid								;a list (names split by ',', 0 ends it) in 3 columns of 10 from x 
 	rts
 
 
-BiPal								;line 0 white, 1 green, 2 yellow, 3 red (font pixels 1 main; its 4/6 shade pixels
-									;black: no shadow, Abdul 2026-12-08); line 0's 2: the grey font
-	dc.w	0,$EEE,$AAA,0,0,0,0,0,0,0,0,0,0,0,0,0
+BiPal								;line 0 white, 1 green, 2 yellow, 3 red: the small font's pixels 1, its shadow pixels 2
+									;black (no shadow); line 0's 3: the grey countdown font
+	dc.w	0,$EEE,0,$AAA,0,0,0,0,0,0,0,0,0,0,0,0
 	dc.w	0,$0E0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 	dc.w	0,$0EE,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 	dc.w	0,$00E,0,0,0,0,0,0,0,0,0,0,0,0,0,0
