@@ -185,17 +185,17 @@ PcsHelp								;bootinfo's extra page when the SSF2 banks are not all reachable
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,2,9,'THE NEAREST ONE.'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,2,1,2,12,'FOR EVERY TEAM IN ITS OWN LOOK:'
+	String	CC_SetMapAndPosition,2,1,2,12,'FOR MORE ACCURATE JERSEYS:'
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,2,14,'THE 10 MB ROM, ON A SYSTEM WITH THE'
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,2,16,'SEGA (SSF2) MAPPER:'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,3,18,'GENESIS PLUS GX (RETROARCH)'
+	String	CC_SetMapAndPosition,1,1,3,18,'GENESIS PLUS GX, PICODRIVE,'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,3,20,'MEGA EVERDRIVE PRO, MISTER, BLASTEM'
+	String	CC_SetMapAndPosition,1,1,3,20,'BLASTEM 2022+, MISTER, EVERDRIVE PRO'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,3,1,2,22,'NOT: GENS, A PLAIN 4 MB CART'
+	String	CC_SetMapAndPosition,3,1,2,22,'NOT: GENS, MAME, BLASTEM 0.6.2'
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,14,25,'PRESS START'
 	rts
