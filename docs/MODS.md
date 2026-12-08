@@ -17,6 +17,7 @@ build lays the mods you pick over a copy of `src/`.
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
+| `scorebox92` | NHL 92's score box: the squared frame with the two teams' logos in place of their names, each score under its team's logo. 16 x 16 logos in the cartridge's colours, made at build from the NHL's 1993-94 logos, or with `expansion` from the league folder's own (`art/logos/score/TEAM.png` to draw one by hand). [mods/scorebox92/README.md](../mods/scorebox92/README.md) |
 | `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
@@ -186,7 +187,7 @@ measuring, not play), `expansion` (it conflicts with `segacd-rosters` and `teamb
 `segacd-periodend`:
 
 ```
-npm run build -- --mods colourcards,segacd,season,msu,organ,fight,teamblock
+npm run build -- --mods colourcards,segacd,season,msu,organ,fight,teamblock,scorebox92
 ```
 
 ## Sega CD
