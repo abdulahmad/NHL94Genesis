@@ -6,6 +6,7 @@
 //   npm run mods -- --saved          build the saved picks (mods.config.json) without the menu
 //   npm run mods -- --preset NAME    build a preset's mods (mods/presets.json: cartridge, all-mods, ...)
 //   npm run mods -- --set LEAGUE_CREST=turned ...   a mod's setting ("settings" in its mod.json), kept with the picks
+//   npm run mods -- --name "MY ROM"  the ROM's name on the boot screen (in place of MODDED ROM), kept with the picks
 //   npm run mods -- --league NAME    the league: a folder in leagues/ (or a path) built in with the expansion mod; cartridge = its own
 // Add --no-build to only save the picks. The picks are kept in mods.config.json (local, not committed).
 const { spawnSync } = require('child_process');
@@ -27,6 +28,13 @@ let leagueName = lib.readLeague();
     if (li >= 0) { leagueName = args[li].includes('=') ? args[li].slice(9) : args[li + 1] || ''; args.splice(li, args[li].includes('=') ? 1 : 2); }
     try { leagueName = lib.league(leagueName).name; } catch (e) { console.error(e.message); process.exit(1); }
 }
+// --name "TEXT" (or --name=TEXT): the ROM's name on the boot screen; the saved one otherwise
+let romName = lib.readRomName();
+{
+    const ni = args.findIndex((a) => a === '--name' || a.startsWith('--name='));
+    if (ni >= 0) { romName = args[ni].includes('=') ? args[ni].slice(7) : args[ni + 1] || ''; args.splice(ni, args[ni].includes('=') ? 1 : 2); }
+}
+const romNameText = () => `ROM name: ${romName ? romName.toUpperCase() : 'MODDED ROM (none given)'}`;
 for (let i = 0; i < args.length; i++) {
     if (args[i] !== '--set' && !args[i].startsWith('--set=')) continue;
     const kv = args[i].includes('=') && args[i] !== '--set' ? args[i].slice(6) : args[i + 1];
@@ -118,7 +126,7 @@ function build(picks) {
         return 1;
     }
     try { if (picks.length) lib.settingsEnv(lib.resolve(picks), settings); } catch (e) { console.error(e.message); return 1; }
-    lib.writeConfig(picks, settings, leagueName);
+    lib.writeConfig(picks, settings, leagueName, romName);
     if (flags.has('--no-build')) { console.log(`Saved: ${picks.join(', ') || 'none'} (mods.config.json)`); return 0; }
     if (!picks.length) {
         console.log('No mods ticked: building the stock ROM (npm run build:retail).');
@@ -127,8 +135,10 @@ function build(picks) {
     let order, env;
     try { const r = lib.resolve(picks); order = r.map((m) => m.name); env = lib.settingsEnv(r, settings); } catch (e) { console.error(e.message); return 1; }
     if (leagueName) env.LEAGUE_SET = lib.league(leagueName).dir;
+    env.ROM_NAME = romName;
     console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}`);
     console.log(`  ${leagueText()}`);
+    console.log(`  ${romNameText()}`);
     for (const m of lib.resolve(picks)) if (m.settings) console.log(`  ${m.name}: ${settingText(m)}`);
     return spawnSync(process.execPath, [path.join(__dirname, 'build.js'), '--mods', order.join(',')], { stdio: 'inherit', env: { ...process.env, ...env } }).status;
 }
@@ -150,10 +160,12 @@ function lineMenu(ticked) {
         const by = pulled(ticked);
         mods.forEach((m, i) => console.log(`${String(i + 1).padStart(2)}. ${ticked.has(m.name) ? '[x]' : by.has(m.name) ? '[+]' : '[ ]'} ${label(m)} ${m.title || ''}`));
         console.log(`    ${leagueText()}`);
-        rl.question('Numbers to tick/untick (e.g. 1 3), l for the next league, Enter to build, s to save only, q to quit: ', (a) => {
+        console.log(`    ${romNameText()}`);
+        rl.question('Numbers to tick/untick (e.g. 1 3), l for the next league, n NAME to name the ROM, Enter to build, s to save only, q to quit: ', (a) => {
             a = a.trim().toLowerCase();
             if (a === 'q') { rl.close(); process.exit(0); }
             if (a === '' || a === 's') { rl.close(); if (a === 's') flags.add('--no-build'); process.exit(build(mods.filter((m) => ticked.has(m.name)).map((m) => m.name)) || 0); }
+            if (a.startsWith('n ')) { romName = a.slice(2).trim(); show(); return; }
             for (const t of a.split(/[\s,]+/)) { if (t === 'l') { cycleLeague(ticked, 1); continue; } const m = mods[Number(t) - 1]; if (m) { toggle(ticked, m.name); if (m.name === 'expansion' && !ticked.has('expansion')) leagueName = ''; } }
             show();
         });
@@ -170,7 +182,7 @@ function keyMenu(ticked) {
     // drawing taller than the window scrolled it, and moving the cursor back up then started each redraw lower down)
     const draw = () => {
         const by = pulled(ticked);
-        const head = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Left/Right setting  Enter build  S save only  Q quit'), ''];
+        const head = [c.bold('NHL 94 mods') + c.dim('   Up/Down move  Space tick  Left/Right setting  N name the ROM  Enter build  S save only  Q quit'), c.cyan(cut('      ' + romNameText())), ''];
         // row 0: the league (Left/Right or Space picks the next); then the mods
         const lrow = `${at === 0 ? '>' : ' '}     ${c.cyan(leagueText())}`;
         const rows = [at === 0 ? c.inv(cut(lrow)) : cut(lrow), ...mods.map((m, i) => {
@@ -206,6 +218,21 @@ function keyMenu(ticked) {
         const lines = [...head, ...rows.slice(first, first + room), ...foot].slice(0, Math.max(1, (out.rows || 40)));
         out.write('\x1b[H' + lines.map((l) => `\x1b[2K${l}`).join('\n') + '\x1b[J');
     };
+    // N: type the ROM's name (the boot screen shows it in place of MODDED ROM; empty = none)
+    const askName = () => {
+        process.stdin.setRawMode(false);
+        out.write('\x1b[?25h\x1b[2J\x1b[H');
+        const rl = readline.createInterface({ input: process.stdin, output: out });
+        rl.question(`ROM name for the boot screen (up to 24 letters, Enter keeps "${romName}", - clears it): `, (a) => {
+            rl.close();
+            a = a.trim();
+            if (a === '-') romName = ''; else if (a) romName = a.slice(0, 24);
+            process.stdin.setRawMode(true);
+            process.stdin.resume();
+            out.write('\x1b[?25l');
+            draw();
+        });
+    };
     readline.emitKeypressEvents(process.stdin);
     process.stdin.setRawMode(true);
     out.write('\x1b[?1049h\x1b[?25l');
@@ -227,6 +254,7 @@ function keyMenu(ticked) {
         else if (k.name === 'left' || k.name === 'right') cycleSetting(mods[at - 1], k.name === 'left' ? -1 : 1);
         else if (k.name === 'return' || k.name === 'enter') return done(0, true);
         else if (k.name === 's') { flags.add('--no-build'); return done(0, true); }
+        else if (k.name === 'n') return askName();
         else if (k.name === 'q' || k.name === 'escape') return done(0);
         draw();
     });

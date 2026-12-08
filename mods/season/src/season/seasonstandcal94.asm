@@ -60,14 +60,14 @@ CalendarScreen	;CALENDAR (team schedule): {} change team, [] change month, start
 	move.w	(CalTeam).w,d0
 	subq.w	#1,d0
 	bpl.w	.team
-	move.w	#LeaguePlayoffTeams-1,d0
+	SeasonLast	d0
 	bra.w	.team
 .4
 	btst	#0,d1
 	beq.w	.input
 	move.w	(CalTeam).w,d0
 	addq.w	#1,d0
-	cmp.w	#LeaguePlayoffTeams,d0
+	SeasonCmp	d0
 	blt.w	.team
 	clr.w	d0
 .team
@@ -621,6 +621,11 @@ StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; st
 	jsr	(forceblack).l
 	bra.w	.done
 .2
+	IF LEAGUE=32
+	bsr.w	StandingsNav32				;(the league's divisions)
+	bne.w	.draw
+	bra.w	.input
+	ENDIF
 	btst	#2,d1
 	beq.w	.3
 	eori.w	#1,(StandingsMode).w
@@ -645,6 +650,77 @@ StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; st
 .done
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+
+	IF LEAGUE=32
+StandingsNav32	;LEAGUE=32 standings keys d1: left / right the conference's divisions in turn, up / down the other conference's (the
+	;same place in it, or its last). NE (d0 1) when StandingsMode changed
+	movem.l	d1-d4,-(sp)
+	move.w	(StandingsMode).w,d2		;d2 = the division on show
+	moveq	#0,d3
+	move.b	(SeasonFormat+SFConfDivs).l,d3	;d3 = the first conference's divisions
+	moveq	#0,d4
+	move.b	(SeasonFormat+SFDivisions).l,d4
+	clr.w	d0						;d0 = the first division of d2's conference, d4 its divisions
+	cmp.w	d3,d2
+	blt.w	.c0
+	move.w	d3,d0
+	sub.w	d3,d4
+	bra.w	.c1
+.c0
+	move.w	d3,d4
+.c1
+	btst	#2,d1
+	bne.w	.left
+	btst	#3,d1
+	bne.w	.right
+	andi.w	#3,d1
+	bne.w	.updown
+	bra.w	.none
+.left
+	subq.w	#1,d2
+	cmp.w	d0,d2
+	bge.w	.set
+	add.w	d4,d2
+	bra.w	.set
+.right
+	addq.w	#1,d2
+	add.w	d0,d4
+	cmp.w	d4,d2
+	blt.w	.set
+	move.w	d0,d2
+	bra.w	.set
+.updown
+	moveq	#0,d1
+	move.b	(SeasonFormat+SFDivisions).l,d1
+	cmp.w	d1,d3					;one conference: no other
+	bge.w	.none
+	sub.w	d0,d2					;d2 = the place in its conference
+	tst.w	d0
+	bne.w	.tofirst
+	add.w	d3,d2
+	cmp.w	d1,d2
+	blt.w	.set
+	move.w	d1,d2
+	subq.w	#1,d2
+	bra.w	.set
+.tofirst
+	cmp.w	d3,d2
+	blt.w	.set
+	move.w	d3,d2
+	subq.w	#1,d2
+.set
+	cmp.w	(StandingsMode).w,d2
+	beq.w	.none
+	move.w	d2,(StandingsMode).w
+	moveq	#1,d0
+	bra.w	.exit
+.none
+	moveq	#0,d0
+.exit
+	movem.l	(sp)+,d1-d4
+	tst.w	d0
+	rts
+	ENDIF
 
 ReadStandingsPad	;As ReadAnyPad
 	move.l	#$5460,d6
@@ -749,10 +825,17 @@ StandingsPoints	;Points and games of the playoff teams from StandingsBuf
 	rts
 
 StandingsGroups	;StandingsList = the teams of group StandingsMode
+	IF LEAGUE=32
+	movea.l	#SeasonFormat+SFGroups,a5		;(the league's divisions: 9 bytes each)
+	move.w	(StandingsMode).w,d0
+	mulu.w	#9,d0
+	adda.w	d0,a5
+	ELSE
 	movea.l	#StandingsGroupTbl,a5
 	move.w	(StandingsMode).w,d0
 	asl.w	#2,d0
 	movea.l	(a5,d0.w),a5
+	ENDIF
 	move.b	(a5)+,d0
 	move.b	d0,(StandTeamCount).w
 	subq.w	#1,d0
@@ -814,9 +897,17 @@ DrawStandings	;Draw the group title and the standings lines
 	jsr	(printz).l
 	String	-TXMAP1,$0,$16,$0
 	jsr	(eraser).l
+	IF LEAGUE=32
+	movea.l	#SeasonFormat+SFTitles,a1		;(the league's titles: SFTitleRoom bytes each)
+	move.w	(StandingsMode).w,d0
+	mulu.w	#SFTitleRoom,d0
+	adda.w	d0,a1
+	jsr	(print).l
+	ELSE
 	movea.l	#StandingsTitles,a1
 	move.w	(StandingsMode).w,d0
 	jsr	(PrintListItem).l
+	ENDIF
 	clr.w	d7
 	move.b	(StandTeamCount).w,d7
 	clr.w	d6
