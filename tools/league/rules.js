@@ -45,17 +45,38 @@
     ];
     // what the cartridge's league (the port's romleague and the expansion mod) leaves out
     const CART_LEAVES = [
-        [/^pcjerseys\.csv$/i, 'the PC sprites\' jerseys (pcjerseys.csv): the cartridge has only its own sprites'],
+        [/^pcjerseys\.csv$/i, 'the PC jerseys (pcjerseys.csv), unless the ROM has the PC-style jerseys mod (pcsprites)'],
         [/^art\/logos\/rgba\//i, 'full-colour logos (art/logos/rgba): the cartridge shows each team\'s 16-colour logo'],
         [/^art\/logos\/dark\//i, 'full-colour score box crests (art/logos/dark): the cartridge shows each team\'s 16-colour logo'],
         [/^art\/ice\/(rgba|text|line)\//i, 'full-colour centre ice, arena text and red lines (art/ice/rgba, text, line): the cartridge shows art/ice'],
         [/^art\/photos\/colour\//i, 'colour photos (art/photos/colour): the cartridge shows the grey ones'],
         [/^art\/game\//i, 'the shared art (art/game: title screens, rinks, sprites ...): the cartridge keeps its own, changes to it are not taken'],
     ];
-    const KNOWN_FILES = /^(rosters\.ini|teams\.csv|goalies\.csv|players\.csv|lines\.csv|colours\.csv|pcjerseys\.csv|pictures\.csv|playoffs\.csv|divisions\.csv|schedule\.csv|pcsprites\.csv|pcsprites-templates\.csv|format\.ini|readme[^/]*|art\/.*)$/i;
+    const KNOWN_FILES = /^(rosters\.ini|teams\.csv|goalies\.csv|players\.csv|lines\.csv|colours\.csv|pcjerseys\.csv|pictures\.csv|playoffs\.csv|divisions\.csv|schedule\.csv|pcsprites\.csv|pcsprites-templates\.csv|skin\.csv|format\.ini|readme[^/]*|art\/.*)$/i;
 
     // ---- reading -------------------------------------------------------------------------------------------------------
-    const text = (b) => b == null ? null : typeof b === 'string' ? b : new TextDecoder('latin1').decode(b);
+    const text = (b) => (b == null ? null : (typeof b === 'string' ? b : new TextDecoder('latin1').decode(b)).replace(/^(\uFEFF|\u00EF\u00BB\u00BF)/, ''));
+    /** a CSV saved with semicolons or tabs between its cells (a spreadsheet in a European language): that separator, else null */
+    function otherSep(src) {
+        const first = src.split(/\r?\n/).find((l) => l.trim() && !l.trimStart().startsWith('#')) || '';
+        if (first.includes(',')) return null;
+        return first.includes(';') ? ';' : first.includes('\t') ? '\t' : null;
+    }
+
+    /** a line's cells, split at sep (quotes taken off) */
+    function splitAt(l, sep) {
+        const cells = [];
+        let cur = '', q = false;
+        for (let k = 0; k < l.length; k++) {
+            const c = l[k];
+            if (q) { if (c === '"' && l[k + 1] === '"') { cur += '"'; k++; } else if (c === '"') q = false; else cur += c; }
+            else if (c === '"') q = true;
+            else if (c === sep) { cells.push(cur); cur = ''; }
+            else cur += c;
+        }
+        cells.push(cur);
+        return cells;
+    }
 
     /** a CSV's rows as {line, cells}: quotes, empty rows and rows starting with # left out */
     function csvRows(src) {
@@ -283,7 +304,20 @@
         const out = [];
         const err = (file, line, t) => out.push({ level: 'error', file, line, text: t });
         const warn = (file, line, t) => out.push({ level: 'warning', file, line, text: t });
-        const get = (name) => { for (const k of Object.keys(files)) if (k.toLowerCase() === name.toLowerCase()) return text(files[k]); return null; };
+        const sepSaid = new Set();
+        const get = (name) => {
+            for (const k of Object.keys(files)) {
+                if (k.toLowerCase() !== name.toLowerCase()) continue;
+                let t = text(files[k]);
+                const sep = /\.csv$/i.test(k) && otherSep(t);
+                if (sep) {       // (read with its own separator, so the rest of the report is about the cells)
+                    if (!sepSaid.has(k)) { sepSaid.add(k); err(k, 1, `cells split by ${sep === ';' ? 'semicolons' : 'tabs'} (a spreadsheet's CSV in a European language): commas wanted`); }
+                    t = t.split(/\r?\n/).map((l) => (l.trimStart().startsWith('#') ? l : splitAt(l, sep).map((c) => (/[",]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c)).join(','))).join('\n');
+                }
+                return t;
+            }
+            return null;
+        };
 
         // rosters.ini
         const ri = ini(get('rosters.ini'));
@@ -415,6 +449,33 @@
             }
         }
 
+        if (cs != null) {
+            const seen = new Map();
+            for (const r of csv(cs).rows) {
+                const k = r.get('team').toUpperCase() + ' ' + r.get('palette').toLowerCase();
+                if (seen.has(k)) err('colours.csv', r.line, `${k}: twice (line ${seen.get(k)}): one row a jersey`); else seen.set(k, r.line);
+            }
+        }
+
+        // pcjerseys.csv: the PC jerseys (PC colours 0x90-0xFF, 112 RRGGBB words)
+        const pj = get('pcjerseys.csv');
+        if (pj != null) {
+            const seen = new Map();
+            for (const r of csv(pj).rows) {
+                const t = team('pcjerseys.csv', r);
+                if (!t) continue;
+                const j = r.get('jersey').toLowerCase(), k = t.abbr + ' ' + j;
+                if (!/^(home|away|alt[1-8])$/.test(j)) { err('pcjerseys.csv', r.line, `${t.abbr}: jersey ${j || '(empty)'}: home, away or alt1 ... alt8`); continue; }
+                if (seen.has(k)) err('pcjerseys.csv', r.line, `${k}: twice (line ${seen.get(k)}): one row a jersey`); else seen.set(k, r.line);
+                const w = r.get('colours').split(/\s+/).filter(Boolean);
+                if (w.length !== 112) err('pcjerseys.csv', r.line, `${k}: ${w.length} colours, 112 wanted (PC colours 0x90 to 0xFF)`);
+                const bad = w.find((x) => !/^[0-9A-F]{6}$/i.test(x));
+                if (bad) err('pcjerseys.csv', r.line, `${k}: ${bad} is not a colour (RRGGBB, 6 hex digits)`);
+                const rec = r.get('record').toLowerCase();
+                if (rec && !['home', 'away'].includes(rec)) err('pcjerseys.csv', r.line, `${k}: record ${rec}: home or away (which PC record it was)`);
+            }
+        }
+
         // pictures.csv
         const ps = get('pictures.csv');
         if (ps != null) {
@@ -454,6 +515,8 @@
             const rule = ART.find((a) => a[0].test(k));
             if (!rule) continue;
             const s = pngSize(files[k]);
+            const b = files[k];
+            if (!s && b && typeof b !== 'string' && b[0] === 0xFF && b[1] === 0xD8) { err(k, null, 'a JPEG (lossy) named .png: save the original picture as PNG (lossless), not converted from the JPEG'); continue; }
             if (!s) { err(k, null, 'not a PNG'); continue; }
             if (rule[1] && (s.w !== rule[1][0] || s.h !== rule[1][1])) err(k, null, `${s.w} x ${s.h}: ${rule[1][0]} x ${rule[1][1]} wanted`);
             if (!rule[1] && (s.w > rule[2] || s.h > rule[3])) err(k, null, `${s.w} x ${s.h}: at most ${rule[2]} x ${rule[3]}`);
@@ -508,17 +571,23 @@
             for (const i of formatRules(F, inSeason.map((t) => t.abbr), sc != null ? perTeam : null)) (i.warning ? warn : seasonIssue)(i.file, i.line, i.text);
         }
 
-        // the PC-style jerseys mod (mods/pcsprites): templates named by their jersey ("STL away"); bank 0 = a base template
+        // the PC-style jerseys mod (mods/pcsprites): templates named by a jersey of theirs ("STL away", "BUF alt1"); bank 0 = a
+        // base template (in every cartridge), 8 to 63 = the SSF2 bank it sits in. pcsprites.csv: each jersey's fallback on a
+        // plain cartridge (base_template, a bank 0 template) and with the SSF2 banks (ssf2_template, any template with a bank)
         const pt = get('pcsprites-templates.csv'), pcs = get('pcsprites.csv');
-        const jerseyOk = (name) => { const m = /^(\S+) (home|away)$/i.exec(String(name).trim()); return m && byAbbr.has(m[1].toUpperCase()); };
-        const bases = new Set();
+        const JERSEY = /^(\S+) (home|away|alt[1-8])$/i, JERSEY_TEXT = 'a team\'s jersey ("STL away", "BUF alt1")';
+        const jerseyOk = (name) => { const m = JERSEY.exec(String(name).trim()); return m && byAbbr.has(m[1].toUpperCase()); };
+        const bases = new Set(), banked = new Set(), banks = new Map();
         if (pt != null) {
             for (const r of csv(pt).rows) {
                 const n = r.get('template').trim();
-                if (!jerseyOk(n)) { err('pcsprites-templates.csv', r.line, `template: ${n || '(empty)'} is not a team's home or away jersey ("STL away")`); continue; }
+                if (!jerseyOk(n)) { err('pcsprites-templates.csv', r.line, `template: ${n || '(empty)'} is not ${JERSEY_TEXT}`); continue; }
                 const b = r.get('bank').trim();
-                if (b !== '' && !/^\d+$/.test(b)) err('pcsprites-templates.csv', r.line, `${n}: bank ${b}: 0 (a base template), 8 and up (an SSF2 bank), or empty (the build picks)`);
+                if (b !== '' && !(/^\d+$/.test(b) && (Number(b) === 0 || (Number(b) >= 8 && Number(b) <= 63)))) err('pcsprites-templates.csv', r.line, `${n}: bank ${b}: 0 (a base template), 8 to 63 (an SSF2 bank), or empty (the build picks)`);
+                else if (b !== '' && Number(b) >= 8 && banks.has(b)) err('pcsprites-templates.csv', r.line, `${n}: bank ${b} again (${banks.get(b)} is there): one template a bank`);
+                if (b !== '' && Number(b) >= 8) banks.set(b, n);
                 if (b === '0') bases.add(n.toLowerCase());
+                if (b !== '') banked.add(n.toLowerCase());
             }
             if (!bases.size) warn('pcsprites-templates.csv', null, 'no base templates (bank 0): the build picks them');
         }
@@ -526,11 +595,17 @@
             for (const r of csv(pcs).rows) {
                 const t = team('pcsprites.csv', r);
                 if (!t) continue;
-                const j = r.get('jersey').toLowerCase(), b = r.get('base_template').trim();
-                if (j !== 'home' && j !== 'away') err('pcsprites.csv', r.line, `${t.abbr}: jersey ${j || '(empty)'}: home or away (the cartridge's two)`);
-                if (!b) continue;
-                if (!jerseyOk(b)) err('pcsprites.csv', r.line, `${t.abbr} ${j}: base_template ${b} is not a team's home or away jersey ("STL away")`);
-                else if (pt != null && !bases.has(b.toLowerCase())) err('pcsprites.csv', r.line, `${t.abbr} ${j}: ${b} is not a base template (bank 0 in pcsprites-templates.csv)`);
+                const j = r.get('jersey').toLowerCase();
+                if (!/^(home|away|alt[1-8])$/.test(j)) { err('pcsprites.csv', r.line, `${t.abbr}: jersey ${j || '(empty)'}: home, away or alt1 ... alt8`); continue; }
+                const b = r.get('base_template').trim(), s = r.get('ssf2_template').trim();
+                if (b) {
+                    if (!jerseyOk(b)) err('pcsprites.csv', r.line, `${t.abbr} ${j}: base_template ${b} is not ${JERSEY_TEXT}`);
+                    else if (pt != null && !bases.has(b.toLowerCase())) err('pcsprites.csv', r.line, `${t.abbr} ${j}: ${b} is not a base template (bank 0 in pcsprites-templates.csv)`);
+                }
+                if (s) {
+                    if (!jerseyOk(s)) err('pcsprites.csv', r.line, `${t.abbr} ${j}: ssf2_template ${s} is not ${JERSEY_TEXT}`);
+                    else if (pt != null && !banked.has(s.toLowerCase())) err('pcsprites.csv', r.line, `${t.abbr} ${j}: ${s} has no bank in pcsprites-templates.csv (0, or 8 to 63)`);
+                }
             }
         }
 
@@ -551,8 +626,20 @@
             if (fi != null && !opts.season) warn('format.ini', null, 'read only with the season mod');
             if (sc != null && !opts.season) warn('schedule.csv', null, 'read only with the season mod');
         }
-        for (const k of Object.keys(files))
-            if (!KNOWN_FILES.test(k) && !k.endsWith('/')) warn(k, null, 'not one of the league\'s files: not read');
+        for (const k of Object.keys(files)) {
+            if (k.endsWith('/')) continue;
+            if (/^art\/.*\.jpe?g$/i.test(k)) { warn(k, null, 'a JPEG (lossy): not read; the league\'s pictures are PNG (lossless): save the original as PNG'); continue; }
+            if (!KNOWN_FILES.test(k)) { warn(k, null, 'not one of the league\'s files: not read'); continue; }
+            const low = /^art\//i.test(k) ? k.replace(/^(.*\/)/, (d) => d.toLowerCase()).replace(/\.png$/i, '.png') : k.toLowerCase();
+            if (low !== k && !/^readme/i.test(k)) warn(k, null, `name it ${low}: some computers tell capitals apart, and the build may not find it`);
+            if (/\.(csv|ini)$/i.test(k)) {
+                const t = text(files[k]), i = t.search(/[^\x00-\x7E]/);
+                if (i >= 0) {
+                    const n = (t.match(/[^\x00-\x7E]/g) || []).length, line = t.slice(0, i).split('\n').length;
+                    warn(k, line, `${n} letter${n > 1 ? 's' : ''} outside plain ASCII (accents, curly quotes): the games show plain letters; \\xNN writes another byte`);
+                }
+            }
+        }
         return finish(out);
     }
 

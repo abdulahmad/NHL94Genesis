@@ -19,6 +19,8 @@ build lays the mods you pick over a copy of `src/`.
 | `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `scorebox92` | NHL 92's score box: the squared frame with the two teams' logos in place of their names, each score under its team's logo. 16 x 16 logos in the cartridge's colours, made at build from the NHL's 1993-94 logos, or with `expansion` from the league folder's own (`art/logos/score/TEAM.png` to draw one by hand). [mods/scorebox92/README.md](../mods/scorebox92/README.md) |
+| `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
+| `speed` | Faster versions of the busiest routines (sprite loop, player update, collisions, replay), same results bit for bit; hooks go in only where other mods left the stock code. [mods/speed/README.md](../mods/speed/README.md) |
 | `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
@@ -86,6 +88,11 @@ team's arena paints it). A setting is kept in `mods.config.json` with the picks 
 environment variable; one already set in the environment is used when nothing was saved.
 
 The ROM is `output/nhl94-<mods>.bin`, with the mods in name order, for example `output/nhl94-organ-season.bin`.
+In the file name a mod drops its `segacd-` prefix and its dashes (`segacd-fourway-play-fix` is `fourwayplayfix`,
+`rink-art` is `rinkart`). A pick that is a whole preset is named after it (`output/nhl94-allmods.bin`). A list that
+would make a name longer than 80 characters (Windows paths stop at 260) gives `output/nhl94-<N>mods-<hash>.bin`, for
+example `nhl94-24mods-911127.bin`, with the mods listed beside it in `nhl94-24mods-911127.txt`; the same mods always
+give the same hash. The menu's Output line and the build's first line show the name before it builds.
 A set of mods always gives the same ROM, whatever order you name them in. Modded ROMs have checksum validation
 off (like `build:dev`) and are not verified, because there is nothing to verify them against.
 `npm run build:season` is the same as `--mods season`, and `LEAGUE=32` still makes the port's 32-team season ROM.
@@ -173,6 +180,7 @@ adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination t
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
 (`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`. A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `pcsprites` at `PALflag+$6C0`-`$87F`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`. A new mod
 takes its own range, clear of these.
 
 ## Presets
@@ -190,6 +198,8 @@ measuring, not play), `expansion` (it conflicts with `segacd-rosters` and `teamb
 ```
 npm run build -- --mods colourcards,segacd,season,msu,organ,fight,teamblock,scorebox92
 ```
+
+(or `npm run mods -- --preset all-mods`): the ROM is `output/nhl94-allmods.bin`.
 
 ## Sega CD
 

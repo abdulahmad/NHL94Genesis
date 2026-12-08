@@ -18,14 +18,10 @@ index 61009d2..9aeb820 100644
  	bsr.w	DoGameFrame				;run two frames before the loop
  	move.w	#$FFFF,(palcount).w
  	bsr.w	DoGameFrame
-@@ -173,6 +175,7 @@ DoGameFrame							;wait for at least one vblank, then run one frame of game logi
- 	sub.w	(OldVcount).w,d7		;number of frames since last loop
- 	beq.s	DoGameFrame
- 	move.w	(Vcount).w,(OldVcount).w
+@@ -176,2 +178,3 @@ DoGameFrame							;wait for at least one vblank, then run one frame of game logi
 +	jsr	(PerfOnFrame).l			;perf mod
  	bsr.w	periodicevents
  	bsr.w	updateplayers			;apply velocity and check collisions
- 	tst.w	(songdelay).w			;delayed song countdown
 @@ -186,7 +189,9 @@ DoGameFrame							;wait for at least one vblank, then run one frame of game logi
  .nosong	jsr	(setSlotBit).l
  	bsr.w	checkwindow
