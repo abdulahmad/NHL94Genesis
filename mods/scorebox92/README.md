@@ -10,7 +10,8 @@ Each logo is 16 x 16 pixels (4 tiles), made at build by `scoreBox92.js`:
 
 1. The full-colour logo is made 16 x 16 the way the native port makes its score box logos (`crestShrink`: the logo
    fitted by its outline, 8 x 8 samples a pixel in linear light, a grey rim when its edge is mostly dark, a little
-   sharpening).
+   sharpening). The logo fills 15 of the 16 pixels; one that gets the rim fills 14, so the rim stays round (the
+   1993-94 Bruins and today's Kraken). The all-star teams' boxy shields get no rim.
 2. Each 8 x 8 tile then takes the palette line that draws it best: the team's own colours (palette line 2 for the home
    team's home colours, line 3 for the visitors' away colours; greys never take the skin colours 6, 7 and 14), the
    crowd's line 1 or the rink's line 0 (not its glimmer colour, which `ice-white` changes). Each pixel takes the
