@@ -29,10 +29,21 @@ the native port's [docs/ROSTERS.md](https://github.com/abdulahmad/NHL94Genesis-C
 ```
 npm run league:check -- leagues/my-league            # every rule it breaks for a cartridge, then what a cartridge leaves out
 npm run league:check -- leagues/my-league --season   # the same with the season mod (32 teams, divisions.csv, schedule.csv)
+npm run league:check -- leagues/my-league --fix      # first mend what spreadsheets do (below), then check
 LEAGUE_SET=leagues/my-league npm run build -- --mods expansion          # -> output/nhl94-expansion.bin
 LEAGUE_SET=leagues/my-league npm run build -- --mods expansion,season   # a 32-team season
 npm run mods -- season --league my-league                                # the same through the mods menu's League row
 ```
+
+`league:check` also lists what it can mend (`fixable ...`), and `--fix` mends it in the folder (`tools/league/fix.js`;
+NHL9XStudio's League editor has the same fixes as buttons). Only what loses nothing you meant: file names in the wrong
+case (`Teams.CSV`), semicolons or tabs between cells (a spreadsheet in a European language), Excel's byte order mark,
+accents and curly quotes (the files are plain ASCII), empty rows, a row pasted twice, a team in small letters or renamed
+in `teams.csv` alone (the other files and pictures follow), rows for a team the league doesn't have (not its players),
+colour words that lost their leading zeros (`222` -> `0222`), odd Genesis digits (`0EE9` -> `0EE8`), a spreadsheet's dates
+(`10/7/2026` -> `2026-10-07`), ratings out of range, names too long (first names to initials), lines naming a player the
+team no longer has (made again from the roster's order), photos of nobody, and PC-style jersey fallbacks to a template
+the ROM doesn't have. Pictures stay PNG (lossless): a JPEG is reported, never converted.
 
 ## Open a built ROM again
 
