@@ -502,7 +502,18 @@ fs.mkdirSync(OBJ, { recursive: true });
     const r = await node('fixrom.js', [lst, mod]);
     const m = r.out.match(/size (\w+) \(end (\w+)\), checksum (\w+) -> (\w+)/);
     if (r.status !== 0 || !m) fail('fixrom', 'size or checksum', r.out);
-    step('fixrom', `size $${m[1].toUpperCase()}, header end $${m[2].toUpperCase()}, checksum $${m[4].toUpperCase()}${m[3] !== m[4] ? ` (was $${m[3].toUpperCase()})` : ''}`);
+    // pcsprites: both cartridges come out of one build, the 4 MB one (base templates) and <name>-ssf2.bin (+ the SSF2 banks).
+    let both = '';
+    if (modList.some((x) => x.name === 'pcsprites')) {
+        const ssf2Out = mod.replace(/\.bin$/, '-ssf2.bin');
+        if (fs.existsSync(ssf2Out)) fs.unlinkSync(ssf2Out);
+        try {
+            const s = require(path.join(ROOT, 'mods', 'pcsprites', 'ssf2.js')).ssf2(fs.readFileSync(mod));
+            fs.writeFileSync(ssf2Out, s.rom);
+            both = `\n4 MB cartridge ${rel(mod)}; SSF2 cartridge ${rel(ssf2Out)} (${(s.rom.length / 0x100000).toFixed(1)} MB, ${s.banks} template banks)`;
+        } catch (e) { both = `\nwarning pcsprites: no SSF2 cartridge (${e.message}); the 4 MB one is ${rel(mod)}`; }
+    }
+    step('fixrom', `size $${m[1].toUpperCase()}, header end $${m[2].toUpperCase()}, checksum $${m[4].toUpperCase()}${m[3] !== m[4] ? ` (was $${m[3].toUpperCase()})` : ''}${both}`);
     detail(r.out);
 }
 
