@@ -209,7 +209,9 @@
                 if (!D) {
                     if (S.conferences && S.conferences.length) { bad('divisions.csv', r.line, `${ab}: division ${d} is not in format.ini's [conferences]`); continue; }
                     D = { name: d, teams: [] };
-                    conf(cn || 'League').divisions.push(D);
+                    // (teams.csv's own words west / east, as the sets made before format.ini have them: Western / Eastern)
+                    const cw = { west: 'Western', east: 'Eastern' }[(cn || '').toLowerCase()];
+                    conf(cw || cn || 'League').divisions.push(D);
                     divOf.set(d.toLowerCase(), D);
                 }
                 D.teams.push(ab);
