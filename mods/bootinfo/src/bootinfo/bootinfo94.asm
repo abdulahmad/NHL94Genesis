@@ -121,6 +121,12 @@ BiSetup							;a blank 40-column screen with the small font and 4 text colours (
 	jsr	(setVram_0).l
 	moveq	#1,d4
 	jsr	(AddSmallFont).l
+	move.w	#BiGrey,d4				;the small font again in light grey (colours 2/5/7 of line 0): the countdown
+	movea.l	#SmallFontMap+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.b	$02,$23,$55,$77,$89,$AB,$CD,$EF
+	clr.l	(remapTablePtr).w		;(the next DecompressGraphics plain again)
+	move.w	#1,(smallfontchars).w	;(the white font's, as AddSmallFont set it)
 	clr.w	(printfontset).w
 	move.l	#$44000002,(Vctrl).l	;VRAM write $8400 = tile $420: the mods list's 8x8 font
 	lea	BiFont(pc),a0
@@ -134,9 +140,10 @@ BiSetup							;a blank 40-column screen with the small font and 4 text colours (
 	dbf	d1,.cp
 	rts
 
+BiGrey	equ	$300						;the light grey small font's first tile (VRAM $6000: free on these pages)
 BiSecs	equ	8							;seconds a page waits for Start (Abdul 2026-12-08: twice the first 4)
 
-BiWait							;fade in, then a countdown on row 25: WAIT N SECONDS OR PRESS START, PRESS START
+BiWait							;fade in, then a countdown on row 26: WAIT N SECONDS OR PRESS START, PRESS START
 								;flashing from 2 seconds in; Start (any button) or the end of it: black
 								;(interrupts off again)
 	move.b	#$40,(IO_CT1_CTRL+1).l	;pads: TH as output (Detect4WayPlay, after this screen, sets the ports up; without
@@ -163,7 +170,7 @@ BiWait							;fade in, then a countdown on row 25: WAIT N SECONDS OR PRESS START
 	move	#$2700,sr
 	rts
 
-BiCount							;row 25: WAIT d5 SECOND(S) OR, then PRESS START (yellow) shown, or blank on the
+BiCount							;row 26: WAIT d5 SECOND(S) OR, then PRESS START (yellow) shown, or blank on the
 								;off half of each 32 frames once d6 >= 30 ticks (2 seconds)
 	movem.l	d0-d3/a0-a1,-(sp)
 	lea	(BiBuf+2).w,a0
@@ -181,9 +188,12 @@ BiCount							;row 25: WAIT d5 SECOND(S) OR, then PRESS START (yellow) shown, or
 	bne.s	.c
 	move.w	d1,-(sp)
 	moveq	#5,d1
-	moveq	#25,d2
-	moveq	#0,d3					;white
+	moveq	#26,d2					;(a row below the pages' last lines)
+	moveq	#0,d3					;light grey (Abdul 2026-12-08: apart from the list above)
+	move.w	(smallfontchars).w,-(sp)
+	move.w	#BiGrey,(smallfontchars).w
 	bsr.w	BiTextRam
+	move.w	(sp)+,(smallfontchars).w
 	move.w	(sp)+,d1
 	lea	.press(pc),a0
 	cmp.w	#30,d6
@@ -331,8 +341,8 @@ BiGrid								;a list (names split by ',', 0 ends it) in 3 columns of 10 from x 
 	rts
 
 
-BiPal								;line 0 white, 1 green, 2 yellow, 3 red (font pixels 1 main, 4/6 shade)
-	dc.w	0,$EEE,0,0,$888,0,$444,0,0,0,0,0,0,0,0,0
+BiPal								;line 0 white, 1 green, 2 yellow, 3 red (font pixels 1 main, 4/6 shade); line 0's
+	dc.w	0,$EEE,$AAA,0,$888,$666,$444,$222,0,0,0,0,0,0,0,0	;2/5/7: the grey font
 	dc.w	0,$0E0,0,0,$080,0,$040,0,0,0,0,0,0,0,0,0
 	dc.w	0,$0EE,0,0,$088,0,$044,0,0,0,0,0,0,0,0,0
 	dc.w	0,$00E,0,0,$008,0,$004,0,0,0,0,0,0,0,0,0
