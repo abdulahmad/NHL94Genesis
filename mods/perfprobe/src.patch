@@ -1,0 +1,68 @@
+diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+index 61009d2..9aeb820 100644
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -37,6 +37,7 @@ Begin								;cold start, entered from Start. Clear RAM, init sound and menus, g
+ 	jmp	Opening						;goto title screen and options etc.
+ 
+ StartGame							;reset game state for a new game, then start the first period
++	jsr	(PerfDeactivate).l		;perf mod
+ 	st	(arenaanim).w
+ 	clr.l	(homepresses).w
+ 	clr.l	(awaypresses).w
+@@ -144,6 +145,7 @@ StartPer							;start a period: reset stack, rink and clock, face off, run the g
+ 	move.w	#$FFFF,(lastsfx).w
+ 	move.l	#replaystart,(recbpr).w	;replaystart
+ 	move.w	(Vcount).w,(OldVcount).w
++	jsr	(PerfReset).l			;perf mod: keep the overlay off through the faceoff fade
+ 	bsr.w	DoGameFrame				;run two frames before the loop
+ 	move.w	#$FFFF,(palcount).w
+ 	bsr.w	DoGameFrame
+@@ -176,2 +178,3 @@ DoGameFrame							;wait for at least one vblank, then run one frame of game logi
++	jsr	(PerfOnFrame).l			;perf mod
+ 	bsr.w	periodicevents
+ 	bsr.w	updateplayers			;apply velocity and check collisions
+@@ -186,7 +189,10 @@ DoGameFrame							;wait for at least one vblank, then run one frame of game logi
+ .nosong	jsr	(setSlotBit).l
+ 	bsr.w	checkwindow
+ 	bsr.w	updatereplay
+-	jmp	setvideo
++	jsr	(PerfBeforeVideo).l	;perfprobe: game logic done
++	jsr	(setvideo).l			;perf mod: then the overlay
++	jsr	(PerfAfterVideo).l
++	rts
+ 
+ periodicevents						;Called every time thru game loop with d7 = elapsed frames
+ 	jsr	(PenaltyManager).l
+@@ -422,6 +427,7 @@ startpause4							;pause initiated by cont 4 (4 way play). Also from doinput
+ 	bra.s	startpause
+ 
+ Pausemode							;Game is in pause mode now
++	jsr	(PerfDeactivate).l		;perf mod
+ 	jsr	(forceblack).l				;fade screen to black
+ 	move.w	d0,-(sp)
+ 	move.w	(Vcount).w,d0
+diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
+index a8ade4c..f05031d 100644
+--- a/src/engine/scoreboard94.asm
++++ b/src/engine/scoreboard94.asm
+@@ -557,6 +557,7 @@ Intermission						;end of period junk (zamboni/stats). Opens the pause menu scre
+ 	movea.l	#ShootoutIntermissionMenu,a0
+ .2									;menu chosen (shootout menu in a shootout)
+ 	bset	#sfpz,(sflags).w		;sfpz
++	jsr	(PerfDeactivate).l		;perf mod
+ 	movea.l	#Pausemode_pall,a1
+ 	jsr	(Pausemode_top).w
+ 	bsr.w	GetShifter				;d1 = highest game index
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..8f699bc 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -802,6 +802,7 @@ Opening2							;reset the stack and clear the variables, then options (GameSetUp
+ 									;UserNameEntry), playoff screen and (not in a shootout) ScoutingReport,
+ 									;then StartGame
+ 	bsr.w	KillCrowd				;stop the crowd sound
++	jsr	(PerfDeactivate).l		;perf mod
+ 	move	#$2700,sr				;interrupts off
+ 	movea.w	#(Stack-M68K_RAM),sp
+ 	movea.w	#(VSCRLPM-M68K_RAM),a0	;varstart
