@@ -56,7 +56,7 @@ index 95bf474..14efded 100644
  	andi.w	#$F0,d3					;Mask Wgt nibble
  	lsr.w	#1,d3					;shift d3 1 bit right (This is taking Wgt and mult by 8)
 diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
-index 61009d2..297a0ef 100644
+index 61009d2..9ee25a7 100644
 --- a/src/engine/hockey94.asm
 +++ b/src/engine/hockey94.asm
 @@ -12,8 +12,9 @@ Begin								;cold start, entered from Start. Clear RAM, init sound and menus, g
@@ -78,7 +78,21 @@ index 61009d2..297a0ef 100644
  	rts
  
  ResetClock							;set period length and stop clock
-@@ -209,6 +211,7 @@ periodicevents						;Called every time thru game loop with d7 = elapsed frames
+@@ -96,8 +98,13 @@ ResetClock							;set period length and stop clock
+ 	cmpi.w	#3,(gsp).w				;overtime?
+ 	blt.w	.0
+ 	tst.w	(OptPlayMode).w
++	IF LEAGUE=32
++	jsr	(SeasonOTClock).l			;10:00 as below, or a league's 5:00 overtime (the same bytes as below)
++	nop
++	ELSE
+ 	bne.w	.0
+ 	move.w	#$258,d0				;OptPlayMode 0 overtime is always 10:00
++	ENDIF
+ .0	move.w	d0,(gameclock).w		;set the clock
+ 	move.w	d0,(PerTimeTotal).w
+ 	move.w	d0,(periodendtime).w	;CheckLateGameSong trigger time =
+@@ -209,6 +216,7 @@ periodicevents						;Called every time thru game loop with d7 = elapsed frames
  CheckInjury							;Called once per second. Count down InjCntDown, act on it at zero
  	subq.w	#1,(InjCntDown).w
  	bne.w	rtss8
@@ -86,7 +100,7 @@ index 61009d2..297a0ef 100644
  	jmp	ShowInjuryBox				;countdown expired
  
  RestoreBenchEnergy					;Called once per second. Restore energy for players on the bench
-@@ -340,6 +343,15 @@ clockcont_0							;End of period. Also entered from puckfaceoff
+@@ -340,6 +348,15 @@ clockcont_0							;End of period. Also entered from puckfaceoff
  	bne.w	.t3
  
  .sc
@@ -103,9 +117,10 @@ index 61009d2..297a0ef 100644
  	moveq	#$B,d2					;all 12 players lose joystick control
  .t0	bclr	#pfjoycon,pflags(a3)	;pfjoycon, pflags(a3)
 diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
+index a8ade4c..03b9ced 100644
 --- a/src/engine/scoreboard94.asm
 +++ b/src/engine/scoreboard94.asm
-@@ -641,7 +641,7 @@
+@@ -641,7 +641,7 @@ UpdateScores						;update ticker score values. Called from PeriodOver
  	rts
  SetScore							;add to score for game in a0. After period 3 a game within one goal goes
  									;to OT (gsper 3) and asks for a highlight
@@ -114,7 +129,7 @@ diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
  	bge.w	rtss2
  	movem.l	d0-d1/a0-a1,-(sp)
  	cmpi.w	#3,gsper(a0)
-@@ -963,8 +963,10 @@
+@@ -963,8 +963,10 @@ StartHL2							;Play hilite for game a0. Start skips it with a random result. A
  	jsr	(KillCrowd).l
  	jsr	(p_turnoff).l
  	movem.l	(sp)+,d1/a0
@@ -127,7 +142,7 @@ diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
  	bsr.w	forceblack
  	moveq	#$F,d0					;clear Xpos of the 16 sort objects
  	movea.w	#(SortCords-M68K_RAM),a0
-@@ -1030,7 +1032,7 @@
+@@ -1030,7 +1032,7 @@ StartHL2							;Play hilite for game a0. Start skips it with a random result. A
  	eori.w	#1,d0
  	add.w	d0,gss2(a0)
  .rr0								;result set: game final
@@ -670,6 +685,22 @@ index e05bc37..1e2d767 100644
  	move.w	(matchup).w,d0
  	movea.l	#MatchupLineSlots,a1
  	move.b	0(a1,d0.w),d0
+diff --git a/src/front/shootout94.asm b/src/front/shootout94.asm
+index d7c65ba..1584fed 100644
+--- a/src/front/shootout94.asm
++++ b/src/front/shootout94.asm
+@@ -133,7 +133,11 @@ CountShootoutGoals					;Shootout: count the goals and end it when one team canno
+ 	movem.l	d0-d7/a0-a6,-(sp)
+ 	btst	#0,(shootoutteam+1).w	;away just shot?
+ 	beq.w	.switch					;home just shot: other team
++	IF LEAGUE=32
++	jsr	(SeasonShootRound).l		;cmpi.w #5,(shootoutround).w, or a season shootout's 3
++	ELSE
+ 	cmpi.w	#5,(shootoutround).w	;round 5 or later?
++	ENDIF
+ 	blt.w	.switch					;before round 5: keep going
+ 	move.w	(homeshootgoals).w,d0
+ 	cmp.w	(awayshootgoals).w,d0	;goals differ?
 diff --git a/src/front/stats94.asm b/src/front/stats94.asm
 index e9fa978..cca4d1c 100644
 --- a/src/front/stats94.asm

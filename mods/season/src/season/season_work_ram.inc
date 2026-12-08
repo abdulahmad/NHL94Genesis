@@ -44,7 +44,13 @@ SFWins equ $A						;4 bytes: the wins a series needs, rounds 1 to 4 (4: best of 
 SFGroups equ $E						;6 divisions: a count byte, then 8 team bytes
 SFTitles equ $44					;6 Strings (the standings' titles, $FF,x,y,'CONFERENCE',$FF,x,y,'DIVISION'), SFTitleRoom bytes each
 SFTitleRoom equ 44
-SFBytes equ SFTitles+6*SFTitleRoom
+SFOvertime equ SFTitles+6*SFTitleRoom	;a tie after regulation: 0 a tie (10:00 overtime, the cartridge's), 2 a 5:00 overtime, then
+									;a shootout of 3 rounds; a loss in either is an overtime loss (the T byte of the W,T,L record)
+SFBytes equ SFOvertime+2			;(and a spare byte)
+; A season game's result flags byte (its 5th): bit 0 (inverted when saved), bit 1 played, bits 2 and 3 the native port's,
+; and for a league with SFOvertime:
+GROT equ 4							;decided in overtime (or went to it)
+GRSO equ 5							;decided in a shootout
 ; SeasonLast / SeasonCount / SeasonCmp / SeasonCmpLast Dn: the season's last team, its team count, and cmp.w of Dn with
 ; them (LEAGUE=32: the league's, SeasonFormat; else the cartridge's LeaguePlayoffTeams, the same bytes as before)
 SeasonLast MACRO

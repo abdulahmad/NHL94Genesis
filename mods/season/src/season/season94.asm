@@ -7,6 +7,14 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	;the cup and the awards return to the title until those screens are in
 	btst	#3,(GameFlags).w
 	beq.w	.exit
+	IF LEAGUE=32
+	btst	#2,(GameFlags).w			;a human game tied after overtime in a shootout league (SeasonOvertimeResult)?
+	beq.w	.noso
+	btst	#0,(gmode2).w				;(not yet cleared by Opening2) the shootout played?
+	beq.w	.exit						;no: it is next (GameFlags bit 5: SeasonGameStart)
+	bsr.w	SeasonShootoutOver
+.noso
+	ENDIF
 	move.w	(SaveRAM+2*SRSeasonMark).l,d0
 	tst.b	d0
 	beq.w	.0
@@ -968,7 +976,11 @@ SimDayGames	;Simulate every computer game of the day (flags bit 0 set, bit 1 cle
 	jsr	(RecordPlayoffGame).l
 	bsr.w	RecordGameResult
 	move.w	#$4B0,(PerTimeTotal).w
+	IF LEAGUE=32
+	bsr.w	SimGameStatsSO
+	ELSE
 	bsr.w	SimGameStats
+	ENDIF
 .1
 	addq.w	#5,a0
 .2
@@ -985,6 +997,10 @@ GameSetUpSeason	;GameSetUp: a human season game skips the menu. Otherwise the me
 	jmp	(SeasonSetupMenu).l	;the menu with each Play Mode's lines (setupmenu94.asm)
 
 SeasonGameStart	;Start the human season game already stored in the option words. The saved roster stays in use
+	IF LEAGUE=32
+	btst	#2,(GameFlags).w
+	bne.w	SeasonShootoutStart
+	ENDIF
 	jsr	(ClearGameStats).l
 	jsr	(ReadNameLog).l
 	st	(demoflag).w
@@ -1047,6 +1063,9 @@ SeasonGameOver	;After a human season game, copy the score into today's list and 
 	jsr	(RecordPlayoffGame).l
 	bset	#7,(GameFlags).w
 	bsr.w	AddSeasonGoals
+	IF LEAGUE=32
+	bsr.w	SeasonOvertimeResult		;(after the goal total: a shootout's goal is not a goal scored)
+	ENDIF
 	bsr.w	WriteDayGames
 	bsr.w	RecordGameResult
 	bset	#1,(SimFlags).w
@@ -1306,6 +1325,10 @@ AddSeasonGoals	;Add the game's goals to the season goal total and count the game
 
 RecordGameResult	;RecordTeamResult for the home and the away team, then the checksum
 	movem.l	d0-d7/a0-a6,-(sp)
+	IF LEAGUE=32
+	moveq	#1,d6						;(add the result; UnrecordGameResult: take it away)
+RecordGameResultD6
+	ENDIF
 	clr.l	d4
 	bsr.w	RecordTeamResult
 	move.w	#1,d4
@@ -1340,6 +1363,10 @@ RecordTeamResult	;Add a win, loss or tie to the team's standings record (3 bytes
 	cmp.b	d5,d3
 	beq.w	.4
 	bgt.w	.3
+	IF LEAGUE=32
+	bsr.w	SeasonOTLoss				;Z: a loss in overtime or a shootout, counted in the T byte
+	beq.w	.4
+	ENDIF
 	addq.l	#2,d0
 	bra.w	.5
 .3
@@ -1353,7 +1380,11 @@ RecordTeamResult	;Add a win, loss or tie to the team's standings record (3 bytes
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(ReadSRAM).l
 	movem.l	(sp)+,d0-d7/a0-a6
+	IF LEAGUE=32
+	add.b	d6,(shootoutteam).w
+	ELSE
 	addq.b	#1,(shootoutteam).w
+	ENDIF
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(WriteSRAM).l
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -1584,6 +1615,9 @@ SimScore	;Simulate the score of game a0. A playoff tie gets a random winner
 	bsr.w	SimTieBreak
 .0
 	bsr.w	ScaleSimScore
+	IF LEAGUE=32
+	bsr.w	SimOvertime
+	ENDIF
 	btst	#3,(GameFlags).w
 	beq.w	.2
 	btst	#5,(SeasonFlags).w
@@ -1602,6 +1636,177 @@ SimScore	;Simulate the score of game a0. A playoff tie gets a random winner
 	move.w	(sp)+,(rosterscroll).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+
+	IF LEAGUE=32
+;	Overtime and shootouts (format.ini [season] overtime; SeasonFormat+SFOvertime 2). A human game tied after its 5:00
+;	overtime (ResetClock: SeasonOTClock) is saved as the home team's win in a shootout, then the shootout is played as
+;	its own game (Opening2 again: SeasonGameStart), and SeasonShootoutOver turns the result round if the visitors won it.
+;	So the save always holds a whole result, even when the shootout is never finished. A shootout's goal counts in the
+;	score and the standings, not in the players' or the goalies' stats (they have the tie after overtime).
+
+SeasonOTClock	;ResetClock, overtime, after tst.w (OptPlayMode).w: d0 = the overtime's length
+	bne.s	.x							;(not the regular season: the period's length)
+	move.w	#$258,d0					;10:00
+	btst	#3,(GameFlags).w
+	beq.s	.x
+	btst	#5,(SeasonFlags).w
+	bne.s	.x
+	tst.b	(SeasonFormat+SFOvertime).l
+	beq.s	.x
+	move.w	#$12C,d0					;5:00
+.x
+	rts
+
+SeasonShootRound	;CountShootoutGoals: cmp of the rounds before sudden death with (shootoutround).w (5, a season's 3)
+	btst	#2,(GameFlags).w
+	bne.s	.3
+	cmpi.w	#5,(shootoutround).w
+	rts
+.3
+	cmpi.w	#3,(shootoutround).w
+	rts
+
+SeasonOvertimeResult	;SeasonGameOver, the game a0: mark overtime; tied after it in a shootout league: the shootout next
+	tst.b	(SeasonFormat+SFOvertime).l
+	beq.s	.x
+	btst	#5,(SeasonFlags).w
+	bne.s	.x
+	btst	#1,(sflags7).w				;overtime played?
+	beq.s	.x
+	bset	#GROT,4(a0)
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l
+	bne.s	.x
+	move.b	2(a0),d0
+	cmp.b	3(a0),d0
+	bne.s	.x
+	bset	#GRSO,4(a0)
+	addq.b	#1,2(a0)					;the home team's win for now (SeasonShootoutOver)
+	bset	#2,(GameFlags).w			;the shootout next
+	bset	#5,(GameFlags).w			;(a human season game: SeasonGameStart)
+.x
+	rts
+
+SeasonShootoutStart	;SeasonGameStart with GameFlags bit 2: the shootout of the game in the option words
+	jsr	(ClearGameStats).l
+	jsr	(ReadNameLog).l
+	st	(demoflag).w
+	move.w	(Opt1Team).w,(HomeTeam).w
+	move.w	(Opt2Team).w,(VisTeam).w
+	move.w	(OptGoalie).w,-(sp)
+	move.w	(sp),(goaliemode1).w
+	move.w	(sp)+,(goaliemode2).w
+	jsr	(UpdatePlayoffLevel).l
+	move.w	(Vctrl).l,(seed).w
+	move.w	(Vctrl).l,(seed+2).w
+	bclr	#6,(sflags11).w
+	bclr	#5,(GameFlags).w
+	bset	#0,(gmode2).w				;the shootout (as SetupStart's)
+	jsr	(ClearShootout).l
+	jmp	(maketree).l
+
+SeasonShootoutOver	;SeasonMain after the shootout: the visitors won it: their win, the home team's overtime loss
+	bclr	#2,(GameFlags).w
+	move.w	(awayshootgoals).w,d0
+	cmp.w	(homeshootgoals).w,d0
+	ble.w	.x							;(the home team's, as saved)
+	movem.l	d0-d7/a0-a6,-(sp)
+	bsr.w	ReadSeasonHeader
+	bsr.w	BuildSeasonTeamList
+	move.w	(Opt1Team).w,d1
+	movea.l	#SeasonTeams+1,a0
+	clr.w	d0
+	move.b	(a0)+,d0
+	bra.w	.1
+.loop
+	cmp.b	(a0),d1
+	beq.w	.2
+	addq.w	#5,a0
+.1
+	dbf	d0,.loop
+	bra.w	.3
+.2
+	btst	#GRSO,4(a0)
+	beq.w	.3
+	bsr.w	UnrecordGameResult
+	subq.b	#1,2(a0)
+	addq.b	#1,3(a0)
+	bset	#7,(GameFlags).w
+	bsr.w	WriteDayGames
+	bsr.w	RecordGameResult
+	bclr	#7,(GameFlags).w
+	jsr	(MakeSRAMChecksum).l
+.3
+	movem.l	(sp)+,d0-d7/a0-a6
+.x
+	rts
+
+UnrecordGameResult	;RecordGameResult's opposite: take the game a0's result away from both teams' records
+	movem.l	d0-d7/a0-a6,-(sp)
+	moveq	#-1,d6
+	bra.w	RecordGameResultD6
+
+SeasonOTLoss	;RecordTeamResult on a loss: Z set when it was in overtime or a shootout in a league that counts those
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l
+	bne.s	.x
+	move.b	4(a0),d1
+	andi.b	#(1<<GROT)|(1<<GRSO),d1
+	beq.s	.n
+	cmp.b	d1,d1
+	rts
+.n
+	moveq	#1,d1
+.x
+	rts
+
+SimOvertime	;SimScore: a regular season tie in a shootout league is won in overtime (55%) or a shootout, at random
+	btst	#3,(GameFlags).w
+	beq.s	.x
+	btst	#5,(SeasonFlags).w
+	bne.s	.x
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l
+	bne.s	.x
+	move.b	2(a0),d0
+	cmp.b	3(a0),d0
+	bne.s	.x
+	bset	#GROT,4(a0)
+	moveq	#100,d0
+	jsr	(randomd0).l
+	cmpi.w	#55,d0
+	blt.s	.w
+	bset	#GRSO,4(a0)
+.w
+	moveq	#2,d0
+	jsr	(randomd0).l
+	tst.w	d0
+	beq.s	.h
+	addq.b	#1,3(a0)
+	rts
+.h
+	addq.b	#1,2(a0)
+.x
+	rts
+
+SimGameStatsSO	;SimDayGames: SimGameStats with a shootout's goal taken off the winner for the players' and goalies' stats
+	btst	#GRSO,4(a0)
+	beq.w	SimGameStats
+	move.l	a0,-(sp)
+	addq.w	#2,a0						;the home score
+	move.w	d0,-(sp)
+	move.b	(a0)+,d0
+	cmp.b	(a0),d0
+	ble.s	.0
+	subq.w	#1,a0						;home won: its score
+.0
+	move.w	(sp)+,d0
+	subq.b	#1,(a0)
+	move.l	a0,-(sp)
+	movea.l	4(sp),a0
+	bsr.w	SimGameStats
+	movea.l	(sp)+,a0
+	addq.b	#1,(a0)
+	movea.l	(sp)+,a0
+	rts
+	ENDIF
 
 SimTieBreak	;On a tie, adjust the home score by -1, 0 or +1
 	movea.l	#SimTieTbl,a1
