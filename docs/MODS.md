@@ -221,6 +221,8 @@ the code in both builds). Each change that can live on a cartridge is a mod of i
 | `segacd-fourway-play-fix` | 4-way play bug fix: a playoff password brings back which pads control which teams correctly without the 4-way adaptor (the cartridge turns pad layout 1 or 2 into 4) | 28 bytes less in the first MB, 44 after it |
 | `segacd-settings-fix` | settings bug fix: `ClearShotData` clears only the shot chart (the cartridge clears twice its size, into the password bits and the FM driver's channel tables) | 0 |
 | `segacd-periodend` | no vblank waits or `p_turnoff` at the end of a period. Not in `segacd`: on a cartridge a sound effect can play on into the intermission | less |
+| `segacd-sounds` | **not recommended**: the breakaway "ding" is `SFXbeep2`; a pass always plays `SFXpass` (the disc's choices, worse than the cartridge's). Not in `segacd` | 0 |
+| `segacd-songs` | **not recommended**: the home goal song and the second-half faceoff song start at once (a Sega CD-only difference). Not in `segacd` | 4 bytes less in the first MB, 16 after it |
 
 The CD music is the `msu` mod (MSU-MD hardware). The disc's random numbers come from the main CPU's beam counter and
 its frame timing from the sub CPU; those are the Sega CD's hardware, not changes to the game, and have no mod.

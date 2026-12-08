@@ -1,0 +1,38 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..7445ac7 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -1313,9 +1313,8 @@ Goal								;puck in goal. First: in a penalty shot or shootout (BA_PS_flags bit
+ 	move.w	(HomeTeam).w,(HmTeam).w
+ 	move.w	#SngGoal,(SongIndex).w
+ 	jsr	(ChooseSong).l
+-	move.w	#$78,(songdelay).w
+-	move.w	(SongNum).w,-(sp)
+-	move.w	(sp)+,(delayedsong).w
++	move.w	(SongNum).w,-(sp)		;Sega CD: the goal song now (not 120 frames later)
++	jsr	(song).l
+ .16									;score summary
+ 	cmpi.w	#$168,(ScoreSumbytes).w	;60 entries of 6 bytes full? (93 kept 30)
+ 	bne.w	.sum
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..17e726e 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -5681,7 +5681,7 @@ puckfaceoff							;puck controller for the face off: a3 = the face off controlle
+ 	bls.w	.returngoalies
+ 	cmpi.w	#$3C,(gameclock).w
+ 	blt.w	.returngoalies
+-	bclr	#sf3fosong,(sflags3).w
++	btst	#sf3fosong,(sflags3).w	;Sega CD: cleared only when the song plays
+ 	beq.w	.returngoalies
+ 	btst	#gmclock,(gmode).w
+ 	beq.w	.returngoalies
+@@ -5690,7 +5690,7 @@ puckfaceoff							;puck controller for the face off: a3 = the face off controlle
+ 	move.w	(HomeTeam).w,(HmTeam).w
+ 	move.w	#SngFaceoff,(SongIndex).w
+ 	jsr	(ChooseSong).l
+-	bset	#4,(sflags8).w
++	jsr	(CdFaceoffSong).l		;Sega CD: the faceoff song now (mods/segacd-songs)
+ .returngoalies						;return pulled goalies and start the faceoff timers
+ 	bsr.w	ReturnGoalies
+ 	st	temp1(a3)
