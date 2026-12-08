@@ -17,6 +17,7 @@ cartridge's own sprites. [PIPELINE.md](PIPELINE.md) gives every step with its co
 | pcsalts.bin | per team: the jersey number of its first alternate, how many (words) |
 | pcsjname.bin | per jersey: its name for the jersey selector (length byte + 15; Home, Away, the league's name or Alternate / Alternate 2) |
 | pcsalut.bin | per jersey: two words, the anthem skater of its SSF2 half's template and of its base half's |
+| pcsacrest.bin | the anthem skater's crest pixels: nibble number word, crest cell + 1, 0; nibble order, $FFFF ends. The selector puts each jersey's crest colours (pcsclut.bin) in as it writes the tiles |
 | pcsanthem.bin | the anthem skater per template (TPL order), 24 x 40 (3 x 4 tiles + 3 x 1, column order): NHL 95 PC's anthem frame 369 through the template, as in-game frames |
 | pcstpl.bin | per template: its bank (0 = base) |
 | pcslut.bin | per jersey: stock palette slot -> template slot (SSF2, base), for the centre ice crest tiles |
