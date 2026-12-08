@@ -282,6 +282,12 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	move.w	assnum(a0),d0
 	cmpi.b	#pfaceoff,asslist(a0,d0.w)
 	beq.w	.ex
+	movea.l	a3,a0					;(NOSE4Web N46: no fight with a player going to or from the bench or the
+	bsr.w	.away					;box, an injured one skating off among them)
+	beq.w	.ex
+	movea.l	a2,a0
+	bsr.w	.away
+	beq.w	.ex
 	if FightStyle<>0
 	bsr.w	FightRoll92
 	beq.w	.ex						;no fight
@@ -347,6 +353,19 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	movea.l	(sp)+,a3
 .ex	movem.l	(sp)+,d0-d4/a0-a3		;restore registers
 	rts
+
+.away	move.w	assnum(a0),d0			;Z when a0's job is going to or from the bench or the penalty box
+	move.b	asslist(a0,d0.w),d0
+	cmpi.b	#abench,d0
+	beq.s	.aw
+	cmpi.b	#aeben,d0
+	beq.s	.aw
+	cmpi.b	#apenalty,d0
+	beq.s	.aw
+	cmpi.b	#adopen,d0
+	beq.s	.aw
+	cmpi.b	#aepen,d0
+.aw	rts
 
 .sf	move.w	SCnum(a2),impactp(a3)	;start fight for a3 against a2
 	move.l	#PenFighting,d0			;penalty $26
