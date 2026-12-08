@@ -89,6 +89,11 @@ team's arena paints it). A setting is kept in `mods.config.json` with the picks 
 environment variable; one already set in the environment is used when nothing was saved.
 
 The ROM is `output/nhl94-<mods>.bin`, with the mods in name order, for example `output/nhl94-organ-season.bin`.
+In the file name a mod drops its `segacd-` prefix and its dashes (`segacd-fourway-play-fix` is `fourwayplayfix`,
+`rink-art` is `rinkart`). A pick that is a whole preset is named after it (`output/nhl94-allmods.bin`). A list that
+would make a name longer than 80 characters (Windows paths stop at 260) gives `output/nhl94-<N>mods-<hash>.bin`, for
+example `nhl94-24mods-911127.bin`, with the mods listed beside it in `nhl94-24mods-911127.txt`; the same mods always
+give the same hash. The menu's Output line and the build's first line show the name before it builds.
 A set of mods always gives the same ROM, whatever order you name them in. Modded ROMs have checksum validation
 off (like `build:dev`) and are not verified, because there is nothing to verify them against.
 `npm run build:season` is the same as `--mods season`, and `LEAGUE=32` still makes the port's 32-team season ROM.
@@ -193,6 +198,8 @@ measuring, not play), `expansion` (it conflicts with `segacd-rosters` and `teamb
 ```
 npm run build -- --mods colourcards,segacd,season,msu,organ,fight,teamblock,scorebox92
 ```
+
+(or `npm run mods -- --preset all-mods`): the ROM is `output/nhl94-allmods.bin`.
 
 ## Sega CD
 
