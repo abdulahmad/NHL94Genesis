@@ -1,0 +1,9 @@
+{
+  "title": "Boot screen (any modded ROM)",
+  "about": "Built into every ROM with at least one mod (not the stock ROM): after the cartridge check (pcsprites' SSF2 screen, when that mod is in), a page with the league, its team count, the build date and the mods built in, then the notice that the ROM is made freely available in the NHL94.com community and that anyone who paid for it was scammed. Start skips each page. Reads output/obj/modinfo.inc (tools/build.js).",
+  "hidden": true,
+  "always": true,
+  "include": [
+    "bootinfo\\bootinfo94.asm"
+  ]
+}

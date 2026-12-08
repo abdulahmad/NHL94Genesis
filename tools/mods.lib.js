@@ -13,7 +13,8 @@
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
 //                 are its sub-mods, and the ROM is named after it), "needsFiles": [...] (Sega CD disc files its
 //                 prebuild reads from SEGACD_DIR, else cdbin/), "hidden": true (a part that other mods list in
-//                 "needs", left out of the menu and of check:mods' own combinations), "settings": [{"env": "VAR",
+//                 "needs", left out of the menu and of check:mods' own combinations), "always": true (built into
+//                 every ROM with at least one mod, applied last, left out of the ROM's name: the boot screen), "settings": [{"env": "VAR",
 //                 "title": "...", "choices": [{"value": "", "title": "..."}, ...]}] (a choice the mod's build reads
 //                 from the environment: the menu cycles it, mods.config.json keeps it, the build sets VAR; the first
 //                 choice is the default)}
@@ -49,6 +50,8 @@ function resolve(names) {
         out.push(m);
     };
     for (const n of [...names].sort()) add(n);   // one order for a set of mods: the same ROM and name whatever order they were asked in
+    // an "always" mod (the boot screen) comes with any mod, last, so its patch lies over the others'
+    if (out.length) for (const m of all.values()) if (m.always && !out.includes(m)) out.push(m);
     const bad = clashes(out.map((m) => m.name));
     if (bad.length) throw new Error(`these mods cannot be built together: ${bad.map((b) => b.join(' and ')).join('; ')}`);
     return out;
@@ -66,7 +69,7 @@ function clashes(names) {
 // needs, so they are left out of the name when it is there
 function romNames(mods) {
     const covered = new Set(mods.filter((m) => m.parent).flatMap((m) => m.needs || []));
-    return mods.filter((m) => !covered.has(m.name)).map((m) => m.name);
+    return mods.filter((m) => !covered.has(m.name) && !m.always).map((m) => m.name);
 }
 
 function readConfig() {

@@ -156,8 +156,26 @@ PcsBoot								;Begin, before the EA screen: detect, then the cartridge check sc
 	bra.s	.go
 .base	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,2,1,28,18,'BASE CART'
-.go	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,14,23,'PRESS START'
+.go	jsr	(printsmallz).l				;what the 4 MB cart holds and what only the SSF2 banks add
+	String	CC_SetMapAndPosition,0,1,5,20,'IN THE 4 MB CART .....'
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	moveq	#PcsNumBase,d0
+	bsr.w	PcsNum
+	bsr.w	.tpl
+	move.w	#20,(printy).w
+	jsr	(printsmall).l
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,22,'IN THE SSF2 BANKS ....'
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	moveq	#PcsNumExtra,d0
+	bsr.w	PcsNum
+	bsr.w	.tpl
+	move.w	#22,(printy).w
+	jsr	(printsmall).l
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,14,25,'PRESS START'
+	move.b	#$40,(IO_CT1_CTRL+1).l	;pads: TH as output (Detect4WayPlay, after this screen, sets the ports up; without
+	move.b	#$40,(IO_CT2_CTRL+1).l	;this no button is read here)
 	move.w	#$18,(palcount).w
 	move	#$2500,sr
 	moveq	#60,d7					;60 x 4 frames
@@ -172,6 +190,17 @@ PcsBoot								;Begin, before the EA screen: detect, then the cartridge check sc
 	move	#$2700,sr
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+.tpl	move.b	#' ',(a0)+				;' TEMPLATES' after the number, white, at x 28
+	lea	.tpt(pc),a1
+.tc	move.b	(a1)+,(a0)+
+	bne.s	.tc
+	subq.w	#1,a0
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#0,(printa).w
+	rts
+.tpt	dc.b	'TEMPLATES',0
+	even
 .pal								;line 0 white, 1 green, 2 yellow, 3 red (font pixels 1 main, 4/6 shade)
 	dc.w	0,$EEE,0,0,$888,0,$444,0,0,0,0,0,0,0,0,0
 	dc.w	0,$0E0,0,0,$080,0,$040,0,0,0,0,0,0,0,0,0
