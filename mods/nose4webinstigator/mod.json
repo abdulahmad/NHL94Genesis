@@ -1,0 +1,11 @@
+{
+  "title": "Instigator minutes to the fighter",
+  "about": "With the fight mod: the instigator's minor goes to the player who started the fight, as in today's NHL, not to a teammate who serves it (NHLPA 93's way, which the fight mod keeps).",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": false,
+  "needs": [
+    "fight"
+  ],
+  "prebuild": "instigator.js",
+  "group": "nose4web"
+}
