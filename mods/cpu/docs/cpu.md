@@ -5,8 +5,7 @@ A CPU Opponent line on the game setup menu, after Line Changes (with `msu` and `
 | Level | What the computer does differently |
 | --- | --- |
 | Original | Nothing: the cartridge's computer. The default. |
-| Sharp | Thinks again half as long after each decision (2 frames at least) and steers every 6 frames instead of 12. Never jumps a face off (the cartridge's centre jumps the drop one time in eight). Pulls its goalie 1 goal down with a minute left, or 2 down with 90 seconds (the cartridge: 2 down, a minute), with the play in its attack half. |
-| Human-like | Thinks at a human's pace (2 to 4 frames, the rating's spread kept) and steers every 3 frames. Takes a good shot at once: the open side of a goalie off his line, a goalie down or moving across, an empty net, a breakaway in close; a defender in the lane counts against it. Never jumps a face off, and aims it back to the defenceman nearest across, as a pad's direction does. Pulls its goalie as Sharp. Leans its defence 16 pixels toward the side you shoot from most (once you have taken a few shots). Plays its puck carrier (and the man going for the puck) and its goalie by the values the game gives a pad player: the goalie's widest reach, the doubled check strength, the doubled penalty roll range. |
+| Human-like | Thinks at a human's pace (2 to 4 frames, the rating's spread kept) and steers every 3 frames. Takes a good shot at once: the open side of a goalie off his line, a goalie down or moving across, an empty net, a breakaway in close; a defender in the lane counts against it. Never jumps a face off, and aims it back to the defenceman nearest across, as a pad's direction does. Pulls its goalie 1 goal down with a minute left, or 2 down with 90 seconds (the cartridge: 2 down, a minute), with the play in its attack half. Leans its defence 16 pixels toward the side you shoot from most (once you have taken a few shots). Plays its puck carrier (and the man going for the puck) and its goalie by the values the game gives a pad player: the goalie's widest reach, the doubled check strength, the doubled penalty roll range. |
 
 It is the smarter computer built on the C port's CPU hooks (`cpu_ext`, src/rules.h there), in 68000. Skating, shots, passes, hits,
 saves and ratings stay the cartridge's: every choice is carried out by the cartridge's own routines (`CompShoot`,
@@ -50,19 +49,21 @@ Measured with the bench below, 48 games each, the away team on the level against
 | --- | --- | --- | --- | --- |
 | Cartridge (no mod) | 7.40% | 0.83 - 1.73 | 13.4 - 13.3 | 6-25-17 |
 | Original | 7.50% | 1.19 - 1.69 | 14.5 - 12.9 | 17-23-8 |
-| Sharp | 7.85% | 1.04 - 1.50 | 14.5 - 13.5 | 15-18-15 |
 | Human-like | 8.08% | 1.46 - 1.52 | 23.0 - 14.0 | 18-19-11 |
 
 (The standard error of the late loops is about 0.05. Compare the levels with each other, not with the cartridge row:
 the game's "random" choices read the VDP's HV counter, so two builds of the same game play a little differently, as
 the cartridge and Original rows show.)
 
-So Sharp costs about one raster line a frame on average and Human-like about two (here one line is about 0.35% more
+So Human-like costs about two raster lines a frame on average (here one line is about 0.35% more
 late loops). Part of Human-like's share is the play itself: more shots, saves and rebounds on screen. A speed-up of
 the busiest routines pays it back.
 
 What was tried and left out (on the ROM bench):
 
+- A Sharp level (the C port's middle level: quicker thinking and steering, no face off jumps, the later goalie pull,
+  no quick shots): 1.04 - 1.50 goals a game, no better than Original's 1.19 - 1.69, for about one raster line a frame.
+  A level that plays no better than the cartridge's is not worth a menu choice, so the line has two.
 - Sharp with the quick shots: 24 shots a game but more goals against (2.19 a game): the shots on their own gave the
   puck away. Human-like keeps them, with the pad player's goalie behind them.
 - A cut-off line inside the frame for the extra thinking (only before line 80 or 120): no fewer late loops than the

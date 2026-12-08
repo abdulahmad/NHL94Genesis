@@ -10,7 +10,7 @@ core path in `GPGX_CORE`).
    spins, its loops and its late frames in RAM at `PALflag+$740`.
 2. Build the ROMs: `node tools/build.js --mods zprobe` (the cartridge) and `node tools/build.js --mods cpu,zprobe`.
 3. `gcc -O2 -o mods/cpu/bench/harness mods/cpu/bench/harness.c -ldl`
-4. `python3 mods/cpu/bench/bench.py 48 stock=output/nhl94-zprobe.bin:2: original=output/nhl94-setuplines-cpu-zprobe.bin:2:0 sharp=output/nhl94-setuplines-cpu-zprobe.bin:2:1 humanlike=output/nhl94-setuplines-cpu-zprobe.bin:2:2`
+4. `python3 mods/cpu/bench/bench.py 48 stock=output/nhl94-zprobe.bin:2: original=output/nhl94-setuplines-cpu-zprobe.bin:2:0 humanlike=output/nhl94-setuplines-cpu-zprobe.bin:2:1`
 
 Each game boots the ROM, presses through to a game with 30-second periods and makes them 300 seconds; from the first
 game frame both pads give up their teams, so the computer plays both sides. `:2:` puts the away team on the level

@@ -1,5 +1,5 @@
 ;	cpu mod: a smarter computer opponent, picked on the game setup menu's CPU Opponent line (setuplines):
-;	Original (the cartridge's computer), Sharp or Human-like. Only the computer's decisions change: how soon it
+;	Original (the cartridge's computer) or Human-like. Only the computer's decisions change: how soon it
 ;	thinks again, where it steers, when it shoots, its face off swing and when it pulls its goalie. Each is done
 ;	through the cartridge's own routines (CompShoot, SetSPA, setpersonel), so the skating, the shots, the hits, the
 ;	saves and the rules stay the game's. Human-like also gives the computer's man on the puck and its goalie the
@@ -19,16 +19,17 @@
 ;	  CPgoalie         cmpi.w #2,(gsp)                -> CpuPull
 ;	  CCStart, checkagr, chkgoalie  btst #pfjoycon    -> CpuPadA3 / CpuPadA2
 ;
-;	The levels follow the smarter computer on the C port's CPU hooks (cpu_ext): Sharp waits half as long between decisions and steers every 6
-;	frames (the cartridge: 12), never jumps a face off and pulls its goalie down 1 late; Human-like waits 2 to 4
-;	frames, steers every 3, also takes the good shots at once, aims its face off back to a defenceman, leans its
-;	defence toward the side you shoot from most, and plays its puck carrier and goalie by the pad player's rule
-;	values. The faster thinking only runs in frames with time to spare (CpuLate, CpuBusy): docs/cpu.md has the
+;	Human-like follows the smarter computer on the C port's CPU hooks (cpu_ext): it waits 2 to 4 frames between
+;	decisions and steers every 3 (the cartridge: 7 to 15, and 12), takes the good shots at once, never jumps a face
+;	off and aims it back to a defenceman, pulls its goalie down 1 late, leans its defence toward the side you
+;	shoot from most, and plays its puck carrier and goalie by the pad player's rule values. (The C port's Sharp
+;	level, quicker decisions alone, played no better than Original on the ROM bench, so the ROM leaves it out;
+;	CpuReact 1 is still handled.) The faster thinking only runs in frames with time to spare (CpuLate, CpuBusy): docs/cpu.md has the
 ;	measurements.
 
 CpuBase	equ	PALflag+$700		;byte: the smarter teams (bits) before this frame's special times
 CpuTick	equ	PALflag+$701		;byte: frames to the next look at the level and the pads
-CpuLevel	equ	PALflag+$702		;word: the CPU Opponent line, 0 Original, 1 Sharp, 2 Human-like
+CpuLevel	equ	PALflag+$702		;word: the CPU Opponent line, 0 Original, 1 Human-like
 CpuMagic	equ	PALflag+$704		;word: CPUKEY once CpuLevel was set (RAM is not cleared at power on)
 CpuTeams	equ	PALflag+$706		;byte: bit 0 home, bit 1 visitors: the teams that play smarter this frame
 CpuReact	equ	PALflag+$707		;byte: 1 half the cartridge's waits, 2 a human's (2 to 4 frames)
@@ -55,12 +56,10 @@ cfhabits	equ	4					;leans its defence toward your favourite lane
 cfpad		equ	5					;the pad player's rule values for its carrier and goalie
 
 CpuLevels							;each level: react, flags
-	dc.b	1,(1<<cffo)|(1<<cfpull)			;Sharp: no quick shots (on their own they gave the puck away: bench)
 	dc.b	2,(1<<cfattack)|(1<<cffo)|(1<<cfaim)|(1<<cfpull)|(1<<cfhabits)|(1<<cfpad)
 
 CpuValues							;the CPU Opponent line's values (setuplines)
 	String	'Original            '
-	String	'Sharp               '
 	String	'Human-like          '
 	even
 
@@ -71,13 +70,13 @@ CpuChangeOption						;setuplines: the CPU Opponent line, d2 = the step (0: keep 
 	beq.s	.ok
 	clr.w	(CpuLevel).w			;first time: Original
 	move.w	#CPUKEY,(CpuMagic).w
-.ok									;step and wrap 0-2
+.ok									;step and wrap 0-1
 	move.w	(CpuLevel).w,d0
 	add.w	d2,d0
 	bpl.s	.1
-	moveq	#2,d0
+	moveq	#1,d0
 .1									;not below 0
-	cmp.w	#2,d0
+	cmp.w	#1,d0
 	ble.s	.2
 	moveq	#0,d0
 .2									;in range; the next game frame looks at it at once
@@ -116,7 +115,7 @@ CpuFrame							;periodicevents: this frame's smarter teams (the level and the pa
 	bne.s	.set
 	move.w	(CpuLevel).w,d0
 	beq.s	.set
-	cmp.w	#2,d0
+	cmp.w	#1,d0
 	bhi.s	.set
 	lea	CpuLevels(pc),a0
 	add.w	d0,d0
