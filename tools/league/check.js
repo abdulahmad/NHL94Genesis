@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run league:check -- FOLDER [--season] [--port-only] [--fix]
+// npm run league:check -- FOLDER [--season] [--fourlines] [--port-only] [--fix]
 //
 // Lists every rule a league folder (a roster set: the native port's format, its docs/ROSTERS.md) breaks for a cartridge ROM
 // built with the expansion mod (--season: with the season mod too), then what the cartridge leaves out of it. When no rule
@@ -33,7 +33,7 @@ function readFolder(dir) {
 /** the league folder dir checked: { errors, warnings, lines, league } (league: romleague's output folder, when built) */
 function checkFolder(dir, opts = {}) {
     if (!fs.readdirSync(dir).some((n) => n.toLowerCase() === 'teams.csv')) return { errors: 1, warnings: 0, lines: [`ERROR   ${dir}: no teams.csv here: not a league folder`] };
-    const report = checkLeague(readFolder(dir), { cartridge: !opts.portOnly, season: !!opts.season });
+    const report = checkLeague(readFolder(dir), { cartridge: !opts.portOnly, season: !!opts.season, fourlines: !!opts.fourlines });
     const lines = format(report);
     let errors = report.filter((r) => r.level === 'error').length;
     const warnings = report.length - errors;
@@ -67,7 +67,7 @@ function checkFolder(dir, opts = {}) {
 if (require.main === module) {
     const args = process.argv.slice(2);
     const dir = args.find((a) => !a.startsWith('--'));
-    if (!dir) { console.error('usage: npm run league:check -- FOLDER [--season] [--port-only] [--fix]'); process.exit(2); }
+    if (!dir) { console.error('usage: npm run league:check -- FOLDER [--season] [--fourlines] [--port-only] [--fix]'); process.exit(2); }
     if (fs.existsSync(dir) && fs.readdirSync(dir).some((n) => n.toLowerCase() === 'teams.csv')) {
         const files = readFolder(dir), found = findFixes(files);
         if (found.length && !args.includes('--fix')) {
@@ -75,7 +75,7 @@ if (require.main === module) {
             console.log('        (--fix mends these in the folder)\n');
         } else if (found.length) fixFolder(dir, files);
     }
-    const r = checkFolder(dir, { season: args.includes('--season'), portOnly: args.includes('--port-only') });
+    const r = checkFolder(dir, { season: args.includes('--season'), fourlines: args.includes('--fourlines'), portOnly: args.includes('--port-only') });
     for (const l of r.lines) console.log(l);
     console.log(r.errors ? `\n${dir}: ${r.errors} rule${r.errors === 1 ? '' : 's'} broken${r.warnings ? `, ${r.warnings} warning${r.warnings === 1 ? '' : 's'}` : ''}` :
         `\n${dir}: no rule broken${r.warnings ? ` (${r.warnings} warning${r.warnings === 1 ? '' : 's'}: what the cartridge leaves out)` : ''}`);
