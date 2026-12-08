@@ -748,8 +748,20 @@ PrintSeasonTeamStats	;print the team stat rows from the record at StatBuf (a6): 
 	movea.l	#StatBuf,a6
 	jsr	(printsmallz).l
 	String	CC_SetFont,$0
+	IF LEAGUE=32
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l	;a shootout league: overtime losses, not ties
+	beq.s	.otl
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,$4,$2,$3,$9,'Wins,Losses,Ties,Pts  ',$0
+	bra.s	.head
+.otl
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,$4,$2,$3,$9,'Wins,Losses,OTL,Pts   ',$0
+.head
+	ELSE
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,$4,$2,$3,$9,'Wins,Losses,Ties,Pts  ',$0
+	ENDIF
 	clr.w	(rosterscroll).w
 	clr.w	d0
 	move.b	$A(a6),d0

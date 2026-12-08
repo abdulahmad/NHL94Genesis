@@ -598,10 +598,18 @@ StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; st
 	jsr	(PrintStandingsHelp).l
 	jsr	(printbigz).l
 	String	-(TXPRI+TXMAP1),$8,$2,'NHL STANDINGS'
-	jsr	(printz).l
 	IF LEAGUE=32						;(8 teams a division: a row higher, the help a row lower)
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l	;a shootout league: the T column is its overtime losses
+	beq.s	.otl
+	jsr	(printz).l
 	String	-(TXPRI+TXMAP1),$10,$8,'W  L  T  Pts  GP  GR',$0
+	bra.s	.head
+.otl
+	jsr	(printz).l
+	String	-(TXPRI+TXMAP1),$10,$8,'W  L OT  Pts  GP  GR',$0
+.head
 	ELSE
+	jsr	(printz).l
 	String	-(TXPRI+TXMAP1),$10,$9,'W  L  T  Pts  GP  GR',$0
 	ENDIF
 	clr.w	(StandingsMode).w
