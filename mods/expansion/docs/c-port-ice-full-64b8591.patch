@@ -1,0 +1,145 @@
+From 64b85916974f465c97d41c174bca49fbf4d4f6e9 Mon Sep 17 00:00:00 2001
+From: Cursor Agent <cursoragent@cursor.com>
+Date: Wed, 9 Dec 2026 05:52:37 +0000
+Subject: [PATCH] romleague: document --ice full and pack ART_ICE_FULL smoke
+ layout
+
+Add art_ice_make_full for 48x32 smoke blobs (kind 2) and ROSTERS.md notes for
+art/ice/full. Full-circle tile allocation is still TODO.
+---
+ docs/ROSTERS.md   |  2 ++
+ native/art.c      | 25 +++++++++++++++++++++++++
+ native/native.h   |  3 +++
+ native/rosters.c  | 25 +++++++++++++++++++------
+ tools/romleague.c |  5 ++++-
+ 5 files changed, 53 insertions(+), 7 deletions(-)
+
+diff --git a/docs/ROSTERS.md b/docs/ROSTERS.md
+index e4d6a3c..7f07a4b 100644
+--- a/docs/ROSTERS.md
++++ b/docs/ROSTERS.md
+@@ -393,6 +393,8 @@ over them in any editor.
+ | `logos/dark/ABBR_alt1.png` ... `_alt3` | 48 x 48 | any (RGBA): the crest of the `colours.csv` jersey alt1 ... alt3, for the score box while the team wears that jersey; none: its logo |
+ | `banners/ABBR.png` | 88 x 32 | the top half: the playoff bracket's and the game's top bar's banner, colours 0-63 (four lines of 16, one line to each 8 x 8 cell); the bottom half: the setup screen's banner, colours 64-79 (65-68 are the team's own) |
+ | `ice/ABBR.png` | 48 x 32 | the home team's colours (palette line 2); only the centre ice is read back, the rest shows where it goes. An indexed PNG whose palette is the crowd's (line 1 in play: `EE8 CCC 888 444 222 08C 06A 000 822 600 042 020 04A 006 66A 246`) is drawn in the crowd's line instead, the same in every game (an All-Star Game's: `mods/crowdice.c`; the ROM keeps it as the first byte of the team's centre ice picture, 1) |
++| `ice/turned/ABBR.png` | 48 x 32 | same as `ice/`, turned as the arena paints it (`romleague --ice turned`) |
++| `ice/full/ABBR.png` | see below | full-circle crest in the home palette (`romleague --ice full`): packed as `ART_ICE_FULL` for the expansion ROM split loader (NHL94Genesis `docs/CENTRE_ICE_ROM.md`). Until tile packing is complete, a 48 x 32 file is stored as kind 2 with 24 main tiles only (smoke test). Larger circles need the port's `art_ice_make_full` tile allocator. |
+ | `ice/rgba/ABBR.png` | up to 128 x 128 | any (RGBA): with the Game page's **Centre ice logo** on Realistic, drawn centred on the game's own centre ice at the game's own pixels, under the players and the rink's lines, faded a little into the ice (white ice too); the faceoff circle's ring in it is drawn over the game's own (116 x 94: the ring 84 x 68 at its outside, the lettering round it) |
+ | `ice/text/ABBR.png` | as `ice/rgba` | any (RGBA): the arena's name and the marks round the centre ice, over `ice/rgba` with **Centre ice arena text** on |
+ | `ice/line/ABBR.png` | up to 256 x 6 | any (RGBA): the centre red line along the rink, centred on the centre dot, its top row the benches' side (the game's 4 rows and its dithered row each side, all replaced); with **Centre red line** on Realistic, in place of the game's own from the boards to the boards and through the logo |
+diff --git a/native/art.c b/native/art.c
+index 9cd139a..977d343 100644
+--- a/native/art.c
++++ b/native/art.c
+@@ -333,6 +333,31 @@ int art_ice_make(const struct romsrc *s, const uint8_t *px, int w, int h, uint8_
+     return 0;
+ }
+ 
++/* a full-circle crest for the expansion ROM (ART_ICE_FULL, NHL94Genesis docs/CENTRE_ICE_ROM.md). A 48 x 32 picture is
++ * stored as kind 2 with 24 main tiles only (smoke test); larger circles need the tile allocator (handoff). */
++int art_ice_make_full(const struct romsrc *s, const uint8_t *px, int w, int h, int crowd, uint8_t *out, size_t out_cap, size_t *out_len)
++{
++    if (rink_of(s, &rink) < 0) return -1;
++    if (w != rink.cw * 8 || h != rink.ch * 8)
++        return fail("a full-circle centre ice picture is %d x %d; only the %d x %d smoke layout is packed until the circle allocator lands",
++                    w, h, rink.cw * 8, rink.ch * 8);
++    uint8_t classic[ART_ICE_BYTES];
++    if (art_ice_make(s, px, w, h, classic) < 0) return -1;
++    const size_t tiles = 24u * 32u;
++    const size_t need = 10 + tiles + 2u;   /* header, tiles, nPatchRev = 0 */
++    if (out_cap < need) return fail("internal buffer too small for ART_ICE_FULL");
++    memset(out, 0, need);
++    out[0] = ART_ICE_FULL;
++    out[1] = (uint8_t)(crowd ? 1 : 0);
++    out[2] = 24;
++    out[3] = 0;
++    memcpy(out + 10, classic + 10, tiles);
++    out[10 + tiles] = 0;
++    out[11 + tiles] = 0;
++    *out_len = need;
++    return 0;
++}
++
+ /* ---- banners ------------------------------------------------------------------------------------ */
+ 
+ /* team t's two banners (s's Teamblocksmap and TeamBitmaps) as one picture, 88 x 32: the first's
+diff --git a/native/native.h b/native/native.h
+index 92f46fd..bce83af 100644
+--- a/native/native.h
++++ b/native/native.h
+@@ -272,7 +272,9 @@ struct rosters_full {
+ const struct rosters_full *rosters_full_colour(int team, uint64_t *gen);
+ #define ART_PHOTO_BYTES (8 + 2 + 36 * 24)
+ #define ART_ICE_BYTES (8 + 2 + 24 * 32)
++#define ART_ICE_BYTES_FULL 16384        /* (ART_ICE_FULL blobs: tiles + map patches per NHL94Genesis docs/CENTRE_ICE_ROM.md) */
+ #define ART_ICE_CROWD 1                 /* (a centre ice picture's first byte: drawn in the crowd's line, mods/crowdice.c; 0 the home team's) */
++#define ART_ICE_FULL 2                  /* (split full-circle crest: expansion XLoadHomeTeamGfx) */
+ int art_ice_crowd(const struct romsrc *s, const mdrt_png *p);
+ #define ART_BANNER_W 88
+ #define ART_BANNER_H 32
+@@ -290,6 +292,7 @@ int art_photo(const struct romsrc *s, uint32_t pic, uint8_t px[ART_LOGO * ART_LO
+ int art_photo_make(const uint8_t px[ART_LOGO * ART_LOGO], uint8_t out[ART_PHOTO_BYTES]);
+ int art_ice(const struct romsrc *s, int t, uint8_t *px, int *w, int *h, uint16_t pal[16]);
+ int art_ice_make(const struct romsrc *s, const uint8_t *px, int w, int h, uint8_t out[ART_ICE_BYTES]);
++int art_ice_make_full(const struct romsrc *s, const uint8_t *px, int w, int h, int crowd, uint8_t *out, size_t out_cap, size_t *out_len);
+ int art_banners(const struct romsrc *s, int t, uint8_t px[ART_BANNER_H * ART_BANNER_W], uint16_t pal[ART_BANNER_COLOURS]);
+ int art_save(const char *path, const uint8_t *px, int w, int h, const uint16_t *pal, int n, int transparent0);
+ int art_load(const char *path, mdrt_png *p, int w, int h);
+diff --git a/native/rosters.c b/native/rosters.c
+index 95302e7..0da9f2b 100644
+--- a/native/rosters.c
++++ b/native/rosters.c
+@@ -1855,16 +1855,29 @@ static int build(struct folder *L, const uint8_t *c, struct built *B)
+         }
+         if (T->has_ice) {
+             int w, h;
+-            if (art_ice(cs, T->art, px, &w, &h, pal) < 0 || art_ice_make(cs, T->ice, w, h, asset) < 0) {
++            const int full = !strcmp(rosters_ice_kind, "ice/full");
++            static uint8_t ice_full[ART_ICE_BYTES_FULL];
++            size_t ice_len = 0;
++            const uint8_t *ice_bytes = asset;
++            size_t ice_rom = ART_ICE_BYTES;
++            if (full) {
++                if (art_ice(cs, T->art, px, &w, &h, pal) < 0
++                    || art_ice_make_full(cs, T->ice, w, h, T->ice_crowd, ice_full, sizeof ice_full, &ice_len) < 0) {
++                    free(photo_at);
++                    free(b.b);
++                    return fail("%s: %s", T->abbr, art_error());
++                }
++                ice_bytes = ice_full;
++                ice_rom = ice_len;
++            } else if (art_ice(cs, T->art, px, &w, &h, pal) < 0 || art_ice_make(cs, T->ice, w, h, asset) < 0) {
+                 free(photo_at);
+                 free(b.b);
+                 return fail("%s: %s", T->abbr, art_error());
+-            }
+-            if (T->ice_crowd) asset[0] = ART_ICE_CROWD;
+-            if (memcmp(asset, c + ice_at[t], ART_ICE_BYTES)) {
+-                dma_align(&b, ART_ICE_BYTES);
++            } else if (T->ice_crowd) asset[0] = ART_ICE_CROWD;
++            if (memcmp(ice_bytes, c + ice_at[t], ice_rom)) {
++                dma_align(&b, (uint32_t)ice_rom);
+                 ice_at[t] = at(&b);
+-                put(&b, asset, ART_ICE_BYTES);
++                put(&b, ice_bytes, ice_rom);
+             }
+         }
+     }
+diff --git a/tools/romleague.c b/tools/romleague.c
+index cf45d2e..a6bd6e4 100644
+--- a/tools/romleague.c
++++ b/tools/romleague.c
+@@ -1,7 +1,10 @@
+ /* A roster set as a cartridge's league: its teams' tables and art in the cartridge's own formats, for a ROM built
+  * from the 68000 source with more teams than the cartridge's 28 (the disassembly's expansion build):
+  *
+- *   romleague [--ice turned] ROM SET OUT_DIR   (--ice: the set's art/ice/turned crests where it has them, art/ice's elsewhere)
++ *   romleague [--ice KIND] ROM SET OUT_DIR
++ *       KIND turned: art/ice/turned crests where the set has them, art/ice/ elsewhere
++ *       KIND full: art/ice/full/ split full-circle crests (ART_ICE_FULL; NHL94Genesis docs/CENTRE_ICE_ROM.md)
++ *       KIND realistic: same files as upright (art/ice/); the ROM mod uses the label for picker only
+  *   romleague --export ROM WHAT DIR       (a roster set to start from: nhl94 --export-rosters DIR --from WHAT, docs/ROSTERS.md)
+  *
+  * ROM is the cartridge (as for make nhl94), SET a roster set's folder. The roster set is built as the game builds it
+-- 
+2.43.0

@@ -4,8 +4,60 @@
     {
       "name": "cartridge",
       "title": "Cartridge",
-      "about": "No mods: the stock NHL 94 ROM, byte for byte.",
+      "about": "No mods: the stock NHL 94 ROM (Cartridge rosters – 93–94 deadline), byte for byte. Picks the cartridge league row.",
+      "league": "",
       "mods": []
+    },
+    {
+      "name": "recommended",
+      "title": "Recommended",
+      "about": "Abdul's recommended play, look and fix mods. Today's rink markings are added only when the league uses modern rosters (current seasons). Drop pass is on but not NOSE4Web's rocket pass fix (they conflict).",
+      "mods": [
+        "season",
+        "droppass",
+        "fakeshot",
+        "fourlines",
+        "fight",
+        "arenas",
+        "bench-floor",
+        "ice-white",
+        "rink-solid",
+        "colourcards",
+        "pcsprites",
+        "scorebox92",
+        "ticker",
+        "msu",
+        "organ",
+        "segacd-ealogo",
+        "segacd-screens",
+        "segacd-colours",
+        "segacd-photos",
+        "segacd-script",
+        "segacd-corners",
+        "segacd-psbox",
+        "segacd-fourway-play-fix",
+        "segacd-settings-fix",
+        "speed",
+        "nose4webaggression",
+        "nose4webassist",
+        "nose4webawareness",
+        "nose4webbcheck",
+        "nose4webbenchhop",
+        "nose4webcomeback",
+        "nose4webonetimerassist",
+        "nose4weborgan",
+        "nose4webpenaltyshot",
+        "nose4webpowerplay",
+        "nose4webpstable",
+        "nose4webregainassist",
+        "nose4webrepeatcheck",
+        "nose4webshorthanded",
+        "nose4webstickshots",
+        "nose4webweightfix"
+      ],
+      "whenModernLeague": [
+        "rink-modern"
+      ]
     },
     {
       "name": "all-mods",
@@ -25,7 +77,7 @@
     {
       "name": "sega-cd",
       "title": "Sega CD",
-      "about": "The Sega CD's game on a cartridge: every Sega CD difference that fits (segacd ticks them).",
+      "about": "The Sega CD's game on a cartridge: every Sega CD difference that fits (segacd ticks them). In the mods menu, pick League → Sega CD rosters — 93–94 expansion draft so segacd-rosters is on and expansion is off.",
       "mods": [
         "segacd"
       ]

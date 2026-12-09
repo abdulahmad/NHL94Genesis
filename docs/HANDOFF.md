@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: none open. The last unit (asstab slot $00 named `anull`) is merged on `main` (#236).
-- Branch: none. New work is a short branch off the current `main` and one PR into `main`.
-- Last check: `tools/verify_all.sh -q` ALL MATCH
-- Next: not set. Sega CD progress is tracked separately in `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: mods Recommended preset and menu UX on `main` (#403); NHL9XStudio ROM presets on `main` (#316, v1.96.4). Centre ice ROM loader on `main` (#400/#520).
+- Branch: `main` for mods; centre ice tile allocator `cursor/centre-ice-allocator-4345` → merge when CI green.
+- Last check: mods CI `apply` green on PR #403; `node tools/checkMods.js --apply-only`.
+- Next: centre ice allocator merge; emulator verify full circle (OTT); Sega CD: `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)
 

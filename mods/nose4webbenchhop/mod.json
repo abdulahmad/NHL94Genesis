@@ -1,6 +1,6 @@
 {
   "title": "Line change freeze fix",
-  "section": "n4w-penalties",
+  "section": "cartbugs",
   "about": "A penalty called while a player hops the boards for a line change no longer freezes the game. With the team short-handed by then, no one is named to come on (newpnum $FF) and setplayer looked for player $FF far past the roster. Now the skater just stays off. 6 bytes in place.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer) (2026-12-04). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
   "recommended": true,
@@ -10,11 +10,23 @@
     "codeBytes": 18,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [1, 3, 7],
+    "seeds": [
+      1,
+      3,
+      7
+    ],
     "measured": "2026-12-08",
     "commit": "99af593",
-    "missedPct": [7.0, 6.6, 5.8],
-    "missedStockPct": [7.2, 6.6, 5.7],
+    "missedPct": [
+      7.0,
+      6.6,
+      5.8
+    ],
+    "missedStockPct": [
+      7.2,
+      6.6,
+      5.7
+    ],
     "lines": 0.0
   }
 }

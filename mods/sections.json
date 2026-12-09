@@ -17,6 +17,7 @@
     { "id": "n4w-teams", "title": "Team ratings", "parent": "nose4web" },
     { "id": "n4w-sound", "title": "Sound", "parent": "nose4web" },
     { "id": "n4w-league", "title": "League rules", "parent": "nose4web" },
+    { "id": "n4w-looks", "title": "Looks", "parent": "nose4web" },
     { "id": "rink", "title": "Rink and players" },
     { "id": "rink-ice", "title": "Ice and markings", "parent": "rink" },
     { "id": "rink-players", "title": "Players", "parent": "rink" },

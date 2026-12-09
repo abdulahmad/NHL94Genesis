@@ -1,0 +1,3 @@
+[submodule "studio-leagues"]
+	path = studio-leagues
+	url = https://github.com/abdulahmad/nhl9xstudio

@@ -12,7 +12,7 @@ build lays the mods you pick over a copy of `src/`.
 | `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
 | `cpu` | A CPU Opponent line on the game setup menu: Original (the cartridge's computer) or Human-like, the C port's smarter computer: quicker decisions and steering, good shots taken at once, no early face off jumps, a late goalie pull, and the pad player's rule values for its puck carrier and goalie. Original costs nothing measurable. [mods/cpu/docs/cpu.md](../mods/cpu/docs/cpu.md) |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_SET` (a league folder: `npm run league:new` makes one, `npm run league:check` lists every rule it breaks; [leagues/README.md](../leagues/README.md)) or `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
-| `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Who starts a fight: `FIGHT_STYLE` = NHL 93's (default), `92` (NHL 92's roll on aggression and the hit) or `hybrid`, the native port's Fighting row's choices. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
+| `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Style (`FIGHT_STYLE`): **hybrid** (default; 93's hard-hit test or 92's roll), `93`, or `92`, as the native port's Fighting row. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
 | `droppass` | NHL 95's drop pass: pull the pad back and press A, and the carrier leaves the puck behind him (to a team-mate there, or loose on the ice), with no pass sound (95 Genesis code). |
 | `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
 | `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
@@ -80,20 +80,29 @@ npm run build -- --mods organ,season  the same build, straight through tools/bui
 npm run mods -- expansion --set LEAGUE_CREST=turned   a mod's setting (kept with the picks)
 ```
 
-**League.** The menu's first row picks the league the ROM is built with: the cartridge's own (the default), or a league
-folder in `leagues/` (its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos; `npm run league:new`
-makes one, leagues/README.md). Picking a folder ticks the `expansion` mod, which builds it in, and the build gets it as
-`LEAGUE_SET`; picking the cartridge's unticks it. Without the menu: `npm run mods -- season --league my-league` (a folder in
-`leagues/`, or any league folder's path; `--league cartridge` for the stock one). The pick is kept in `mods.config.json`
-(`"league": "leagues/my-league"`), and `--list` shows the leagues there are. Every modded build writes `output/obj/modinfo.inc` for the boot
+**League.** The menu's first row picks the league the ROM is built with, in this order: **Cartridge rosters – 93–94 deadline** (the
+cartridge's own rosters, no `expansion`); when your Sega CD disc image is present (`cdbin/` or `SEGACD_DIR`, the same files
+as `npm run build -- --segacd`), **Sega CD rosters — 93–94 expansion draft** (ticks `segacd-rosters` only, not
+`expansion`; optional cache under `leagues/segacd` from `npm run league:new -- segacd --from segacd`); each NHL9X Studio
+demo set from the `studio-leagues` git submodule ([abdulahmad/nhl9xstudio](https://github.com/abdulahmad/nhl9xstudio)
+`leagues/*`, or set `STUDIO_LEAGUES` to that `leagues/` path); then your own folders in `leagues/` (`npm run league:new`,
+[leagues/README.md](../leagues/README.md)). Picking a roster-set folder ticks `expansion` and sets `LEAGUE_SET`; picking the
+cartridge or the Sega CD roster row unticks `expansion`, and any other league unticks `segacd-rosters` so roster data is not
+applied twice. A league's `format.ini` may name a ROM preset in `[build]` or `[mods]` (`preset = recommended`, or
+`rom_preset`): choosing that league in the menu applies the preset's mods. Without the menu: `npm run mods -- season --league
+my-league` (a folder path, `studio-leagues/leagues/current`, `__segacd__` for Sega CD rosters, or `--league cartridge` for the
+stock one). The pick is kept in `mods.config.json` (`"league": "leagues/my-league"`), and `--list` shows the leagues there
+are. Init Studio sets once: `git submodule update --init studio-leagues`. Every modded build writes `output/obj/modinfo.inc` for the boot
 screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (the mods, a parent's name for its
 sub-mods), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
 
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
-and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (the roster set's
-`art/ice/` crests, the default) or Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`, the logo turned the way the
-team's arena paints it). A setting is kept in `mods.config.json` with the picks and given to the build as its
-environment variable; one already set in the environment is used when nothing was saved.
+and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (`art/ice/`, the default),
+Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`), Full circle + text (`LEAGUE_CREST=full`: `art/ice/full/`, split
+VRAM loader; see `docs/CENTRE_ICE_ROM.md`), or Realistic jersey palette (picker only: quantize full-colour sources into
+`art/ice/` with NHL Classic's `icecolours.py`; `art/ice/rgba` is not packed into ROMs). A setting is kept in
+`mods.config.json` with the picks and given to the build as its environment variable; one already set in the environment is
+used when nothing was saved.
 
 The ROM is `output/nhl94-<mods>.bin`, with the mods in name order, for example `output/nhl94-organ-season.bin`.
 In the file name a mod drops its `segacd-` prefix and its dashes (`segacd-fourway-play-fix` is `fourwayplayfix`,

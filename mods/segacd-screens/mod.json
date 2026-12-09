@@ -16,11 +16,24 @@
     "codeBytes": 53342,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [1, 3, 7],
+    "seeds": [
+      1,
+      3,
+      7
+    ],
     "measured": "2026-12-08",
     "commit": "cf1786a",
-    "missedPct": [6.3, 6.6, 7.3],
-    "missedStockPct": [6.7, 6.7, 5.7],
+    "missedPct": [
+      6.3,
+      6.6,
+      7.3
+    ],
+    "missedStockPct": [
+      6.7,
+      6.7,
+      5.7
+    ],
     "lines": 3.9
-  }
+  },
+  "recommended": true
 }

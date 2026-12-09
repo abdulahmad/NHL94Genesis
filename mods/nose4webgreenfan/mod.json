@@ -1,0 +1,9 @@
+{
+  "title": "The fan in green",
+  "section": "n4w-looks",
+  "about": "The fan in green in the crowd beside the rink gets his arm and leg back: two cells of the cartridge's picture show parts of other fans. Art only, from your ROM at build time; no code, no ROM space.",
+  "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": false,
+  "prebuild": "greenfan.js",
+  "group": "nose4web"
+}
