@@ -82,7 +82,7 @@ Regeneration uses the **NHLClassic** `classic/rosters-modern/` scripts and refer
 
 1. `export ROSTERS_MODERN_WORK=/tmp/ci/rm` (or your cache dir).
 2. `python3 centre.py …` and `python3 icecolours.py SET` for upright/turned `art/ice/` and `art/ice/turned/`.
-3. **Full circle for ROM:** `python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET TEAM` (or `--all`) composites `art/ice/rgba` + `art/ice/text` into indexed **`art/ice/full/TEAM.png`** (48×32, home palette). Needs Pillow/numpy.
+3. **Full circle for ROM:** `art/ice/full/TEAM.png` indexed, home palette, centred on the stock 48×32 box; **48×32 to 128×128** (multiples of 8). Smoke: `composeIceFull.py` crops rgba+text to 48×32; true circles from NHLClassic `art/ice/own/full` when available. `romleague --ice full` packs via `art_ice_make_full` (≤65 main + 16 `$6F0` + 32 `$7C0` tiles).
 4. Point `LEAGUE_SET` at the set folder; `LEAGUE_CREST=full` and a built port `romleague --ice full`; then `npm run league:check` and build.
 
 One-team trial: add a single `art/ice/full/TEAM.png` (indexed, home palette, circle at cartridge size per handoff geometry) and build with `LEAGUE_CREST=full` once `romleague --ice full` is available in the port beside this repo.
