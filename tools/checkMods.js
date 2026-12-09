@@ -11,6 +11,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const lib = require('./mods.lib');
 
+require('./leagueRomIni.test.js');
+
 const quick = process.argv.includes('--quick');
 const applyOnly = process.argv.includes('--apply-only');
 const mods = lib.list();

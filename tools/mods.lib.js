@@ -175,6 +175,57 @@ function leagueEntry(name, dir, title, kind) {
     return { name, dir: dir ? path.resolve(dir) : null, title, kind };
 }
 
+/** rosters.ini rom_settings / preset lines: FIGHT_STYLE=hybrid */
+function parseRomSettings(text) {
+    return Object.fromEntries(String(text || '').split(/\s+/).filter((x) => x.includes('=')).map((x) => [x.slice(0, x.indexOf('=')), x.slice(x.indexOf('=') + 1)]));
+}
+
+function rostersIniKeys(text) {
+    return String(text || '').replace(/\r/g, '').split('\n')
+        .map((l) => /^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$/.exec(l))
+        .filter(Boolean)
+        .map((m) => [m[1].toLowerCase(), m[2]]);
+}
+
+/** NHL9X Studio league editor: rom_preset_<id> = Title | MB | mod mod ... | ENV=value ... */
+function leagueRomPresetsFromIni(text) {
+    return rostersIniKeys(text).filter(([k]) => /^rom_preset_/.test(k)).map(([k, v]) => {
+        const id = k.slice(11);
+        const f = v.split('|').map((x) => x.trim());
+        return { id, title: f[0] || id, mb: Number(f[1]) || 4, mods: (f[2] || '').split(/[\s,]+/).filter(Boolean), settings: parseRomSettings(f[3]) };
+    });
+}
+
+/** Default ROM set-up in rosters.ini (rom_preset, rom_mods, rom_size, rom_settings); null when unset */
+function leagueRomDefaultFromIni(text) {
+    const k = Object.fromEntries(rostersIniKeys(text));
+    if (!k.rom_mods) return null;
+    return {
+        preset: k.rom_preset || 'custom',
+        mods: k.rom_mods.split(/[\s,]+/).filter(Boolean),
+        mb: Number(k.rom_size) || 4,
+        settings: parseRomSettings(k.rom_settings),
+    };
+}
+
+/** The league folder's ROM set-up (Studio rosters.ini); lg:<id> selects rom_preset_<id> */
+function leagueRomSetup(dir) {
+    if (!dir) return null;
+    const fi = path.join(dir, 'rosters.ini');
+    if (!fs.existsSync(fi)) return null;
+    const text = fs.readFileSync(fi, 'latin1');
+    const def = leagueRomDefaultFromIni(text);
+    if (!def) return null;
+    const presets = leagueRomPresetsFromIni(text);
+    const pref = String(def.preset || '');
+    if (/^lg:/i.test(pref)) {
+        const id = pref.slice(3).toLowerCase();
+        const hit = presets.find((p) => p.id === id);
+        if (hit) return { preset: pref, mods: hit.mods, mb: hit.mb, settings: { ...def.settings, ...hit.settings } };
+    }
+    return def;
+}
+
 /** format.ini [build] or [mods]: preset = NAME (or rom_preset) applied when the league is picked in the mods menu */
 function leaguePresetName(dir) {
     if (!dir) return null;
@@ -494,4 +545,4 @@ function presetMods(presetName, leagueName = readLeague(), env = process.env) {
 
 const MENU_PRESETS = [{ name: 'recommended', title: 'Recommended' }, { name: 'cartridge', title: 'Cartridge' }, { name: 'custom', title: 'Custom' }];
 
-module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

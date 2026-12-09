@@ -88,8 +88,11 @@ demo set from the `studio-leagues` git submodule ([abdulahmad/nhl9xstudio](https
 `leagues/*`, or set `STUDIO_LEAGUES` to that `leagues/` path); then your own folders in `leagues/` (`npm run league:new`,
 [leagues/README.md](../leagues/README.md)). Picking a roster-set folder ticks `expansion` and sets `LEAGUE_SET`; picking the
 cartridge or the Sega CD roster row unticks `expansion`, and any other league unticks `segacd-rosters` so roster data is not
-applied twice. A league's `format.ini` may name a ROM preset in `[build]` or `[mods]` (`preset = recommended`, or
-`rom_preset`): choosing that league in the menu applies the preset's mods. Without the menu: `npm run mods -- season --league
+applied twice. NHL9X Studio's league editor saves a ROM set-up in the league's `rosters.ini`: `rom_preset`, `rom_mods`,
+`rom_size`, `rom_settings`, and optional `rom_preset_<id> = Title | MB | mod ... | ENV=value ...` lines. Choosing that
+league in the menu applies those mods and settings (`rom_preset = lg:<id>` picks a saved league preset). If `rom_mods` is
+not set, a league's `format.ini` may name a built-in preset in `[build]` or `[mods]` (`preset = recommended`, or
+`rom_preset`). Without the menu: `npm run mods -- season --league
 my-league` (a folder path, `studio-leagues/leagues/current`, `__segacd__` for Sega CD rosters, or `--league cartridge` for the
 stock one). The pick is kept in `mods.config.json` (`"league": "leagues/my-league"`), and `--list` shows the leagues there
 are. Init Studio sets once: `git submodule update --init studio-leagues`. Every modded build writes `output/obj/modinfo.inc` for the boot
