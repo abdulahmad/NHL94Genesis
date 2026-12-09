@@ -5,7 +5,8 @@
 ;	of the 3rd tied, without the winner's last goal, and asks for a highlight as the cartridge's close
 ;	games do; after the highlight (or Start skipping it) the game ends on its real score.
 ;	gstruct for these games: gst1 / gst2 home / away, gspotwins / gspobwins the real home / away goals
-;	(series wins: there are no cartridge playoffs in a season game), gsflags bit 7 set.
+;	(series wins: there are no cartridge playoffs in a season game), gsflags bit 7 set, bits 4 / 5 the
+;	result's GROT / GRSO (the ticker's final reads F/OT or F/SO, TickerPerLabel).
 
 SeasonTicker						;After maketree for a human season game (SeasonGameStart): up to 8 of today's
 									;other games that are played, with their results; slots left over are series
@@ -35,7 +36,10 @@ SeasonTicker						;After maketree for a human season game (SeasonGameStart): up 
 	clr.w	gsper(a0)
 	clr.w	gss1(a0)
 	clr.w	gss2(a0)
-	move.b	#$80,gsflags(a0)		;a real game
+	move.b	4(a1),d0
+	andi.b	#(1<<GROT)|(1<<GRSO),d0	;(went to overtime / a shootout: TickerPerLabel's final)
+	ori.b	#$80,d0
+	move.b	d0,gsflags(a0)			;a real game
 	adda.w	#gssize,a0
 	subq.w	#1,d2
 	bmi.w	.done					;8 games
@@ -127,3 +131,26 @@ TickerFinal							;StartHL2 .ranres (Start skipped the highlight): final (the ca
 									;a real game on its real result, not a random one
 	move.w	#5,gsper(a0)
 	bra.s	TickerReal
+
+TickerPerLabel						;NewTicker3's movea.l #PerLabels,a1 (d0 = gsper - 1, the period name's
+									;index): a real game's final that went to overtime reads F/OT, a shootout's
+									;F/SO (d0 = 0, a1 = that name). Else PerLabels, as the cartridge
+	movea.l	#PerLabels,a1
+	btst	#7,gsflags(a0)
+	beq.s	.x
+	cmpi.w	#4,d0					;final?
+	bne.s	.x
+	btst	#GRSO,gsflags(a0)
+	bne.s	.so
+	btst	#GROT,gsflags(a0)
+	beq.s	.x
+	movea.l	#TickerOTName,a1
+	clr.w	d0
+.x	rts
+.so
+	movea.l	#TickerSOName,a1
+	clr.w	d0
+	rts
+
+TickerOTName	String	'F/OT'
+TickerSOName	String	'F/SO'

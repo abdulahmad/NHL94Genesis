@@ -2421,9 +2421,29 @@ PrintGameScores	;Print both scores of a played game line
 	move.b	3(a0,d0.w),d5
 	movea.l	#GameRowsTbl5,a1
 	bsr.w	PrintGameScore
+	move.b	4(a0,d0.w),d5			;went to overtime / a shootout: OT / SO between the two scores
+	andi.b	#(1<<GROT)|(1<<GRSO),d5
+	beq.w	.done
+	jsr	(printz).l
+	String	-TXMAP1,$1C,$0,$0
+	movea.l	#GameRowsTbl4,a1
+	move.b	(a1,d2.w),(printy+1).w
+	movea.l	#GameOTText,a1
+	btst	#GRSO,d5
+	beq.w	.ot
+	movea.l	#GameSOText,a1
+.ot
+	jsr	(print).l
+.done
 	movem.l	(sp)+,d0-d7/a0-a6
 .exit
 	rts
+
+GameOTText	;OT by a played game's scores
+	String	'OT'
+
+GameSOText	;SO
+	String	'SO'
 
 PrintGameScore	;Print one score
 	movem.l	d0-d7/a0-a6,-(sp)
