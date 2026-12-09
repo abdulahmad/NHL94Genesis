@@ -707,10 +707,16 @@ SortSeeds	;Bubble sort the SeedCount team bytes at a0 by SeedPoints, then SeedGa
 	rts
 
 CalcSeedPoints	;SeedPoints = 2 * wins + ties and SeedGames = wins + losses + ties of the playoff teams (StandingsBuf)
+	;(LEAGUE=32: + overtime losses, ReadOTLosses)
 	move.w	#LeaguePlayoffTeams,d0
 	movea.l	#StandingsBuf,a1
 	movea.l	#SeedPoints,a2
 	movea.l	#SeedGames,a3
+	IF LEAGUE=32
+	jsr	(ReadOTLosses).l
+	move.l	a6,-(sp)
+	movea.l	#OTLBuf,a6
+	ENDIF
 	clr.w	d2
 	bra.w	.next
 .team
@@ -720,6 +726,9 @@ CalcSeedPoints	;SeedPoints = 2 * wins + ties and SeedGames = wins + losses + tie
 	move.b	(a1,d2.w),d3
 	add.b	d3,d3
 	add.b	1(a1,d2.w),d3
+	IF LEAGUE=32
+	add.b	(a6,d5.w),d3
+	ENDIF
 	move.b	d3,(a2,d5.w)
 	move.b	(a1,d2.w),d3
 	add.b	1(a1,d2.w),d3
@@ -729,6 +738,9 @@ CalcSeedPoints	;SeedPoints = 2 * wins + ties and SeedGames = wins + losses + tie
 	addq.w	#1,d2
 .next
 	dbf	d0,.team
+	IF LEAGUE=32
+	movea.l	(sp)+,a6
+	ENDIF
 	rts
 
 CopyBytes	;Copy d0 + 1 bytes from a1 to a0
