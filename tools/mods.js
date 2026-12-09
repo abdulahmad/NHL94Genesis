@@ -138,13 +138,23 @@ function cycleSetting(m, step) {
     settings[st.env] = st.choices[(i + step + st.choices.length) % st.choices.length].value;
 }
 
-// the league row: expansion leagues tick expansion; Sega CD ticks segacd-rosters; cartridge clears both
+// the league row: rosters.ini rom_* (Studio) first, else format.ini preset; then expansion / segacd-rosters
 function applyLeaguePreset(ticked, L) {
     if (!L.dir) return;
+    const rom = lib.leagueRomSetup(L.dir);
+    if (rom && rom.mods.length) {
+        try { lib.resolve(lib.applyLeagueToPicks(rom.mods, leagueName)); } catch (e) { console.error(`league ROM set-up (${L.name}): ${e.message}`); return; }
+        const builtIn = lib.presets().some((x) => x.name === String(rom.preset || '').toLowerCase());
+        activePreset = builtIn ? String(rom.preset).toLowerCase() : 'custom';
+        ticked.clear();
+        for (const m of lib.applyLeagueToPicks(rom.mods, leagueName)) ticked.add(m);
+        Object.keys(settings).forEach((k) => delete settings[k]);
+        Object.assign(settings, rom.settings || {});
+        return;
+    }
     const pn = lib.leaguePresetName(L.dir);
     if (!pn) return;
-    let p;
-    try { p = lib.preset(pn); lib.resolve(lib.presetMods(pn, leagueName)); } catch (e) { return; }
+    try { lib.preset(pn); lib.resolve(lib.presetMods(pn, leagueName)); } catch (e) { return; }
     applyPreset(ticked, pn, { league: false });
 }
 
