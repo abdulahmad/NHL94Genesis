@@ -53,6 +53,17 @@ too, kept in the season's save (the header's pad byte after Line Changes; 0 = On
 RAM: `FightAvail` (`PALflag+$680`, nonzero once the setup menu has shown the line) and `FightOpt` (`PALflag+$682`,
 0 On, 1 Off). The season mod and the C port use the same two words.
 
+## Tools (`mods/fight/tools/`)
+
+| Script | Command | What it does |
+| --- | --- | --- |
+| `extractFight93.js` | (prebuild; `mod.json`) | Reads your NHLPA 93 cartridge and writes `Extracted/.../fight93.asm` (frames, tiles, ratings, `FightStyle`). |
+| `fight_ref.py` | (imported by `proof.py`) | Python copy of the native port's `checkfight` start decision (`mods/fight.c`). |
+| `fight_unicorn.py` | (imported by `proof.py`) | Runs `FightRoll92` / `FightSetInst` from a built ROM listing in Unicorn (`pip install unicorn`). |
+| `proof.py` | `python3 mods/fight/tools/proof.py --ref-only` or `npm run fight:proof` | Random cases: ref smoke always; with `--rom` and `--lst` after a fight build, compares ROM to the ref (6000 cases, `--style hybrid\|92\|93`). |
+
+Full ROM proof needs Wine/SNASM plus `NHLPA93_ROM` and the retail NHL 94 ROM (`FIGHT_STYLE=hybrid npm run build -- --mods fight`, then pass `output/nhl94.bin` and `output/obj/nhl94 .lst`). Repeat per style. `fight` + `nose4webinstigator`: build all three styles and playtest the instigator hook separately.
+
 ## Credits
 
 Built on [abdulahmad](https://github.com/abdulahmad)'s disassemblies,
