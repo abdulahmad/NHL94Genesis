@@ -70,6 +70,20 @@ COLS=[R['names'].index(f'{t} {sd}') for t in TEAMS for sd in ('home','away')]
 E=R['E']; NBASE=int(os.environ.get('PCS_NBASE','7')); base=list(R['chosen'])[:NBASE]
 CHO=json.load(open(os.environ['PCS_CHOICES']))['choices'] if os.environ.get('PCS_CHOICES') else {}
 _CJ=json.load(open(os.environ['PCS_CHOICES'])) if os.environ.get('PCS_CHOICES') else {}
+# the league's own picks (Studio's Cartridge jerseys tab, PCS_ROSTERS/pcsprites.csv: team,jersey,base_template,ssf2_template):
+# a jersey's fallback on a plain cartridge (base_template) and with the SSF2 banks (ssf2_template: any of the base AND the
+# SSF2 templates, Abdul 2026-12-09); they win over PCS_CHOICES. A pick that is not one of the ROM's templates is ignored.
+CHO2={}
+_psv=os.path.join(os.environ.get('PCS_ROSTERS',''),'pcsprites.csv')
+if os.environ.get('PCS_ROSTERS') and os.path.exists(_psv):
+    import csv as _csv
+    for _r in _csv.DictReader(open(_psv,encoding='latin1')):
+        _n=(_r.get('team') or '').strip()+' '+(_r.get('jersey') or '').strip()
+        if (_r.get('base_template') or '').strip(): CHO[_n]=_r['base_template'].strip()
+        if (_r.get('ssf2_template') or '').strip(): CHO2[_n]=_r['ssf2_template'].strip()
+    print('pcsprites.csv picks:',len(CHO),'base,',len(CHO2),'ssf2')
+def _pick(names,want):
+    w=want.lower(); return next((k for k,n in enumerate(names) if n.lower()==w),None)
 if _CJ.get('base'): base=[[n[0] for n,_ in R['T']].index(b) for b in _CJ['base']]   # Abdul's 2-base picker (current set)
 extra=[]
 while len(extra)<NEXTRA:
@@ -235,8 +249,9 @@ for team in TEAMS:
     for side in ('home','away'):
         j=by[f'{team} {side}']; i=R['names'].index(j['name'])
         bi=min(range(len(base)),key=lambda k:E[base[k],i])
-        if j['name'] in CHO: bi=[TPL[k]['names'][0] for k in range(len(base))].index(CHO[j['name']])   # Abdul's picker choice
+        if j['name'] in CHO and _pick([TPL[k]['names'][0] for k in range(len(base))],CHO[j['name']]) is not None: bi=_pick([TPL[k]['names'][0] for k in range(len(base))],CHO[j['name']])   # Abdul's picker choice
         ei=min(range(len(base)+len(extra)),key=lambda k:E[(base+extra)[k],i])
+        if j['name'] in CHO2 and _pick([TPL[k]['names'][0] for k in range(len(base)+len(extra))],CHO2[j['name']]) is not None: ei=_pick([TPL[k]['names'][0] for k in range(len(base)+len(extra))],CHO2[j['name']])
         pb,cb=jersey_pal(j,TPL[bi],team,side); pf,cf=jersey_pal(j,TPL[ei],team,side)
         JREC[(team,side)]=dict(base=bi,full=ei if ei>=len(base) else -1,pb=pb,pf=pf,cb=cb,cf=cf,
             eb=float(E[base[bi],i]),ef=float(E[(base+extra)[ei],i]))
@@ -248,8 +263,9 @@ for team in TEAMS:
     for alt in ALTS[team]:
         j=by[f'{team} {alt}']; i=R['names'].index(j['name'])
         bi=min(range(len(base)),key=lambda k:E[base[k],i])
-        if j['name'] in CHO: bi=[TPL[k]['names'][0] for k in range(len(base))].index(CHO[j['name']])
+        if j['name'] in CHO and _pick([TPL[k]['names'][0] for k in range(len(base))],CHO[j['name']]) is not None: bi=_pick([TPL[k]['names'][0] for k in range(len(base))],CHO[j['name']])   # Abdul's picker choice
         ei=min(range(len(base)+len(extra)),key=lambda k:E[(base+extra)[k],i])
+        if j['name'] in CHO2 and _pick([TPL[k]['names'][0] for k in range(len(base)+len(extra))],CHO2[j['name']]) is not None: ei=_pick([TPL[k]['names'][0] for k in range(len(base)+len(extra))],CHO2[j['name']])
         pb,cb=jersey_pal(j,TPL[bi],team,'home'); pf,cf=jersey_pal(j,TPL[ei],team,'home')
         JREC[(team,alt)]=dict(base=bi,full=ei if ei>=len(base) else -1,pb=pb,pf=pf,cb=cb,cf=cf,
             eb=float(E[base[bi],i]),ef=float(E[(base+extra)[ei],i]))
