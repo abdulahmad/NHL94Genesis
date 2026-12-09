@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: full-circle centre ice VRAM. The displaced-tile copy was at char `$680` and the loader moved the sprite table to `$D800`, which sits on the penalty-box men and eats the hole the score-box logos use. The copy now starts at `$69C` (60 tiles, stopping before the logos at `$6D8`). The sprite table stays at `$DC00`. Char `$6F0` is past the 64-sprite table.
-- Branch: `cursor/centre-ice-vram-stress-e9a0` (PR into `main`).
-- Last check: `LEAGUE_SET` opening27, `LEAGUE_CREST=full`. `npm run build -- --mods expansion` → `output/nhl94-expansion-hybridicing.bin`, checksum `$1E53B806`. `npm run build -- --mods expansion,scorebox92` → `output/nhl94-expansion-hybridicing-scorebox92.bin`, checksum `$174BAFE4`. SNASM 0 errors. OTT header kind 2, nMain 65, extra 41. GPGX frame 4000, home Ottawa, visitor Florida, 1st 10:00: the crest and the NHL 92 logos are both intact, players not smashed. PC sprites were not in either ROM (`output/pcs` from the NHL 95 PC disc is not on this machine). `tools/verify_all.sh -q` prints ALL MATCH with the new option off.
-- Next: Sega CD: `docs/segacd-handoff/HANDOFF.md`. Once `output/pcs` exists, rebuild with pcsprites and a non-home home jersey and look at the same faceoff.
+- Stage / unit: full-circle centre ice VRAM. The displaced-tile copy starts at char `$69C` (60 tiles, stopping before the score-box logos at `$6D8`). Penalty-box men stay at `$680`–`$69B`. The sprite table stays at `$DC00`. Char `$6F0` is past the 64-sprite table.
+- Branch: `cursor/centre-ice-vram-stress-e9a0` (PR #414 into `main`). Not merged. Geoff is still reviewing the box and scroll frames.
+- Last check: `LEAGUE_SET` opening27, `LEAGUE_CREST=full`. Expansion checksum `$1E53B806`. Expansion plus scorebox92 `$174BAFE4`. Expansion, scorebox92 and pcsprites (SSF2) header checksum `$7A1AB89F`. Home Ottawa, visitor Florida. Home jersey and away jersey faceoffs: crest, players, logos and clock clean. Same build with both penalty boxes on screen and a man sitting in each: crest and logos still clean, home and away. Scrolling the crest partly off and back restores the ice. `tools/verify_all.sh -q` prints ALL MATCH with the new option off.
+- Next: leave PR 414 open until Geoff signs off. Sega CD notes are in `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)
 
