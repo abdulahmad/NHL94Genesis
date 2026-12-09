@@ -26,7 +26,7 @@ Claude picks this up on Friday if usage runs out.
 
 When the one-worker rule landed, two threads were mid-task. The JIM thread has finished. Do not start another until the art thread is idle.
 
-- Centre ice art regen (`bc-91d88395-69e6-5d5b-978c-a991865e2b4c`) is building the palette options sheet.
+- Centre ice art regen (`bc-91d88395-69e6-5d5b-978c-a991865e2b4c`) died at 1:09 PM ET. The model rejected an image it tried to read. Six sheets are already in `media/centre-ice-options-2026-12-09/` (Ottawa is taller and includes a ROM row). A new thread is checking those files in code and must not open the PNGs.
 - JIM compression discovery finished at 1:05 PM ET. The zlib-9 numbers are below. No ROM change. Do not start a second compression experiment.
 
 ## Work items
@@ -48,8 +48,8 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 - What it is: REALISTIC centre ice. Full-size crest filling the centre circle, with the ring text, from the current rgba and text layers, centred on the circle. Each 8×8 cell uses one 16-colour palette line, so a cell cannot mix the rink line with the home crest line.
 - Options to show, about six teams (Ottawa plus blue, red, and neither, such as Toronto or NYR, Detroit or Montreal, Dallas or LA or Pittsburgh): A1–A3 line stops and the circle uses two or three home colours; B line stops and there is no circle; C rim cells on the rink line and the interior on the home line; D the whole crest on the rink line; E only if a real trick exists, with its cost. ROM capture only for Ottawa A1. No more native centre-ice captures.
 - Decisions: UPRIGHT is the stock 48×32 crest and is not the goal. SIDEWAYS is the real design inside the original crest bounds and comes later. REALISTIC is this full crest plus ring text, and it is cross-platform. Only the allocator is ROM-specific. Earlier circle shots failed review (solid band through the crest, Senator face transparent, circle alignment). Do not merge those.
-- Verified so far: the pink bar is gone on the later circle shots. The options sheet itself is not in yet.
-- Next: finish the options sheet under `media/centre-ice-options-2026-12-09/`, then stop for Geoff and Abdul. Do not pick an option for them.
+- Verified so far: the pink bar is gone on the later circle shots. Six sheet files exist (Ottawa, Toronto, NY Rangers, Detroit, Dallas, Pittsburgh). The thread died while looking at them, before a written pass.
+- Next: check the six sheets in code, without opening the PNGs. Then stop for Geoff and Abdul. Do not pick an option for them.
 
 ### White-versus-white pants
 
@@ -64,12 +64,12 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 
 ### Native keyboard and mouse sheet
 
-- Status: in review. Abdul asked to see the shots at 1:01 PM ET and was shown the existing 1:1 frames. Nothing was regenerated.
-- Branch: none for this sheet. It is overlay art, not a ROM change.
+- Status: in review. Abdul looked at the 1:1 frames and asked for changes. The revised frames were written at about 1:11 PM ET. He is looking at those in the worker thread.
+- Branch: none. Overlay art, not a ROM change. Generator: store `internal/kbd-mouse-mockups/generate_native_sheet_v2.py`.
 - PR: none.
-- What it is: 12 native 256×224 frames in `media/kbd-mouse-native-sheet-v2/`, grid in `review-sheet-1x.png`. Keyboard then mouse. Replay is Z, the word Space, and X. Mouse chips are LMB, 4, and RMB. Name entry is type and click. The roster line has a faint pattern join.
-- Decision: keyboard and mouse prompts are native-port overlays on his reference frames, at 1:1. They are not a ROM build. Keycaps are dark gray with a white legend. The mouse is a dark gray PC HUD style with red for the active binding.
-- Next: Abdul's style pick after he finishes looking. Do not start that until the one-worker rule has a free slot and he asks.
+- Frames: `media/kbd-mouse-native-sheet-v2/`. Native size, not a tile grid.
+- Decisions, 9 Dec 2026: the middle replay key is **SPC** in the small font. Z and X stay. Name-entry keyboard says Enter, not Start. Name-entry mouse says button 4 to confirm and RMB to cancel. The roster Tab **a** sits on the same baseline as the rest of that line. LMB and RMB squares are wider, and the inside is the panel colour, not a black sticker. On Options and Reverse Angle the black rectangle is gone and the labels sit in the ovals. Line-change mouse stays as it was. He said that pair already looked right.
+- Next: wait for his look at the revised frames. Do not start the style-pick implementation until he asks and the one worker slot is free.
 
 ### ROM centre ice loader and home palette
 
