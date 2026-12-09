@@ -2,8 +2,8 @@
 
 ## Now
 
-- Stage / unit: mods Recommended preset and menu UX on `cursor/mods-recommended-preset-63db` → merge to `main`.
-- Branch: `cursor/mods-recommended-preset-63db` (NHL94Genesis + NHL9XStudio 1.96.3).
+- Stage / unit: mods Recommended preset and menu UX merged to `main` (PR #403).
+- Branch: `main` (NHL9XStudio 1.96.4 presets ship with Studio PR #316).
 - Last check: `node tools/checkMods.js --apply-only` (recommended preset resolves; flat Fixes sections).
 - Next: centre ice per port `romleague --ice full` on `cursor/centre-ice-rom-4345`. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
 
