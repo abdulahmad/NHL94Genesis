@@ -125,6 +125,11 @@ XCrowdIce	;dodmalist's end (it jumps here for its rts): a centre ice in the crow
 	move.w	(HomeTeam).w,d0
 	asl.w	#2,d0
 	movea.l	0(a2,d0.w),a2
+	cmpi.b	#2,(a2)					;full circle: keep its patches, and the rink tiles it displaced
+	bne.s	.kind
+	bsr.w	XIceRows
+	bra.w	.done
+.kind
 	cmpi.b	#1,(a2)					;in the crowd's colours?
 	bne.w	.done
 	movea.l	#Rinktilelist,a3		;a3-a4 / a5-d7: the two rinks' map words
@@ -188,17 +193,38 @@ XCrowdIce	;dodmalist's end (it jumps here for its rts): a centre ice in the crow
 .x
 	rts
 
+XIceFirst	equ	PALflag+$9A0		;first rink char a full crest overwrites past the 24-tile hole
+XIceExtra	equ	PALflag+$9A2		;how many of those chars were copied to char $680 ($D000)
+
+XIceLe	;little-endian word at (a2)+ into d0. romleague stores the crest counts and the map patches
+		;this way (docs/CENTRE_ICE_ROM.md). move.w would read them backwards. Clobbers d1.
+	moveq	#0,d0
+	move.b	(a2)+,d0
+	andi.l	#$FF,d0
+	moveq	#0,d1
+	move.b	(a2)+,d1
+	andi.l	#$FF,d1
+	lsl.w	#8,d1
+	or.w	d1,d0
+	rts
+
 XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTRE_ICE_ROM.md): uncompressed tiles
 		;to the main centre block, then $6F0 and $7C0, then name-table patches. a2 = header; d4 = EASNcset on entry.
 		movem.l	d0-d7/a0-a6,-(sp)
 		movea.l	a2,a3
 		move.w	d4,-(sp)				;EASNcset: restore d4 after load
-		move.w	2(a3),d5			;nMain
-		sub.w	d5,d4					;first main char = EASNcset - nMain
-		move.w	4(a3),d6			;n6F0
-		move.w	6(a3),d7			;n7C0
-		move.w	8(a3),d3			;forward patch count
+		lea	2(a3),a2
+		bsr.w	XIceLe
+		move.w	d0,d5				;nMain
+		bsr.w	XIceLe
+		move.w	d0,d6				;n6F0
+		bsr.w	XIceLe
+		move.w	d0,d7				;n7C0
+		bsr.w	XIceLe
+		move.w	d0,d3				;forward patch count
 		lea	10(a3),a2			;tile bytes
+		bsr.w	XIceFree
+		sub.w	d5,d4				;first main char = EASNcset - nMain
 		tst.w	d5
 		beq.s	.f6
 .main
@@ -244,25 +270,42 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 .patches
 		btst	#4,(sflags4).w		;reverse-angle rink: skip forward patches
 		bne.s	.rev
-		bsr.s	.icePatch
+		bsr.w	XIcePatch
 		bra.s	.out
 .rev
 		move.w	d3,d0
 		asl.w	#2,d0
 		adda.w	d0,a2
-		move.w	(a2)+,d3
-		bsr.s	.icePatch
+		bsr.w	XIceLe
+		move.w	d0,d3
+		bsr.w	XIcePatch
 .out
 		move.w	(sp)+,d4				;EASNcset again for setupice
 		movem.l	(sp)+,d0-d7/a0-a6
 		move.w	(sp)+,d0
 		rts
-.icePatch						;d3 patches at (a2)+: vram word address, map word
+XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word
 		tst.w	d3
 		beq.s	.ipx
 .ip
-		move.w	(a2)+,d0
-		move.w	(a2)+,d1
+		bsr.w	XIceLe
+		move.w	d0,-(sp)
+		bsr.w	XIceLe
+		move.w	d0,d1
+		move.w	(sp)+,d0
+		move.w	d0,d2				;romleague's address uses the rink map's row, and plane B is
+		sub.w	(VmMAP2).w,d2			;only 32 rows (updatescroll puts map row y on plane row y&$1F).
+		bmi.s	.abs				;An address past the plane lands in the tiles and the sprites.
+		cmpi.w	#$1000,d2
+		bcs.s	.abs
+		move.w	d2,d0
+		andi.w	#$7F,d0
+		lsr.w	#7,d2
+		andi.w	#$1F,d2
+		lsl.w	#7,d2
+		or.w	d2,d0
+		add.w	(VmMAP2).w,d0
+.abs
 		movem.l	d1/d3/a2,-(sp)
 		jsr	(Vmaddr).l
 		move.w	d1,(a0)
@@ -271,3 +314,116 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		bne.s	.ip
 .ipx
 		rts
+
+XIceRows	;after dodmalist, for a full-circle crest (a2 = its header). The scroll code copies rink rows from
+		;the ROM, which still names the old tiles. Write the crest's patches again, and point any cell
+		;that still names a tile the crest overwrote at the copy at char $680.
+	movea.l	a2,a6
+	movea.l	#Rinktilelist,a3
+	adda.l	jimdata(a3),a3
+	move.w	(a3),d0
+	mulu.w	2(a3),d0
+	addq.l	#mapwords,a3
+	lea	(a3,d0.l),a4
+	adda.l	d0,a4
+	movea.l	#RevRinkTilelist,a5
+	adda.l	jimdata(a5),a5
+	move.w	(a5),d0
+	mulu.w	2(a5),d0
+	addq.l	#mapwords,a5
+	move.l	a5,d7
+	add.l	d0,d7
+	add.l	d0,d7
+	movea.w	#(DMAList-M68K_RAM),a1
+.ent
+	cmpa.l	(DMAlistend).w,a1
+	bcc.w	.patched
+	movea.l	(a1),a2
+	move.w	4(a1),d3
+	move.w	6(a1),d2
+	addq.w	#8,a1
+	cmpa.l	a3,a2
+	bcs.s	.rev
+	cmpa.l	a4,a2
+	bcs.s	.row
+.rev
+	cmpa.l	a5,a2
+	bcs.w	.ent
+	cmpa.l	d7,a2
+	bcc.w	.ent
+.row
+	subq.w	#1,d3
+	bmi.w	.ent
+	tst.w	(XIceExtra).w
+	beq.w	.ent
+.w
+	move.w	(a2)+,d1
+	move.w	d1,d6
+	andi.w	#$7FF,d6
+	sub.w	(XIceFirst).w,d6
+	bmi.s	.nw
+	cmp.w	(XIceExtra).w,d6
+	bcc.s	.nw
+	addi.w	#$680,d6
+	andi.w	#$F800,d1
+	or.w	d6,d1
+	move.w	d2,d0
+	movem.l	d1/d3/a2,-(sp)
+	jsr	(Vmaddr).l
+	move.w	d1,(a0)
+	movem.l	(sp)+,d1/d3/a2
+.nw
+	addq.w	#2,d2
+	dbf	d3,.w
+	bra.w	.ent
+.patched
+	movea.l	a6,a3
+	lea	2(a3),a2
+	bsr.w	XIceLe
+	move.w	d0,d5
+	bsr.w	XIceLe
+	add.w	d0,d5
+	bsr.w	XIceLe
+	add.w	d0,d5
+	bsr.w	XIceLe
+	move.w	d0,d3
+	lea	10(a3),a2
+	move.w	d5,d0
+	mulu.w	#$20,d0
+	adda.l	d0,a2
+	bra.w	XIcePatch
+
+XIceFree	;make the crest's VRAM actually spare. d4 = EASNcset, d5 = nMain, d6 = n6F0. Keeps d3-d7/a2-a3/d4/d5.
+		;The play sprite table sits at $DC00 and runs through $DE7F, which is char $6F0. A crest tile
+		;there is a sprite entry. Move the table to $D800 (still in the hole after plane B, clear of
+		;$DE00-$DFFF) and point the VDP at it. Tiles past the rink's own 24-tile hole are still used by
+		;the rink map, so copy them to char $680 ($D000, 64 tiles, before the moved sprite table) first.
+	clr.w	(XIceExtra).w
+	tst.w	d6
+	beq.s	.hole
+	cmpi.w	#$DC00,(VSPRITES).w
+	bne.s	.hole
+	move.w	#$D800,(VSPRITES).w
+	move.w	#$856C,(Vctrl).l		;register 5: sprite table at $D800
+.hole
+	move.w	d5,d0
+	subi.w	#$18,d0				;tiles past the hole the crest will overwrite
+	ble.s	.x
+	cmpi.w	#$40,d0
+	bls.s	.n
+	move.w	#$40,d0
+.n
+	move.w	d4,d2
+	sub.w	d5,d2				;first char the crest takes
+	move.w	d2,(XIceFirst).w
+	move.w	d0,(XIceExtra).w
+	mulu.w	#$20,d2
+	movea.l	#Rinktiles+2,a0
+	adda.l	d2,a0
+	move.w	#$D000,d1			;char $680
+	asl.w	#4,d0				;words
+	movem.l	d3-d7/a2-a3,-(sp)
+	jsr	(DoDMApro).l
+	movem.l	(sp)+,d3-d7/a2-a3
+.x
+	rts

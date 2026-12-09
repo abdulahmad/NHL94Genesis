@@ -63,18 +63,20 @@ Header for value `2` (little-endian counts, tile data uncompressed 4bpp interlea
 ```
 +0   u8   kind = 2
 +1   u8   crowd flag (0 or 1, same as kind 0/1 pictures)
-+2   u16  nMain   tiles loaded at EASNcset - $18
++2   u16  nMain   tiles loaded at EASNcset - nMain (little-endian)
 +4   u16  n6F0    tiles at VRAM char $6F0 (max 16)
 +6   u16  n7C0    tiles at VRAM char $7C0 (max 32)
 +8   u16  nPatch  map patches for the forward rink
 +10  bytes nMain*32 + n6F0*32 + n7C0*32 tile data
-     then nPatch × (u16 name_table_cell_index, u16 map_word)
+     then nPatch × (u16 vram address, u16 map word), both little-endian
      then u16 nPatchRev and rev patches (same pair layout), if reverse-angle patches are present
 ```
 
-**Runtime:** `LoadHomeTeamGfx` (expansion build) calls `XLoadHomeTeamGfx` when kind = 2: DMA tile blocks, then apply patches. Reload paths are unchanged (`setupice`, `ReloadRinkGraphics`, scoreboard paths that already call `LoadHomeTeamGfx`).
+The vram address is `VmMAP2 + 2 * (map_y * 64 + map_x)` (`art_ice_make_full`). Plane B is 32 rows. `updatescroll` puts map row `y` on plane row `y & $1F`, so the loader folds an address past the plane the same way. A raw `map_y` of 40 is `$D430`, which is tile VRAM, not the nametable.
 
-**VRAM:** Do not place crest data in `$6A0–$6DF` or `$D000–$DBFF` during play; see centre-ice handoff (`NHLClassic/docs/handoff/centre-ice-logos.md`, parked ROM ideas §1).
+**Runtime:** `LoadHomeTeamGfx` (expansion build) jumps to `XLoadHomeTeamGfx` when kind = 2. The counts and the patch words are read a byte at a time (`XIceLe`); `move.w` would swap them (OTT nMain 65 becomes 16640) and the DMA runs through VRAM. Reload paths are unchanged (`setupice`, `ReloadRinkGraphics`, scoreboard paths that already call `LoadHomeTeamGfx`). After every rink-row DMA, `XIceRows` (from `XCrowdIce`) writes the patches again, because `updatescroll` copies the ROM map over them, and retargets nametable cells whose tile the crest overwrote.
+
+**VRAM:** The stock sprite table is `$DC00` and runs through `$DE7F`, which is char `$6F0`. When `n6F0` is nonzero the loader moves the table to `$D800` (VDP register 5 `$856C`, and `VSPRITES`) so `$6F0–$6FF` (`$DE00–$DFFF`) is tiles. `$7C0–$7DF` is the gap between the window and hscroll. Tiles past the rink's own 24-tile hole are still on the rink map, so they are copied to char `$680` (`$D000`, at most 64) before the crest DMA. That copy sits in the hole `scorebox92` and `pcsprites` also use; do not build a full-circle crest together with those. Crest tiles themselves stay out of `$6A0–$6DF`. `XIceFirst` / `XIceExtra` are `PALflag+$9A0` and `+$9A2`.
 
 ## Regenerating league art (private sets)
 
