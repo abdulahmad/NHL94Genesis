@@ -9,8 +9,10 @@ StandingsBufBytes equ LeaguePlayoffTeams*3
 StandingsBuf equ TeamLeaderValues+TeamLeaderValuesBytes
 StandingsRecs equ StandingsBuf
 CreatedPlayerBufMin equ $FFFFE0FA
+OTLBuf equ StandingsBuf+StandingsBufBytes	;(LEAGUE=32) each team's overtime losses (ReadOTLosses), then a scratch byte
+OTLBufBytes equ LeaguePlayoffTeams+2
 
-	IF StandingsBuf+StandingsBufBytes>CreatedPlayerBufMin
+	IF OTLBuf+OTLBufBytes>CreatedPlayerBufMin
 		inform	3,"StandingsBuf overlaps CreatedPlayerBuf; reduce LeaguePlayoffTeams or move season work RAM"
 	ENDIF
 
@@ -45,7 +47,9 @@ SFGroups equ $E						;6 divisions: a count byte, then 8 team bytes
 SFTitles equ $44					;6 Strings (the standings' titles, $FF,x,y,'CONFERENCE',$FF,x,y,'DIVISION'), SFTitleRoom bytes each
 SFTitleRoom equ 44
 SFOvertime equ SFTitles+6*SFTitleRoom	;a tie after regulation: 0 a tie (10:00 overtime, the cartridge's), 2 a 5:00 overtime, then
-									;a shootout of 3 rounds; a loss in either is an overtime loss (the T byte of the W,T,L record)
+									;a shootout of 3 rounds; a loss in either is an overtime loss (the T byte of the W,T,L record);
+									;1 a 5:00 overtime, then a tie; a loss in it is an overtime loss, a point (the L byte and
+									;SROTLosses: ReadOTLosses)
 SFBytes equ SFOvertime+2			;(and a spare byte)
 ; A season game's result flags byte (its 5th): bit 0 (inverted when saved), bit 1 played, bits 2 and 3 the native port's,
 ; and for a league with SFOvertime:
