@@ -129,6 +129,16 @@ index a8ade4c..03b9ced 100644
  	bge.w	rtss2
  	movem.l	d0-d1/a0-a1,-(sp)
  	cmpi.w	#3,gsper(a0)
+@@ -751,8 +751,8 @@ NewTicker3							;Display ticker score for game d3 (a0 = gstruct entry), skip if d3 is
+ 	lea	GameLabels(pc),a1			;a1 = ticker title list
+ 	bsr.w	Fprintsmall				;print the ticker title
+ 	move.w	gsper(a0),d0			;gsper
+ 	subq.w	#1,d0
+-	movea.l	#PerLabels,a1
++	jsr	(TickerPerLabel).l	;season mod: a real game's final after overtime or a shootout (ticker94.asm)
+ 	bsr.w	AdvanceStringPtr
+ 	move.w	(a1),d0					;period name centered on x+$17
+ 	lsr.w	#1,d0
 @@ -963,8 +963,10 @@ StartHL2							;Play hilite for game a0. Start skips it with a random result. A
  	jsr	(KillCrowd).l
  	jsr	(p_turnoff).l
