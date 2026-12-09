@@ -7,5 +7,6 @@
   ],
   "needs": [
     "moves"
-  ]
+  ],
+  "recommended": true
 }

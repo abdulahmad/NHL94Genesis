@@ -80,7 +80,7 @@ npm run build -- --mods organ,season  the same build, straight through tools/bui
 npm run mods -- expansion --set LEAGUE_CREST=turned   a mod's setting (kept with the picks)
 ```
 
-**League.** The menu's first row picks the league the ROM is built with, in this order: **93–94 deadline** (the
+**League.** The menu's first row picks the league the ROM is built with, in this order: **Cartridge rosters – 93–94 deadline** (the
 cartridge's own rosters, no `expansion`); when your Sega CD disc image is present (`cdbin/` or `SEGACD_DIR`, the same files
 as `npm run build -- --segacd`), **Sega CD rosters — 93–94 expansion draft** (ticks `segacd-rosters` only, not
 `expansion`; optional cache under `leagues/segacd` from `npm run league:new -- segacd --from segacd`); each NHL9X Studio

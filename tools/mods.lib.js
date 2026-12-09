@@ -118,6 +118,17 @@ function romFile(mods, { dev = false, league = false } = {}) {
 function readConfig() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).mods || []; } catch (e) { return []; }
 }
+function readConfigObj() {
+    try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch (e) { return {}; }
+}
+function readCustomSnapshot() {
+    const o = readConfigObj();
+    return {
+        mods: Array.isArray(o.customMods) ? o.customMods : (o.mods || []),
+        settings: o.customSettings || o.settings || {},
+        league: o.customLeague != null ? o.customLeague : (o.league || ''),
+    };
+}
 // ---- the league: the cartridge's own (the default), Sega CD rosters, NHL9X Studio demo sets, or a custom folder ----
 const LEAGUES = path.join(ROOT, 'leagues');
 const STOCK_LEAGUE = "NHL '94";
@@ -131,13 +142,18 @@ const STUDIO_LEAGUE_TITLES = {
     deadline: '2025-26 Trade Deadline',
     opening: '2025-26 Opening Night',
 };
-const CARTRIDGE_LEAGUE_TITLE = '93–94 deadline';
+const CARTRIDGE_LEAGUE_TITLE = 'Cartridge rosters – 93–94 deadline';
 const SEGACD_LEAGUE_TITLE = 'Sega CD rosters — 93–94 expansion draft';
+const MODERN_LEAGUE_FOLDER_IDS = new Set(['current', 'opening27']);
 
 function studioLeaguesRoot(env = process.env) {
     const set = env.STUDIO_LEAGUES;
     if (set) return path.resolve(set);
-    return path.join(ROOT, 'studio-leagues', 'leagues');
+    const sub = path.join(ROOT, 'studio-leagues', 'leagues');
+    if (fs.existsSync(path.join(sub, 'current', 'teams.csv'))) return sub;
+    const sib = path.join(ROOT, '..', 'nhl9xstudio', 'leagues');
+    if (fs.existsSync(path.join(sib, 'current', 'teams.csv'))) return sib;
+    return sub;
 }
 
 function segacdDiscDir(env = process.env) {
@@ -291,13 +307,26 @@ function modInfo(mods, env = process.env, date = new Date()) {
 function readSettings() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).settings || {}; } catch (e) { return {}; }
 }
-function writeConfig(names, settings, leagueName, romName) {
+function writeConfig(names, settings, leagueName, romName, { keepCustom = false, activePreset = null } = {}) {
     names = applyLeagueToPicks(names, leagueName);
     const s = Object.fromEntries(Object.entries(settings || {}).filter(([, v]) => v !== '' && v != null));
+    const prev = readConfigObj();
     const o = { mods: names };
-    if (leagueName) o.league = leagueName;
+    if (leagueName !== undefined && leagueName !== null) o.league = leagueName;
     if (romName) o.romName = romName;
     if (Object.keys(s).length) o.settings = s;
+    if (!keepCustom) {
+        o.customMods = names;
+        o.customLeague = leagueName;
+        if (Object.keys(s).length) o.customSettings = s;
+        else if (prev.customSettings) o.customSettings = prev.customSettings;
+    } else {
+        if (prev.customMods) o.customMods = prev.customMods;
+        if (prev.customLeague != null) o.customLeague = prev.customLeague;
+        if (prev.customSettings) o.customSettings = prev.customSettings;
+    }
+    if (activePreset) o.activePreset = activePreset;
+    else if (prev.activePreset) o.activePreset = prev.activePreset;
     fs.writeFileSync(CONFIG, JSON.stringify(o, null, 2) + '\n');
 }
 // the settings of these mods (resolved: with their needs) -> the environment to build with: the given (saved) value,
@@ -443,4 +472,26 @@ function preset(name) {
     return p;
 }
 
-module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, leaguePresetName, applyLeagueToPicks, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+/** a league whose rosters are from the last couple of NHL seasons (Studio current sets, or 29+ teams) */
+function leagueIsModern(leagueName, env = process.env) {
+    const L = league(leagueName, env);
+    if (L.kind === 'cartridge' || L.kind === 'segacd' || !L.dir) return false;
+    const base = path.basename(L.dir);
+    if (MODERN_LEAGUE_FOLDER_IDS.has(base)) return true;
+    try {
+        const rows = fs.readFileSync(path.join(L.dir, 'teams.csv'), 'latin1').replace(/\r/g, '').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+        return rows.length - 1 > 28;
+    } catch (e) { return false; }
+}
+
+/** preset mod names for a league (whenModernLeague extras, preset.league for cartridge) */
+function presetMods(presetName, leagueName = readLeague(), env = process.env) {
+    const p = preset(presetName);
+    let mods = [...(p.mods || [])];
+    for (const n of p.whenModernLeague || []) if (leagueIsModern(leagueName, env) && !mods.includes(n)) mods.push(n);
+    return mods;
+}
+
+const MENU_PRESETS = [{ name: 'recommended', title: 'Recommended' }, { name: 'cartridge', title: 'Cartridge' }, { name: 'custom', title: 'Custom' }];
+
+module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
