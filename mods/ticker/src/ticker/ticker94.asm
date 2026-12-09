@@ -5,7 +5,9 @@
 ;	UpdateScores, which sends it to overtime when it is within a goal (gsfhl), and DoHiLights plays it at the Start
 ;	Game screen. And so that a pregame always has one: when no other game is then in its 3rd period within a goal, one
 ;	game not over (randomd0 picks it, on the game's own seed) is played on to its 3rd, and the losing side's score is
-;	brought to one goal behind. A season game's ticker (gsflags bit 7: today's real results) is left as it is.
+;	brought to one goal behind. A season game's ticker holds today's real results (gsflags bit 7): only a real game that
+;	ended one goal apart can be played on, and its scores are left to TickerSetScore (the season mod), which stops it
+;	tied at the end of its 3rd and asks for the highlight, so the real result stays.
 ;	The same steps, in the same order, as the native port's mods/ticker.c.
 
 TickerAfterInit						;the end of InitScores (gamelevel 0 or 1 only: InitScores returns before otherwise)
@@ -16,11 +18,6 @@ TickerAfterInit						;the end of InitScores (gamelevel 0 or 1 only: InitScores r
 	move.w	d1,d3
 	movea.w	#(gstruct-M68K_RAM),a0
 	move.w	d1,d0
-.real								;a season's real game in the list: nothing to do
-	btst	#7,gsflags(a0)
-	bne.w	.ex
-	adda.w	#gssize,a0
-	dbf	d0,.real
 	moveq	#0,d2						;candidates
 	move.w	d3,d1
 	movea.w	#(gstruct-M68K_RAM),a0
@@ -42,6 +39,18 @@ TickerAfterInit						;the end of InitScores (gamelevel 0 or 1 only: InitScores r
 .cand
 	cmpi.w	#3,gsper(a0)
 	bgt.s	.next
+	btst	#7,gsflags(a0)
+	beq.s	.cand2
+	move.w	gspotwins(a0),d0		;a real game: only one that ended one goal apart
+	sub.w	gspobwins(a0),d0
+	addq.w	#1,d0
+	cmpi.w	#2,d0
+	bhi.s	.next
+	tst.w	d0
+	beq.s	.cand2					;(-1)
+	cmpi.w	#1,d0
+	beq.s	.next					;(0: a tie, no winner's goal to show)
+.cand2
 	cmpi.w	#32,d2
 	bhs.s	.next
 	move.b	d1,0(a1,d2.w)
@@ -65,6 +74,8 @@ TickerAfterInit						;the end of InitScores (gamelevel 0 or 1 only: InitScores r
 	jsr	(SetScore).l
 	bra.s	.play
 .close								;within a goal: the losing side one goal behind
+	btst	#7,gsflags(a0)
+	bne.s	.ex						;(a real game: TickerSetScore keeps its scores)
 	move.w	gss1(a0),d0
 	sub.w	gss2(a0),d0
 	cmpi.w	#1,d0
