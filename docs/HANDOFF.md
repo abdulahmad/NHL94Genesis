@@ -2,17 +2,10 @@
 
 ## Now
 
-<<<<<<< HEAD
-- Stage / unit: mods Recommended preset and menu UX merged to `main` (PR #403).
-- Branch: `main` (NHL9XStudio 1.96.4 presets ship with Studio PR #316).
-- Last check: `node tools/checkMods.js --apply-only` (recommended preset resolves; flat Fixes sections).
-- Next: centre ice per port `romleague --ice full` on `cursor/centre-ice-rom-4345`. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
-=======
-- Stage / unit: centre ice ROM — loader + smoke on `main` (#400/#520); tile allocator PR `cursor/centre-ice-allocator-4345`.
-- Branch: `cursor/centre-ice-allocator-4345` → merge when CI green (Abdul reviews when awake; pre-release breakage OK).
-- Last check: `node tools/checkMods.js --apply-only` after allocator branch; retail `verify_all` still needs ROM on machine.
-- Next: emulator verify full circle (OTT); regen `art/ice/full` at true cartridge size in private NHLClassic set.
->>>>>>> origin/main
+- Stage / unit: mods Recommended preset and menu UX on `main` (#403); NHL9XStudio ROM presets on `main` (#316, v1.96.4). Centre ice ROM loader on `main` (#400/#520).
+- Branch: `main` for mods; centre ice tile allocator `cursor/centre-ice-allocator-4345` → merge when CI green.
+- Last check: mods CI `apply` green on PR #403; `node tools/checkMods.js --apply-only`.
+- Next: centre ice allocator merge; emulator verify full circle (OTT); Sega CD: `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)
 
