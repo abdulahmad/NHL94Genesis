@@ -1,13 +1,13 @@
 # Coordinator handoff
 
-Updated Wednesday 9 Dec 2026, 5:11 PM America/Toronto. Update this file after every meaningful step, worker result, or decision Abdul makes. The store copy is the one to edit. The repo copy is `docs/coordinator-handoff.md` on `main` of `abdulahmad/NHL94Genesis` (landed in #417). Do not overwrite that repo's `docs/HANDOFF.md`; that file is the disasm unit log.
+Updated Wednesday 9 Dec 2026, 5:13 PM America/Toronto. Update this file after every meaningful step, worker result, or decision Abdul makes. The store copy is the one to edit. The repo copy is `docs/coordinator-handoff.md` on `main` of `abdulahmad/NHL94Genesis` (landed in #417). Do not overwrite that repo's `docs/HANDOFF.md`; that file is the disasm unit log.
 
 Claude picks this up on Friday if usage runs out.
 
 ## Standing rules
 
 - One worker thread at a time, on Composer 2.5. Let a thread that is already mid-task finish, then do not start another until it is done. Do not start a thread for work nobody asked for. Usage has to last until midday Friday. Added 9 Dec 2026.
-- Genesis, the native port, and NHL Classic are developed together. A feature is forward-ported and back-ported across all three unless Abdul says it belongs to one version only. The other exception is engineering that makes a shared feature possible on a platform that could not do it otherwise. Centre ice on Genesis is that case. Keyboard and mouse button prompts follow this rule. They are not native-only. Added 9 Dec 2026, 5:11 PM ET.
+- Genesis, the native port, and NHL Classic are developed together. A feature is forward-ported and back-ported across all three unless Abdul says it belongs to one version only. The other exception is engineering that makes a shared feature possible on a platform that could not do it otherwise. Centre ice on Genesis is that case. Keyboard and mouse controls do not apply to Genesis, so those prompts are native and NHL Classic only. Added 9 Dec 2026, 5:11 PM ET. Corrected 5:13 PM ET.
 - Finished work lands on main with a normal merge. No force-push. No long-lived PR once CI is green, unless Abdul called it an experiment or said to keep the branch.
 - No ROM or EXE in a public repo that does not already hold one. Private discs stay in the Project store under `private-roms/` and are never committed. The Classic bench builds the retail ROM from the NHL94Genesis disassembly and does not commit it.
 - Disasm and C-port cleanup waits for Abdul to approve a short plan with "go".
@@ -74,8 +74,9 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 - Decisions, 9 Dec 2026: the middle replay key is **SPC** in the small font, and Abdul asked for the keycap outline. That outline is now on the same row as Z and X. He said the rest of what he was shown looks pretty good. Z and X stay. Name-entry keyboard says Enter, not Start. Name-entry mouse says button 4 to confirm and RMB to cancel. The roster Tab **a** sits on the same baseline as the rest of that line. LMB and RMB squares are wider, and the inside is the panel colour, not a black sticker. On Options and Reverse Angle the black rectangle is gone and the labels sit in the ovals. Line-change mouse stays as it was. He said that pair already looked right.
 - Decision, 1:27 PM ET: mouse labels are LMB, RMB, 3MB, 4MB, and 5MB. A bare number reads as a keyboard key. Five is the usual mouse (left, right, middle, two side buttons). Past that there is no shared numbering.
 - Relabeled at 1:33 PM ET. Replay and line change are LMB, 4MB, RMB. No 3 or 5 was on the frames. Name entry still says “Button four to confirm” in words, not as a chip. Frames: `replay_panel-mouse-native.png` and `line_change-mouse-native.png`.
-- Decision, 5:11 PM ET: Abdul said the three versions are developed together. A feature is forward-ported and back-ported across Genesis, the native port, and NHL Classic unless he says it is one version only. Centre ice’s ROM work is the exception he named: that engineering is what makes the shared feature possible on Genesis. Keyboard and mouse prompts are not native-only. Sentences capitalize Mouse and Button: Left Mouse Button, Right Mouse Button, 4-Mouse Button. Chips stay LMB, RMB, 3MB, 4MB, 5MB.
-- Next: when this item is built, do it on all three. It is not started in the game yet. NHL Classic is not in this workspace.
+- Decision, 5:11 PM ET: Abdul said the three versions are developed together. A feature is forward-ported and back-ported across Genesis, the native port, and NHL Classic unless he says it is one version only. Centre ice’s ROM work is the exception he named: that engineering is what makes the shared feature possible on Genesis. Sentences capitalize Mouse and Button: Left Mouse Button, Right Mouse Button, 4-Mouse Button. Chips stay LMB, RMB, 3MB, 4MB, 5MB.
+- Decision, 5:13 PM ET: keyboard and mouse controls do not apply to Genesis. These prompts are native and NHL Classic only.
+- Next: when this item is built, do it on the native port and NHL Classic. Not on Genesis. It is not started in the game yet. NHL Classic is not in this workspace.
 
 ### ROM centre ice loader and home palette
 
