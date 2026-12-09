@@ -6,11 +6,10 @@ picture at its own size, centre-padded to a multiple of 8, and quantizes it to t
 home palette (the same colour rules as NHLClassic icecolours.py). Index 0 stays clear, so
 a cell with no paint is left as a rink tile.
 
-Index 0 stays clear. The six centre-line rows are the rink's own patterned line (its tile
-cycle, its reds), and the other pixels of those cells are indexed for the rink palette,
-because the packer draws that cell on palette line 0. Every other cell stays in the home
-palette. The canvas is the multiple of 8 that puts this picture on the centre of the crest
-box, so the circle covers the rink's faceoff circle instead of leaving a gap at one edge.
+Where the crest is painted, the six centre-line rows keep that crest and add only the
+red marks of the rink's line, in the home palette, so the crest shows between the marks.
+Clear pixels on those rows get the whole rink pattern mapped into the home palette. The
+canvas is the multiple of 8 that puts this picture on the centre of the crest box.
 
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET [TEAM ...]
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET --all
@@ -118,45 +117,20 @@ def ice_palette():
     return np.array(cols, float)
 
 
-def ice_slot(rgb, ice):
+def colour_distance(a, b):
+    rm = (a[0] + b[0]) / 2
+    dr, dg, db = a - b
+    return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db
+
+
+def home_slot(rgb, pal):
+    """Home-palette index nearest to an RGB colour. Index 0 is the ice, and it may win."""
     best_i, best_d = 0, 1e300
     for i in range(16):
-        c = ice[i]
-        rm = (rgb[0] + c[0]) / 2
-        dr, dg, db = rgb - c
-        d = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db
+        d = colour_distance(rgb, pal[i])
         if d < best_d:
             best_d, best_i = float(d), i
     return best_i
-
-
-def open_line(idx, pal):
-    """Leave the centre line clear, and index the rest of those cells for the rink palette."""
-    h, w = idx.shape
-    if h <= BOX_H and w <= BOX_W:
-        return idx
-    fch = h // 8
-    line0 = ((fch - BOX_TH) // 2) * 8 + BOX_H // 2 - LINE_H // 2
-    rows = {y for y in range(line0, line0 + LINE_H) if 0 <= y < h}
-    ice = ice_palette()
-    remap = [0] * 16
-    if ice is not None:
-        remap = [0 if i == 0 else ice_slot(pal[i], ice) for i in range(16)]
-    else:
-        print('composeIceFull: no retail ROM; the centre line is clear but those cells stay in the home palette', file=sys.stderr)
-    for cy in range(0, h, 8):
-        if not any(y in rows for y in range(cy, min(cy + 8, h))):
-            continue
-        for cx in range(0, w, 8):
-            if not idx[cy:cy + 8, cx:cx + 8].any():
-                continue
-            for y in range(cy, min(cy + 8, h)):
-                for x in range(cx, min(cx + 8, w)):
-                    if y in rows:
-                        idx[y, x] = 0
-                    elif idx[y, x] and ice is not None:
-                        idx[y, x] = remap[int(idx[y, x])]
-    return idx
 
 
 RETAIL_SHA1 = '7b1489ab501258133bf03e5f0892b77d04312580'
@@ -361,8 +335,14 @@ def line_cycle(rom, words):
     return count, tiles, cycle
 
 
-def paint_line(idx):
-    """Write the rink's patterned centre line through any cell that carries paint."""
+def paint_line(idx, pal):
+    """Lay the rink's centre line over the crest without repainting the crest in the line's colours.
+
+    A crest pixel keeps its home-palette index. A red mark of the line (rink indices 8, 9, 10)
+    is drawn on top of it, in the nearest home colour. The line's ice and grey pixels are not
+    drawn there, so the crest shows between the marks. A clear pixel gets the whole pattern,
+    each rink colour mapped to the home palette, because this cell is drawn in that palette.
+    """
     rom = retail_rom()
     if rom is None:
         print('composeIceFull: no retail ROM; the centre line is left clear', file=sys.stderr)
@@ -371,7 +351,26 @@ def paint_line(idx):
     if box is None:
         print('composeIceFull: no crest box in the rink map; the centre line is left clear', file=sys.stderr)
         return idx
+    ice = ice_palette()
+    if ice is None:
+        print('composeIceFull: no rink palette; the centre line is left clear', file=sys.stderr)
+        return idx
     count, tiles, cycle = line_cycle(rom, words)
+    # The line's three reds may share a home slot. A rink grey must not take that slot, or the
+    # crest and the clear parts of the line pick up the line's pink.
+    red_home = {home_slot(ice[i], pal) for i in (8, 9, 10)}
+
+    def home_avoiding(rgb):
+        best_i, best_d = 0, 1e300
+        for i in range(16):
+            if i in red_home:
+                continue
+            d = colour_distance(rgb, pal[i])
+            if d < best_d:
+                best_d, best_i = float(d), i
+        return best_i
+
+    to_home = [0 if i == 0 else home_slot(ice[i], pal) if i in (8, 9, 10) else home_avoiding(ice[i]) for i in range(16)]
     h, w = idx.shape
     fcw, fch = w // 8, h // 8
     pad_x = (fcw - BOX_TW) // 2
@@ -393,7 +392,12 @@ def paint_line(idx):
                 if word is None:
                     continue
                 for x in range(8):
-                    idx[y, cx + x] = cell_colour(tiles, count, word, x, y - cy)
+                    pat = cell_colour(tiles, count, word, x, y - cy)
+                    if idx[y, cx + x]:
+                        if pat in (8, 9, 10):
+                            idx[y, cx + x] = to_home[pat]
+                    else:
+                        idx[y, cx + x] = to_home[pat]
     return idx
 
 
@@ -473,7 +477,7 @@ def write_team(folder, team, pal):
         return 'skip'
     text = os.path.join(ice, 'text', f'{team}.png')
     rgb, al = composite_rgba_text(rgba, text)
-    idx = paint_line(open_line(pad_box(nearest(rgb, al, pal)), pal))
+    idx = paint_line(pad_box(nearest(rgb, al, pal)), pal)
     merged, farthest = fit_tiles(idx)
     im = Image.fromarray(idx, 'P')
     im.putpalette([int(v) for v in pal.reshape(-1)] + [0] * (768 - 48))

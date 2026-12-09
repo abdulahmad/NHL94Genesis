@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: full-circle centre ice art. `composeIceFull.py` writes the native rgba+text circle at 128×96, centred on the crest box. The six centre-line rows in a painted cell are the rink's own patterned line (palette line 0). `art_ice_make_full` stores that, and `XIcePatch` keeps it. The flat home-palette bar is rejected. The displaced-tile copy stays at char `$69C`.
-- Branch: `cursor/centre-ice-art-2b4c` (PR #415 into `main`, not merged). Geoff reviews the new shots before this is called done. The packer change is C-port commit `e355a9e` on `cursor/centre-ice-line-2b4c` (`native/art.c`). Push to NHL94Genesis-C-Port was denied (403). PUSH NEEDED. The loader and that packer go together.
-- Last check: `tools/verify_all.sh -q` ALL MATCH with the crest option off. `LEAGUE_SET` opening27, `LEAGUE_CREST=full`, `npm run build -- --mods expansion` → `output/nhl94-expansion-hybridicing.bin`, checksum `$1E73B826`, SNASM 0 errors. GPGX frame 5350, home Ottawa, visitor Florida, 1st 9:52: the line through the circle matches the line outside it, and both edges are clear of the blue sliver.
-- Next: Geoff's look at `faceoff-pattern-3x.png` and `centre-pattern-3x.png`. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: full-circle centre ice art. `composeIceFull.py` writes the native rgba+text circle at 128×96. Crest pixels keep their home colours. Only the red marks of the rink line are drawn on them. The line's ice pixels are not drawn over the crest. Every crest cell is palette line 2. The displaced-tile copy stays at char `$69C` (from main `035cb8e`).
+- Branch: `cursor/centre-ice-art-2b4c` (PR #415 into `main`, not merged), rebased onto `035cb8e`. Geoff reviews the shots before this is called done. The C-port packer commits are local only (`e355a9e`, `00fc744` on `cursor/centre-ice-line-2b4c`). Patches are in the store under `push/c-port-centre-ice-line/`. PUSH NEEDED. Do not force-push the C-port branch.
+- Last check: `tools/verify_all.sh -q` ALL MATCH with the crest option off. `LEAGUE_SET` opening27, `LEAGUE_CREST=full` → `output/nhl94-expansion-hybridicing.bin`, checksum `$1E73B826`, SNASM 0 errors. GPGX frame 5350, home Ottawa, visitor Florida. CI on the pre-rebase tip `a56ca11` was green.
+- Next: Geoff's look at `faceoff-pattern-3x.png`, `centre-pattern-3x.png`, `left-edge-6x.png` and `right-edge-6x.png`. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)
 
