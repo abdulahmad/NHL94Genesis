@@ -21,7 +21,8 @@ cartridge's own sprites. [PIPELINE.md](PIPELINE.md) gives every step with its co
 | pcsanthem.bin | the anthem skater per template (TPL order), 24 x 40 (3 x 4 tiles + 3 x 1, column order): NHL 95 PC's anthem frame 369 through the template, as in-game frames |
 | pcstpl.bin | per template: its bank (0 = base) |
 | pcslut.bin | per jersey: stock palette slot -> template slot (SSF2, base), for the centre ice crest tiles |
-| pcsfolut.bin | per home team x visitors x (SSF2/base each): nibble remap table for the face-off close-up |
+| pcsfolut.bin | per home team x visitors x (SSF2/base each): the joint nibble table the bench tiles still use (one copy of those tiles) |
+| pcsfo.bin | the face-off close-up's 179 tiles, decompressed from the retail ROM by the prebuild. Not from the PC pipeline |
 | pcsclut.bin, pcscrest.bin | crest: per jersey cell -> slot tables; 8x8 crest maps (cell + 1 a pixel) |
 
 ## Jersey selector
@@ -32,9 +33,9 @@ skater (NHL 95 PC's anthem frame 369 drawn in the jersey's template, as its in-g
 row 9 under the banner, pads stacked in their column from row 11. Lines 2 and 3 hold the skaters, so the pads and
 numbers are loaded through remaps into colours the screen leaves free in lines 0 and 1. The season file tests the
 `PCSPR` define (SNASM /e names are at most 8 letters). The choice is kept with its team and side (PcsJTeam/PcsJSel);
-PcsPick uses it everywhere (players, box men, crest, centre ice colours). The face-off close-up and bench tiles keep
-the home/away pair's joint table (pcsfolut.bin), so an alternate there is the nearest of its colours. Without the
-season mod there is no selector (each side wears its own jersey).
+PcsPick uses it everywhere (players, box men, crest, centre ice colours, the face-off close-up). The bench tiles
+keep the home/away pair's joint table (pcsfolut.bin): one copy of those tiles is drawn in both team lines. Without
+the season mod there is no selector (each side wears its own jersey).
 
 ## Frames
 
@@ -51,10 +52,10 @@ template. In play the home team's bank sits in window 6 ($300000), the visitors'
 
 ## Known
 
-Face-off close-up: one copy of its tiles serves both teams (no VRAM for a second), recoloured through a joint table per home/visitor pair (pcsfolut.bin). Bench doors still use the stock slot order. Shot blocks are in the data, no game code
-uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.
+Face-off close-up: each side's current frame is copied into its own chars at `faceoffvrcset` (32 for home, 32 for the visitors, 16 for the referee) and remapped with that jersey's own slot table (`pcslut.bin`). One shared copy cannot show two templates at once: the joint table's single slot is white when both jerseys are white, which is the wrong pants and the white splotch. The referee is palette line 1, so his tiles are copied with their stock indices. The bench tiles still share one copy and the joint table. Shot blocks are in the data, no game code uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.
 
 ## The prebuild
 
-`pcsprites.js` (the prebuild) makes nothing: it checks that `output/pcs/` holds every data file above and stops the build,
-naming what is missing, when it does not.
+`pcsprites.js` (the prebuild) decompresses the retail ROM's face-off picture into `output/pcs/pcsfo.bin` (`tools/fotiles.py`;
+the ROM is the file in the repo folder, found by its SHA-1). It then checks that `output/pcs/` holds every other data
+file above and stops the build, naming what is missing, when it does not. Those other files still come from the pipeline.

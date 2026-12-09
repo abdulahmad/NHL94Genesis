@@ -249,6 +249,12 @@ PcsLutOf							;d0 = team, d1 = 0 home / 1 away -> a4 = its slot table (stock sl
 
 PcsNibH		equ	PALflag+$6F0		;8 bytes: the home slot table as DecompressGraphics' nibble remap table
 PcsNibV		equ	PALflag+$6F8		;8 bytes: the visitors'
+PcsFoLutH	equ	PALflag+$C10		;16 bytes: home stock slot -> this jersey's template slot (the face-off close-up)
+PcsFoLutV	equ	PALflag+$C20		;16 bytes: the visitors'
+PcsFoFr		equ	PALflag+$C30		;3 words: the frame last sent for home, visitors, referee ($FFFF = none)
+PcsFoAt		equ	PALflag+$C36		;3 sides x 8 words: the VRAM char each piece of that frame was written at
+PcsFoSide	equ	32					;chars reserved for one team's current frame (the largest frame is 28)
+PcsFoChars	equ	PcsFoSide*2+16		;home, visitors, then the referee (his largest frame is 12)
 PcsNib								;d0 = team, d1 = 0 home / 1 away, a1 = 8 bytes: its slot table packed as a remap table
 	movem.l	d0-d2/a1/a4,-(sp)
 	bsr.w	PcsLutOf
@@ -331,17 +337,185 @@ PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 
 	movem.l	(sp)+,d0-d3/a0/a2
 	rts
 
-PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): one copy, drawn in line 2
-									;(home) and line 3 (visitors), so through the pair's joint slot table (PcsFoLut: best for
-									;both palettes)
+PcsFoLoad							;the face-off close-up (FaceOffSprites at d4, which the caller saved as faceoffvrcset).
+									;Each side gets its own tiles, remapped with its own slot table: one shared copy cannot
+									;put two templates' pants in two different slots, and on white against white the
+									;joint table's one slot is white. The referee stays on palette line 1, so his tiles
+									;are not remapped. Returns d4 past the chars this reserves
 	bsr.w	PcsRomIn
-	move.l	a1,-(sp)
-	bsr.w	PcsFoTab
-	move.l	a1,(remapTablePtr).w
-	movea.l	(sp)+,a1
-	jsr	(DecompressGraphics).l
-	clr.l	(remapTablePtr).w
+	movem.l	d0-d3/a0-a4,-(sp)
+	move.w	(HomeTeam).w,d0
+	moveq	#0,d1
+	bsr.w	PcsLutOf					;a4 = home stock slot -> template slot
+	lea	(PcsFoLutH).w,a1
+	bsr.s	.copy
+	move.w	(VisTeam).w,d0
+	moveq	#1,d1
+	bsr.w	PcsLutOf
+	lea	(PcsFoLutV).w,a1
+	bsr.s	.copy
+	move.l	#$FFFFFFFF,(PcsFoFr).w		;nothing uploaded for this face-off yet
+	move.w	#$FFFF,(PcsFoFr+4).w
+	movem.l	(sp)+,d0-d3/a0-a4
+	addi.w	#PcsFoChars,d4
+	bsr.w	PcsFoSync					;upload now when the frames are already set (a replay reload)
 	bra.w	PcsRomOut
+.copy								;16 bytes at a4 to a1
+	moveq	#15,d0
+.c	move.b	(a4)+,(a1)+
+	dbf	d0,.c
+	rts
+
+PcsFoSync							;the three face-off frames in fofdata2: send a side again when its frame changed.
+									;Called from checkfo (every frame the window is up) and from PcsFoLoad. Keeps every
+									;register, and the ROM mapping it found
+	movem.l	d0-d2/a0-a1,-(sp)
+	lea	(PcsFoFr).w,a0
+	moveq	#2,d0
+.ck	move.w	d0,d1
+	add.w	d1,d1
+	move.w	(a0,d1.w),d2			;frame last sent for this side
+	move.w	d0,d1
+	lsl.w	#2,d1
+	lea	(fofdata2).w,a1			;68000 has no absolute-indexed mode: base in a register, then the index
+	move.w	(a1,d1.w),d1
+	cmp.w	d1,d2
+	bne.s	.go
+	dbf	d0,.ck
+	movem.l	(sp)+,d0-d2/a0-a1
+	rts
+.go	movem.l	(sp)+,d0-d2/a0-a1
+	movem.l	d0-d7/a0-a6,-(sp)		;checkfo's sprite link and lists are live
+	bsr.w	PcsRomIn
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w			;vblank must not touch the VDP while these tiles are written
+	moveq	#2,d7
+.side	bsr.w	PcsFoUp
+	dbf	d7,.side
+	move.w	(sp)+,(disflags).w
+	bsr.w	PcsRomOut
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+PcsFoUp								;d7 = side (0 home, 1 visitors, 2 referee). Write that frame's pieces at
+									;faceoffvrcset + side*PcsFoSide and remember each piece's char. ROM mapped, dfng set
+	move.w	d7,d0
+	lsl.w	#2,d0
+	lea	(fofdata2).w,a3
+	move.w	(a3,d0.w),d4
+	ble.w	.out					;0 or negative: checkfo draws nothing
+	lea	(PcsFoFr).w,a3
+	move.w	d7,d0
+	add.w	d0,d0
+	cmp.w	(a3,d0.w),d4
+	beq.w	.out
+	movea.l	#FaceOffSprites,a2
+	adda.l	jimdata(a2),a2
+	move.w	d4,d0
+	add.w	d0,d0
+	move.w	2(a2,d0.w),d5
+	sub.w	0(a2,d0.w),d5
+	bls.w	.out
+	cmpi.w	#seLen*8,d5				;8 pieces is the most a frame here has
+	bhi.w	.out
+	move.w	d7,d1
+	add.w	d1,d1
+	move.w	d4,(a3,d1.w)
+	lsr.w	#3,d5
+	subq.w	#1,d5					;pieces left
+	adda.w	0(a2,d0.w),a2
+	move.w	(faceoffvrcset).w,d6
+	move.w	d7,d0
+	lsl.w	#5,d0
+	add.w	d0,d6					;this side's first char
+	moveq	#0,d3					;piece number
+	lea	(PcsFoLutH).w,a4
+	tst.w	d7
+	beq.s	.piece
+	lea	(PcsFoLutV).w,a4
+	cmpi.w	#1,d7
+	beq.s	.piece
+	suba.l	a4,a4					;referee: line 1 already matches these indices
+.piece	moveq	#0,d0
+	move.b	seSize(a2),d0
+	move.w	d0,d1
+	andi.w	#3,d1
+	addq.w	#1,d1					;width
+	lsr.b	#2,d0
+	andi.w	#3,d0
+	addq.w	#1,d0					;height
+	mulu.w	d0,d1					;tiles in the piece
+	move.w	d7,d0
+	lsl.w	#3,d0
+	add.w	d3,d0
+	add.w	d0,d0
+	lea	(PcsFoAt).w,a3
+	move.w	d6,(a3,d0.w)
+	move.w	seTile(a2),d0
+	lsl.w	#5,d0
+	movea.l	#PcsFoTiles,a1
+	adda.w	d0,a1
+	move.w	d6,d0
+	lsl.w	#5,d0
+	jsr	(Vmaddr).l				;a0 = Vdata
+	move.w	d1,-(sp)
+	subq.w	#1,d1
+.tile	moveq	#15,d2				;16 words in a tile
+.wd	bsr.w	PcsFoByte
+	lsl.w	#8,d0
+	move.w	d0,-(sp)
+	bsr.w	PcsFoByte
+	or.w	(sp)+,d0
+	move.w	d0,(a0)
+	dbf	d2,.wd
+	dbf	d1,.tile
+	move.w	(sp)+,d1
+	add.w	d1,d6
+	addq.w	#1,d3
+	addq.w	#8,a2
+	dbf	d5,.piece
+.out	rts
+
+PcsFoByte							;one source byte at (a1)+ -> d0. a4 = 16 slot bytes, or 0 to keep the index.
+									;Clobbers d4
+	move.b	(a1)+,d0
+	cmpa.l	#0,a4
+	beq.s	.ok
+	move.w	d0,d4
+	lsr.b	#4,d4
+	andi.w	#$F,d4
+	move.b	0(a4,d4.w),d4
+	andi.w	#$F,d0
+	move.b	0(a4,d0.w),d0
+	lsl.b	#4,d4
+	or.b	d4,d0
+.ok	andi.w	#$FF,d0
+	rts
+
+PcsFoTile							;checkfo, in place of adding faceoffvrcset: d2 = attribute bits and the stock
+									;tile. Replace the tile with the char PcsFoUp wrote for this piece. a2 = the piece,
+									;a3 = its fofdata2 entry. Keeps every register but d2
+	movem.l	d0-d1/a0,-(sp)
+	move.l	a3,d0
+	sub.l	#fofdata2,d0
+	lsr.w	#2,d0					;0 home, 1 visitors, 2 referee
+	move.w	(a3),d1
+	movea.l	#FaceOffSprites,a0
+	adda.l	jimdata(a0),a0
+	add.w	d1,d1
+	adda.w	0(a0,d1.w),a0			;first piece of the frame
+	move.l	a2,d1
+	sub.l	a0,d1
+	lsr.w	#3,d1					;piece number
+	lsl.w	#3,d0
+	add.w	d1,d0
+	add.w	d0,d0
+	lea	(PcsFoAt).w,a0
+	move.w	(a0,d0.w),d0
+	andi.w	#$F800,d2
+	or.w	d0,d2
+	movem.l	(sp)+,d0-d1/a0
+	rts
 
 ;	---- the penalty box men (crowd frames 1Ah-1Fh side view, 39h-3Eh front view on the penalty screens): the PC-style
 ;	pictures (NHL94Genesis-C-Port mods/pc-sprite-gaps XBOX.PPV) in each team's template, the front view with the
