@@ -7,6 +7,8 @@
 //   LEAGUE_DIR=FOLDER   romleague's output already made (league.inc, league.bin and league.rel), as before.
 //   LEAGUE_CREST=turned with LEAGUE_SET: each team's centre ice crest from the folder's art/ice/turned/ (its logo turned as its
 //                       arena paints it) where it has one, art/ice/ elsewhere (romleague --ice turned).
+//   LEAGUE_CREST=full: art/ice/full/ (split full-circle crest; romleague --ice full). LEAGUE_CREST=realistic: art/ice/ only,
+//                       built from quantized full-colour sources (romleague --ice realistic → same path as upright).
 //   LEAGUE_FILES=none   leave the league folder's own text files out of the ROM (they go in by default: tools/league/files.js,
 //                       so the native port and NHL9XStudio can open the built ROM again as this league).
 const fs = require('fs');

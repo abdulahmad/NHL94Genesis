@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: none open. The last unit (asstab slot $00 named `anull`) is merged on `main` (#236).
-- Branch: none. New work is a short branch off the current `main` and one PR into `main`.
-- Last check: `tools/verify_all.sh -q` ALL MATCH
-- Next: not set. Sega CD progress is tracked separately in `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: centre ice ROM close-out (split full-circle loader + `LEAGUE_CREST`); WIP PR from `cursor/centre-ice-rom-4345`.
+- Branch: `cursor/centre-ice-rom-4345` → one PR into `main`.
+- Last check: `node tools/checkMods.js --apply-only` (all mods apply); retail `verify_all` needs a ROM dump on the machine.
+- Next: merge port `romleague --ice full` / circle tile allocator; regenerate `art/ice/full` in private NHLClassic set; emulator verify per team.
 
 ## Status (2026-10-20)
 

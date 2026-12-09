@@ -20,7 +20,11 @@ too). [leagues/README.md](../../leagues/README.md) lists every rule.
 
 Centre ice: each team's crest in the ROM is the folder's `art/ice/TEAM.png` (48 x 32, the home palette). A folder can also hold
 `art/ice/turned/TEAM.png`, the team's logo turned the way its arena paints it. Build with `LEAGUE_CREST=turned` to use those
-(teams without one keep `art/ice/`). A crest saved as an indexed PNG in the crowd's palette (`EE8 CCC 888 444 222 08C 06A 000
+(teams without one keep `art/ice/`). **`LEAGUE_CREST=full`** uses `art/ice/full/` and the split loader in `league94.asm`
+(`XLoadHomeTeamGfx`: tiles in the rink set plus VRAM `$6F0–$6FF` and `$7C0–$7DF`). See [docs/CENTRE_ICE_ROM.md](../../docs/CENTRE_ICE_ROM.md).
+Regenerate league art in the private NHLClassic `classic/rosters-modern/` pipeline; do not commit NHL IP art here.
+**`LEAGUE_CREST=realistic`** is a picker label only: full-colour `art/ice/rgba` is not packed into ROMs; quantize to `art/ice/` first
+(`icecolours.py`). A crest saved as an indexed PNG in the crowd's palette (`EE8 CCC 888 444 222 08C 06A 000
 822 600 042 020 04A 006 66A 246`, the in-play palette line 1) is drawn in the crowd's colours, the same in every game, not the
 home team's: the 2027 All-Star Game's centre ice of the all-star teams. romleague marks the crest (its first byte, 1) and
 `XCrowdIce` (league94.asm, from the end of `dodmalist`) writes those rink cells again with line 1.
