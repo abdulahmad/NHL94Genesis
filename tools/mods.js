@@ -118,7 +118,10 @@ function toggle(ticked, n) {
     const mine = [...closure(n)];
     for (const t of [...ticked]) if (lib.clashes([...mine, ...closure(t)]).length) { ticked.delete(t); dropped.push(t); }
     ticked.add(n);
-    if (n === 'expansion' && !leagueName && lib.leagues().length > 1) leagueName = lib.leagues()[1].name;   // (a league to build in: the first)
+    if (n === 'expansion' && !leagueName) {
+        const pick = lib.leagues().find((l) => l.kind === 'studio' || l.kind === 'custom');
+        if (pick) leagueName = pick.name;
+    }
 }
 
 // a mod's settings as one line: "Centre ice crest: Turned as arena"
@@ -135,11 +138,25 @@ function cycleSetting(m, step) {
     settings[st.env] = st.choices[(i + step + st.choices.length) % st.choices.length].value;
 }
 
-// the league row: picking a league ticks the expansion mod (which builds it in), the cartridge's unticks it
+// the league row: expansion leagues tick expansion; Sega CD ticks segacd-rosters; cartridge clears both
+function applyLeaguePreset(ticked, L) {
+    if (!L.dir) return;
+    const pn = lib.leaguePresetName(L.dir);
+    if (!pn) return;
+    let p;
+    try { p = lib.preset(pn); lib.resolve(p.mods); } catch (e) { return; }
+    ticked.clear();
+    for (const m of p.mods) ticked.add(m);
+    Object.assign(settings, p.settings || {});
+}
+
 function setLeague(ticked, name) {
     leagueName = name;
-    if (name && !ticked.has('expansion')) toggle(ticked, 'expansion');
-    if (!name && ticked.has('expansion')) ticked.delete('expansion');
+    const L = lib.league(leagueName);
+    applyLeaguePreset(ticked, L);
+    const picks = lib.applyLeagueToPicks([...ticked], leagueName);
+    ticked.clear();
+    for (const m of picks) ticked.add(m);
 }
 function cycleLeague(ticked, step) {
     const all = lib.leagues(), i = Math.max(0, all.findIndex((l) => l.name === leagueName));
@@ -148,11 +165,14 @@ function cycleLeague(ticked, step) {
 const leagueText = () => `League: ${lib.league(leagueName).title}`;
 
 function build(picks) {
-    if (leagueName && !picks.includes('expansion')) picks = [...picks, 'expansion'];
-    if (!leagueName && picks.includes('expansion') && !process.env.LEAGUE_SET && !process.env.LEAGUE_DIR) {
-        console.error(`the expansion mod builds a league in: pick one (--league NAME; leagues: ${lib.leagues().slice(1).map((l) => l.name).join(', ') || 'none yet, npm run league:new -- NAME makes one'})`);
+    const L = lib.league(leagueName);
+    picks = lib.applyLeagueToPicks(picks, leagueName);
+    if (L.kind !== 'cartridge' && L.kind !== 'segacd' && !picks.includes('expansion')) picks = [...picks, 'expansion'];
+    if (L.kind !== 'cartridge' && L.kind !== 'segacd' && !L.dir && !process.env.LEAGUE_SET && !process.env.LEAGUE_DIR) {
+        console.error(`the expansion mod builds a league in: pick one (--league NAME; leagues: ${lib.leagues().filter((l) => l.kind === 'studio' || l.kind === 'custom').map((l) => l.name).join(', ') || 'none yet — init studio-leagues (git submodule update --init) or npm run league:new -- NAME'})`);
         return 1;
     }
+    if (L.kind === 'segacd' && !picks.includes('segacd-rosters')) picks = [...picks, 'segacd-rosters'];
     try { if (picks.length) lib.settingsEnv(lib.resolve(picks), settings); } catch (e) { console.error(e.message); return 1; }
     lib.writeConfig(picks, settings, leagueName, romName);
     if (flags.has('--no-build')) { console.log(`Saved: ${picks.join(', ') || 'none'} (mods.config.json)`); return 0; }
@@ -162,7 +182,7 @@ function build(picks) {
     }
     let order, env;
     try { const r = lib.resolve(picks); order = r.map((m) => m.name); env = lib.settingsEnv(r, settings); } catch (e) { console.error(e.message); return 1; }
-    if (leagueName) env.LEAGUE_SET = lib.league(leagueName).dir;
+    if (L.kind !== 'cartridge' && L.kind !== 'segacd' && L.dir) env.LEAGUE_SET = L.dir;
     env.ROM_NAME = romName;
     console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}${order.includes('pcsprites') ? ` + output/${romFileFor(picks).replace(/\.bin$/, '-ssf2.bin')} (SSF2, 10 MB)` : ''}`);
     console.log(`  ${leagueText()}`);

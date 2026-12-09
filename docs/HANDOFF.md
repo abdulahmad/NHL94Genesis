@@ -2,10 +2,17 @@
 
 ## Now
 
+<<<<<<< HEAD
+- Stage / unit: ROM builder league UX (mods menu: cartridge / Sega CD / Studio demos / custom leagues) merged on `main`.
+- Branch: none. New work is a short branch off the current `main` and one PR into `main`.
+- Last check: `npm run check:mods` (mods workflow on PR); retail still `tools/verify_all.sh -q` ALL MATCH when touching `src/`.
+- Next: not set. Sega CD progress is tracked separately in `docs/segacd-handoff/HANDOFF.md`.
+=======
 - Stage / unit: centre ice ROM close-out (split full-circle loader + `LEAGUE_CREST`); WIP PR from `cursor/centre-ice-rom-4345`.
 - Branch: `cursor/centre-ice-rom-4345` → one PR into `main`.
 - Last check: `node tools/checkMods.js --apply-only` (all mods apply); retail `verify_all` needs a ROM dump on the machine.
 - Next: merge port `romleague --ice full` / circle tile allocator; regenerate `art/ice/full` in private NHLClassic set; emulator verify per team.
+>>>>>>> origin/main
 
 ## Status (2026-10-20)
 
