@@ -69,7 +69,8 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 - PR: none.
 - Frames: `media/kbd-mouse-native-sheet-v2/`. Native size, not a tile grid.
 - Decisions, 9 Dec 2026: the middle replay key is **SPC** in the small font, and Abdul asked for the keycap outline. That outline is now on the same row as Z and X. He said the rest of what he was shown looks pretty good. Z and X stay. Name-entry keyboard says Enter, not Start. Name-entry mouse says button 4 to confirm and RMB to cancel. The roster Tab **a** sits on the same baseline as the rest of that line. LMB and RMB squares are wider, and the inside is the panel colour, not a black sticker. On Options and Reverse Angle the black rectangle is gone and the labels sit in the ovals. Line-change mouse stays as it was. He said that pair already looked right.
-- Next: the art is chosen. Do not start the in-game implementation until he asks and the one worker slot is free.
+- Decision, 1:27 PM ET: mouse labels are LMB, RMB, 3MB, 4MB, and 5MB. A bare number reads as a keyboard key. Five is the usual mouse (left, right, middle, two side buttons). Past that there is no shared numbering.
+- Next: relabel the approved frames (the replay chip that says 4 becomes 4MB, and any other bare mouse number) once the centre-ice options check is idle. Do not start that while that thread is running. Do not start the in-game implementation until he asks.
 
 ### ROM centre ice loader and home palette
 
