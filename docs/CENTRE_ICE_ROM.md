@@ -22,6 +22,32 @@ The native port must understand `romleague --ice full` (see NHL94Genesis-C-Port 
 
 **Build `romleague` locally:** `git submodule update --init ext/pulseman` in the port, then `make build/romleague`. On Linux if the linker misses `-lstdc++`, link with `-L/usr/lib/gcc/$(gcc -dumpmachine)/$(gcc -dumpversion) -lstdc++` (see port `Makefile` CXXLIB).
 
+### Cloud agent could not push the port PR
+
+The Cursor Cloud Agent can open **NHL94Genesis** PRs, but GitHub denied **push** to **NHL94Genesis-C-Port** (`403` for `cursor[bot]`). That does not block you locally.
+
+Apply the port side from this repo (no bot access needed):
+
+```bash
+cd ../NHL94Genesis-C-Port
+git checkout -b centre-ice-rom-full
+git am ../NHL94Genesis/mods/expansion/docs/c-port-ice-full-64b8591.patch
+# push and merge your port PR, then build romleague
+```
+
+Or copy the same changes by hand and commit on the port.
+
+### Pulseman vs romleague
+
+`romleague` does **not** run the game. It links **PulseMan’s** static library `libmdrt.a` because roster building uses **`mdrt_png_read`** (league PNGs) and **`mdrt_zip_*`** (packed roster zips). The Makefile currently pulls in the whole library (VDP, FM, net, …), not just PNG/zip.
+
+| Approach | What it means |
+| --- | --- |
+| **Pull PulseMan (today)** | In the port: `git submodule update --init ext/pulseman`, then `make build/romleague`. One-time per clone; same as building the native game’s dependency. |
+| **Remove PulseMan later** | Possible refactor: link only `src/platform/png.c` + zip (or replace with stb_image/miniz). Would shrink romleague builds; not implemented yet. |
+
+You cannot drop the submodule **and** keep today’s `romleague` unchanged — something must decode PNGs.
+
 ## Split full-circle ROM format (`ART_ICE_FULL`)
 
 Byte 0 of the team's `TeamGfxList` picture:
