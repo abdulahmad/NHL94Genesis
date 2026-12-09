@@ -47,7 +47,7 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 - PRs, both open and unmerged: [NHL94Genesis #415](https://github.com/abdulahmad/NHL94Genesis/pull/415), [NHL94Genesis-C-Port #527](https://github.com/abdulahmad/NHL94Genesis-C-Port/pull/527). Hold both until Abdul picks an option. Geoff reviews the sheet first.
 - What it is: REALISTIC centre ice. Full-size crest filling the centre circle, with the ring text, from the current rgba and text layers, centred on the circle. Each 8×8 cell uses one 16-colour palette line, so a cell cannot mix the rink line with the home crest line.
 - Options to show, about six teams (Ottawa plus blue, red, and neither, such as Toronto or NYR, Detroit or Montreal, Dallas or LA or Pittsburgh): A1–A3 line stops and the circle uses two or three home colours; B line stops and there is no circle; C rim cells on the rink line and the interior on the home line; D the whole crest on the rink line; E only if a real trick exists, with its cost. ROM capture only for Ottawa A1. No more native centre-ice captures.
-- Decisions: UPRIGHT is the stock 48×32 crest and is not the goal. SIDEWAYS is the real design inside the original crest bounds and comes later. REALISTIC is this full crest plus ring text, and it is cross-platform. Only the allocator is ROM-specific. Earlier circle shots failed review (solid band through the crest, Senator face transparent, circle alignment). Do not merge those.
+- Decisions: names are the Studio titles. Team logo for the centre ice is the old upright and the default native version. Cartridge is the original. Realistic is the real design with no centre-ice text, filling the original circle. Realistic + arena text adds the ring text. Realistic, to scale is the bigger logo for NHL Classic’s new rink. Cartridge, turned as arena is the cartridge tile size in the arena orientation. Do not say upright. The current sheet is Realistic + arena text. Only the allocator is ROM-specific. Earlier circle shots failed review. Do not merge those.
 - Verified at 1:30 PM ET by a label check, not by eye: all six sheets pass. Rows A1, A2, A3, B, C, D. No E. Ottawa’s file includes the ROM crop. Check writeup: `internal/centre-ice-options-check.md`. Sheets: `media/centre-ice-options-2026-12-09/` (`ott.png`, `tor.png`, `nyr.png`, `det.png`, `dal.png`, `pit.png`).
 - Next: Abdul picks an option. Do not pick for him. Do not merge #415 or #527 until he does.
 - Crest tiles, explained 1:39 PM ET. Stock is 24 raw tiles (6×4) at rink characters 430–453, map columns 21–26, rows 44–47, palette line 2. Anaheim render: `media/anaheim-centre-ice-tiles.png`. Full circle keeps that slot and adds the `$6F0` and `$7C0` bands plus name-table patches. No ROM or PR change. The short section is in the JIM report.
@@ -122,7 +122,12 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 
 ## Words that stay fixed
 
-- UPRIGHT: stock NHL 94 small 48×32 crest.
-- SIDEWAYS: the real design inside those original crest bounds. Later.
-- REALISTIC: the full-size crest in the centre circle, with the ring text. Current art goal. Cross-platform. The ROM piece is the allocator.
+Studio titles only. Upright is retired. Team logo for the centre ice is that old name, and it is the default native version (`art/logos/centre/AAA.png`).
+
+- Cartridge: the original (`art/ice/AAA.png`).
+- Realistic: the real design, no centre-ice text, filling the original circle (`art/ice/rgba/AAA.png`).
+- Realistic + arena text: Realistic plus the arena text (`art/ice/text/AAA.png`).
+- Realistic, to scale: the bigger logo for NHL Classic’s new rink (`art/ice/big/AAA.png`). A true 30 ft circle.
+- Cartridge, turned as arena: cartridge tile size, arena orientation (`art/ice/turned/AAA.png`).
+- Red line: `art/ice/line/AAA.png`. Arena text, to scale: `art/ice/big/text/AAA.png`.
 - Overbar is the shared SDL2 host. Never call it PulseMan.
