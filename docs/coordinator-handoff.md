@@ -1,6 +1,6 @@
 # Coordinator handoff
 
-Updated Wednesday 9 Dec 2026, 1:05 PM America/Toronto. Update this file after every meaningful step, worker result, or decision Abdul makes. The store copy is the one to edit. Commit the same text to `docs/coordinator-handoff.md` on `abdulahmad/NHL94Genesis` (do not overwrite that repo's `docs/HANDOFF.md`; that file is the disasm unit log).
+Updated Wednesday 9 Dec 2026, 1:06 PM America/Toronto, after the zlib-9 comparison. Update this file after every meaningful step, worker result, or decision Abdul makes. The store copy is the one to edit. The repo copy is `docs/coordinator-handoff.md` on `abdulahmad/NHL94Genesis`, branch `cursor/living-handoff-dec9`, PR #417, not on main yet. Merge #417 with a normal merge once the mods check is green. Do not overwrite that repo's `docs/HANDOFF.md`; that file is the disasm unit log.
 
 Claude picks this up on Friday if usage runs out.
 
@@ -94,9 +94,11 @@ When the one-worker rule landed, two threads were mid-task. Let both finish. Do 
 
 ### JIM compression
 
-- Status: discovery done. A thread is still in flight (see above). Do not start another.
-- Finding: retail 94 uses the same bytecode codec (`DecompressBytecode` in `src/decompress94.asm`). Packing static rinks is the useful experiment. Do not RLE live sprite tiles. Player-card photo tile reuse is negligible.
-- Abdul said "gym". He means JIM.
+- Status: discovery done, including the zlib-9 comparison Abdul asked for at 1:05 PM ET. No ROM or repo change. The thread may still be finishing that reply. Do not start another compression experiment.
+- Report: Project store `internal/jim-compression-discovery-2026-12-09.md`.
+- Finding: retail 94 uses one bytecode packer (`DecompressBytecode` in `src/decompress94.asm`). It round-trips. Abdul said "gym". He means JIM. Do not RLE live sprite tiles. `addframe2` cannot use a packed sprite stream.
+- Same tile bytes, bytecode versus zlib-9 versus raw: two rinks raw 28,992, JIM 15,903 (55%), zlib-9 12,201 (42%), extra 3,702 bytes. Both team-block sheets raw 28,768, JIM 13,097 (46%), zlib-9 7,533 (26%). All static screens, 28 logos, 27 crests: raw 210,592, JIM 112,293 (53%), zlib-9 81,568 (39%), zlib 30,725 bytes smaller. Spritetiles as one stream: raw 264,224, JIM 178,279 (67%), zlib-9 128,099 (48%), and neither stream is usable by addframe2. Four tiny images: the bytecode is a few bytes smaller because of zlib’s 6-byte wrapper.
+- Decision: the rink experiment is unchanged. The extra zlib gets is the heavier decoder.
 - Next: only if he asks, pack the two rinks and time setupice.
 
 ### Speed across mods
