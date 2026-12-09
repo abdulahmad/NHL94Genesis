@@ -187,3 +187,85 @@ XCrowdIce	;dodmalist's end (it jumps here for its rts): a centre ice in the crow
 	movem.l	(sp)+,d0-d7/a0-a5
 .x
 	rts
+
+XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTRE_ICE_ROM.md): uncompressed tiles
+		;to the main centre block at d4, then to $6F0 and $7C0, then name-table patches. a2 = header; d4 = EASNcset-$18.
+		movem.l	d0-d7/a0-a6,-(sp)
+		movea.l	a2,a3
+		move.w	2(a3),d5			;nMain
+		move.w	4(a3),d6			;n6F0
+		move.w	6(a3),d7			;n7C0
+		move.w	8(a3),d3			;forward patch count
+		lea	10(a3),a2			;tile bytes
+		tst.w	d5
+		beq.s	.f6
+.main
+		move.w	d5,d0
+		move.w	d4,d1
+		asl.w	#5,d1
+		asl.w	#4,d0
+		movem.l	d4-d7/a2-a3,-(sp)
+		movea.l	a2,a0
+		jsr	(DoDMApro).l
+		movem.l	(sp)+,d4-d7/a2-a3
+		add.w	d5,d4
+		move.w	d5,d0
+		mulu.w	#$20,d0
+		lea	(a2,d0.l),a2
+.f6
+		tst.w	d6
+		beq.s	.f7
+		move.w	d6,d0
+		move.w	#$6F0,d1
+		asl.w	#5,d1
+		asl.w	#4,d0
+		movem.l	d4-d7/a2-a3,-(sp)
+		movea.l	a2,a0
+		jsr	(DoDMApro).l
+		movem.l	(sp)+,d4-d7/a2-a3
+		move.w	d6,d0
+		mulu.w	#$20,d0
+		lea	(a2,d0.l),a2
+.f7
+		tst.w	d7
+		beq.s	.patches
+		move.w	d7,d0
+		move.w	#$7C0,d1
+		asl.w	#5,d1
+		asl.w	#4,d0
+		movem.l	d4-d7/a2-a3,-(sp)
+		movea.l	a2,a0
+		jsr	(DoDMApro).l
+		movem.l	(sp)+,d4-d7/a2-a3
+		move.w	d7,d0
+		mulu.w	#$20,d0
+		lea	(a2,d0.l),a2
+.patches
+		btst	#4,(sflags4).w		;reverse-angle rink: skip forward patches
+		bne.s	.rev
+		bsr.s	.icePatch
+		bra.s	.out
+.rev
+		move.w	d3,d0
+		asl.w	#2,d0
+		adda.w	d0,a2
+		move.w	(a2)+,d3
+		bsr.s	.icePatch
+.out
+		movem.l	(sp)+,d0-d7/a0-a6
+		move.w	(sp)+,d0
+		rts
+.icePatch						;d3 patches at (a2)+: vram word address, map word
+		tst.w	d3
+		beq.s	.ipx
+.ip
+		move.w	(a2)+,d0
+		move.w	(a2)+,d1
+		movem.l	d1/d3/a2,-(sp)
+		jsr	(Vmaddr).l
+		move.w	d1,(a0)
+		movem.l	(sp)+,d1/d3/a2
+		subq.w	#1,d3
+		bne.s	.ip
+.ipx
+		rts
