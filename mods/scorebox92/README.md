@@ -43,7 +43,8 @@ cartridge's own setup screen logo (`cartLogo`, no rim).
 
 - `printscores1`: after the score box's frame, `Sb92Draw` DMAs the logos of the two teams on the ice now (8 tiles) to
   VRAM tiles `$6D8`-`$6DF` ($DB00-$DBFF), then writes their map cells and the two scores in place of the names.
-  Nothing on the rink screens uses $D000-$DBFF (plane B ends at $D000, the sprite table starts at $DC00). Loading the
+  Plane B ends at $D000 and the sprite table starts at $DC00. A full-circle crest copies displaced rink tiles to
+  `$69C`-`$6D7`; the logos stay at `$6D8`, past that copy and past the penalty-box men at `$680`. Loading the
   tiles at each draw keeps a highlight from another game (`StartHL2` sets other teams) and any screen that used that
   VRAM in between right.
 - The logos are not put after the team blocks: that pushes `ExtraChars` up, and the face-off close-up already runs to

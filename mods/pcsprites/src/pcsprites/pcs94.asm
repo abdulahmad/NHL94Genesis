@@ -345,8 +345,8 @@ PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): 
 
 ;	---- the penalty box men (crowd frames 1Ah-1Fh side view, 39h-3Eh front view on the penalty screens): the PC-style
 ;	pictures (NHL94Genesis-C-Port mods/pc-sprite-gaps XBOX.PPV) in each team's template, the front view with the
-;	jersey's crest. Home at PcsBoxVram (side 0-7, front 8-13), visitors 14 chars later: VRAM $D000-$D37F, free
-;	under plane B (64 x 32 at $C000) on the rink screens
+;	jersey's crest. Home at PcsBoxVram (side 0-7, front 8-13), visitors 14 chars later: VRAM $D000-$D37F
+;	(chars $680-$69B), under plane B on the rink screens. The full-circle crest's copied rink tiles start at $69C.
 
 PcsBoxVram	equ	$680
 

@@ -4,8 +4,9 @@
 ;	Each logo is 4 tiles (16 x 16), made at build by scoreBox92.js from the league's logos: the home team's drawn in its
 ;	home colours (palette line 2), the visitors' in their away colours (line 3), a tile taking the crowd's line 1 or the
 ;	rink's line 0 where those draw it better.
-;	The logos' 8 tiles live at VRAM tile Sb92Chars ($6D8-$6DF, VRAM $DB00-$DBFF): on the rink screens nothing uses
-;	$D000-$DBFF (plane B ends at $D000, the sprite table starts at $DC00). They are not put after the team blocks:
+;	The logos' 8 tiles live at VRAM tile Sb92Chars ($6D8-$6DF, VRAM $DB00-$DBFF). Plane B ends at $D000 and the
+;	sprite table starts at $DC00. The full-circle crest copies displaced rink tiles to $69C-$6D7 ($D380-$DAFF);
+;	the logos stay at $6D8, past that copy and past the penalty-box men at $680-$69B. They are not put after the team blocks:
 ;	that would push ExtraChars up, and the face-off close-up (FaceOffMap + FaceOffSprites from ExtraChars) already
 ;	runs to tile $5FF, the last before plane B, so its last tiles would land in plane B and show as garbage.
 ;	Sb92Draw DMAs the current teams' tiles each time it draws the box, so a highlight from another game (StartHL2

@@ -194,7 +194,12 @@ XCrowdIce	;dodmalist's end (it jumps here for its rts): a centre ice in the crow
 	rts
 
 XIceFirst	equ	PALflag+$9A0		;first rink char a full crest overwrites past the 24-tile hole
-XIceExtra	equ	PALflag+$9A2		;how many of those chars were copied to char $680 ($D000)
+XIceExtra	equ	PALflag+$9A2		;how many of those chars were copied to XIceHold
+XIceHold	equ	$69C			;char of that copy ($D380). Penalty-box men are $680-$69B
+					;and the score-box logos are $6D8-$6DF, so the copy is the
+					;60 chars between them. 32-column play's sprite table is 64
+					;entries at $DC00 (chars $6E0-$6EF); char $6F0 is the next tile.
+XIceHoldMax	equ	$3C			;$6D8 - $69C. A full crest's extra tiles stay under 41.
 XIceNib		equ	PALflag+$6F0		;pcsprites PcsNibH: stock home slot to the jersey actually in CRAM line 2
 
 XIceLe	;little-endian word at (a2)+ into d0. romleague stores the crest counts and the map patches
@@ -224,6 +229,11 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		bsr.w	XIceLe
 		move.w	d0,d3				;forward patch count
 		lea	10(a3),a2			;tile bytes
+		if	PCSPR
+		jsr	(PcsRomIn).l			;the full path never enters PcsHomeGfx, which is
+		jsr	(PcsBenchFix).l			;where the bench tiles get the template's slots
+		jsr	(PcsRomOut).l
+		endif
 		bsr.w	XIceFree
 		sub.w	d5,d4				;first main char = EASNcset - nMain
 		tst.w	d5
@@ -349,7 +359,7 @@ XIceDma	;a0 = crest tiles, d0 = words, d1 = vram address. Plain DMA, or through 
 
 XIceRows	;after dodmalist, for a full-circle crest (a2 = its header). The scroll code copies rink rows from
 		;the ROM, which still names the old tiles. Write the crest's patches again, and point any cell
-		;that still names a tile the crest overwrote at the copy at char $680.
+		;that still names a tile the crest overwrote at the copy at char XIceHold.
 	movea.l	a2,a6
 	movea.l	#Rinktilelist,a3
 	adda.l	jimdata(a3),a3
@@ -396,7 +406,7 @@ XIceRows	;after dodmalist, for a full-circle crest (a2 = its header). The scroll
 	bmi.s	.nw
 	cmp.w	(XIceExtra).w,d6
 	bcc.s	.nw
-	addi.w	#$680,d6
+	addi.w	#XIceHold,d6
 	andi.w	#$F800,d1
 	or.w	d6,d1
 	move.w	d2,d0
@@ -426,24 +436,17 @@ XIceRows	;after dodmalist, for a full-circle crest (a2 = its header). The scroll
 	bra.w	XIcePatch
 
 XIceFree	;make the crest's VRAM actually spare. d4 = EASNcset, d5 = nMain, d6 = n6F0. Keeps d3-d7/a2-a3/d4/d5.
-		;The play sprite table sits at $DC00 and runs through $DE7F, which is char $6F0. A crest tile
-		;there is a sprite entry. Move the table to $D800 (still in the hole after plane B, clear of
-		;$DE00-$DFFF) and point the VDP at it. Tiles past the rink's own 24-tile hole are still used by
-		;the rink map, so copy them to char $680 ($D000, 64 tiles, before the moved sprite table) first.
+		;Play is 32 columns, so the sprite table is 64 entries: $DC00 through $DDFF. Char $6F0
+		;($DE00) is the next tile, and the crest's 16 tiles fill $DE00-$DFFF up to plane A.
+		;Tiles past the rink's own 24-tile hole are still used by the rink map, so copy them to
+		;char XIceHold first (60 tiles, between the penalty-box men and the score-box logos).
 	clr.w	(XIceExtra).w
-	tst.w	d6
-	beq.s	.hole
-	cmpi.w	#$DC00,(VSPRITES).w
-	bne.s	.hole
-	move.w	#$D800,(VSPRITES).w
-	move.w	#$856C,(Vctrl).l		;register 5: sprite table at $D800
-.hole
 	move.w	d5,d0
 	subi.w	#$18,d0				;tiles past the hole the crest will overwrite
 	ble.s	.x
-	cmpi.w	#$40,d0
+	cmpi.w	#XIceHoldMax,d0
 	bls.s	.n
-	move.w	#$40,d0
+	move.w	#XIceHoldMax,d0
 .n
 	move.w	d4,d2
 	sub.w	d5,d2				;first char the crest takes
@@ -452,7 +455,8 @@ XIceFree	;make the crest's VRAM actually spare. d4 = EASNcset, d5 = nMain, d6 = 
 	mulu.w	#$20,d2
 	movea.l	#Rinktiles+2,a0
 	adda.l	d2,a0
-	move.w	#$D000,d1			;char $680
+	move.w	#XIceHold,d1
+	asl.w	#5,d1				;char XIceHold
 	asl.w	#4,d0				;words
 	movem.l	d3-d7/a2-a3,-(sp)
 	jsr	(DoDMApro).l
