@@ -98,8 +98,9 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 - Report: Project store `internal/jim-compression-discovery-2026-12-09.md`.
 - Finding: retail 94 uses one bytecode packer (`DecompressBytecode` in `src/decompress94.asm`). It round-trips. Abdul said "gym". He means JIM. Do not RLE live sprite tiles. `addframe2` cannot use a packed sprite stream.
 - Same tile bytes, bytecode versus zlib-9 versus raw: two rinks raw 28,992, JIM 15,903 (55%), zlib-9 12,201 (42%), extra 3,702 bytes. Both team-block sheets raw 28,768, JIM 13,097 (46%), zlib-9 7,533 (26%). All static screens, 28 logos, 27 crests: raw 210,592, JIM 112,293 (53%), zlib-9 81,568 (39%), zlib 30,725 bytes smaller. Spritetiles as one stream: raw 264,224, JIM 178,279 (67%), zlib-9 128,099 (48%), and neither stream is usable by addframe2. Four tiny images: the bytecode is a few bytes smaller because of zlib’s 6-byte wrapper.
-- Decision: the rink experiment is unchanged. The extra zlib gets is the heavier decoder.
-- Next: only if he asks, pack the two rinks and time setupice.
+- Speed, measured 9 Dec 2026 after Abdul asked if zlib is viable on the ROM. One rink is 14,528 bytes. Raw DMA is about 1 frame. The bytecode is about 9 frames of CPU plus 1 of DMA, about 0.15 s (both rinks about a third of a second). zlib inflate on a Genesis (miniz tinfl -O3, SpritesMind 19 Dec 2015) is 23.1 KB/s, 394 bytes a frame: one rink is 37 frames, about 0.6 s, and both rinks about 1.2 s plus DMA. The live decoder uses a 256-byte ring. A normal zlib window is 32 KB, and the only hole that big is the 45,056-byte replay log. A 512-byte window keeps most of the rink saving (12,720 vs 12,189 for the pair, against 15,903 for the bytecode) and does not make inflate faster.
+- Decision: the 3.7 KB is not worth the hitch. The rink experiment stays the bytecode.
+- Next: Abdul already asked the same thread whether compressing every season-mode asset (recommended mods and current teams) frees room for more than one template, and what a ROM weighs with the recommended set plus realistic centre ice. That answer is not in yet. Do not start a second compression thread. Realistic centre ice is not merged (#415 and #527 are still open).
 
 ### Speed across mods
 
