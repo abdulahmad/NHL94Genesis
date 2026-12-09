@@ -6,10 +6,10 @@ picture at its own size, centre-padded to a multiple of 8, and quantizes it to t
 home palette (the same colour rules as NHLClassic icecolours.py). Index 0 stays clear, so
 a cell with no paint is left as a rink tile.
 
-Where the crest is painted, the six centre-line rows keep that crest and add only the
-red marks of the rink's line, in the home palette, so the crest shows between the marks.
-Clear pixels on those rows get the whole rink pattern mapped into the home palette. The
-canvas is the multiple of 8 that puts this picture on the centre of the crest box.
+Where the crest is clear on the centre line, the retail rink tile's own pixels are copied
+in. Those cells are drawn on the rink palette, so the line is the stock one. A light face
+with no white in the home palette uses that palette's lightest grey, not a clear pixel.
+The canvas is the multiple of 8 that puts this picture on the centre of the crest box.
 
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET [TEAM ...]
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET --all
@@ -58,10 +58,11 @@ def nearest(rgb, alpha, pal):
     idx = np.array(USE)[d.argmin(-1)]
     white = (rgb.min(-1) > 190) & (rgb.max(-1) - rgb.min(-1) < 48)
     neutral = [i for i in USE if i not in (6, 7, 14) and pal[i].min() >= 160 and pal[i].max() - pal[i].min() < 40]
+    if not neutral:
+        # No white in this crest. The lightest grey it does have, so a face is not a hole.
+        neutral = [i for i in USE if pal[i].max() - pal[i].min() < 40]
     if neutral:
         idx = np.where(white, max(neutral, key=lambda i: pal[i].sum()), idx)
-    else:
-        idx = np.where(white, 0, idx)
     return np.where(alpha < 0.5, 0, idx).astype(np.uint8)
 
 
@@ -121,16 +122,6 @@ def colour_distance(a, b):
     rm = (a[0] + b[0]) / 2
     dr, dg, db = a - b
     return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db
-
-
-def home_slot(rgb, pal):
-    """Home-palette index nearest to an RGB colour. Index 0 is the ice, and it may win."""
-    best_i, best_d = 0, 1e300
-    for i in range(16):
-        d = colour_distance(rgb, pal[i])
-        if d < best_d:
-            best_d, best_i = float(d), i
-    return best_i
 
 
 RETAIL_SHA1 = '7b1489ab501258133bf03e5f0892b77d04312580'
@@ -335,13 +326,29 @@ def line_cycle(rom, words):
     return count, tiles, cycle
 
 
-def paint_line(idx, pal):
-    """Lay the rink's centre line over the crest without repainting the crest in the line's colours.
+def _ice_for_home(pal, ice):
+    """Home index to rink index. The line's own reds stay reserved for the copied line pixels."""
+    out = [0]
+    for i in range(1, 16):
+        best_i, best_d = 0, 1e300
+        for j in range(1, 16):
+            if j in (8, 9, 10):
+                continue
+            d = colour_distance(pal[i], ice[j])
+            if d < best_d:
+                best_d, best_i = float(d), j
+        out.append(best_i)
+    return out
 
-    A crest pixel keeps its home-palette index. A red mark of the line (rink indices 8, 9, 10)
-    is drawn on top of it, in the nearest home colour. The line's ice and grey pixels are not
-    drawn there, so the crest shows between the marks. A clear pixel gets the whole pattern,
-    each rink colour mapped to the home palette, because this cell is drawn in that palette.
+
+def bake_line(idx, pal):
+    """Copy the retail centre-line pixels into the crest's clear gap.
+
+    A cell the line crosses is drawn on the rink palette, so those copied indices are the
+    stock line and not a home-palette stand-in. The centre box interrupts the line, so the
+    pixels come from the same line tile the rink uses on that row and column, not from the
+    old crest tile sitting there. Crest pixels in that cell are reindexed for the rink
+    palette. Every other cell stays in the home palette.
     """
     rom = retail_rom()
     if rom is None:
@@ -356,27 +363,12 @@ def paint_line(idx, pal):
         print('composeIceFull: no rink palette; the centre line is left clear', file=sys.stderr)
         return idx
     count, tiles, cycle = line_cycle(rom, words)
-    # The line's three reds may share a home slot. A rink grey must not take that slot, or the
-    # crest and the clear parts of the line pick up the line's pink.
-    red_home = {home_slot(ice[i], pal) for i in (8, 9, 10)}
-
-    def home_avoiding(rgb):
-        best_i, best_d = 0, 1e300
-        for i in range(16):
-            if i in red_home:
-                continue
-            d = colour_distance(rgb, pal[i])
-            if d < best_d:
-                best_d, best_i = float(d), i
-        return best_i
-
-    to_home = [0 if i == 0 else home_slot(ice[i], pal) if i in (8, 9, 10) else home_avoiding(ice[i]) for i in range(16)]
+    to_ice = _ice_for_home(pal, ice)
     h, w = idx.shape
     fcw, fch = w // 8, h // 8
     pad_x = (fcw - BOX_TW) // 2
     pad_y = (fch - BOX_TH) // 2
     line0 = pad_y * 8 + BOX_H // 2 - LINE_H // 2
-    rows = range(line0, line0 + LINE_H)
     for icy in range(fch):
         if not any(line0 <= icy * 8 + y < line0 + LINE_H for y in range(8)):
             continue
@@ -385,19 +377,18 @@ def paint_line(idx, pal):
             if not idx[cy:cy + 8, cx:cx + 8].any():
                 continue
             my, mx = box[1] - pad_y + icy, box[0] - pad_x + icx
-            for y in rows:
-                if not (cy <= y < cy + 8):
-                    continue
-                word = cycle.get((my, mx % 3))
-                if word is None:
-                    continue
+            word = cycle.get((my, mx % 3))
+            if word is None:
+                continue
+            for y in range(8):
                 for x in range(8):
-                    pat = cell_colour(tiles, count, word, x, y - cy)
-                    if idx[y, cx + x]:
-                        if pat in (8, 9, 10):
-                            idx[y, cx + x] = to_home[pat]
-                    else:
-                        idx[y, cx + x] = to_home[pat]
+                    py = cy + y
+                    # The six line rows are the retail tile, including where the crest had painted
+                    # its own gap. Crest pixels above and below those rows stay, in the rink palette.
+                    if line0 <= py < line0 + LINE_H:
+                        idx[py, cx + x] = cell_colour(tiles, count, word, x, y)
+                    elif idx[py, cx + x]:
+                        idx[py, cx + x] = to_ice[int(idx[py, cx + x])]
     return idx
 
 
@@ -477,7 +468,7 @@ def write_team(folder, team, pal):
         return 'skip'
     text = os.path.join(ice, 'text', f'{team}.png')
     rgb, al = composite_rgba_text(rgba, text)
-    idx = paint_line(pad_box(nearest(rgb, al, pal)), pal)
+    idx = bake_line(pad_box(nearest(rgb, al, pal)), pal)
     merged, farthest = fit_tiles(idx)
     im = Image.fromarray(idx, 'P')
     im.putpalette([int(v) for v in pal.reshape(-1)] + [0] * (768 - 48))

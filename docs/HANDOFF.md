@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: full-circle centre ice art. `composeIceFull.py` writes the native rgba+text circle at 128×96. Crest pixels keep their home colours. Only the red marks of the rink line are drawn on them. The line's ice pixels are not drawn over the crest. Every crest cell is palette line 2. The displaced-tile copy stays at char `$69C` (from main `035cb8e`).
-- Branch: `cursor/centre-ice-art-2b4c` (PR #415 into `main`, not merged), rebased onto `035cb8e`. Geoff reviews the shots before this is called done. The C-port packer commits are local only (`e355a9e`, `00fc744` on `cursor/centre-ice-line-2b4c`). Patches are in the store under `push/c-port-centre-ice-line/`. PUSH NEEDED. Do not force-push the C-port branch.
-- Last check: `tools/verify_all.sh -q` ALL MATCH with the crest option off. `LEAGUE_SET` opening27, `LEAGUE_CREST=full` → `output/nhl94-expansion-hybridicing.bin`, checksum `$1E73B826`, SNASM 0 errors. GPGX frame 5350, home Ottawa, visitor Florida. CI on the pre-rebase tip `a56ca11` was green.
-- Next: Geoff's look at `faceoff-pattern-3x.png`, `centre-pattern-3x.png`, `left-edge-6x.png` and `right-edge-6x.png`. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: full-circle centre ice art. The six centre-line rows are copied from the retail line tile and drawn on palette line 0. The Senator's face uses the crest's lightest grey, not a clear pixel. Position and scale are unchanged. The displaced-tile copy stays at char `$69C`.
+- Branch: `cursor/centre-ice-art-2b4c` (PR #415 into `main`, not merged). C-port PR #527 is not merged; it lands with this. Geoff reviews before Abdul.
+- Last check: `tools/verify_all.sh -q` ALL MATCH with the crest option off. Opening27 `LEAGUE_CREST=full` checksum `$1E77B82A`, SNASM 0 errors. Alignment renders are the upright logo, the sideways logo, and both, on the stock centre circle.
+- Next: Geoff's look at those three renders before any move. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)
 
