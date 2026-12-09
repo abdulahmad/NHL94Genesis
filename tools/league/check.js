@@ -44,7 +44,8 @@ function checkFolder(dir, opts = {}) {
         else {
             league = opts.out || fs.mkdtempSync(path.join(os.tmpdir(), 'league-'));
             fs.mkdirSync(league, { recursive: true });
-            const crest = process.env.LEAGUE_CREST || opts.crest;   // (LEAGUE_CREST=turned: the folder's art/ice/turned crests, romleague --ice)
+            let crest = process.env.LEAGUE_CREST || opts.crest;   // (LEAGUE_CREST: romleague --ice KIND; docs/CENTRE_ICE_ROM.md)
+            if (crest === 'realistic') crest = '';                 // (same art path as upright; flag is for the mod picker only)
             const r = spawnSync(exe, [...(crest ? ['--ice', crest] : []), rom, path.resolve(dir), league], { encoding: 'utf8' });
             if (r.status !== 0) {
                 errors++;

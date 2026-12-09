@@ -97,10 +97,12 @@ screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's
 sub-mods), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
 
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
-and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (the roster set's
-`art/ice/` crests, the default) or Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`, the logo turned the way the
-team's arena paints it). A setting is kept in `mods.config.json` with the picks and given to the build as its
-environment variable; one already set in the environment is used when nothing was saved.
+and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (`art/ice/`, the default),
+Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`), Full circle + text (`LEAGUE_CREST=full`: `art/ice/full/`, split
+VRAM loader; see `docs/CENTRE_ICE_ROM.md`), or Realistic jersey palette (picker only: quantize full-colour sources into
+`art/ice/` with NHL Classic's `icecolours.py`; `art/ice/rgba` is not packed into ROMs). A setting is kept in
+`mods.config.json` with the picks and given to the build as its environment variable; one already set in the environment is
+used when nothing was saved.
 
 The ROM is `output/nhl94-<mods>.bin`, with the mods in name order, for example `output/nhl94-organ-season.bin`.
 In the file name a mod drops its `segacd-` prefix and its dashes (`segacd-fourway-play-fix` is `fourwayplayfix`,
