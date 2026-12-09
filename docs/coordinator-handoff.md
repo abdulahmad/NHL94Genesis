@@ -1,0 +1,122 @@
+# Coordinator handoff
+
+Updated Wednesday 9 Dec 2026, 1:06 PM America/Toronto, after the zlib-9 comparison. Update this file after every meaningful step, worker result, or decision Abdul makes. The store copy is the one to edit. The repo copy is `docs/coordinator-handoff.md` on `abdulahmad/NHL94Genesis`, branch `cursor/living-handoff-dec9`, PR #417, not on main yet. Merge #417 with a normal merge once the mods check is green. Do not overwrite that repo's `docs/HANDOFF.md`; that file is the disasm unit log.
+
+Claude picks this up on Friday if usage runs out.
+
+## Standing rules
+
+- One worker thread at a time, on Composer 2.5. Let a thread that is already mid-task finish, then do not start another until it is done. Do not start a thread for work nobody asked for. Usage has to last until midday Friday. Added 9 Dec 2026.
+- Finished work lands on main with a normal merge. No force-push. No long-lived PR once CI is green, unless Abdul called it an experiment or said to keep the branch.
+- No ROM or EXE in a public repo that does not already hold one. Private discs stay in the Project store under `private-roms/` and are never committed. The Classic bench builds the retail ROM from the NHL94Genesis disassembly and does not commit it.
+- Disasm and C-port cleanup waits for Abdul to approve a short plan with "go".
+- Do not merge `claude/project-thread-ggw7zu` or `claude/project-thread-4gad59` into main unless Abdul double-confirms. `ggw7zu` is asm, NHL94PC, NHL95PC, and the report. `4gad59` is the C ports. Ignore gens94-c.
+- Patch, feature, and mod branches stay open. They are not meant to merge.
+- Full preferences: Project store `preferences.md` (same store as this file).
+
+## Where things live
+
+- This handoff: Project store `internal/HANDOFF.md`. Repo copy: `docs/coordinator-handoff.md` in abdulahmad/NHL94Genesis.
+- Preferences and the written queue: Project store `preferences.md`.
+- Media: Project store `media/`. Current folders are `media/centre-ice-options-2026-12-09/`, `media/florida-pants-2026-12-09/`, and `media/kbd-mouse-native-sheet-v2/`.
+- Store id for workers: `/cursor/stores/bc-61ad68d4-ef42-4ceb-8492-e96c50eb157f/`. The coordinator alias is `/cursor/stores/self/`.
+- Per-repo disasm logs stay in each repo's own `docs/HANDOFF.md`. Those are not this file.
+
+## Threads already running
+
+When the one-worker rule landed, two threads were mid-task. Let both finish. Do not start another until both are idle.
+
+- Centre ice art regen (`bc-91d88395-69e6-5d5b-978c-a991865e2b4c`) is building the palette options sheet.
+- JIM compression discovery (`bc-d0e410d3-6204-5586-9cd2-ed9e526eda7d`) still has a turn in flight. The discovery result is already recorded below. Do not start a second compression experiment.
+
+## Work items
+
+### Centre ice VRAM stress
+
+- Status: done.
+- Branch: `cursor/centre-ice-vram-stress-e9a0`. The remote ref is gone.
+- PR: [NHL94Genesis #414](https://github.com/abdulahmad/NHL94Genesis/pull/414) merged 11:36 AM ET as `035cb8e4861613b6f494d82c16530fcdacf12f5c`.
+- Verified: Geoff reviewed the penalty-box frames and the scroll-off-and-back frames in the same build (NHL 92 scoreboard and PC sprites on) and merged.
+- Decision: the displaced rink copy sits between the penalty-box men and the NHL 92 logos. Discs stay private.
+- Next: none.
+
+### Centre ice palette options
+
+- Status: in progress. This is the current goal.
+- Branches: `cursor/centre-ice-art-2b4c` (Genesis), `cursor/centre-ice-line-2b4c` (C port, tip `e01c174`).
+- PRs, both open and unmerged: [NHL94Genesis #415](https://github.com/abdulahmad/NHL94Genesis/pull/415), [NHL94Genesis-C-Port #527](https://github.com/abdulahmad/NHL94Genesis-C-Port/pull/527). Hold both until Abdul picks an option. Geoff reviews the sheet first.
+- What it is: REALISTIC centre ice. Full-size crest filling the centre circle, with the ring text, from the current rgba and text layers, centred on the circle. Each 8×8 cell uses one 16-colour palette line, so a cell cannot mix the rink line with the home crest line.
+- Options to show, about six teams (Ottawa plus blue, red, and neither, such as Toronto or NYR, Detroit or Montreal, Dallas or LA or Pittsburgh): A1–A3 line stops and the circle uses two or three home colours; B line stops and there is no circle; C rim cells on the rink line and the interior on the home line; D the whole crest on the rink line; E only if a real trick exists, with its cost. ROM capture only for Ottawa A1. No more native centre-ice captures.
+- Decisions: UPRIGHT is the stock 48×32 crest and is not the goal. SIDEWAYS is the real design inside the original crest bounds and comes later. REALISTIC is this full crest plus ring text, and it is cross-platform. Only the allocator is ROM-specific. Earlier circle shots failed review (solid band through the crest, Senator face transparent, circle alignment). Do not merge those.
+- Verified so far: the pink bar is gone on the later circle shots. The options sheet itself is not in yet.
+- Next: finish the options sheet under `media/centre-ice-options-2026-12-09/`, then stop for Geoff and Abdul. Do not pick an option for them.
+
+### White-versus-white pants
+
+- Status: in review. Do not merge until Geoff says so.
+- Branch: `cursor/faceoff-template-sprites-12f3`.
+- PR: [NHL94Genesis #416](https://github.com/abdulahmad/NHL94Genesis/pull/416) open.
+- Bug: in the faceoff window, white versus white used one shared slot table, so both teams' pants were wrong and the referee face on palette line 1 was remapped.
+- Fix: each team gets its own character window. Home's current frame is copied to `faceoffvrcset+0` (32 chars) and remapped with his jersey `PcsLut`. The visitor's frame goes to `faceoffvrcset+32` and is drawn on line 3. The referee stays at `faceoffvrcset+64` (16 chars) on stock line 1.
+- Handedness, from the code, answered 9 Dec 2026: one `FaceOff.anim` set. Left-handed centres are frames 1–3. Right-handed centres are frames 4–6, different tiles with the flip bit already set. They are not mirrors. Same handedness is one frame with one player flipped, so one faces the camera and one has his back turned. Opposite handedness is one player on 1–3 and the other on 4–6, so both face the camera or both have their backs turned. The palette follows the team, not the facing. The fix copies whichever frame is current, so this does not show the fix is wrong. #416 was not changed for the question.
+- Verified: 3× before/after crops are in `media/florida-pants-2026-12-09/` (white versus white, and Ottawa home). Geoff has not signed off in this log.
+- Next: wait for Geoff. Do not merge.
+
+### Native keyboard and mouse sheet
+
+- Status: in review. Abdul asked to see the shots at 1:01 PM ET and was shown the existing 1:1 frames. Nothing was regenerated.
+- Branch: none for this sheet. It is overlay art, not a ROM change.
+- PR: none.
+- What it is: 12 native 256×224 frames in `media/kbd-mouse-native-sheet-v2/`, grid in `review-sheet-1x.png`. Keyboard then mouse. Replay is Z, the word Space, and X. Mouse chips are LMB, 4, and RMB. Name entry is type and click. The roster line has a faint pattern join.
+- Decision: keyboard and mouse prompts are native-port overlays on his reference frames, at 1:1. They are not a ROM build. Keycaps are dark gray with a white legend. The mouse is a dark gray PC HUD style with red for the active binding.
+- Next: Abdul's style pick after he finishes looking. Do not start that until the one-worker rule has a free slot and he asks.
+
+### ROM centre ice loader and home palette
+
+- Status: done. These are the allocator, not the art.
+- PRs: [NHL94Genesis #412](https://github.com/abdulahmad/NHL94Genesis/pull/412) merged 9:29 AM ET as `80f64c2fcb83275212faef73a306c7327b160f28`. [NHL94Genesis #413](https://github.com/abdulahmad/NHL94Genesis/pull/413) merged 10:03 AM ET as `4cc111cb9a5ed274deede75be8d2c1e4b1d88afb`.
+- Next: none. Art and the options sheet are the item above.
+
+### Native centre ice and Classic handoff label
+
+- Status: done.
+- [NHL94Genesis-C-Port #526](https://github.com/abdulahmad/NHL94Genesis-C-Port/pull/526) merged 8:46 AM ET. Restores logocolor and `--real-ice`.
+- [NHLClassic #208](https://github.com/abdulahmad/NHLClassic/pull/208) merged 8:45 AM ET. Docs only.
+- Next: none. Abdul already has the native centre-ice shot. Do not capture another.
+
+### Classic full-game CPU sim
+
+- Status: queued. Paused for the options sheet and the pants review.
+- Branch: `cursor/cpu-sim-bench-98e3`.
+- PR: [NHLClassic #209](https://github.com/abdulahmad/NHLClassic/pull/209) open, unmerged.
+- Plan: build the byte-for-byte retail ROM from the NHL94Genesis disassembly, then run the 100-game bench. Do not commit that ROM. No cartridge file is required.
+- Next: resume only when the options sheet and the pants review are done, and only one thread is free.
+
+### JIM compression
+
+- Status: discovery done, including the zlib-9 comparison Abdul asked for at 1:05 PM ET. No ROM or repo change. The thread may still be finishing that reply. Do not start another compression experiment.
+- Report: Project store `internal/jim-compression-discovery-2026-12-09.md`.
+- Finding: retail 94 uses one bytecode packer (`DecompressBytecode` in `src/decompress94.asm`). It round-trips. Abdul said "gym". He means JIM. Do not RLE live sprite tiles. `addframe2` cannot use a packed sprite stream.
+- Same tile bytes, bytecode versus zlib-9 versus raw: two rinks raw 28,992, JIM 15,903 (55%), zlib-9 12,201 (42%), extra 3,702 bytes. Both team-block sheets raw 28,768, JIM 13,097 (46%), zlib-9 7,533 (26%). All static screens, 28 logos, 27 crests: raw 210,592, JIM 112,293 (53%), zlib-9 81,568 (39%), zlib 30,725 bytes smaller. Spritetiles as one stream: raw 264,224, JIM 178,279 (67%), zlib-9 128,099 (48%), and neither stream is usable by addframe2. Four tiny images: the bytecode is a few bytes smaller because of zlib’s 6-byte wrapper.
+- Decision: the rink experiment is unchanged. The extra zlib gets is the heavier decoder.
+- Next: only if he asks, pack the two rinks and time setupice.
+
+### Speed across mods
+
+- Status: paused. Abdul has not unpaused it.
+- His recollection, not yet measured: stock about 7% frames dropped, the speed mod about 2%, the current org mod adds about 4%.
+- Next: do not start it to fill a slot.
+
+### Later queue, not started under the one-worker rule
+
+- Overbar SNES and 95 PC launch fix. Task still open. [NHL94SNES-C-Port #9](https://github.com/abdulahmad/NHL94SNES-C-Port/pull/9) is the linked PR. Not the active thread.
+- PortMaster RG35XX. Plan is in the store at `docs/portmaster-rg35xx.md`. [NHL95PC #353](https://github.com/abdulahmad/NHL95PC/pull/353) is linked. 95 PC is the handheld priority. Do not run device tests unless Abdul asks.
+- 95 PC leftover functional match. Linked PRs [nhl95pc #348](https://github.com/abdulahmad/nhl95pc/pull/348) and [#347](https://github.com/abdulahmad/nhl95pc/pull/347). Plan: store `docs/95pc-functional-109.md`.
+- NHL 96 PC modem, rollback, and menu. Last, per the Overbar queue. Store note: `docs/overbar-handoff.md`.
+
+## Words that stay fixed
+
+- UPRIGHT: stock NHL 94 small 48×32 crest.
+- SIDEWAYS: the real design inside those original crest bounds. Later.
+- REALISTIC: the full-size crest in the centre circle, with the ring text. Current art goal. Cross-platform. The ROM piece is the allocator.
+- Overbar is the shared SDL2 host. Never call it PulseMan.
