@@ -20,6 +20,8 @@ npm run mods -- expansion --set LEAGUE_CREST=full
 
 The native port must understand `romleague --ice full` (see NHL94Genesis-C-Port `docs/ROSTERS.md`). Set `PORT_DIR` if the port is not beside this repository.
 
+**Build `romleague` locally:** `git submodule update --init ext/pulseman` in the port, then `make build/romleague`. On Linux if the linker misses `-lstdc++`, link with `-L/usr/lib/gcc/$(gcc -dumpmachine)/$(gcc -dumpversion) -lstdc++` (see port `Makefile` CXXLIB).
+
 ## Split full-circle ROM format (`ART_ICE_FULL`)
 
 Byte 0 of the team's `TeamGfxList` picture:
