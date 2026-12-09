@@ -195,6 +195,7 @@ XCrowdIce	;dodmalist's end (it jumps here for its rts): a centre ice in the crow
 
 XIceFirst	equ	PALflag+$9A0		;first rink char a full crest overwrites past the 24-tile hole
 XIceExtra	equ	PALflag+$9A2		;how many of those chars were copied to char $680 ($D000)
+XIceNib		equ	PALflag+$6F0		;pcsprites PcsNibH: stock home slot to the jersey actually in CRAM line 2
 
 XIceLe	;little-endian word at (a2)+ into d0. romleague stores the crest counts and the map patches
 		;this way (docs/CENTRE_ICE_ROM.md). move.w would read them backwards. Clobbers d1.
@@ -234,7 +235,7 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		asl.w	#4,d0
 		movem.l	d4-d7/a2-a3,-(sp)
 		movea.l	a2,a0
-		jsr	(DoDMApro).l
+		bsr.w	XIceDma
 		movem.l	(sp)+,d4-d7/a2-a3
 		move.w	d5,d0
 		mulu.w	#$20,d0
@@ -248,7 +249,7 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		asl.w	#4,d0
 		movem.l	d4-d7/a2-a3,-(sp)
 		movea.l	a2,a0
-		jsr	(DoDMApro).l
+		bsr.w	XIceDma
 		movem.l	(sp)+,d4-d7/a2-a3
 		move.w	d6,d0
 		mulu.w	#$20,d0
@@ -262,7 +263,7 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		asl.w	#4,d0
 		movem.l	d4-d7/a2-a3,-(sp)
 		movea.l	a2,a0
-		jsr	(DoDMApro).l
+		bsr.w	XIceDma
 		movem.l	(sp)+,d4-d7/a2-a3
 		move.w	d7,d0
 		mulu.w	#$20,d0
@@ -284,7 +285,12 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		movem.l	(sp)+,d0-d7/a0-a6
 		move.w	(sp)+,d0
 		rts
-XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word
+XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word. a3 = header.
+		move.w	#$4000,d6			;line 2: the home jersey in CRAM
+		tst.b	1(a3)				;crowd crest: line 1, the same in every game
+		beq.s	.ln
+		move.w	#$2000,d6
+.ln
 		tst.w	d3
 		beq.s	.ipx
 .ip
@@ -293,6 +299,9 @@ XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word
 		bsr.w	XIceLe
 		move.w	d0,d1
 		move.w	(sp)+,d0
+		andi.w	#$9FFF,d1			;drop the cell's old line. The 24 centre cells are already
+		or.w	d6,d1				;line 2; the ring around them is line 0 (the ice). The tiles
+								;are indexed for the home palette, not the ice.
 		move.w	d0,d2				;romleague's address uses the rink map's row, and plane B is
 		sub.w	(VmMAP2).w,d2			;only 32 rows (updatescroll puts map row y on plane row y&$1F).
 		bmi.s	.abs				;An address past the plane lands in the tiles and the sprites.
@@ -314,6 +323,29 @@ XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word
 		bne.s	.ip
 .ipx
 		rts
+
+XIceDma	;a0 = crest tiles, d0 = words, d1 = vram address. Plain DMA, or through the home jersey's slot
+		;table when the PC sprites are in. The tiles are the stock home order (the indexed PNG's own
+		;0-15, colours.csv home). That is CRAM line 2 with the sprites off. A base template and an SSF2
+		;template each put a different order in line 2 (PcsSetColors); PcsNib is that jersey's table,
+		;home or the one the selector picked. A crowd crest stays in line 1's order. a3 = the header.
+	if	PCSPR
+	tst.b	1(a3)
+	bne.s	.plain
+	movem.l	d0-d2/a0-a1,-(sp)
+	jsr	(PcsRomIn).l
+	move.w	(HomeTeam).w,d0
+	moveq	#0,d1
+	movea.w	#(XIceNib-M68K_RAM),a1
+	jsr	(PcsNib).l
+	jsr	(PcsRomOut).l
+	movem.l	(sp)+,d0-d2/a0-a1
+	movea.w	#(XIceNib-M68K_RAM),a1
+	jsr	(remap).l
+	rts
+.plain
+	endif
+	jmp	(DoDMApro).l
 
 XIceRows	;after dodmalist, for a full-circle crest (a2 = its header). The scroll code copies rink rows from
 		;the ROM, which still names the old tiles. Write the crest's patches again, and point any cell
