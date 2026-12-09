@@ -28,8 +28,9 @@ Nothing a step reads from a game is committed: it writes under `Extracted/`, `ou
 
 | # | Command | Reads | Writes |
 | --- | --- | --- | --- |
-| 1 | `python3 mods/nose4web/tools/mkmods.py [name ...]` | `tools/modspec.py` (every fix: its title, about, credits, its edits to `src/` as file, lines, an anchor the lines must hold and the new text, and its new files) and `src/` | each `mods/nose4web*/`: `mod.json` (its `cost` kept), `src.patch` (made by editing `src/`, `git diff`, then `git checkout -- src`), `src/` files and prebuild scripts; and this parent's `mod.json` |
+| 1 | `python3 mods/nose4web/tools/mkmods.py [name ...]` | `tools/modspec.py` (every fix: its title, about, credits, its edits to `src/` as file, lines, an anchor the lines must hold and the new text, and its new files) and `src/` | each `mods/nose4web*/`: `mod.json` (its `cost` and a `section` set by hand kept), `src.patch` (made by editing `src/`, `git diff`, then `git checkout -- src`), `src/` files and prebuild scripts; and this parent's `mod.json` |
 | 2 | `python3 mods/nose4web/tools/doc.py` | the mods' `mod.json` | the table in `docs/NOSE4WEB.md` |
+| 3 | `python3 mods/nose4web/tools/readme.py name [...]` | a mod's `mod.json`, `src.patch`, `src/` and prebuild script | its `README.md` (committed) |
 
 `mkmods.py` stops if `src/` has uncommitted changes (it restores `src/` with `git checkout` after each mod). An edit
 names its lines by number and the text they must hold, so when `src/` moves, the generator stops at the edit to fix rather
@@ -42,8 +43,9 @@ To change a fix: change its entry in `modspec.py`, run `mkmods.py <name>`, then 
 | File | What |
 | --- | --- |
 | `mod.json` | title, about, and how the build treats it (docs/MODS.md "mod.json") |
-| `tools/doc.py` |  |
-| `tools/mkmods.py` |  |
+| `tools/doc.py` | the table of mods in `docs/NOSE4WEB.md` |
+| `tools/mkmods.py` | writes the nose4web mods from `modspec.py` |
+| `tools/readme.py` | writes a nose4web mod's `README.md` |
 | `tools/modspec.py` | The nose4web mods: our own source changes for the fixes NOSE4Web carries, written from the bug descriptions. |
 
 ## Cost
