@@ -6,6 +6,7 @@
     "cdmods\\psbox94.asm"
   ],
   "group": "segacd",
+  "recommended": true,
   "cost": {
     "lowBytes": -18,
     "codeBytes": 46,

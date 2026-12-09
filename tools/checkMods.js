@@ -87,7 +87,12 @@ for (const m of mods) {
 // 2. builds
 // every preset (mods/presets.json) names mods that exist and can be built together
 for (const p of lib.presets()) {
-    try { const r = lib.resolve(p.mods); lib.settingsEnv(r, p.settings || {}, {}); say(true, `preset ${p.name}: ${p.mods.join(', ') || 'no mods'}`); } catch (e) { say(false, `preset ${p.name}: ${e.message}`); }
+    try {
+        const names = lib.presetMods(p.name, '');
+        const r = lib.resolve(names);
+        lib.settingsEnv(r, p.settings || {}, {});
+        say(true, `preset ${p.name}: ${names.join(', ') || 'no mods'}`);
+    } catch (e) { say(false, `preset ${p.name}: ${e.message}`); }
 }
 if (applyOnly) { console.log(fails ? `${fails} failed` : `all ${mods.length} mods apply to src/`); process.exit(fails ? 1 : 0); }
 const skip = new Set();

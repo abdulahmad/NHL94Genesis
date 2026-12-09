@@ -13,6 +13,7 @@
     "segacd-rosters"
   ],
   "group": "segacd",
+  "recommended": true,
   "cost": {
     "lowBytes": -798,
     "codeBytes": 59934,

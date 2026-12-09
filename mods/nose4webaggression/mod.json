@@ -1,6 +1,6 @@
 {
   "title": "Aggression bug fix",
-  "section": "n4w-checking",
+  "section": "cartbugs",
   "about": "Penalties rise with the Aggression rating, 6 taking the most and 0 the fewest. The cartridge keeps only the low 4 bits of the working value, so it wraps round and some low ratings take the most penalties. Clamped to 0-$1E and halved instead (0-15). In place, no ROM space.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
   "recommended": true,
@@ -10,11 +10,23 @@
     "codeBytes": 20,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [1, 3, 7],
+    "seeds": [
+      1,
+      3,
+      7
+    ],
     "measured": "2026-12-08",
     "commit": "99af593",
-    "missedPct": [6.6, 8.3, 6.1],
-    "missedStockPct": [7.2, 6.6, 5.7],
+    "missedPct": [
+      6.6,
+      8.3,
+      6.1
+    ],
+    "missedStockPct": [
+      7.2,
+      6.6,
+      5.7
+    ],
     "lines": 4.6
   }
 }
