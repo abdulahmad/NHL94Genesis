@@ -1,12 +1,13 @@
 # Coordinator handoff
 
-Updated Wednesday 9 Dec 2026, 1:08 PM America/Toronto. Update this file after every meaningful step, worker result, or decision Abdul makes. The store copy is the one to edit. The repo copy is `docs/coordinator-handoff.md` on `main` of `abdulahmad/NHL94Genesis` (landed in #417). Do not overwrite that repo's `docs/HANDOFF.md`; that file is the disasm unit log.
+Updated Wednesday 9 Dec 2026, 5:11 PM America/Toronto. Update this file after every meaningful step, worker result, or decision Abdul makes. The store copy is the one to edit. The repo copy is `docs/coordinator-handoff.md` on `main` of `abdulahmad/NHL94Genesis` (landed in #417). Do not overwrite that repo's `docs/HANDOFF.md`; that file is the disasm unit log.
 
 Claude picks this up on Friday if usage runs out.
 
 ## Standing rules
 
 - One worker thread at a time, on Composer 2.5. Let a thread that is already mid-task finish, then do not start another until it is done. Do not start a thread for work nobody asked for. Usage has to last until midday Friday. Added 9 Dec 2026.
+- Genesis, the native port, and NHL Classic are developed together. A feature is forward-ported and back-ported across all three unless Abdul says it belongs to one version only. The other exception is engineering that makes a shared feature possible on a platform that could not do it otherwise. Centre ice on Genesis is that case. Keyboard and mouse button prompts follow this rule. They are not native-only. Added 9 Dec 2026, 5:11 PM ET.
 - Finished work lands on main with a normal merge. No force-push. No long-lived PR once CI is green, unless Abdul called it an experiment or said to keep the branch.
 - No ROM or EXE in a public repo that does not already hold one. Private discs stay in the Project store under `private-roms/` and are never committed. The Classic bench builds the retail ROM from the NHL94Genesis disassembly and does not commit it.
 - Disasm and C-port cleanup waits for Abdul to approve a short plan with "go".
@@ -47,7 +48,7 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 - PRs, both open and unmerged: [NHL94Genesis #415](https://github.com/abdulahmad/NHL94Genesis/pull/415), [NHL94Genesis-C-Port #527](https://github.com/abdulahmad/NHL94Genesis-C-Port/pull/527). Hold both until Abdul picks an option. Geoff reviews the sheet first.
 - What it is: REALISTIC centre ice. Full-size crest filling the centre circle, with the ring text, from the current rgba and text layers, centred on the circle. Each 8×8 cell uses one 16-colour palette line, so a cell cannot mix the rink line with the home crest line.
 - Options to show, about six teams (Ottawa plus blue, red, and neither, such as Toronto or NYR, Detroit or Montreal, Dallas or LA or Pittsburgh): A1–A3 line stops and the circle uses two or three home colours; B line stops and there is no circle; C rim cells on the rink line and the interior on the home line; D the whole crest on the rink line; E only if a real trick exists, with its cost. ROM capture only for Ottawa A1. No more native centre-ice captures.
-- Decisions: UPRIGHT is the stock 48×32 crest and is not the goal. SIDEWAYS is the real design inside the original crest bounds and comes later. REALISTIC is this full crest plus ring text, and it is cross-platform. Only the allocator is ROM-specific. Earlier circle shots failed review (solid band through the crest, Senator face transparent, circle alignment). Do not merge those.
+- Decisions: Abdul dropped Team logo for the centre ice from the version list. Upright, Sideways, Realistic, and Realistic plus text each have Genesis and native. Extra is Realistic, to scale. Red line is native only. Upright native stays the crest file. Do not rename until he approves the sheet. Do not merge #415 or #527.
 - Verified at 1:30 PM ET by a label check, not by eye: all six sheets pass. Rows A1, A2, A3, B, C, D. No E. Ottawa’s file includes the ROM crop. Check writeup: `internal/centre-ice-options-check.md`. Sheets: `media/centre-ice-options-2026-12-09/` (`ott.png`, `tor.png`, `nyr.png`, `det.png`, `dal.png`, `pit.png`).
 - Next: Abdul picks an option. Do not pick for him. Do not merge #415 or #527 until he does.
 - Crest tiles, explained 1:39 PM ET. Stock is 24 raw tiles (6×4) at rink characters 430–453, map columns 21–26, rows 44–47, palette line 2. Anaheim render: `media/anaheim-centre-ice-tiles.png`. Full circle keeps that slot and adds the `$6F0` and `$7C0` bands plus name-table patches. No ROM or PR change. The short section is in the JIM report.
@@ -73,7 +74,8 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 - Decisions, 9 Dec 2026: the middle replay key is **SPC** in the small font, and Abdul asked for the keycap outline. That outline is now on the same row as Z and X. He said the rest of what he was shown looks pretty good. Z and X stay. Name-entry keyboard says Enter, not Start. Name-entry mouse says button 4 to confirm and RMB to cancel. The roster Tab **a** sits on the same baseline as the rest of that line. LMB and RMB squares are wider, and the inside is the panel colour, not a black sticker. On Options and Reverse Angle the black rectangle is gone and the labels sit in the ovals. Line-change mouse stays as it was. He said that pair already looked right.
 - Decision, 1:27 PM ET: mouse labels are LMB, RMB, 3MB, 4MB, and 5MB. A bare number reads as a keyboard key. Five is the usual mouse (left, right, middle, two side buttons). Past that there is no shared numbering.
 - Relabeled at 1:33 PM ET. Replay and line change are LMB, 4MB, RMB. No 3 or 5 was on the frames. Name entry still says “Button four to confirm” in words, not as a chip. Frames: `replay_panel-mouse-native.png` and `line_change-mouse-native.png`.
-- Next: wait for his look. Do not implement it in the game until he asks.
+- Decision, 5:11 PM ET: Abdul said the three versions are developed together. A feature is forward-ported and back-ported across Genesis, the native port, and NHL Classic unless he says it is one version only. Centre ice’s ROM work is the exception he named: that engineering is what makes the shared feature possible on Genesis. Keyboard and mouse prompts are not native-only. Sentences capitalize Mouse and Button: Left Mouse Button, Right Mouse Button, 4-Mouse Button. Chips stay LMB, RMB, 3MB, 4MB, 5MB.
+- Next: when this item is built, do it on all three. It is not started in the game yet. NHL Classic is not in this workspace.
 
 ### ROM centre ice loader and home palette
 
@@ -122,7 +124,31 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 
 ## Words that stay fixed
 
-- UPRIGHT: stock NHL 94 small 48×32 crest.
-- SIDEWAYS: the real design inside those original crest bounds. Later.
-- REALISTIC: the full-size crest in the centre circle, with the ring text. Current art goal. Cross-platform. The ROM piece is the allocator.
+Abdul dropped Team logo for the centre ice from the version list. Do not rename until he approves the contact sheet. Sheet cells only: Upright Genesis and native (native stays art/logos/crest), Sideways Genesis and native, Realistic Genesis and native, Realistic plus text Genesis and native, Extra, Red line native.
+
+Genesis centre-ice rules, rebuilt 3:09 PM ET from Abdul’s messages since 2:18 PM ET. Latest message wins. Open questions are not guessed.
+
+1. All ten use the realistic faceoff art, Genesis. Full circle, bigger: FLA, OTT, EDM, BUF, NYR, SJS. Logo, smaller, only inside the magenta tiles he marked: TOR, ANA, CBJ, DET. Do not use the upright crest.
+2. Do not draw a circle on logo centre ice. The original rink circle tiles stay stock, with their blue. The logo must not paint those tiles.
+3. Full-circle logos use the rink circle. His later guide: magenta is the outer tile area, the blue oval is where the circle sits, and the logo is drawn on those tiles. The guide is a couple of pixels off; snap to the tile grid.
+4. No separate red-line palette and no blue centre dot, except where he later allowed a dot. The line uses a colour already in the logo: ANA orange, FLA red, OTT red, BUF blue, CBJ red, EDM orange, DET red, NYR red, SJS teal, TOR the leaf blue.
+5. Faceoff line type, all 32 teams (Abdul via Geoff, 3:13 PM ET). This settles the line. The blue dot is still open.
+Patterned: CBJ, DET, EDM, NYI, NYR, PHI, TBL, WSH.
+Hollow: ANA, BOS, BUF, CGY, CAR, CHI, COL, DAL, FLA, LAK, MIN, MTL, NSH, NJD, OTT, PIT, SJS, SEA, STL, TOR, UTA, VAN, VGK, WPG.
+6. Buffalo’s Ys (Abdul via Geoff, 3:16 PM ET): **arena-text only**. Realistic Genesis **without text** has **no** Ys. Do not put Ys on the no-text path.
+7. Centre-ice mocks (Abdul via Geoff, 3:16 PM ET): make **both** variants (no text and plus text) on `art/ice/centre-mock-base.png`. **Default overlay on every mock PNG:** draw **after 3× NEAREST upscale** (`internal/centre-ice-mock-overlay.py`): thin **8×8 grid**; **#FF00FF** 1px outline = logo tiles; **#FF8000** 1px outline = stock crest slot (24 tiles; drawn on top where it overlaps). Not red, green, ice cyan, or grey. Full-circle teams may use text freely. **Logo-centre teams** (TOR, ANA, CBJ, DET): text in a tile that also has blue circle uses **rink palette line**; report affected text pixels per team.
+8. **Centre ice has no transparency** (Abdul via Geoff, hard rule). On-cartridge crest tiles are replaced in VRAM; **every replaced 8×8 tile is drawn in full**. Non-logo pixels inside a replaced tile are the real **ice cyan** from the rink palette line, or the **circle/line** pixels that tile carries—not holes and not index 0 as see-through. **Untouched tiles** come from the base rink only. Mocks must composite the same way; a cyan fill that matches rink ice cyan is correct, not a bug.
+9. Standard mock base (Abdul via Geoff, 3:14 PM ET): one image for every centre-ice mock. Stock rink from the retail name table and CRAM. Crest slot (24 tiles, map cols 21-26, rows 44-47) blanked to plain ice cyan. Keep the ice, red line, and original circle. **Standard file:** `leagues/current/art/ice/centre-mock-base.png` (128×96 RGB). Rebuild: `internal/build-mock-base.py` in the project store. Preview sheet: `media/centre-ice-genesis-ten-2026-12-09/mock-base.png`. Geoff is looking at why Toronto’s blue disappears. Do not rework the quantize until he reports. Re-check FLA, EDM, NYR, SJS solid-cyan notes against real ice cyan (rule 8).
+10. Every centre-ice mock shows a thin grid on every 8×8 tile (Abdul via Geoff, 3:19 PM ET). Replaced logo tiles get one outline, not red or green. Original crest-slot tiles get a different outline. 3×, at most 1000 px wide, big labels.
+11. Toronto source (Abdul, 3:36 PM ET): **Done** — `internal/tor-rebuild-source.py` → `art/ice/own/centre-rgba/TOR.png` + `rgba/TOR.png`; refs in `art/ice/tor-refs/`. Mocks `toronto-no-text.png` / `toronto-plus-text.png` rerendered (`toronto-mock-rerender.py`). Other teams wait.
+12. Abdul approved all 10 (3:26 PM ET). **Done 3:35 PM ET:** TOR scaled to fit magenta (`genesis-logo-centre.py` fit loop); spill 0. Full circle: FLA, OTT, EDM, BUF, NYR, SJS. Logo-only: TOR, ANA, CBJ, DET.
+12. **Done 3:35 PM ET:** Both variants × 10 on `centre-mock-base.png` with grid overlay; contact `contact-sheet-1.png` and `contact-sheet-2.png` (816 px wide). Report: `media/centre-ice-genesis-ten-2026-12-09/ten-mock-report.json`. Regen: `internal/genesis-ten-centre-mocks.py`. Branch `cursor/centre-ice-genesis-ten-a67a` (league PNGs only). No merge #415, #527, #416. Nothing in-game.
+13. Do not merge. Nothing in-game. Leave #415 and #527 alone. One worker.
+
+- Upright: Genesis and native full colour. Native stays the crest file.
+- Sideways: renamed from Cartridge, turned as arena. Genesis and native.
+- Realistic: a Genesis version and a native version.
+- Realistic + arena text: a Genesis version and a native version.
+- Realistic, to scale: keep the Extra label. Do not mention NHL Classic in 9x Studio references.
+- Red line: native only for now.
 - Overbar is the shared SDL2 host. Never call it PulseMan.
