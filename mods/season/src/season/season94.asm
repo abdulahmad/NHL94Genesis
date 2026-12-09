@@ -2261,6 +2261,7 @@ PrintPreviousDay	;PREVIOUS DAY title
 
 DrawGamesToday	;Draw the date, the day's games and the arrows
 	movem.l	d0-d7/a0-a6,-(sp)
+	move.w	(HalfRowFirst).w,(HalfRowNext).w	;(the half-row chars again: the scores and marks, HalfRowMove)
 	cmpi.w	#2,(setupdir).w
 	beq.w	.1
 	cmpi.w	#3,(setupdir).w
@@ -2376,16 +2377,30 @@ DrawGamesToday	;Draw the date, the day's games and the arrows
 	IF LEAGUE=32
 	btst	#5,(SeasonFlags).w
 	beq.w	.nomarks
-	move.w	#$1A,(printx).w
-	movea.l	#GameRowsTbl5,a1
-	move.b	(a1,d2.w),(printy+1).w
+	movem.l	d0-d2,-(sp)
+	move.w	#$1A,(printx).w			;(the away team's: printed on the spare row, then moved beside the middle of its banner)
+	move.w	#HalfRowScratch,(printy).w
 	jsr	(PrintSpotMark).l
-	move.w	#$1A,(printx).w
-	movea.l	#GameRowsTbl6,a1
-	move.b	(a1,d2.w),(printy+1).w
+	movea.l	#GameRowsTbl1,a1
+	clr.w	d1
+	move.b	(a1,d2.w),d1
+	moveq	#$1A,d0
+	moveq	#3,d2
+	bsr.w	HalfRowMove
+	movem.l	(sp)+,d0-d2
+	move.w	#$1A,(printx).w			;(the home team's)
+	move.w	#HalfRowScratch,(printy).w
 	clr.w	d1
 	move.b	(a0,d0.w),d1
 	jsr	(PrintSpotMark).l
+	movem.l	d0-d2,-(sp)
+	movea.l	#GameRowsTbl2,a1
+	clr.w	d1
+	move.b	(a1,d2.w),d1
+	moveq	#$1A,d0
+	moveq	#3,d2
+	bsr.w	HalfRowMove
+	movem.l	(sp)+,d0-d2
 .nomarks
 	ENDIF
 	movea.l	#GameRowsTbl4,a1
@@ -2416,10 +2431,10 @@ PrintGameScores	;Print both scores of a played game line
 	movem.l	d0-d7/a0-a6,-(sp)
 	clr.w	d5
 	move.b	2(a0,d0.w),d5
-	movea.l	#GameRowsTbl6,a1
+	movea.l	#GameRowsTbl2,a1			;(the home banner's rows)
 	bsr.w	PrintGameScore
 	move.b	3(a0,d0.w),d5
-	movea.l	#GameRowsTbl5,a1
+	movea.l	#GameRowsTbl1,a1			;(the away banner's)
 	bsr.w	PrintGameScore
 	move.b	4(a0,d0.w),d5			;went to overtime / a shootout: OT / SO between the two scores
 	andi.b	#(1<<GROT)|(1<<GRSO),d5
@@ -2445,16 +2460,127 @@ GameOTText	;OT by a played game's scores
 GameSOText	;SO
 	String	'SO'
 
-PrintGameScore	;Print one score
+PrintGameScore	;Print one score d5 beside the middle of the banner on rows (a1,d2) and +1 (HalfRowMove)
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(printz).l
-	String	-TXMAP1,$1C,$0,$0
-	move.b	(a1,d2.w),(printy+1).w
+	String	-TXMAP1,$1C,HalfRowScratch,$0
 	move.w	d5,d0
 	moveq	#2,d1
 	jsr	(PushNumberWidth).l
 	jsr	(print).l
+	clr.w	d1
+	move.b	(a1,d2.w),d1
+	moveq	#$1C,d0
+	moveq	#2,d2
+	bsr.w	HalfRowMove
 	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+HalfRowScratch equ $1E				;a row of map 1 below the screen: HalfRowMove's text is printed there first
+
+HalfRowMove	;Move the d2 cells printed on map 1's row HalfRowScratch from column d0 half a row down, onto rows d1 and
+	;d1 + 1, so the text sits on the line between the two (beside the middle of a 2-row banner; Abdul 2026-12-08:
+	;the playoff marks centred on the banners): each cell's char is cut in two new chars (from HalfRowNext): its top
+	;4 lines at the bottom of the one on row d1, its bottom 4 at the top of the one on row d1 + 1. The VDP is read
+	;back (the cell, then its char). A blank cell stays blank; with no room left the cell goes on row d1 + 1 as it is
+	movem.l	d0-d7/a0-a2,-(sp)
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
+	lea	-32(sp),sp
+	movea.l	#Vdata,a0
+	move.w	(Map1col).w,d7
+	subq.w	#1,d2
+.cell
+	move.w	#HalfRowScratch,d4		;the scratch cell
+	bsr.w	.mapaddr
+	moveq	#0,d3
+	bsr.w	HalfRowCmd
+	move.w	(a0),d5
+	move.w	#$7FF,d6
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	move.w	d6,(a0)					;(the scratch cell blanked)
+	move.w	d5,d6
+	andi.w	#$7FF,d6
+	cmpi.w	#$7FF,d6
+	beq.w	.same					;blank
+	cmpi.w	#($B400/32)-2,(HalfRowNext).w
+	bhi.w	.same					;(no room: as it is)
+	move.w	d6,d4					;read the char
+	lsl.w	#5,d4
+	moveq	#0,d3
+	bsr.w	HalfRowCmd
+	movea.l	sp,a1
+	moveq	#7,d6
+.rd
+	move.l	(a0),(a1)+
+	dbf	d6,.rd
+	move.w	(HalfRowNext).w,d6		;two new chars
+	addq.w	#2,(HalfRowNext).w
+	move.w	d6,d4
+	lsl.w	#5,d4
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	movea.l	sp,a1
+	moveq	#0,d3
+	move.l	d3,(a0)					;the top half: 4 clear lines, then the char's lines 0-3
+	move.l	d3,(a0)
+	move.l	d3,(a0)
+	move.l	d3,(a0)
+	moveq	#7,d3
+.wr									;lines 0-7 (into the top char's last 4 and the bottom char's first 4)
+	move.l	(a1)+,(a0)
+	dbf	d3,.wr
+	moveq	#0,d3
+	move.l	d3,(a0)					;the bottom half's last 4 lines clear
+	move.l	d3,(a0)
+	move.l	d3,(a0)
+	move.l	d3,(a0)
+	andi.w	#$F800,d5
+	or.w	d6,d5					;d5 = the top cell, d5 + 1 the bottom one
+	move.w	d1,d4
+	bsr.w	.mapaddr
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	move.w	d5,(a0)
+	addq.w	#1,d5
+	bra.w	.bottom
+.same								;blank (or no room): row d1 clear, the cell on row d1 + 1
+	move.w	d1,d4
+	bsr.w	.mapaddr
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	move.w	#$7FF,(a0)
+.bottom
+	move.w	d1,d4
+	addq.w	#1,d4
+	bsr.w	.mapaddr
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	move.w	d5,(a0)
+	addq.w	#1,d0
+	dbf	d2,.cell
+	lea	32(sp),sp
+	move.w	(sp)+,(disflags).w
+	movem.l	(sp)+,d0-d7/a0-a2
+	rts
+.mapaddr							;d4 = row: d4 = map 1's address of column d0 on it
+	asl.w	d7,d4
+	add.w	d0,d4
+	add.w	d4,d4
+	add.w	(VmMAP1).w,d4
+	rts
+
+HalfRowCmd	;Set the VDP to read (d3 = 0) or write (d3 = $4000) VRAM at d4 (a0 = Vdata)
+	move.l	d4,-(sp)
+	andi.l	#$FFFF,d4
+	asl.l	#2,d4
+	lsr.w	#2,d4
+	or.w	d3,d4
+	swap	d4
+	andi.w	#3,d4
+	move.l	d4,Vctrl-Vdata(a0)
+	move.l	(sp)+,d4
 	rts
 
 DrawGameCursor	;Erase the cursor on the previous line and draw it on the current line
@@ -2656,6 +2782,8 @@ GamesTodayGfx	;Games today video setup and graphics
 	moveq	#0,d2					;no panel: text on the blue background (Abdul)
 	moveq	#$16,d3
 	jsr	(SeasonBackdrop).l
+	move.w	d4,(HalfRowFirst).w		;(free chars from here: HalfRowMove)
+	move.w	d4,(HalfRowNext).w
 	rts
 
 GamesTodayHelp	;Games today help line
