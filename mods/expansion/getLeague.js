@@ -8,8 +8,8 @@
 //   LEAGUE_CREST=turned with LEAGUE_SET: each team's centre ice crest from the folder's art/ice/turned/ (its logo turned as its
 //                       arena paints it) where it has one, art/ice/ elsewhere (romleague --ice turned).
 //   LEAGUE_CREST=full: art/ice/full/ (split full-circle crest; romleague --ice full). When the set has
-//                       art/ice/rgba/, composeIceFull.py rebuilds art/ice/full/ from those layers and art/ice/text/
-//                       before the pack, so the cartridge and the native port come from one picture.
+//                       art/ice/rgba/, composeIceFull.py rebuilds art/ice/full/ from the stock upright
+//                       art/ice/TEAM.png plus the ring in art/ice/text/ before the pack.
 //                       LEAGUE_CREST=realistic: art/ice/ only,
 //                       built from quantized full-colour sources (romleague --ice realistic → same path as upright).
 //   LEAGUE_FILES=none   leave the league folder's own text files out of the ROM (they go in by default: tools/league/files.js,

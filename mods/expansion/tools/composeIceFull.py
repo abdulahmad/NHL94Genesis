@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
-"""Compose art/ice/full/TEAM.png from art/ice/rgba + art/ice/text for romleague --ice full.
+"""Compose art/ice/full/TEAM.png for romleague --ice full.
 
-Those two layers are what the native port draws (NHLClassic centre.py). This keeps that
-picture at its own size, centre-padded to a multiple of 8, and quantizes it to the team's
-home palette (the same colour rules as NHLClassic icecolours.py). Index 0 stays clear, so
-a cell with no paint is left as a rink tile.
-
-Where the crest is clear on the centre line, the retail rink tile's own pixels are copied
-in. Those cells are drawn on the rink palette, so the line is the stock one. A light face
-with no white in the home palette uses that palette's lightest grey, not a clear pixel.
-The canvas is the multiple of 8 that puts this picture on the centre of the crest box.
+This first cartridge option is the stock upright crest: art/ice/TEAM.png, the 48x32 logo,
+at the stock crest box. The arena ring (art/ice/text) is drawn around it. Index 0 is the
+home palette's ice colour, so a clear pixel in that box is blue ice. The packer still
+writes a tile for a clear cell of the box, because the stock rink has no ice tile there.
 
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET [TEAM ...]
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET --all
@@ -421,7 +416,8 @@ def fit_tiles(idx, cap=TILE_CAP):
         for icx in range(fcw):
             cy, cx = icy * 8, icx * 8
             cell = idx[cy:cy + 8, cx:cx + 8]
-            if not cell.any():
+            in_box = pad_x <= icx < pad_x + BOX_TW and pad_y <= icy < pad_y + BOX_TH
+            if not cell.any() and not in_box:
                 continue
             word = 0
             if box is not None:
@@ -455,27 +451,44 @@ def fit_tiles(idx, cap=TILE_CAP):
     return merged, farthest
 
 
+CANVAS_W, CANVAS_H = 128, 96
+
+
+def paste_centred(canvas, src):
+    """Put src on the canvas so its centre is the stock crest box's centre."""
+    h, w = src.shape[:2]
+    H, W = canvas.shape
+    x0, y0 = W // 2 - w // 2, H // 2 - h // 2
+    x1, y1 = max(0, x0), max(0, y0)
+    sx, sy = x1 - x0, y1 - y0
+    x2, y2 = min(W, x0 + w), min(H, y0 + h)
+    canvas[y1:y2, x1:x2] = src[sy:sy + (y2 - y1), sx:sx + (x2 - x1)]
+
+
 def write_team(folder, team, pal):
+    """Stock 48x32 upright crest, with the arena ring around it. Not the realistic picture."""
     ice = os.path.join(folder, 'art', 'ice')
-    rgba = os.path.join(ice, 'rgba', f'{team}.png')
-    if not os.path.isfile(rgba):
-        src = os.path.join(ice, f'{team}.png')
-        if os.path.isfile(src):
-            import shutil
-            os.makedirs(os.path.join(ice, 'full'), exist_ok=True)
-            shutil.copy2(src, os.path.join(ice, 'full', f'{team}.png'))
-            return 'copy'
+    src = os.path.join(ice, f'{team}.png')
+    if not os.path.isfile(src):
         return 'skip'
+    logo = Image.open(src)
+    if logo.mode != 'P':
+        print(f'composeIceFull: {team} art/ice is not indexed; left as it was', file=sys.stderr)
+        return 'skip'
+    logo_i = np.asarray(logo)
+    idx = np.zeros((CANVAS_H, CANVAS_W), np.uint8)
     text = os.path.join(ice, 'text', f'{team}.png')
-    rgb, al = composite_rgba_text(rgba, text)
-    idx = bake_line(pad_box(nearest(rgb, al, pal)), pal)
+    if os.path.isfile(text):
+        tex = np.asarray(Image.open(text).convert('RGBA')).astype(float)
+        paste_centred(idx, nearest(tex[..., :3], tex[..., 3] / 255, pal))
+    paste_centred(idx, logo_i)
     merged, farthest = fit_tiles(idx)
     im = Image.fromarray(idx, 'P')
     im.putpalette([int(v) for v in pal.reshape(-1)] + [0] * (768 - 48))
     os.makedirs(os.path.join(ice, 'full'), exist_ok=True)
     im.save(os.path.join(ice, 'full', f'{team}.png'))
     note = f', {merged} tiles snapped (max {farthest} px)' if merged else ''
-    return f'compose {idx.shape[1]}x{idx.shape[0]}{note}'
+    return f'upright {idx.shape[1]}x{idx.shape[0]}{note}'
 
 
 def main():
@@ -486,8 +499,8 @@ def main():
     pals = palettes(folder)
     teams = [t for t in sys.argv[2:] if t != '--all']
     if '--all' in sys.argv:
-        rgba_dir = os.path.join(folder, 'art', 'ice', 'rgba')
-        teams = sorted({f[:-4] for f in os.listdir(rgba_dir) if f.endswith('.png')}) if os.path.isdir(rgba_dir) else []
+        ice_dir = os.path.join(folder, 'art', 'ice')
+        teams = sorted(f[:-4] for f in os.listdir(ice_dir) if f.endswith('.png')) if os.path.isdir(ice_dir) else []
     for team in teams:
         if team not in pals:
             print(f'{team}: no home palette in colours.csv')

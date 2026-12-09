@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: full-circle centre ice art. The six centre-line rows are copied from the retail line tile and drawn on palette line 0. The Senator's face uses the crest's lightest grey, not a clear pixel. Position and scale are unchanged. The displaced-tile copy stays at char `$69C`.
+- Stage / unit: full-circle centre ice, stock upright first. `art/ice/full` is the 48×32 upright crest at the stock box, with the arena ring around it. Clear cells of the box are packed, so the middle is ice (home colour 0) and not a hole. Scale and position are the stock crest. The displaced-tile copy stays at char `$69C`. The other native logo options are not started.
 - Branch: `cursor/centre-ice-art-2b4c` (PR #415 into `main`, not merged). C-port PR #527 is not merged; it lands with this. Geoff reviews before Abdul.
-- Last check: `tools/verify_all.sh -q` ALL MATCH with the crest option off. Opening27 `LEAGUE_CREST=full` checksum `$1E77B82A`, SNASM 0 errors. Alignment renders are the upright logo, the sideways logo, and both, on the stock centre circle.
-- Next: Geoff's look at those three renders before any move. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
+- Last check: `tools/verify_all.sh -q` ALL MATCH with the crest option off. Opening27 `LEAGUE_CREST=full` checksum `$1C95193E`, SNASM 0 errors. Shot: `media/centre-ice-art-2026-12-09/stock-upright-3x.png`.
+- Next: Geoff's look at `stock-upright-3x.png` before any move. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)
 

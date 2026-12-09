@@ -305,19 +305,7 @@ XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word. a3 = 
 		move.w	d0,d1
 		move.w	(sp)+,d0
 		move.w	d1,d6
-		andi.w	#$6000,d6			;palette the packer stored
-		move.w	d0,d2
-		sub.w	(VmMAP2).w,d2
-		lsr.w	#1,d2
-		lsr.w	#6,d2				;rink map row. The stock centre line is rows 45 and 46
-		cmpi.w	#45,d2				;(the six pixels centred on the crest box).
-		beq.s	.stock
-		cmpi.w	#46,d2
-		bne.s	.keep
-.stock
-		moveq	#0,d6				;those cells hold the retail line pixels, so they stay line 0
-		bra.s	.apply
-.keep
+		andi.w	#$6000,d6			;palette the packer stored. The crest and the ring are line 2.
 		tst.w	d6
 		bne.s	.pal
 		moveq	#0,d6
