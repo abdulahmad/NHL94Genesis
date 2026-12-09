@@ -6,11 +6,11 @@ picture at its own size, centre-padded to a multiple of 8, and quantizes it to t
 home palette (the same colour rules as NHLClassic icecolours.py). Index 0 stays clear, so
 a cell with no paint is left as a rink tile.
 
-A crest tile replaces the rink tile. Its index 0 is the backdrop, not the line that was
-under it, and the loader draws the cell in the home palette. The six rows of the centre
-line (centred on the stock 48x32 box, which is where the packer places this picture) are
-therefore filled, in any cell that carries paint, with the home colour nearest the rink
-line. Unpainted cells stay clear and keep the rink's own line beside the circle.
+Index 0 stays clear. The six centre-line rows are the rink's own patterned line (its tile
+cycle, its reds), and the other pixels of those cells are indexed for the rink palette,
+because the packer draws that cell on palette line 0. Every other cell stays in the home
+palette. The canvas is the multiple of 8 that puts this picture on the centre of the crest
+box, so the circle covers the rink's faceoff circle instead of leaving a gap at one edge.
 
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET [TEAM ...]
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET --all
@@ -30,8 +30,6 @@ BOX_TW, BOX_TH = 6, 4
 BOX_W, BOX_H = 48, 32
 # art_ice_make_full: 65 rink tiles + 16 at $6F0 + 32 at $7C0.
 TILE_CAP = 65 + 16 + 32
-# Rink palette index 9, $088E. The line's body colour (retail jim, palette at the rink).
-RINK_LINE = np.array([255.0, 144.0, 144.0])
 LEVEL = (0, 52, 87, 116, 144, 172, 206, 255)
 USE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 
@@ -79,49 +77,85 @@ def composite_rgba_text(rgba_path, text_path):
     return out[..., :3], out[..., 3] / 255
 
 
+def canvas_size(n, box):
+    """Smallest multiple of 8 that holds n and that the packer centres on the crest box.
+
+    The packer places the canvas with pad = (tiles - box_tiles) // 2. When that difference is
+    odd the picture sits four pixels off the box, and the rink's faceoff circle shows past one
+    edge. One extra tile makes the pad land on the box centre.
+    """
+    c = (n + 7) & ~7
+    while (c // 8 - box) % 2 and c + 8 <= 128:
+        c += 8
+    return c
+
+
 def pad_box(idx):
-    """Centre the picture on a multiple-of-8 canvas the packer can place on the 48x32 box."""
+    """Place the picture so its centre is the crest box's centre."""
     h, w = idx.shape
-    H, W = (h + 7) & ~7, (w + 7) & ~7
-    if H > 128 or W > 128:
+    H, W = canvas_size(h, BOX_TH), canvas_size(w, BOX_TW)
+    if H > 128 or W > 128 or H < h or W < w:
         raise SystemExit(f'centre ice {w}x{h} pads to {W}x{H}; the packer allows at most 128x128')
-    if H == h and W == w:
-        return idx
     out = np.zeros((H, W), np.uint8)
-    y0, x0 = (H - h) // 2, (W - w) // 2
+    x0 = ((W // 8 - BOX_TW) // 2) * 8 + BOX_W // 2 - w // 2
+    y0 = ((H // 8 - BOX_TH) // 2) * 8 + BOX_H // 2 - h // 2
+    if x0 < 0 or y0 < 0 or x0 + w > W or y0 + h > H:
+        raise SystemExit(f'centre ice {w}x{h} does not sit on the {W}x{H} canvas')
     out[y0:y0 + h, x0:x0 + w] = idx
     return out
 
 
-def line_slot(pal):
-    best_i, best_d = 1, 1e300
-    for i in range(1, 16):
-        c = pal[i]
-        rm = (RINK_LINE[0] + c[0]) / 2
-        dr, dg, db = RINK_LINE - c
+def ice_palette():
+    """Retail rink palette line 0. The centre line is indices 8, 9 and 10 of this."""
+    rom = retail_rom()
+    if rom is None:
+        return None
+    pal = RINK_LIST + int.from_bytes(rom[RINK_LIST:RINK_LIST + 4], 'big')
+    cols = []
+    for i in range(16):
+        word = int.from_bytes(rom[pal + 2 * i:pal + 2 * i + 2], 'big')
+        cols.append(rgb_of(f'{word:04X}'))
+    return np.array(cols, float)
+
+
+def ice_slot(rgb, ice):
+    best_i, best_d = 0, 1e300
+    for i in range(16):
+        c = ice[i]
+        rm = (rgb[0] + c[0]) / 2
+        dr, dg, db = rgb - c
         d = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db
         if d < best_d:
             best_d, best_i = float(d), i
     return best_i
 
 
-def stamp_line(idx, pal):
-    """Fill the rink line's rows inside any cell that has paint. Clear cells stay clear."""
+def open_line(idx, pal):
+    """Leave the centre line clear, and index the rest of those cells for the rink palette."""
     h, w = idx.shape
     if h <= BOX_H and w <= BOX_W:
         return idx
-    fcw, fch = w // 8, h // 8
-    box_cy = ((fch - BOX_TH) // 2) * 8 + BOX_H // 2
-    y0 = box_cy - LINE_H // 2
-    rows = [y for y in range(y0, y0 + LINE_H) if 0 <= y < h]
-    slot = line_slot(pal)
+    fch = h // 8
+    line0 = ((fch - BOX_TH) // 2) * 8 + BOX_H // 2 - LINE_H // 2
+    rows = {y for y in range(line0, line0 + LINE_H) if 0 <= y < h}
+    ice = ice_palette()
+    remap = [0] * 16
+    if ice is not None:
+        remap = [0 if i == 0 else ice_slot(pal[i], ice) for i in range(16)]
+    else:
+        print('composeIceFull: no retail ROM; the centre line is clear but those cells stay in the home palette', file=sys.stderr)
     for cy in range(0, h, 8):
+        if not any(y in rows for y in range(cy, min(cy + 8, h))):
+            continue
         for cx in range(0, w, 8):
             if not idx[cy:cy + 8, cx:cx + 8].any():
                 continue
-            for y in rows:
-                if cy <= y < cy + 8:
-                    idx[y, cx:cx + 8] = slot
+            for y in range(cy, min(cy + 8, h)):
+                for x in range(cx, min(cx + 8, w)):
+                    if y in rows:
+                        idx[y, x] = 0
+                    elif idx[y, x] and ice is not None:
+                        idx[y, x] = remap[int(idx[y, x])]
     return idx
 
 
@@ -170,6 +204,197 @@ def rink_map(rom):
         if box:
             break
     return words, box
+
+
+RINK_TILES = 0x56062
+_TILES = {}
+
+
+def rink_tiles(rom):
+    """Rinktiles, DecompressBytecode. Cached. Returns (count, bytes of 32 per tile)."""
+    key = id(rom)
+    if key in _TILES:
+        return _TILES[key]
+    n = int.from_bytes(rom[RINK_TILES:RINK_TILES + 2], 'big')
+    count = n & 0x7FFF
+    want = count * 32
+    if not (n & 0x8000):
+        data = rom[RINK_TILES + 2:RINK_TILES + 2 + want]
+        _TILES[key] = (count, data)
+        return count, data
+    ring = [0] * 256
+    idx = 0
+    src = RINK_TILES + 2
+    got = 0
+    out = bytearray()
+
+    def put(v):
+        nonlocal idx, got
+        ring[idx] = v & 255
+        idx = (idx + 1) & 255
+        if idx == 0:
+            for q in range(256):
+                if got >= want:
+                    break
+                out.append(ring[q])
+                got += 1
+
+    while got < want:
+        op = rom[src]
+        src += 1
+        step = 1
+        hi = op >> 4
+        if hi <= 1:
+            for _k in range((op & 0x1F) + 1):
+                put(rom[src])
+                src += 1
+            continue
+        if hi == 2:
+            for _k in range((op & 0xF) + 1):
+                put(0)
+            continue
+        if hi == 3:
+            v = rom[src]
+            src += 1
+            for _k in range((op & 0xF) + 3):
+                put(v)
+            continue
+        if 4 <= hi <= 7:
+            c, dist = (op & 7) + 1, ((op >> 3) & 7) + 1
+        elif hi == 8:
+            c, dist = (op & 0xF) + 2, rom[src]
+            src += 1
+        elif hi == 9:
+            b = rom[src]
+            src += 1
+            c, dist = (((op << 1) | (b >> 7)) & 0x1F) + 2, (b & 0x7F) + 1
+        elif hi == 10:
+            b = rom[src]
+            src += 1
+            c, dist = (((op << 8 | b) >> 6) & 0x3F) + 2, (b & 0x3F) + 1
+        elif hi == 11:
+            b = rom[src]
+            src += 1
+            c, dist = (((op << 8 | b) >> 5) & 0x7F) + 2, (b & 0x1F) + 1
+        elif hi in (12, 13):
+            c, dist, step = (op & 3) + 1, ((op >> 2) & 7) + 1, -1
+        elif hi == 14:
+            c, dist, step = (op & 0xF) + 2, rom[src], -1
+            src += 1
+            if dist == 0:
+                for q in range(idx):
+                    if got >= want:
+                        break
+                    out.append(ring[q])
+                    got += 1
+                break
+        else:
+            b = rom[src]
+            src += 1
+            c, dist, step = (((op << 1) | (b >> 7)) & 0x1F) + 2, (b & 0x7F) + 1, -1
+        fr = (idx - dist) & 255
+        for _k in range(c + 1):
+            v = ring[fr]
+            fr = (fr + step) & 255
+            put(v)
+    if got != want:
+        raise SystemExit(f'rink tiles decompressed {got} bytes, expected {want}')
+    _TILES[key] = (count, bytes(out))
+    return count, bytes(out)
+
+
+def cell_colour(tiles, count, word, x, y):
+    """Visual colour 0-15 of map word `word` at a pixel of its cell."""
+    ch = word & 0x7FF
+    if ch < 0 or ch >= count:
+        return 0
+    sx = 7 - x if word & 0x800 else x
+    sy = 7 - y if word & 0x1000 else y
+    b = tiles[ch * 32 + sy * 4 + sx // 2]
+    return (b & 15) if (sx & 1) else (b >> 4)
+
+
+def _line_colour(c):
+    return c in (8, 9, 10)
+
+
+def _has_blue(tiles, count, word):
+    for y in range(8):
+        for x in range(8):
+            if cell_colour(tiles, count, word, x, y) in (11, 13, 15):
+                return True
+    return False
+
+
+def _has_line(tiles, count, word):
+    for y in range(8):
+        for x in range(8):
+            if _line_colour(cell_colour(tiles, count, word, x, y)):
+                return True
+    return False
+
+
+def line_cycle(rom, words):
+    """The plain centre-line tile for each phase of a row, read from the rink beside the crest.
+
+    The line is a 3-tile cycle (12C, 12D, 12E on the top half, and the matching flipped tiles
+    below). The faceoff circle and the stock crest interrupt it. The phase is the map column
+    mod 3, which is the same on both sides of the circle, so the line through the circle is
+    that cycle and not a flat colour.
+    """
+    count, tiles = rink_tiles(rom)
+    votes = {}
+    for y in range(words.shape[0]):
+        for x in range(words.shape[1]):
+            word = int(words[y, x])
+            ch = word & 0x7FF
+            if (word >> 13) & 3:
+                continue
+            if count - 24 <= ch < count:
+                continue
+            if not _has_line(tiles, count, word) or _has_blue(tiles, count, word):
+                continue
+            votes.setdefault((y, x % 3), []).append(word)
+    cycle = {}
+    for key, ws in votes.items():
+        cycle[key] = max(set(ws), key=ws.count)
+    return count, tiles, cycle
+
+
+def paint_line(idx):
+    """Write the rink's patterned centre line through any cell that carries paint."""
+    rom = retail_rom()
+    if rom is None:
+        print('composeIceFull: no retail ROM; the centre line is left clear', file=sys.stderr)
+        return idx
+    words, box = rink_map(rom)
+    if box is None:
+        print('composeIceFull: no crest box in the rink map; the centre line is left clear', file=sys.stderr)
+        return idx
+    count, tiles, cycle = line_cycle(rom, words)
+    h, w = idx.shape
+    fcw, fch = w // 8, h // 8
+    pad_x = (fcw - BOX_TW) // 2
+    pad_y = (fch - BOX_TH) // 2
+    line0 = pad_y * 8 + BOX_H // 2 - LINE_H // 2
+    rows = range(line0, line0 + LINE_H)
+    for icy in range(fch):
+        if not any(line0 <= icy * 8 + y < line0 + LINE_H for y in range(8)):
+            continue
+        for icx in range(fcw):
+            cy, cx = icy * 8, icx * 8
+            if not idx[cy:cy + 8, cx:cx + 8].any():
+                continue
+            my, mx = box[1] - pad_y + icy, box[0] - pad_x + icx
+            for y in rows:
+                if not (cy <= y < cy + 8):
+                    continue
+                word = cycle.get((my, mx % 3))
+                if word is None:
+                    continue
+                for x in range(8):
+                    idx[y, cx + x] = cell_colour(tiles, count, word, x, y - cy)
+    return idx
 
 
 def flipped(cell, word):
@@ -248,7 +473,7 @@ def write_team(folder, team, pal):
         return 'skip'
     text = os.path.join(ice, 'text', f'{team}.png')
     rgb, al = composite_rgba_text(rgba, text)
-    idx = stamp_line(pad_box(nearest(rgb, al, pal)), pal)
+    idx = paint_line(open_line(pad_box(nearest(rgb, al, pal)), pal))
     merged, farthest = fit_tiles(idx)
     im = Image.fromarray(idx, 'P')
     im.putpalette([int(v) for v in pal.reshape(-1)] + [0] * (768 - 48))
