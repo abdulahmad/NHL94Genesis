@@ -8,8 +8,9 @@ The cartridge's `InitScores` plays 0-2 periods of each other game before the pre
 one more, so at the pregame no game is past its 3rd period and `SetScore` asks for a highlight only from the first
 intermission on. The patch makes `InitScores` play 0-3 periods (`moveq #4`), so a game in its 3rd meets the pregame's
 `UpdateScores`, which sends it to overtime when it is within a goal, and `DoHiLights` plays it at the Start Game screen.
-`TickerAfterInit` makes sure a pregame always has one (see the notes from the source below). A season game's ticker
-(`gsflags` bit 7) is left alone. 4 bytes in the first MB.
+`TickerAfterInit` makes sure a pregame always has one (see the notes from the source below). A season game
+(`gsflags` bit 7) can be that game only when it ended one goal apart, and `.close` does not change its score, so
+`TickerSetScore` keeps the real result. 4 bytes in the first MB.
 
 From `src/ticker/ticker94.asm`:
 
@@ -21,7 +22,9 @@ intermission on. With the mod InitScores plays 0-3 periods (src.patch): a game a
 UpdateScores, which sends it to overtime when it is within a goal (gsfhl), and DoHiLights plays it at the Start
 Game screen. And so that a pregame always has one: when no other game is then in its 3rd period within a goal, one
 game not over (randomd0 picks it, on the game's own seed) is played on to its 3rd, and the losing side's score is
-brought to one goal behind. A season game's ticker (gsflags bit 7: today's real results) is left as it is.
+brought to one goal behind. A season game's ticker holds today's real results (gsflags bit 7): only a real game that
+ended one goal apart can be played on, and its scores are left to TickerSetScore (the season mod), which stops it
+tied at the end of its 3rd and asks for the highlight, so the real result stays.
 The same steps, in the same order, as the native port's mods/ticker.c.
 ```
 
