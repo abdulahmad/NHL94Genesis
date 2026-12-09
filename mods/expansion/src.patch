@@ -417,12 +417,14 @@ index 9ce2a42..7a86e13 100644
  	asl.w	#2,d0
  	movea.l	0(a2,d0.w),a2			;its graphics
 +	cmpi.b	#2,(a2)					;2: split full-circle crest (mods/expansion/league94.asm)
-+	beq.w	(XLoadHomeTeamGfx).l
++	beq.s	LoadHomeTeamGfx_full
 +	subi.w	#$18,d4					;the team graphics sit $18 tiles before d4
  	addq.w	#8,a2					;skip the header
  	jsr	(DecompressGraphicsPlain).l
  	move.w	(sp)+,d0
  	rts
++LoadHomeTeamGfx_full
++	jmp	(XLoadHomeTeamGfx).l
 -TeamGfxList							;LoadHomeTeamGfx: one address per team (TeamList order) in NHLPALogoMap
 +TeamGfxList equ LgTeamGfxList
 +TeamGfxList_cart							;LoadHomeTeamGfx: one address per team (TeamList order) in NHLPALogoMap

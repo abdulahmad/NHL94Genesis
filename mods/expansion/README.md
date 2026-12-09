@@ -21,7 +21,7 @@ too). [leagues/README.md](../../leagues/README.md) lists every rule.
 Centre ice: each team's crest in the ROM is the folder's `art/ice/TEAM.png` (48 x 32, the home palette). A folder can also hold
 `art/ice/turned/TEAM.png`, the team's logo turned the way its arena paints it. Build with `LEAGUE_CREST=turned` to use those
 (teams without one keep `art/ice/`). **`LEAGUE_CREST=full`** uses `art/ice/full/` and the split loader in `league94.asm`
-(`XLoadHomeTeamGfx`: tiles in the rink set plus VRAM `$6F0–$6FF` and `$7C0–$7DF`). See [docs/CENTRE_ICE_ROM.md](../../docs/CENTRE_ICE_ROM.md).
+(`XLoadHomeTeamGfx`: tiles in the rink set plus VRAM `$6F0–$6FF` and `$7C0–$7DF`. The header and the map patches are little-endian, and the sprite table moves to `$D800` so `$6F0` is free). See [docs/CENTRE_ICE_ROM.md](../../docs/CENTRE_ICE_ROM.md).
 Regenerate league art with NHLClassic `classic/rosters-modern/` (`icecolours.py`, `centre.py`) and
 `mods/expansion/tools/composeIceFull.py` for `art/ice/full/` (rgba + text → indexed crest;
 `python3 mods/expansion/tools/composeIceFull.py path/to/league-set --all`). To smoke-test **`LEAGUE_CREST=full`** locally,

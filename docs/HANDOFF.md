@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: mods Recommended preset and menu UX on `main` (#403); NHL9XStudio ROM presets on `main` (#316, v1.96.4). Centre ice ROM loader on `main` (#400/#520).
-- Branch: `main` for mods; centre ice tile allocator `cursor/centre-ice-allocator-4345` → merge when CI green.
-- Last check: mods CI `apply` green on PR #403; `node tools/checkMods.js --apply-only`.
-- Next: centre ice allocator merge; emulator verify full circle (OTT); Sega CD: `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: full-circle centre ice on the expansion ROM. Little-endian header read, sprite table moved off `$6F0`, rink tiles past the 24-tile hole copied to char `$680`, patch rows folded onto plane B's 32 rows.
+- Branch: `cursor/centre-ice-le-vram-0c30` (PR into `main`).
+- Last check: `npm run build -- --mods expansion` with `LEAGUE_SET=opening27` and `LEAGUE_CREST=full` (SNASM 0 errors). GPGX faceoff, home Ottawa: the OTT crest and the CENTRE CANADIAN TIRE ring are on the ice.
+- Next: merge that PR; Sega CD: `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)
 
