@@ -59,8 +59,8 @@ When the one-worker rule landed, two threads were mid-task. The JIM thread has f
 - Bug: in the faceoff window, white versus white used one shared slot table, so both teams' pants were wrong and the referee face on palette line 1 was remapped.
 - Fix: each team gets its own character window. Home's current frame is copied to `faceoffvrcset+0` (32 chars) and remapped with his jersey `PcsLut`. The visitor's frame goes to `faceoffvrcset+32` and is drawn on line 3. The referee stays at `faceoffvrcset+64` (16 chars) on stock line 1.
 - Handedness, from the code, answered 9 Dec 2026: one `FaceOff.anim` set. Left-handed centres are frames 1–3. Right-handed centres are frames 4–6, different tiles with the flip bit already set. They are not mirrors. Same handedness is one frame with one player flipped, so one faces the camera and one has his back turned. Opposite handedness is one player on 1–3 and the other on 4–6, so both face the camera or both have their backs turned. The palette follows the team, not the facing. The fix copies whichever frame is current, so this does not show the fix is wrong. #416 was not changed for the question.
-- Verified: 3× before/after crops are in `media/florida-pants-2026-12-09/` (white versus white, and Ottawa home). Geoff has not signed off in this log.
-- Next: wait for Geoff. Do not merge.
+- Verified: 3× before/after crops are in `media/florida-pants-2026-12-09/` (white versus white, and Ottawa home). At 1:15 PM ET Abdul asked for one frame with realistic centre ice, the NHL 92 scoreboard, PC sprites, and two same-handed players in the faceoff window. Ottawa (Dylan Cozens, right) at home against Colorado (Nathan MacKinnon, right). Both centres are on frame 4. Home attribute `$8800` (flipped, line 2), visitor `$A000` (not flipped, line 3). Referee frame 7, line 1. Clock 1st 10:00. The earlier Ottawa–Florida window was opposite hands, so it was not reused. Shots: `same-hand-rink-3x.png` and `same-hand-window-3x.png` in that same folder. #416 was not changed for this shot.
+- Next: wait for Abdul’s look at that combined frame, and for Geoff before any merge. Do not merge.
 
 ### Native keyboard and mouse sheet
 
