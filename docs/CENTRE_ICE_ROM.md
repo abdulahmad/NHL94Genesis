@@ -1,0 +1,92 @@
+# Centre ice on the expansion ROM
+
+This document is for the **real Genesis cartridge** built with the expansion mod (`LEAGUE_SET`, `mods/expansion`). The native port and NHL Classic draw extra modes (full-colour realistic, large circle) that are **not** stored in the ROM unless noted below.
+
+## Modes and `LEAGUE_CREST`
+
+| `LEAGUE_CREST` | League folder art | What the cartridge draws |
+| --- | --- | --- |
+| *(empty)* Upright | `art/ice/TEAM.png` (48×32, home jersey palette) | Stock layout: 24 tiles before `EASNcset` |
+| `turned` | `art/ice/turned/TEAM.png` where present, else `art/ice/` | Same 24-tile layout, turned crest |
+| `full` | `art/ice/full/TEAM.png` | **Full circle** (logo colours + arena text): split loader — tiles in the rink set plus VRAM `$6F0–$6FF` and `$7C0–$7DF`, with per-team map patches (see format below) |
+| `realistic` | *(not supported)* | Full-colour `art/ice/rgba` is never packed into a ROM. To approximate on cartridge, pre-quantize to the home palette (same rules as `icecolours.py` in NHL Classic) into `art/ice/` and build upright or turned. |
+
+Build:
+
+```bash
+LEAGUE_SET=/path/to/league npm run build -- --mods expansion
+npm run mods -- expansion --set LEAGUE_CREST=full
+```
+
+The native port must understand `romleague --ice full` (see NHL94Genesis-C-Port `docs/ROSTERS.md`). Set `PORT_DIR` if the port is not beside this repository.
+
+**Build `romleague` locally:** `git submodule update --init ext/pulseman` in the port, then `make build/romleague`. On Linux if the linker misses `-lstdc++`, link with `-L/usr/lib/gcc/$(gcc -dumpmachine)/$(gcc -dumpversion) -lstdc++` (see port `Makefile` CXXLIB).
+
+### Cloud agent could not push the port PR
+
+The Cursor Cloud Agent can open **NHL94Genesis** PRs, but GitHub denied **push** to **NHL94Genesis-C-Port** (`403` for `cursor[bot]`). That does not block you locally.
+
+Apply the port side from this repo (no bot access needed):
+
+```bash
+cd ../NHL94Genesis-C-Port
+git checkout -b centre-ice-rom-full
+git am ../NHL94Genesis/mods/expansion/docs/c-port-ice-full-64b8591.patch
+# push and merge your port PR, then build romleague
+```
+
+Or copy the same changes by hand and commit on the port.
+
+### Pulseman vs romleague
+
+`romleague` does **not** run the game. It links **PulseMan’s** static library `libmdrt.a` because roster building uses **`mdrt_png_read`** (league PNGs) and **`mdrt_zip_*`** (packed roster zips). The Makefile currently pulls in the whole library (VDP, FM, net, …), not just PNG/zip.
+
+| Approach | What it means |
+| --- | --- |
+| **Pull PulseMan (today)** | In the port: `git submodule update --init ext/pulseman`, then `make build/romleague`. One-time per clone; same as building the native game’s dependency. |
+| **Remove PulseMan later** | Possible refactor: link only `src/platform/png.c` + zip (or replace with stb_image/miniz). Would shrink romleague builds; not implemented yet. |
+
+You cannot drop the submodule **and** keep today’s `romleague` unchanged — something must decode PNGs.
+
+## Split full-circle ROM format (`ART_ICE_FULL`)
+
+Byte 0 of the team's `TeamGfxList` picture:
+
+| Value | Meaning |
+| --- | --- |
+| `0` | Home palette line (normal crest) |
+| `1` | Crowd palette line (`XCrowdIce` in `mods/expansion/src/expansion/league94.asm`) |
+| `2` | Split full-circle crest |
+
+Header for value `2` (little-endian counts, tile data uncompressed 4bpp interleaved as elsewhere in league art):
+
+```
++0   u8   kind = 2
++1   u8   crowd flag (0 or 1, same as kind 0/1 pictures)
++2   u16  nMain   tiles loaded at EASNcset - $18
++4   u16  n6F0    tiles at VRAM char $6F0 (max 16)
++6   u16  n7C0    tiles at VRAM char $7C0 (max 32)
++8   u16  nPatch  map patches for the forward rink
++10  bytes nMain*32 + n6F0*32 + n7C0*32 tile data
+     then nPatch × (u16 name_table_cell_index, u16 map_word)
+     then u16 nPatchRev and rev patches (same pair layout), if reverse-angle patches are present
+```
+
+**Runtime:** `LoadHomeTeamGfx` (expansion build) calls `XLoadHomeTeamGfx` when kind = 2: DMA tile blocks, then apply patches. Reload paths are unchanged (`setupice`, `ReloadRinkGraphics`, scoreboard paths that already call `LoadHomeTeamGfx`).
+
+**VRAM:** Do not place crest data in `$6A0–$6DF` or `$D000–$DBFF` during play; see centre-ice handoff (`NHLClassic/docs/handoff/centre-ice-logos.md`, parked ROM ideas §1).
+
+## Regenerating league art (private sets)
+
+Regeneration uses the **NHLClassic** `classic/rosters-modern/` scripts and reference pictures (public arena references and nhl.com SVGs; Abdul 2026-12-09: fine to use for ROM work).
+
+1. `export ROSTERS_MODERN_WORK=/tmp/ci/rm` (or your cache dir).
+2. `python3 centre.py …` and `python3 icecolours.py SET` for upright/turned `art/ice/` and `art/ice/turned/`.
+3. **Full circle for ROM:** `art/ice/full/TEAM.png` indexed, home palette, centred on the stock 48×32 box; **48×32 to 128×128** (multiples of 8). Smoke: `composeIceFull.py` crops rgba+text to 48×32; true circles from NHLClassic `art/ice/own/full` when available. `romleague --ice full` packs via `art_ice_make_full` (≤65 main + 16 `$6F0` + 32 `$7C0` tiles).
+4. Point `LEAGUE_SET` at the set folder; `LEAGUE_CREST=full` and a built port `romleague --ice full`; then `npm run league:check` and build.
+
+One-team trial: add a single `art/ice/full/TEAM.png` (indexed, home palette, circle at cartridge size per handoff geometry) and build with `LEAGUE_CREST=full` once `romleague --ice full` is available in the port beside this repo.
+
+## Emulator check
+
+With a built expansion ROM and `LEAGUE_CREST=full`, start an exhibition game as the home team that has `art/ice/full/`. Confirm centre ice at opening faceoff, after pause, after instant replay, and after a stats screen (all paths that reload rink graphics). Capture before/after shots for largest-tile teams (OTT) when the full set is available.

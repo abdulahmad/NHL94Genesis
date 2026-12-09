@@ -248,9 +248,9 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 									;highlight and the puck not fighting or on a faceoff. FightSetInst (both ways)
 									;decides, with d0 = 10 + max(0, 40 - ChkCnt)/4. If a3 then has pf2fight, both
 									;players start fighting and everyone else watches. Not with the Fighting line Off
-									;FightStyle 1 (NHL 92's, FIGHT_STYLE=92): no impact or rating test; FightRoll92
-									;decides. FightStyle 2 (hybrid): impact >= 10 on both, both fighting >= 2, then
-									;FightRoll92. As the C port's mods/fight.c checkfight, modes 2 and 3
+									;FightStyle 1 (NHL 92's, FIGHT_STYLE=92): no impact test; FightRoll92 decides.
+									;FightStyle 2 (hybrid): NHL 93's FightSetInst when both impacts >= 10, else
+									;FightRoll92 (fighting >= 2 gate inside FightRoll92). Matches the port checkfight.
 	tst.w	(FightOpt).w
 	bne.w	FightRts
 	if FightStyle<>1
@@ -288,10 +288,11 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	movea.l	a2,a0
 	bsr.w	.away
 	beq.w	.ex
-	if FightStyle<>0
+	if FightStyle=1
 	bsr.w	FightRoll92
 	beq.w	.ex						;no fight
-	else
+	endif
+	if FightStyle=0
 	moveq	#$28,d0					;40 - ChkCnt
 	sub.w	(ChkCnt).w,d0
 	bpl.w	.pos
@@ -304,6 +305,23 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	exg	a2,a3
 	btst	#pf2fight,pflags2(a3)	;set by FightSetInst?
 	beq.w	.ex						;no fight
+	endif
+	if FightStyle=2
+	moveq	#$28,d0					;NHL 93's test first, then 92's roll if still no fight
+	sub.w	(ChkCnt).w,d0
+	bpl.w	.hypos
+	clr.w	d0
+.hypos	lsr.w	#2,d0
+	addi.w	#$A,d0
+	bsr.w	FightSetInst
+	exg	a2,a3
+	bsr.w	FightSetInst
+	exg	a2,a3
+	btst	#pf2fight,pflags2(a3)
+	bne.w	.hyok
+	bsr.w	FightRoll92
+	beq.w	.ex
+.hyok
 	endif
 	clr.w	(ChkCnt).w
 	moveq	#$19,d0					;26 players per team

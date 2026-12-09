@@ -248,6 +248,12 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 	move.l	#SRStandingsBytes,d1
 	lea	(M68K_RAM).l,a0
 	jsr	(WriteSRAM).l
+	IF LEAGUE=32
+	move.l	#SROTLosses,d0				;(the overtime losses: SeasonOTLCount)
+	move.l	#LeaguePlayoffTeams,d1
+	lea	(M68K_RAM).l,a0
+	jsr	(WriteSRAM).l
+	ENDIF
 	move.l	#$24,(M68K_RAM).l
 	move.w	#5,(M68K_RAM+4).l
 	move.l	#SRGoalTotal,d0
@@ -1367,6 +1373,7 @@ RecordTeamResult	;Add a win, loss or tie to the team's standings record (3 bytes
 	IF LEAGUE=32
 	bsr.w	SeasonOTLoss				;Z: a loss in overtime or a shootout, counted in the T byte
 	beq.w	.4
+	bsr.w	SeasonOTLCount				;(ties and overtime losses: counted in SROTLosses too)
 	ENDIF
 	addq.l	#2,d0
 	bra.w	.5
@@ -1759,17 +1766,79 @@ SeasonOTLoss	;RecordTeamResult on a loss: Z set when it was in overtime or a sho
 .x
 	rts
 
-SimOvertime	;SimScore: a regular season tie in a shootout league is won in overtime (55%) or a shootout, at random
+SeasonOTLCount	;RecordTeamResult on a loss (d4 0 the home team, else the away team; d6 +1 add, -1 take away): in a league of ties and
+	;overtime losses, a regular season overtime loss is counted in SROTLosses as well as the L byte
+	cmpi.b	#1,(SeasonFormat+SFOvertime).l
+	bne.s	.x
+	btst	#5,(SeasonFlags).w
+	bne.s	.x
+	btst	#GROT,4(a0)
+	beq.s	.x
+	movem.l	d0-d2/a0,-(sp)
+	clr.w	d2
+	move.b	(a0),d2
+	tst.w	d4
+	beq.s	.h
+	move.b	1(a0),d2
+.h
+	move.l	#SROTLosses,d0
+	add.l	d2,d0
+	moveq	#1,d1
+	movea.l	#OTLBuf+LeaguePlayoffTeams,a0	;(the scratch byte)
+	jsr	(ReadSRAM).l
+	add.b	d6,(a0)
+	jsr	(WriteSRAM).l
+	movem.l	(sp)+,d0-d2/a0
+.x
+	rts
+
+ReadOTLosses	;OTLBuf = each team's overtime losses in a league of ties and overtime losses (SFOvertime 1) when the standings read are
+	;the regular season's (SeasonFlags bit 5 clear); else zeros
+	btst	#5,(SeasonFlags).w
+	beq.s	ReadOTLossesRegular
+	movem.l	d0-d1/a0,-(sp)
+	bra.s	ReadOTLossesZero
+
+ReadOTLossesRegular	;ReadOTLosses, the regular season's whatever SeasonFlags says (the regular season's team stats in the playoffs)
+	movem.l	d0-d1/a0,-(sp)
+	cmpi.b	#1,(SeasonFormat+SFOvertime).l
+	bne.s	ReadOTLossesZero
+	movea.l	#OTLBuf,a0
+	move.l	#SROTLosses,d0
+	move.l	#LeaguePlayoffTeams,d1
+	jsr	(ReadSRAM).l
+	movem.l	(sp)+,d0-d1/a0
+	rts
+
+ReadOTLossesZero	;(ReadOTLosses' end: zeros, the registers it pushed taken back)
+	movea.l	#OTLBuf,a0
+	move.w	#LeaguePlayoffTeams-1,d0
+.clr
+	clr.b	(a0)+
+	dbf	d0,.clr
+	movem.l	(sp)+,d0-d1/a0
+	rts
+
+SimOvertime	;SimScore: a regular season tie in a shootout league is won in overtime (55%) or a shootout, at random; in a league of
+	;ties and overtime losses (SFOvertime 1) won in overtime 40% of the time (the NHL's 1999-2004), else a tie
 	btst	#3,(GameFlags).w
 	beq.s	.x
 	btst	#5,(SeasonFlags).w
 	bne.s	.x
-	cmpi.b	#2,(SeasonFormat+SFOvertime).l
-	bne.s	.x
+	tst.b	(SeasonFormat+SFOvertime).l
+	beq.s	.x
 	move.b	2(a0),d0
 	cmp.b	3(a0),d0
 	bne.s	.x
 	bset	#GROT,4(a0)
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l
+	beq.s	.so
+	moveq	#100,d0
+	jsr	(randomd0).l
+	cmpi.w	#40,d0
+	blt.s	.w
+	rts
+.so
 	moveq	#100,d0
 	jsr	(randomd0).l
 	cmpi.w	#55,d0
@@ -2352,9 +2421,29 @@ PrintGameScores	;Print both scores of a played game line
 	move.b	3(a0,d0.w),d5
 	movea.l	#GameRowsTbl5,a1
 	bsr.w	PrintGameScore
+	move.b	4(a0,d0.w),d5			;went to overtime / a shootout: OT / SO between the two scores
+	andi.b	#(1<<GROT)|(1<<GRSO),d5
+	beq.w	.done
+	jsr	(printz).l
+	String	-TXMAP1,$1C,$0,$0
+	movea.l	#GameRowsTbl4,a1
+	move.b	(a1,d2.w),(printy+1).w
+	movea.l	#GameOTText,a1
+	btst	#GRSO,d5
+	beq.w	.ot
+	movea.l	#GameSOText,a1
+.ot
+	jsr	(print).l
+.done
 	movem.l	(sp)+,d0-d7/a0-a6
 .exit
 	rts
+
+GameOTText	;OT by a played game's scores
+	String	'OT'
+
+GameSOText	;SO
+	String	'SO'
 
 PrintGameScore	;Print one score
 	movem.l	d0-d7/a0-a6,-(sp)

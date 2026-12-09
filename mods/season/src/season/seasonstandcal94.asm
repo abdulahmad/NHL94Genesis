@@ -609,6 +609,12 @@ StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; st
 	jsr	(printbigz).l
 	String	-(TXPRI+StandHead),$8,$2,'NHL STANDINGS'
 	IF LEAGUE=32						;(8 teams a division: a row higher, the help a row lower)
+	cmpi.b	#1,(SeasonFormat+SFOvertime).l	;ties and overtime losses: both, no games remaining
+	bne.s	.notot
+	jsr	(printz).l
+	String	-(TXPRI+StandHead),$10+StandCol,$8,'W  L  T OTL Pts  GP',$0
+	bra.s	.head
+.notot
 	cmpi.b	#2,(SeasonFormat+SFOvertime).l	;a shootout league: the T column is its overtime losses
 	beq.s	.otl
 	jsr	(printz).l
@@ -817,11 +823,16 @@ SortStandings	;Sort StandingsList by points, then by fewer games played
 	bne.s	.pass
 	rts
 
-StandingsPoints	;Points and games of the playoff teams from StandingsBuf
+StandingsPoints	;Points and games of the playoff teams from StandingsBuf (LEAGUE=32: + overtime losses, ReadOTLosses)
 	move.w	#LeaguePlayoffTeams,d0
 	movea.l	#StandingsBuf,a1
 	movea.l	#CalMonth,a2
 	movea.l	#StandingsOrder,a3
+	IF LEAGUE=32
+	jsr	(ReadOTLosses).l
+	move.l	a6,-(sp)
+	movea.l	#OTLBuf,a6
+	ENDIF
 	clr.w	d2
 	bra.w	.1
 .loop
@@ -831,6 +842,9 @@ StandingsPoints	;Points and games of the playoff teams from StandingsBuf
 	move.b	(a1,d2.w),d3
 	add.b	d3,d3
 	add.b	1(a1,d2.w),d3
+	IF LEAGUE=32
+	add.b	(a6,d5.w),d3
+	ENDIF
 	move.b	d3,(a2,d5.w)
 	move.b	(a1,d2.w),d3
 	add.b	1(a1,d2.w),d3
@@ -840,6 +854,9 @@ StandingsPoints	;Points and games of the playoff teams from StandingsBuf
 	addq.w	#1,d2
 .1
 	dbf	d0,.loop
+	IF LEAGUE=32
+	movea.l	(sp)+,a6
+	ENDIF
 	rts
 
 StandingsGroups	;StandingsList = the teams of group StandingsMode
@@ -1018,6 +1035,10 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	movea.l	#StandingsBuf,a4
 	move.w	d2,d5
 	mulu.w	#3,d5
+	IF LEAGUE=32
+	cmpi.b	#1,(SeasonFormat+SFOvertime).l
+	beq.w	PrintStandingsLineOTL
+	ENDIF
 	clr.w	d0
 	move.w	#2,d1
 	move.b	(a4,d5.w),d0
@@ -1067,6 +1088,63 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	move.w	(sp)+,(printy).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+
+	IF LEAGUE=32
+PrintStandingsLineOTL	;PrintStandingsLine in a league of ties and overtime losses (d2 the team, a4 + d5 its W,T,L, the L byte all its
+	;losses): W, L (in regulation), T, OTL, Pts (2 a win, 1 a tie or an overtime loss), GP
+	movea.l	#OTLBuf,a3					;(StandingsPoints read it)
+	clr.w	d0
+	move.w	#2,d1
+	move.b	(a4,d5.w),d0
+	jsr	(PushNumberWidth).l
+	move.w	#$F+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	2(a4,d5.w),d0
+	sub.b	(a3,d2.w),d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$12+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	1(a4,d5.w),d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$15+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	(a3,d2.w),d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$19+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	(a4,d5.w),d0
+	add.w	d0,d0
+	clr.w	d1
+	move.b	1(a4,d5.w),d1
+	add.w	d1,d0
+	move.b	(a3,d2.w),d1
+	add.w	d1,d0
+	move.w	#3,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$1C+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	(a4,d5.w),d0
+	clr.w	d1
+	move.b	1(a4,d5.w),d1
+	add.w	d1,d0
+	move.b	2(a4,d5.w),d1
+	add.w	d1,d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$21+StandCol,(printx).w
+	jsr	(print).l
+	move.w	(sp)+,(printy).w
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+	ENDIF
 
 DrawStandingsLogo	;Draw team d1's block (LEAGUE=32: on map 2, StandingsCentre)
 	movem.l	d0-d7/a0-a6,-(sp)

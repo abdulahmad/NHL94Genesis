@@ -1,9 +1,12 @@
 # Leagues
 
-Your league folders live here (everything in this folder but this file is ignored by git: a league is built from your
-own ROMs, so it is never committed). A league folder is a set of spreadsheets and pictures: who plays, their ratings,
-lines, colours, logos, banners, centre ice and photos. The same folder plays in the native port (NHL94Genesis-C-Port,
-its `rosters/` folder) and builds a cartridge ROM here with the `expansion` mod.
+Your custom league folders live here (everything in this folder but this file is ignored by git: a league is built from
+your own ROMs, so it is never committed). NHL9X Studio's demo roster sets ship in the `studio-leagues` git submodule
+(`git submodule update --init studio-leagues`, or set `STUDIO_LEAGUES` to that repo's `leagues/` path); the mods menu lists
+them after the cartridge and Sega CD rows. The optional `leagues/segacd` cache (`npm run league:new -- segacd --from segacd`)
+is ignored too. A league folder is a set of spreadsheets and pictures: who plays, their ratings, lines, colours, logos,
+banners, centre ice and photos. The same folder plays in the native port (NHL94Genesis-C-Port, its `rosters/` folder) and
+builds a cartridge ROM here with the `expansion` mod.
 
 ## Make one
 

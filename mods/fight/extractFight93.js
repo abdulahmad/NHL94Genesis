@@ -228,7 +228,7 @@ function main() {
     }
     const L = [';fight93.asm: written by mods/fight/extractFight93.js from your NHLPA Hockey 93 cartridge. Not in git.'];
     // the fight mod's setting FIGHT_STYLE (mod.json settings): who starts a fight, as the native port's Fighting row's choices
-    const STYLES = { '': 0, '93': 0, '92': 1, hybrid: 2 };
+    const STYLES = { '': 2, '93': 0, '92': 1, hybrid: 2 };
     const style = (process.env.FIGHT_STYLE || '').trim().toLowerCase();
     if (!(style in STYLES)) { console.error(`fight: FIGHT_STYLE=${process.env.FIGHT_STYLE} is not one of 93, 92, hybrid`); process.exit(1); }
     L.push(`FightStyle\tequ\t${STYLES[style]}\t\t\t\t;FIGHT_STYLE: 0 NHL 93's (hard hits, the fight ratings), 1 NHL 92's (a roll on aggression and the hit), 2 hybrid (93's hits and ratings, 92's roll)`);

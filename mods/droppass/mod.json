@@ -10,5 +10,6 @@
   ],
   "conflicts": [
     "nose4webrocketpass"
-  ]
+  ],
+  "recommended": true
 }

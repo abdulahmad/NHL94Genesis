@@ -147,8 +147,9 @@
     const BRACKETS = ['fixed', 'reseed'];
     // [rules]: the league's game rules (a ROM build ticks the matching mods; off = the cartridge's own)
     const ICINGS = ['touch', 'hybrid'];
-    // [season] overtime: tie (the cartridge's: a 10:00 overtime, then a tie) or shootout (a 5:00 overtime, a shootout; a loss in either is a point)
-    const OVERTIMES = ['tie', 'shootout'];
+    // [season] overtime: tie (the cartridge's: a 10:00 overtime, then a tie), tie-otl (the NHL's 1999-2005: a 5:00 overtime, then a
+    // tie; a tie or an overtime loss is a point) or shootout (a 5:00 overtime, a shootout; a loss in either is a point)
+    const OVERTIMES = ['tie', 'tie-otl', 'shootout'];
     const RULES_DEFAULT = { faceoff_dots: 0, icing: 'touch' };
     const FORMAT_LIMITS = { conferences: 2, divisionsPerConference: 3, divisionTeams: 8, divisionName: 14, conferenceName: 20, playoffTeams: 16 };
     // "Start from" presets: the NHL's formats (each era's divisions are names only: teams are put in them by divisions.csv)
@@ -209,7 +210,7 @@
         if (se.overtime) {
             const o = se.overtime.v.toLowerCase();
             if (OVERTIMES.includes(o)) f.overtime = o;
-            else bad('format.ini', se.overtime.line, `overtime: ${se.overtime.v}: tie (a tie after a 10:00 overtime, a point each) or shootout (a 5:00 overtime, then a shootout; a loss in either is a point)`);
+            else bad('format.ini', se.overtime.line, `overtime: ${se.overtime.v}: tie (a tie after a 10:00 overtime, a point each), tie-otl (a 5:00 overtime, then a tie; a tie or an overtime loss is a point) or shootout (a 5:00 overtime, then a shootout; a loss in either is a point)`);
         }
         const P = f.playoffs;
         if (po.teams) { if (po.teams.v === '16') P.teams = 16; else bad('format.ini', po.teams.line, `playoffs teams: ${po.teams.v}: 16 (the bracket's)`); }
@@ -225,7 +226,7 @@
         if (ru.faceoff_dots) { if (/^[01]$/.test(ru.faceoff_dots.v) || /^(yes|no|on|off|true|false)$/i.test(ru.faceoff_dots.v)) f.rules.faceoff_dots = yes(ru.faceoff_dots.v) ? 1 : 0; else bad('format.ini', ru.faceoff_dots.line, `faceoff_dots: ${ru.faceoff_dots.v}: 0 (the cartridge's faceoffs) or 1 (on the nine dots: centre after a goal, the offending team's end after a penalty)`); }
         if (ru.icing) { const v = ru.icing.v.toLowerCase(); if (ICINGS.includes(v)) f.rules.icing = v; else bad('format.ini', ru.icing.line, `icing: ${ru.icing.v}: touch (the cartridge's) or hybrid (decided at the goal line by who is nearer the dots)`); }
         for (const k of Object.keys(ru)) if (!['faceoff_dots', 'icing'].includes(k)) bad('format.ini', ru[k].line, `[rules] ${k}: not read (faceoff_dots, icing)`);
-        for (const sec of Object.keys(S)) if (sec && sec !== '_lines' && !['season', 'conferences', 'playoffs', 'rules'].includes(sec)) bad('format.ini', null, `[${sec}]: not read (season, conferences, playoffs, rules)`);
+        for (const sec of Object.keys(S)) if (sec && sec !== '_lines' && !['season', 'conferences', 'playoffs', 'rules', 'build', 'mods'].includes(sec)) bad('format.ini', null, `[${sec}]: not read (season, conferences, playoffs, rules, build, mods)`);
         // the conferences and their divisions: [conferences] first, then what divisions.csv names
         const conf = (name) => { let c = f.conferences.find((x) => x.name.toLowerCase() === name.toLowerCase()); if (!c) f.conferences.push(c = { name, divisions: [] }); return c; };
         const divOf = new Map();

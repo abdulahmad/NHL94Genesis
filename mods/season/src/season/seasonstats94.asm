@@ -743,12 +743,76 @@ SeasonTeamStatsRun	;Season (or playoff, sflags11 bit 3) team stats screen: team 
 	SeasonLast	d7
 	bra.w	.team
 
+	IF LEAGUE=32
+PrintTeamStatsOTL	;PrintSeasonTeamStats, the regular season of a league of ties and overtime losses (team d7; the L byte all its
+	;losses): W,L,T,OTL,Pts, then the rest (PrintTeamStatsRest; rosterscroll = games)
+	jsr	(ReadOTLossesRegular).l
+	movea.l	#OTLBuf,a0
+	clr.w	d2
+	move.b	(a0,d7.w),(OTLBuf+LeaguePlayoffTeams).l	;(its overtime losses)
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,$4,$2,$3,$9,'W,L,T,OTL,Pts  ',$0
+	clr.w	d0
+	move.b	$A(a6),d0
+	move.w	d0,(rosterscroll).w
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	jsr	(printsmall).l
+	jsr	(printsmallz).l
+	String	',',$0
+	clr.w	d0
+	move.b	$C(a6),d0
+	add.w	d0,(rosterscroll).w
+	clr.w	d2
+	move.b	(OTLBuf+LeaguePlayoffTeams).l,d2
+	sub.w	d2,d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	jsr	(printsmall).l
+	jsr	(printsmallz).l
+	String	',',$0
+	clr.w	d0
+	move.b	$B(a6),d0
+	add.w	d0,(rosterscroll).w
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	jsr	(printsmall).l
+	jsr	(printsmallz).l
+	String	',',$0
+	clr.w	d2
+	move.b	(OTLBuf+LeaguePlayoffTeams).l,d2
+	move.w	d2,d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	jsr	(printsmall).l
+	jsr	(printsmallz).l
+	String	',',$0
+	clr.w	d0
+	move.b	$A(a6),d0
+	add.w	d0,d0
+	clr.w	d1
+	move.b	$B(a6),d1
+	add.w	d1,d0
+	clr.w	d2
+	move.b	(OTLBuf+LeaguePlayoffTeams).l,d2
+	add.w	d2,d0
+	move.w	#3,d1
+	jsr	(PushNumberWidth).l
+	jsr	(printsmall).l
+	bra.w	PrintTeamStatsRest
+	ENDIF
+
 PrintSeasonTeamStats	;print the team stat rows from the record at StatBuf (a6): W,L,T,Pts, then per-game / percentage stats
 	movem.l	a6,-(sp)
 	movea.l	#StatBuf,a6
 	jsr	(printsmallz).l
 	String	CC_SetFont,$0
 	IF LEAGUE=32
+	cmpi.b	#1,(SeasonFormat+SFOvertime).l	;ties and overtime losses: the regular season's (PrintTeamStatsOTL)
+	bne.s	.notot
+	btst	#3,(sflags11).w
+	beq.w	PrintTeamStatsOTL
+.notot
 	cmpi.b	#2,(SeasonFormat+SFOvertime).l	;a shootout league: overtime losses, not ties
 	beq.s	.otl
 	jsr	(printsmallz).l
@@ -795,6 +859,7 @@ PrintSeasonTeamStats	;print the team stat rows from the record at StatBuf (a6): 
 	move.w	#3,d1
 	jsr	(PushNumberWidth).l
 	jsr	(printsmall).l
+PrintTeamStatsRest
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,$4,$2,$3,$B,'Goals Scored Per Game',CC_SetX,$1E
 	move.w	(rosterscroll).w,d1
@@ -1224,9 +1289,13 @@ BuildLeaders	;League Leaders: build sorted team leader list for category StatWor
 TeamLeaderJumps
 	dc.l	LeadersPoints,LeadersGoalsAvg,LeadersGoalsAllowed,LeadersSavePct,LeadersShootPct,LeadersShotsAvg,LeadersShotsAllowed
 
-LeadersPoints	;Points: 2*wins+ties per team, sort descending
+LeadersPoints	;Points: 2*wins+ties per team (LEAGUE=32: + overtime losses, ReadOTLosses), sort descending
 	movea.l	#StatBuf,a0
 	jsr	(ReadStandings).l
+	IF LEAGUE=32
+	jsr	(ReadOTLosses).l
+	movea.l	#OTLBuf,a3
+	ENDIF
 	SeasonLast	d3
 	clr.w	d4
 	movea.l	#picturebuf,a0
@@ -1238,6 +1307,9 @@ LeadersPoints	;Points: 2*wins+ties per team, sort descending
 	move.b	(a2),d0
 	add.b	d0,d0
 	add.b	1(a2),d0
+	IF LEAGUE=32
+	add.b	(a3,d4.w),d0
+	ENDIF
 	move.w	d0,(a1)+
 	addq.w	#3,a2
 	addq.w	#1,d4
