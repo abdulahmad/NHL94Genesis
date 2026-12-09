@@ -50,11 +50,12 @@ Header for value `2` (little-endian counts, tile data uncompressed 4bpp interlea
 
 ## Regenerating league art (private sets)
 
-Do not commit NHL IP art to public repositories. Regeneration runs in the private **NHLClassic** tree:
+Regeneration uses the **NHLClassic** `classic/rosters-modern/` scripts and reference pictures (public arena references and nhl.com SVGs; Abdul 2026-12-09: fine to use for ROM work).
 
 1. `export ROSTERS_MODERN_WORK=/tmp/ci/rm` (or your cache dir).
-2. From NHLClassic: `classic/rosters-modern/` pipeline — `centre.py`, then `icecolours.py` and `turn.py` for upright/turned; full-circle sources go to **`art/ice/full/`** for ROM (`LEAGUE_CREST=full`).
-3. Copy the resulting `art/ice/` tree into your league folder (or league git submodule) locally; run `npm run league:check -- FOLDER` then build.
+2. `python3 centre.py …` and `python3 icecolours.py SET` for upright/turned `art/ice/` and `art/ice/turned/`.
+3. **Full circle for ROM:** `python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET TEAM` (or `--all`) composites `art/ice/rgba` + `art/ice/text` into indexed **`art/ice/full/TEAM.png`** (48×32, home palette). Needs Pillow/numpy.
+4. Point `LEAGUE_SET` at the set folder; `LEAGUE_CREST=full` and a built port `romleague --ice full`; then `npm run league:check` and build.
 
 One-team trial: add a single `art/ice/full/TEAM.png` (indexed, home palette, circle at cartridge size per handoff geometry) and build with `LEAGUE_CREST=full` once `romleague --ice full` is available in the port beside this repo.
 
