@@ -1,0 +1,13 @@
+diff --git a/src/graphics94.asm b/src/graphics94.asm
+index 66adabf..61ec357 100644
+--- a/src/graphics94.asm
++++ b/src/graphics94.asm
+@@ -127,7 +127,7 @@ ReplayMap							;the replay map ShowReplayBanner shows at 0,0 (16 x 11)
+ 	even
+ ;ReplayMap+8: the tiles (ReplayMode)
+ IceRinkHorMap						;SetHor
+-	incbin	..\Extracted\NHL94\Graphics\IceRinkHor.map.jim
++	incbin	..\Extracted\NHL94\Graphics\IceRinkHormod.map.jim	;nose4webgreenfan
+ 	even
+ IceRinkHorTiles	equ	IceRinkHorMap+8	;the tiles (SetHor)
+ PrintFont2Map						;the second print font (print, printsmall)

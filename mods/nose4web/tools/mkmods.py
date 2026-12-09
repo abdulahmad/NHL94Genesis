@@ -55,17 +55,25 @@ for m in MODS:
         fp = os.path.join(d, rel)
         os.makedirs(os.path.dirname(fp), exist_ok=True)
         open(fp, 'w', encoding='utf8').write(text)
-    j = {k: m[k] for k in ('title', 'about', 'credits', 'recommended', 'hidden', 'include', 'needs', 'defines', 'prebuild', 'conflicts') if k in m}
+    j = {k: m[k] for k in ('title', 'section', 'about', 'credits', 'recommended', 'hidden', 'include', 'needs', 'defines', 'prebuild', 'conflicts') if k in m}
     j['group'] = 'nose4web'
     old = os.path.join(d, 'mod.json')
-    if os.path.exists(old) and 'cost' in json.load(open(old)):
-        j['cost'] = json.load(open(old))['cost']  # measured by tools/modcost.py, kept as it is
+    if os.path.exists(old):
+        was = json.load(open(old))
+        if 'section' not in j and 'section' in was:
+            j = dict(j, section=was['section'])  # (a section set in mod.json by hand: kept)
+        if 'cost' in was:
+            j['cost'] = was['cost']  # measured by tools/modcost.py, kept as it is
     open(os.path.join(d, 'mod.json'), 'w').write(dump(j))
     print('wrote', m['name'], 'patch' if patch else '', ','.join(m.get('files', {})))
 d = os.path.join(R, 'mods', 'nose4web')
 os.makedirs(d, exist_ok=True)
 PARENT['needs'] = sorted(m['name'] for m in MODS if m.get('recommended'))
 old = os.path.join(d, 'mod.json')
-if os.path.exists(old) and 'cost' in json.load(open(old)):
-    PARENT = dict(PARENT, cost=json.load(open(old))['cost'])
+if os.path.exists(old):
+    was = json.load(open(old))
+    if 'section' in was:
+        PARENT = dict(PARENT, section=was['section'])
+    if 'cost' in was:
+        PARENT = dict(PARENT, cost=was['cost'])
 open(os.path.join(d, 'mod.json'), 'w').write(dump(PARENT))
