@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: full-circle centre ice VRAM. The displaced-tile copy starts at char `$69C` (60 tiles, stopping before the score-box logos at `$6D8`). Penalty-box men stay at `$680`–`$69B`. The sprite table stays at `$DC00`. Char `$6F0` is past the 64-sprite table.
-- Branch: `cursor/centre-ice-vram-stress-e9a0` (PR #414 into `main`). Not merged. Geoff is still reviewing the box and scroll frames.
-- Last check: `LEAGUE_SET` opening27, `LEAGUE_CREST=full`. Expansion checksum `$1E53B806`. Expansion plus scorebox92 `$174BAFE4`. Expansion, scorebox92 and pcsprites (SSF2) header checksum `$7A1AB89F`. Home Ottawa, visitor Florida. Home jersey and away jersey faceoffs: crest, players, logos and clock clean. Same build with both penalty boxes on screen and a man sitting in each: crest and logos still clean, home and away. Scrolling the crest partly off and back restores the ice. `tools/verify_all.sh -q` prints ALL MATCH with the new option off.
-- Next: leave PR 414 open until Geoff signs off. Sega CD notes are in `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: face-off pants. The close-up was one stock tile set recoloured by one joint slot table (PcsFoLut), so on white versus white both teams' pants and the white splotch were that one white slot. Each side is now copied into its own chars and remapped with that jersey's own slot table (PcsLut). The referee stays on palette line 1, stock indices. The bench tiles still use the joint table. Centre ice is still the copy at char `$69C`; this change does not move it.
+- Branch: `cursor/faceoff-template-sprites-12f3` (one PR into `main`). Not merged. Geoff reviews before Abdul. PR #414 is already on `main` (`035cb8e`).
+- Last check: opening27, `LEAGUE_CREST=full`, expansion plus scorebox92 plus pcsprites, SSF2 header checksum `$42C502DB`. Home Ottawa, visitor Florida. White versus white and Ottawa at home: both teams' pants, the referee's face, and the centre-ice crest. `tools/verify_all.sh -q` prints ALL MATCH.
+- Next: leave the PR open. The C port's `pcs_load_fo` still uses the joint table. Sega CD notes are in `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)
 

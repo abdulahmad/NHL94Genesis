@@ -21,8 +21,11 @@ PcsTpl								;per template: its bank (0 = base)
 PcsLut								;per jersey: 16 bytes stock slot -> SSF2 template slot, 16 -> base template slot
 	incbin	..\output\pcs\pcslut.bin
 	even
-PcsFoLut							;home team x visitors x (home SSF2/base, visitors SSF2/base): 8 byte nibble remap table
-	incbin	..\output\pcs\pcsfolut.bin
+PcsFoLut							;home team x visitors x (home SSF2/base, visitors SSF2/base): 8 byte nibble remap table.
+	incbin	..\output\pcs\pcsfolut.bin	;the bench tiles still share one copy, so they keep this joint table
+PcsFoTiles							;the face-off close-up's 179 tiles, decompressed (the prebuild, from the retail ROM).
+	incbin	..\output\pcs\pcsfo.bin		;each side is remapped into its own chars; the referee's tiles are copied as they are
+	even
 PcsCLut								;per jersey: 32 bytes crest cell + 1 -> SSF2 template slot, 32 -> base template slot
 	incbin	..\output\pcs\pcsclut.bin
 	even

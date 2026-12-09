@@ -99,7 +99,7 @@ explains what each data file is for in the ROM.
 | `pcsteams.bin`, `pcstpl.bin`, `pcsnum.inc`, `pcsnames.inc` | each jersey's template and 16 colours, the template list, the base count, template names for the boot screen |
 | `pcslut.bin` | cartridge slot -> template slot (centre ice, banners) |
 | `pcsclut.bin`, `pcscrest.bin` | crest cell -> colour slot per jersey, crest maps per frame |
-| `pcsfold.bin`, `pcsfolut.bin` | the face-off close-up's joint home/visitor slot table |
+| `pcsfold.bin`, `pcsfolut.bin` | the bench tiles' joint home/visitor slot table (the face-off close-up uses each jersey's own `pcslut.bin` row, and `pcsfo.bin` from the prebuild) |
 | `pcsbox.bin`, `pcsboxc.bin`, `pcscrowd.bin` | the penalty box men in each template, their crest map, the box men's crowd frame table |
 | `pcsalts.bin`, `pcsjname.bin`, `pcsjkeys.json` | the jersey selector: alternates per team, names ("Remix" for Hometown Remix), the jersey keys |
 | `pcsanthem.bin`, `pcsalut.bin`, `pcsacrest.bin` | the selector's anthem skater: NHL 95 PC's anthem frame 369 through each template (480 bytes each), per jersey its two halves' templates, and the frame's crest pixels (coloured per jersey from `pcsclut.bin`) |

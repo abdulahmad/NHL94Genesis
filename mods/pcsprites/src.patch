@@ -14,7 +14,7 @@ diff -r -U2 a/src/engine/logic94.asm b/src/engine/logic94.asm
  	move.w	d4,(faceoffvrcset).w
  	movea.l	#FaceOffSprites+8,a2
 -	bsr.w	DecompressGraphicsPlain
-+	jsr	(PcsFoLoad).l			;pcsprites mod: DecompressGraphicsPlain, then home / visitor template colours
++	jsr	(PcsFoLoad).l			;pcsprites mod: each team's own face-off tiles, in that template's slots
  	move.w	#$FFFF,(arenaanim).w
  	btst	#0,(sflags7).w
 diff -r -U2 a/src/engine/setup94.asm b/src/engine/setup94.asm
@@ -37,7 +37,7 @@ diff -r -U2 a/src/engine/setup94.asm b/src/engine/setup94.asm
  	move.w	(faceoffvrcset).w,d4
  	movea.l	#FaceOffSprites+8,a2
 -	bra.w	DecompressGraphicsPlain
-+	jmp	(PcsFoLoad).l			;pcsprites mod: DecompressGraphicsPlain, then home / visitor template colours
++	jmp	(PcsFoLoad).l			;pcsprites mod: each team's own face-off tiles, in that template's slots
  ReloadFaceOffMap					;Reload the FaceOffMap+8 tiles at ExtraChars. Called from the replay code
  	move.w	(ExtraChars).w,d4
 @@ -719,4 +721,5 @@
@@ -109,6 +109,18 @@ diff -r -U2 a/src/engine/video94.asm b/src/engine/video94.asm
 +	jmp	(PcsAF2Exit).l			;pcsprites mod: the backup RAM back if PcsFrameTable mapped the ROM; restore attribute, rts
  find3d								;input: d0 = xfield, d1 = yfield, d2 = height off field. Output: d0 =
  									;xscreen, d1 = yscreen, or d1 = $4E20 when off screen
+@@ -234,6 +236,7 @@
+ 	beq.w	rtss2
++	jsr	(PcsFoSync).l			;pcsprites mod: this frame's tiles, each side in its own template slots
+ 	movea.w	#(fofdata2-M68K_RAM),a3
+ 	moveq	#2,d0
+ .loop								;each faceoff object
+@@ -274,5 +277,5 @@
+ 	eor.w	d1,d2
+-	add.w	(faceoffvrcset).w,d2
++	jsr	(PcsFoTile).l			;pcsprites mod: the char this piece was written to (home, visitors or referee)
+ 	move.w	d2,satTile(a6)
+ 	addq.w	#1,d6
 diff -r -U2 a/src/ui94.asm b/src/ui94.asm
 --- a/src/ui94.asm	2026-12-07 20:58:22.882451908 +0000
 +++ b/src/ui94.asm	2026-12-07 20:58:22.887962100 +0000
