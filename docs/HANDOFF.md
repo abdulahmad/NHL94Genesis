@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: full-circle centre ice colours. The crest tiles are the home palette; the ring cells were still nametable line 0 (the ice). `XIcePatch` forces line 2 (line 1 for a crowd crest). With PC sprites, the same load remaps stock slots onto the jersey in CRAM.
-- Branch: `cursor/centre-ice-palette-24e2` (PR into `main`).
-- Last check: `LEAGUE_SET` opening27, `LEAGUE_CREST=full`, `npm run build -- --mods expansion` → `output/nhl94-expansion-hybridicing.bin`, checksum `$0FA3D8D8`, SNASM 0 errors. GPGX frame 4600, home Ottawa, visitor Florida, 1st 9:57: the crest, ring included, is the home palette (red, black, gold).
-- Next: Sega CD: `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: full-circle centre ice VRAM. The displaced-tile copy was at char `$680` and the loader moved the sprite table to `$D800`, which sits on the penalty-box men and eats the hole the score-box logos use. The copy now starts at `$69C` (60 tiles, stopping before the logos at `$6D8`). The sprite table stays at `$DC00`. Char `$6F0` is past the 64-sprite table.
+- Branch: `cursor/centre-ice-vram-stress-e9a0` (PR into `main`).
+- Last check: `LEAGUE_SET` opening27, `LEAGUE_CREST=full`. `npm run build -- --mods expansion` → `output/nhl94-expansion-hybridicing.bin`, checksum `$1E53B806`. `npm run build -- --mods expansion,scorebox92` → `output/nhl94-expansion-hybridicing-scorebox92.bin`, checksum `$174BAFE4`. SNASM 0 errors. OTT header kind 2, nMain 65, extra 41. GPGX frame 4000, home Ottawa, visitor Florida, 1st 10:00: the crest and the NHL 92 logos are both intact, players not smashed. PC sprites were not in either ROM (`output/pcs` from the NHL 95 PC disc is not on this machine). `tools/verify_all.sh -q` prints ALL MATCH with the new option off.
+- Next: Sega CD: `docs/segacd-handoff/HANDOFF.md`. Once `output/pcs` exists, rebuild with pcsprites and a non-home home jersey and look at the same faceoff.
 
 ## Status (2026-10-20)
 
