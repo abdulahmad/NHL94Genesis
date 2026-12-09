@@ -189,10 +189,12 @@ XCrowdIce	;dodmalist's end (it jumps here for its rts): a centre ice in the crow
 	rts
 
 XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTRE_ICE_ROM.md): uncompressed tiles
-		;to the main centre block at d4, then to $6F0 and $7C0, then name-table patches. a2 = header; d4 = EASNcset-$18.
+		;to the main centre block, then $6F0 and $7C0, then name-table patches. a2 = header; d4 = EASNcset on entry.
 		movem.l	d0-d7/a0-a6,-(sp)
 		movea.l	a2,a3
+		move.w	d4,-(sp)				;EASNcset: restore d4 after load
 		move.w	2(a3),d5			;nMain
+		sub.w	d5,d4					;first main char = EASNcset - nMain
 		move.w	4(a3),d6			;n6F0
 		move.w	6(a3),d7			;n7C0
 		move.w	8(a3),d3			;forward patch count
@@ -208,7 +210,6 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		movea.l	a2,a0
 		jsr	(DoDMApro).l
 		movem.l	(sp)+,d4-d7/a2-a3
-		add.w	d5,d4
 		move.w	d5,d0
 		mulu.w	#$20,d0
 		lea	(a2,d0.l),a2
@@ -252,6 +253,7 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		move.w	(a2)+,d3
 		bsr.s	.icePatch
 .out
+		move.w	(sp)+,d4				;EASNcset again for setupice
 		movem.l	(sp)+,d0-d7/a0-a6
 		move.w	(sp)+,d0
 		rts

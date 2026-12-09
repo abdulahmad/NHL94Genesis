@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: ROM builder league UX merged on `main` (#401); centre ice ROM close-out WIP on `cursor/centre-ice-rom-4345`.
-- Branch: none for league UX; centre ice → one PR into `main` when ready.
-- Last check: `node tools/checkMods.js --apply-only` on #401; mods CI apply job pass.
-- Next: centre ice per port `romleague --ice full` / circle tile allocator; regenerate `art/ice/full` in private NHLClassic set. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: centre ice ROM — loader + smoke on `main` (#400/#520); tile allocator PR `cursor/centre-ice-allocator-4345`.
+- Branch: `cursor/centre-ice-allocator-4345` → merge when CI green (Abdul reviews when awake; pre-release breakage OK).
+- Last check: `node tools/checkMods.js --apply-only` after allocator branch; retail `verify_all` still needs ROM on machine.
+- Next: emulator verify full circle (OTT); regen `art/ice/full` at true cartridge size in private NHLClassic set.
 
 ## Status (2026-10-20)
 
