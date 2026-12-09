@@ -30,6 +30,8 @@ seasonbgchars equ $FFFFE0B0			;first char of the EA SPORTS background tiles
 seasonpanel equ $FFFFE0B2			;x, y, width, height of the panel behind the text (words); width 0 = none
 seasongap equ $FFFFE0BA				;first and last row left clear in the window plane (word -1: none)
 starterbuf equ $FFFFE0BC			;8 bytes: SeasonStarterListPtr's copy of a team's saved first line set
+HalfRowFirst equ $FFFFE0C4			;first char of the screen's half-row chars (HalfRowMove: Games Today's scores and marks)
+HalfRowNext equ $FFFFE0C6			;the next free one
 ; The league's format (LEAGUE=32): SeasonFormat (season_divisions.inc), which the native port and romleague fill from the
 ; league folder's format.ini and divisions.csv. Its bytes:
 SFTeams equ 0						;teams in the season: the first N (the playoff teams)
