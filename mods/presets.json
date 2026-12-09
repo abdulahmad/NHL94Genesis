@@ -4,8 +4,60 @@
     {
       "name": "cartridge",
       "title": "Cartridge",
-      "about": "No mods: the stock NHL 94 ROM (93–94 deadline rosters), byte for byte. Pick the Cartridge league row in the mods menu for the same roster set.",
+      "about": "No mods: the stock NHL 94 ROM (Cartridge rosters – 93–94 deadline), byte for byte. Picks the cartridge league row.",
+      "league": "",
       "mods": []
+    },
+    {
+      "name": "recommended",
+      "title": "Recommended",
+      "about": "Abdul's recommended play, look and fix mods. Today's rink markings are added only when the league uses modern rosters (current seasons). Drop pass is on but not NOSE4Web's rocket pass fix (they conflict).",
+      "mods": [
+        "season",
+        "droppass",
+        "fakeshot",
+        "fourlines",
+        "fight",
+        "arenas",
+        "bench-floor",
+        "ice-white",
+        "rink-solid",
+        "colourcards",
+        "pcsprites",
+        "scorebox92",
+        "ticker",
+        "msu",
+        "organ",
+        "segacd-ealogo",
+        "segacd-screens",
+        "segacd-colours",
+        "segacd-photos",
+        "segacd-script",
+        "segacd-corners",
+        "segacd-psbox",
+        "segacd-fourway-play-fix",
+        "segacd-settings-fix",
+        "speed",
+        "nose4webaggression",
+        "nose4webassist",
+        "nose4webawareness",
+        "nose4webbcheck",
+        "nose4webbenchhop",
+        "nose4webcomeback",
+        "nose4webonetimerassist",
+        "nose4weborgan",
+        "nose4webpenaltyshot",
+        "nose4webpowerplay",
+        "nose4webpstable",
+        "nose4webregainassist",
+        "nose4webrepeatcheck",
+        "nose4webshorthanded",
+        "nose4webstickshots",
+        "nose4webweightfix"
+      ],
+      "whenModernLeague": [
+        "rink-modern"
+      ]
     },
     {
       "name": "all-mods",
@@ -29,12 +81,6 @@
       "mods": [
         "segacd"
       ]
-    },
-    {
-      "name": "recommended",
-      "title": "Recommended",
-      "about": "Placeholder: Abdul will fill this preset from his saved mods.config.json later. Until then it selects no mods (safe defaults only). A league folder may set preset = recommended in format.ini [build] or [mods] to apply it when that league is picked.",
-      "mods": []
     }
   ]
 }
