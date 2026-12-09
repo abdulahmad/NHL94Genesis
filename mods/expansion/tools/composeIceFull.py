@@ -2,9 +2,11 @@
 """Compose art/ice/full/TEAM.png for romleague --ice full.
 
 This first cartridge option is the stock upright crest: art/ice/TEAM.png, the 48x32 logo,
-at the stock crest box. The arena ring (art/ice/text) is drawn around it. Index 0 is the
-home palette's ice colour, so a clear pixel in that box is blue ice. The packer still
-writes a tile for a clear cell of the box, because the stock rink has no ice tile there.
+at the stock crest box. The arena ring (art/ice/text) is drawn around it. The six
+centre-line rows are copied from the retail line tile, and those cells are drawn on the
+rink palette, so the stock dashed line runs through the crest. A clear cell of the box
+is still packed: off the line it is the home palette's ice colour, because the stock rink
+has no ice tile there.
 
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET [TEAM ...]
   python3 mods/expansion/tools/composeIceFull.py LEAGUE_SET --all
@@ -337,13 +339,13 @@ def _ice_for_home(pal, ice):
 
 
 def bake_line(idx, pal):
-    """Copy the retail centre-line pixels into the crest's clear gap.
+    """Copy the retail centre-line tile through every crest cell the line crosses.
 
-    A cell the line crosses is drawn on the rink palette, so those copied indices are the
-    stock line and not a home-palette stand-in. The centre box interrupts the line, so the
-    pixels come from the same line tile the rink uses on that row and column, not from the
-    old crest tile sitting there. Crest pixels in that cell are reindexed for the rink
-    palette. Every other cell stays in the home palette.
+    The centre box interrupts the line, so the pixels come from the line tile the rink uses
+    on that row and column, not from the old crest tile. Those cells are drawn on the rink
+    palette. Crest pixels off the six line rows stay, reindexed for that palette, so a face
+    is not a clear pixel. A clear cell of the box on the line becomes that same line tile,
+    not a flat ice fill.
     """
     rom = retail_rom()
     if rom is None:
@@ -369,7 +371,9 @@ def bake_line(idx, pal):
             continue
         for icx in range(fcw):
             cy, cx = icy * 8, icx * 8
-            if not idx[cy:cy + 8, cx:cx + 8].any():
+            in_box = pad_x <= icx < pad_x + BOX_TW and pad_y <= icy < pad_y + BOX_TH
+            painted = bool(idx[cy:cy + 8, cx:cx + 8].any())
+            if not painted and not in_box:
                 continue
             my, mx = box[1] - pad_y + icy, box[0] - pad_x + icx
             word = cycle.get((my, mx % 3))
@@ -378,9 +382,9 @@ def bake_line(idx, pal):
             for y in range(8):
                 for x in range(8):
                     py = cy + y
-                    # The six line rows are the retail tile, including where the crest had painted
-                    # its own gap. Crest pixels above and below those rows stay, in the rink palette.
-                    if line0 <= py < line0 + LINE_H:
+                    # The six line rows are the retail tile, through the crest and across a clear
+                    # cell of the box. Crest pixels off those rows stay, in the rink palette.
+                    if line0 <= py < line0 + LINE_H or not painted:
                         idx[py, cx + x] = cell_colour(tiles, count, word, x, y)
                     elif idx[py, cx + x]:
                         idx[py, cx + x] = to_ice[int(idx[py, cx + x])]
@@ -482,6 +486,7 @@ def write_team(folder, team, pal):
         tex = np.asarray(Image.open(text).convert('RGBA')).astype(float)
         paste_centred(idx, nearest(tex[..., :3], tex[..., 3] / 255, pal))
     paste_centred(idx, logo_i)
+    idx = bake_line(idx, pal)
     merged, farthest = fit_tiles(idx)
     im = Image.fromarray(idx, 'P')
     im.putpalette([int(v) for v in pal.reshape(-1)] + [0] * (768 - 48))

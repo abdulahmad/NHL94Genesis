@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: full-circle centre ice, stock upright first. `art/ice/full` is the 48×32 upright crest at the stock box, with the arena ring around it. Clear cells of the box are packed, so the middle is ice (home colour 0) and not a hole. Scale and position are the stock crest. The displaced-tile copy stays at char `$69C`. The other native logo options are not started.
-- Branch: `cursor/centre-ice-art-2b4c` (PR #415 into `main`, not merged). C-port PR #527 is not merged; it lands with this. Geoff reviews before Abdul.
-- Last check: `tools/verify_all.sh -q` ALL MATCH with the crest option off. Opening27 `LEAGUE_CREST=full` checksum `$1C95193E`, SNASM 0 errors. Shot: `media/centre-ice-art-2026-12-09/stock-upright-3x.png`.
-- Next: Geoff's look at `stock-upright-3x.png` before any move. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: full-circle centre ice, stock upright first. The 48×32 upright crest stays at the stock box, with the arena ring around it. The retail dashed line is baked through every crest cell the line crosses, on palette line 0. The face stays opaque. Scale and position are unchanged. The displaced-tile copy stays at char `$69C`. The other native logo options are not started.
+- Branch: `cursor/centre-ice-art-2b4c` (PR #415 into `main`, not merged). C-port PR #527 is not merged; it lands with this. Geoff pushed the packer at `e01c174` on `cursor/centre-ice-line-2b4c`. Geoff reviews before Abdul.
+- Last check: `tools/verify_all.sh -q` ALL MATCH with the crest option off. Opening27 `LEAGUE_CREST=full` checksum `$F66FE25A`, SNASM 0 errors.
+- Next: Geoff's look at the four centre-ice shots before any move. Do not show the rejected stock-upright shot to Abdul. Sega CD: `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)
 
