@@ -4,7 +4,7 @@
     {
       "name": "cartridge",
       "title": "Cartridge",
-      "about": "No mods: the stock NHL 94 ROM, byte for byte.",
+      "about": "No mods: the stock NHL 94 ROM (93–94 deadline rosters), byte for byte. Pick the Cartridge league row in the mods menu for the same roster set.",
       "mods": []
     },
     {
@@ -25,10 +25,16 @@
     {
       "name": "sega-cd",
       "title": "Sega CD",
-      "about": "The Sega CD's game on a cartridge: every Sega CD difference that fits (segacd ticks them).",
+      "about": "The Sega CD's game on a cartridge: every Sega CD difference that fits (segacd ticks them). In the mods menu, pick League → Sega CD rosters — 93–94 expansion draft so segacd-rosters is on and expansion is off.",
       "mods": [
         "segacd"
       ]
+    },
+    {
+      "name": "recommended",
+      "title": "Recommended",
+      "about": "Placeholder: Abdul will fill this preset from his saved mods.config.json later. Until then it selects no mods (safe defaults only). A league folder may set preset = recommended in format.ini [build] or [mods] to apply it when that league is picked.",
+      "mods": []
     }
   ]
 }

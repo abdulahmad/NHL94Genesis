@@ -2,9 +2,9 @@
 
 ## Now
 
-- Stage / unit: none open. The last unit (asstab slot $00 named `anull`) is merged on `main` (#236).
+- Stage / unit: ROM builder league UX (mods menu: cartridge / Sega CD / Studio demos / custom leagues) merged on `main`.
 - Branch: none. New work is a short branch off the current `main` and one PR into `main`.
-- Last check: `tools/verify_all.sh -q` ALL MATCH
+- Last check: `npm run check:mods` (mods workflow on PR); retail still `tools/verify_all.sh -q` ALL MATCH when touching `src/`.
 - Next: not set. Sega CD progress is tracked separately in `docs/segacd-handoff/HANDOFF.md`.
 
 ## Status (2026-10-20)

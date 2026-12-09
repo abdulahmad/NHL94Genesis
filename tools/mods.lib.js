@@ -118,31 +118,127 @@ function romFile(mods, { dev = false, league = false } = {}) {
 function readConfig() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).mods || []; } catch (e) { return []; }
 }
-// ---- the league: the cartridge's own (the default) or a league folder (leagues/NAME, or any folder), built in with the
-// expansion mod (LEAGUE_SET) ----
+// ---- the league: the cartridge's own (the default), Sega CD rosters, NHL9X Studio demo sets, or a custom folder ----
 const LEAGUES = path.join(ROOT, 'leagues');
 const STOCK_LEAGUE = "NHL '94";
+const SEGACD_LEAGUE = '__segacd__';
+const SEGACD_DISC = ['MAIN.BIN', 'STARTER.BIN', 'HOCKEY.BIN', 'PLAYER.BIN', 'GRAPH2.BIN', 'GTABLE.BIN'];
+// NHL9X Studio demo leagues (studio-leagues/leagues/, or STUDIO_LEAGUES): fixed order and menu titles
+const STUDIO_LEAGUE_ORDER = ['current', 'opening27', 'deadline', 'opening'];
+const STUDIO_LEAGUE_TITLES = {
+    current: '2026-27 Current',
+    opening27: '2026-27 Opening Night',
+    deadline: '2025-26 Trade Deadline',
+    opening: '2025-26 Opening Night',
+};
+const CARTRIDGE_LEAGUE_TITLE = '93–94 deadline';
+const SEGACD_LEAGUE_TITLE = 'Sega CD rosters — 93–94 expansion draft';
+
+function studioLeaguesRoot(env = process.env) {
+    const set = env.STUDIO_LEAGUES;
+    if (set) return path.resolve(set);
+    return path.join(ROOT, 'studio-leagues', 'leagues');
+}
+
+function segacdDiscDir(env = process.env) {
+    return env.SEGACD_DIR ? path.resolve(env.SEGACD_DIR) : path.join(ROOT, 'cdbin');
+}
+
+function segacdDiscDetect(env = process.env) {
+    const dir = segacdDiscDir(env);
+    return SEGACD_DISC.every((f) => fs.existsSync(path.join(dir, f)));
+}
+
 // a league folder's name as its rosters.ini names it (else the folder's)
 function leagueTitle(dir) {
     try { const m = /^\s*name\s*=\s*(.+?)\s*$/m.exec(fs.readFileSync(path.join(dir, 'rosters.ini'), 'latin1')); if (m) return m[1]; } catch (e) { /* none */ }
     return path.basename(dir);
 }
-// the leagues to pick from: { name: '' (the cartridge's) or the folder as given, dir, title }
+
+function leagueEntry(name, dir, title, kind) {
+    return { name, dir: dir ? path.resolve(dir) : null, title, kind };
+}
+
+/** format.ini [build] or [mods]: preset = NAME (or rom_preset) applied when the league is picked in the mods menu */
+function leaguePresetName(dir) {
+    if (!dir) return null;
+    const fi = path.join(dir, 'format.ini');
+    if (!fs.existsSync(fi)) return null;
+    const src = fs.readFileSync(fi, 'latin1');
+    let sec = '';
+    for (const l of src.replace(/\r/g, '').split('\n')) {
+        const h = /^\s*\[([^\]]+)\]\s*$/.exec(l);
+        if (h) { sec = h[1].trim().toLowerCase(); continue; }
+        if (!['build', 'mods'].includes(sec) || /^\s*[#;]/.test(l) || !l.trim()) continue;
+        const m = /^\s*(preset|rom_preset)\s*=\s*(.*?)\s*(?:[;#].*)?$/i.exec(l);
+        if (m && m[2].trim()) return m[2].trim();
+    }
+    return null;
+}
+
+// keep league picks and segacd-rosters in sync (menu, CLI build, writeConfig)
+function applyLeagueToPicks(names, leagueName, env = process.env) {
+    let picks = [...names];
+    const L = league(leagueName, env);
+    if (L.kind === 'segacd') {
+        picks = picks.filter((n) => n !== 'expansion');
+        if (!picks.includes('segacd-rosters')) picks.push('segacd-rosters');
+    } else {
+        picks = picks.filter((n) => n !== 'segacd-rosters');
+        if (L.kind === 'cartridge') picks = picks.filter((n) => n !== 'expansion');
+        else if (!picks.includes('expansion')) picks.push('expansion');
+    }
+    return picks;
+}
+
+// the leagues to pick from, in fixed menu order: cartridge, Sega CD (when detectable), Studio sets, custom folders
 function leagues(env = process.env) {
-    const out = [{ name: '', dir: null, title: STOCK_LEAGUE + ' (the cartridge\'s)' }];
-    if (fs.existsSync(LEAGUES)) for (const d of fs.readdirSync(LEAGUES, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)))
-        if (d.isDirectory() && fs.existsSync(path.join(LEAGUES, d.name, 'teams.csv'))) out.push({ name: 'leagues/' + d.name, dir: path.join(LEAGUES, d.name), title: leagueTitle(path.join(LEAGUES, d.name)) });
+    const out = [leagueEntry('', null, CARTRIDGE_LEAGUE_TITLE, 'cartridge')];
+    const segacdCache = path.join(LEAGUES, 'segacd');
+    if (segacdDiscDetect(env) || (fs.existsSync(path.join(segacdCache, 'teams.csv')))) {
+        out.push(leagueEntry(SEGACD_LEAGUE, fs.existsSync(path.join(segacdCache, 'teams.csv')) ? segacdCache : null, SEGACD_LEAGUE_TITLE, 'segacd'));
+    }
+    const studioRoot = studioLeaguesRoot(env);
+    const listed = new Set();
+    for (const id of STUDIO_LEAGUE_ORDER) {
+        const dir = path.join(studioRoot, id);
+        if (!fs.existsSync(path.join(dir, 'teams.csv'))) continue;
+        const rel = path.relative(ROOT, dir);
+        const name = rel.split(path.sep).join('/');
+        listed.add(path.resolve(dir));
+        out.push(leagueEntry(name, dir, STUDIO_LEAGUE_TITLES[id] || leagueTitle(dir), 'studio'));
+    }
+    if (fs.existsSync(LEAGUES)) {
+        for (const d of fs.readdirSync(LEAGUES, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+            if (!d.isDirectory() || d.name === 'segacd') continue;
+            const dir = path.join(LEAGUES, d.name);
+            if (!fs.existsSync(path.join(dir, 'teams.csv'))) continue;
+            const abs = path.resolve(dir);
+            if (listed.has(abs)) continue;
+            out.push(leagueEntry('leagues/' + d.name, dir, leagueTitle(dir), 'custom'));
+        }
+    }
     const set = env.LEAGUE_SET;
-    if (set && fs.existsSync(path.join(set, 'teams.csv')) && !out.some((l) => l.dir && path.resolve(l.dir) === path.resolve(set))) out.push({ name: set, dir: path.resolve(set), title: leagueTitle(set) });
+    if (set && fs.existsSync(path.join(set, 'teams.csv')) && !out.some((l) => l.dir && path.resolve(l.dir) === path.resolve(set))) {
+        out.push(leagueEntry(set, path.resolve(set), leagueTitle(set), 'custom'));
+    }
     return out;
 }
-// a league by its name ('' or 'cartridge': the cartridge's; 'leagues/x', 'x' or a folder) -> leagues() entry; throws
-function league(name) {
-    if (!name || /^(cartridge|stock|nhl94)$/i.test(name)) return leagues()[0];
-    const all = leagues();
-    const hit = all.find((l) => l.name === name) || all.find((l) => l.name === 'leagues/' + name)
-        || (fs.existsSync(path.join(name, 'teams.csv')) ? { name, dir: path.resolve(name), title: leagueTitle(name) } : null);
-    if (!hit) throw new Error(`no league '${name}': a folder in leagues/ (npm run league:new -- NAME makes one) or a league folder's path; leagues: ${all.slice(1).map((l) => l.name).join(', ') || 'none yet'}`);
+
+// a league by its name -> leagues() entry; throws
+function league(name, env = process.env) {
+    if (!name || /^(cartridge|stock|nhl94)$/i.test(name)) return leagues(env)[0];
+    const all = leagues(env);
+    let hit = all.find((l) => l.name === name) || all.find((l) => l.name === 'leagues/' + name)
+        || (fs.existsSync(path.join(name, 'teams.csv')) ? leagueEntry(name, path.resolve(name), leagueTitle(name), 'custom') : null);
+    if (!hit && (name === SEGACD_LEAGUE || /^segacd$/i.test(name))) {
+        hit = all.find((l) => l.kind === 'segacd');
+        if (!hit) {
+            const segacdCache = path.join(LEAGUES, 'segacd');
+            hit = leagueEntry(SEGACD_LEAGUE, fs.existsSync(path.join(segacdCache, 'teams.csv')) ? segacdCache : null, SEGACD_LEAGUE_TITLE, 'segacd');
+        }
+    }
+    if (!hit) throw new Error(`no league '${name}': cartridge, a Studio demo set (git submodule studio-leagues), a folder in leagues/ (npm run league:new -- NAME makes one), or a league folder's path; leagues: ${all.filter((l) => l.name).map((l) => l.name).join(', ') || 'none yet'}`);
     return hit;
 }
 // the league's rules (format.ini [rules], tools/league/rules.js readFormat) that are mods: a league folder built in with
@@ -196,6 +292,7 @@ function readSettings() {
     try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).settings || {}; } catch (e) { return {}; }
 }
 function writeConfig(names, settings, leagueName, romName) {
+    names = applyLeagueToPicks(names, leagueName);
     const s = Object.fromEntries(Object.entries(settings || {}).filter(([, v]) => v !== '' && v != null));
     const o = { mods: names };
     if (leagueName) o.league = leagueName;
@@ -346,4 +443,4 @@ function preset(name) {
     return p;
 }
 
-module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, leaguePresetName, applyLeagueToPicks, presets, preset, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

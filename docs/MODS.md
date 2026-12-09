@@ -80,12 +80,19 @@ npm run build -- --mods organ,season  the same build, straight through tools/bui
 npm run mods -- expansion --set LEAGUE_CREST=turned   a mod's setting (kept with the picks)
 ```
 
-**League.** The menu's first row picks the league the ROM is built with: the cartridge's own (the default), or a league
-folder in `leagues/` (its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos; `npm run league:new`
-makes one, leagues/README.md). Picking a folder ticks the `expansion` mod, which builds it in, and the build gets it as
-`LEAGUE_SET`; picking the cartridge's unticks it. Without the menu: `npm run mods -- season --league my-league` (a folder in
-`leagues/`, or any league folder's path; `--league cartridge` for the stock one). The pick is kept in `mods.config.json`
-(`"league": "leagues/my-league"`), and `--list` shows the leagues there are. Every modded build writes `output/obj/modinfo.inc` for the boot
+**League.** The menu's first row picks the league the ROM is built with, in this order: **93–94 deadline** (the
+cartridge's own rosters, no `expansion`); when your Sega CD disc image is present (`cdbin/` or `SEGACD_DIR`, the same files
+as `npm run build -- --segacd`), **Sega CD rosters — 93–94 expansion draft** (ticks `segacd-rosters` only, not
+`expansion`; optional cache under `leagues/segacd` from `npm run league:new -- segacd --from segacd`); each NHL9X Studio
+demo set from the `studio-leagues` git submodule ([abdulahmad/nhl9xstudio](https://github.com/abdulahmad/nhl9xstudio)
+`leagues/*`, or set `STUDIO_LEAGUES` to that `leagues/` path); then your own folders in `leagues/` (`npm run league:new`,
+[leagues/README.md](../leagues/README.md)). Picking a roster-set folder ticks `expansion` and sets `LEAGUE_SET`; picking the
+cartridge or the Sega CD roster row unticks `expansion`, and any other league unticks `segacd-rosters` so roster data is not
+applied twice. A league's `format.ini` may name a ROM preset in `[build]` or `[mods]` (`preset = recommended`, or
+`rom_preset`): choosing that league in the menu applies the preset's mods. Without the menu: `npm run mods -- season --league
+my-league` (a folder path, `studio-leagues/leagues/current`, `__segacd__` for Sega CD rosters, or `--league cartridge` for the
+stock one). The pick is kept in `mods.config.json` (`"league": "leagues/my-league"`), and `--list` shows the leagues there
+are. Init Studio sets once: `git submodule update --init studio-leagues`. Every modded build writes `output/obj/modinfo.inc` for the boot
 screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (the mods, a parent's name for its
 sub-mods), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
 
