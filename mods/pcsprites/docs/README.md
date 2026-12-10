@@ -58,3 +58,8 @@ uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the ba
 
 `pcsprites.js` (the prebuild) makes nothing: it checks that `output/pcs/` holds every data file above and stops the build,
 naming what is missing, when it does not.
+
+`spriteTrim.js` (run by `pcsprites.js`, nothing to type): every player frame is drawn from a template, so the build cuts
+the cartridge's sprite tiles to the frames that are not players (the goal nets, the puck and its shadow: 384-406,
+563-576) and points the build's graphics94.asm at `output/obj/pcs-sprites/` (Sprites, Spritetiles, frameSprData):
+260 KB out of the first MB. src/ and Extracted/ are not touched.

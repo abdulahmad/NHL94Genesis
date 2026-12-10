@@ -264,6 +264,7 @@ the drop, and a pointer of the league directory's (for tools that read the ROM b
 | expansion | the 144 stock player cards, the 28 team logos, the setup screen banners (TeamBitmaps), the 28 stock team records (rosters, lines, palettes): 194 KB of the first MB with today's league |
 | segacd-ealogo | the cartridge's EA SPORTS splash map (4 KB) |
 | segacd-screens | the cartridge's title screen pictures (26 KB) |
+| pcsprites | the cartridge's player sprite tiles (260 KB): its prebuild (spriteTrim.js) keeps only the goal nets' and the puck's frames, which are not players and still draw from the cartridge's tiles; every player frame comes from the templates |
 
 ## What a mod costs
 
