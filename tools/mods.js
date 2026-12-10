@@ -476,6 +476,8 @@ else {
     const savedPreset = lib.readConfigObj().activePreset;
     if (savedPreset === 'recommended') activePreset = 'recommended-classic';   // (the old single Recommended)
     else if (savedPreset && lib.MENU_PRESETS.some((x) => x.name === savedPreset)) activePreset = savedPreset;
+    // (a preset saved last time is applied again from mods/presets.json, so a change to the preset reaches the saved picks)
+    if (isPreset(activePreset)) applyPreset(ticked, activePreset, { league: false });
     if (process.stdin.isTTY && process.stdout.isTTY && typeof process.stdin.setRawMode === 'function') keyMenu(ticked);
     else lineMenu(ticked);
 }
