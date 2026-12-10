@@ -5,6 +5,7 @@
   "include": [
     "pcsprites\\pcs94.asm"
   ],
+  "highAligned": true,
   "includeHigh": [
     "pcsprites\\pcspool.asm"
   ],

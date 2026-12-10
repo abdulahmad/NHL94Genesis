@@ -8,7 +8,7 @@
   "include": [
     "expansion\\league_data.asm"
   ],
-  "includeHigh": [
+  "includeLast": [
     "expansion\\league_files.asm"
   ],
   "prebuild": "getLeague.js",
