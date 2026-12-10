@@ -246,7 +246,8 @@ mod's own file.
 
 Past the code, the `includeHigh` data: the data the game reads first (organ's streams, colour cards), then
 `"highAligned"` mods' (pcsprites: its tile pool starts on a 128 KB boundary and with its tables must end below `$300000`,
-where the SSF2 cartridge pages its template banks), then `"includeLast"` data the game never reads (expansion's league
+where the SSF2 cartridge pages its template banks), then `"includeBoot"` data read only at power-on before any
+window is paged (segacd-ealogo's logo and voice), then `"includeLast"` data the game never reads (expansion's league
 files for tools), which may pass `$300000`. Recommended current with every mod: code to `$2092D0`, organ, the PC
 sprites pool at `$240000` to `$2F5C66`, the league files to `$303298`.
 

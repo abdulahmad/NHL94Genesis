@@ -4,7 +4,8 @@
 ;	then 5, then each 7; with n pieces up it shows frames n down to 1 (frame n on top). $F0 + 1 frames in all; the disc has no skip,
 ;	here Start (pad 1 or 2) ends it.
 ;	The voice plays through the cartridge's own Z80 DAC loop (z80_snd_drv93.asm) like the game's PCM samples, at its
-;	disc rate. Data: cdmods/ealogodata94.asm (eaLogo.js).
+;	disc rate. Data: cdmods/ealogodata94.asm (eaLogo.js), mod.json includeBoot: read only at power-on, so it may sit
+;	past $300000 (the SSF2 windows are as on the cartridge until a game pages them; pcsprites' PcsBoot sets them first).
 
 CdEaStep	=	$C4						;Z80 DAC step: about 23.1 kHz of the loop's ~30 kHz
 
@@ -80,13 +81,13 @@ CdEaSprites							;Write the sprite table for d7 pieces: frames d7 down to 1
 	jsr	(Vmaddr).l					;a0 = Vdata
 	move.w	d7,d1
 	add.w	d1,d1
-	lea	CdEaTotals(pc),a1
+	lea	(CdEaTotals).l,a1
 	move.w	-2(a1,d1.w),d4			;d4 = sprites in all
 	moveq	#0,d3					;d3 = this sprite's number
 	move.w	d7,d2					;d2 = frame
 .fr	move.w	d2,d1
 	add.w	d1,d1
-	lea	CdEaFrames(pc),a1
+	lea	(CdEaFrames).l,a1
 	movea.l	a1,a2
 	adda.w	-2(a1,d1.w),a2			;a2 = the frame's sprites
 	move.w	(a2)+,d1				;sprites - 1
@@ -131,4 +132,3 @@ CdEaVoiceOn							;Play CdEaVoice through the Z80's DAC loop, then silence
 	movem.l	(sp)+,d0-d1/a1
 	rts
 
-	include	cdmods\ealogodata94.asm
