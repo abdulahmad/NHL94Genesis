@@ -13,6 +13,7 @@
   ],
   "prebuild": "getLeague.js",
   "relocate": "relocLeague.js",
+  "drops": ["/^Card\\d{3}$/", "/^TeamLogo[A-Z]{2,3}$/", "TeamBitmaps_cart", "AllStarsEast", "AllStarsWest", "Anaheim", "Boston", "Buffalo", "Calgary", "Chicago", "Dallas", "Detroit", "Edmonton", "Florida", "Hartford", "LosAngeles", "Montreal", "NewJersey", "NewYorkI", "NewYorkR", "Ottawa", "Philadelphia", "Pittsburgh", "Quebec", "SanJose", "StLouis", "TampaBay", "Toronto", "Vancouver", "Washington", "Winnipeg"],
   "first": true,
   "defines": {
     "EXPANSION": 1,

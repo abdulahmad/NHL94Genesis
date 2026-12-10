@@ -438,15 +438,40 @@ fs.mkdirSync(OBJ, { recursive: true });
     // a mod with "relocate" (expansion: the league's pointers into the first 1 MB) gets the stock and this build's
     // listings when the other mods move that megabyte: the stock src/ is assembled, this build once, the mod's script
     // moves its pointers, then the real assemble
-    for (const m of modList.filter((x) => x.relocate)) {
+    let stockrefDone = false;
+    const stockref = async () => {
+        if (stockrefDone) return;
         const zero = Object.fromEntries(Object.keys(defs).map((k) => [k, 0]));
         const td = path.join(BUILD, 'teamdata94.asm'), tdMod = path.join(BUILD, 'teamdata94.mod.asm');
         fs.renameSync(td, tdMod);
         fs.copyFileSync(path.join(BUILD, 'teamdata94.stock.asm'), td);
         const a = await assemble('stockref', path.join(ROOT, 'src'), zero);
         fs.renameSync(tdMod, td);
-        const b = await assemble(name, SRCDIR, defs);
         if (!fs.existsSync(path.join(BUILD, 'stockref.raw.bin'))) fail('assemble', 'the stock reference assemble (src/)', a.out.split(/\r?\n/).filter((l) => /error/i.test(l)).slice(0, 8).join('\n'));
+        stockrefDone = true;
+    };
+    // the stock data the mods replace (mod.json "drops") leaves modsrc/ and the build's teamdata94.asm; with a league,
+    // what its tables still point to stays (the relocate script's --uses, from the stock listing)
+    fs.rmSync(path.join(BUILD, 'dropped.txt'), { force: true });
+    if (modded && modList.some((m) => m.drops)) {
+        let keep = new Set();
+        for (const m of modList.filter((x) => x.relocate)) {
+            await stockref();
+            const u = await run(process.execPath, [path.join(m.dir, m.relocate), '--uses', path.join(BUILD, 'stockref .lst'), BUILD]);
+            if (u.status !== 0) fail('assemble', `mod ${m.name}'s uses of the stock data (mods/${m.name}/${m.relocate} --uses)`, u.out);
+            for (const l of JSON.parse(u.out.trim().split(/\r?\n/).pop())) keep.add(l);
+        }
+        const files = [];
+        const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.asm$/i.test(e.name)) files.push(f); } };
+        walk(SRCDIR);
+        files.push(path.join(BUILD, 'teamdata94.asm'));
+        const d = modsLib.dropStock(modList, files, keep);
+        fs.writeFileSync(path.join(BUILD, 'dropped.txt'), d.dropped.join('\n') + '\n', 'latin1');
+        detail(`${d.dropped.length} stock blocks dropped (mod.json "drops")${d.notes.length ? ': ' + d.notes.join('; ') : ''}`, true);
+    }
+    for (const m of modList.filter((x) => x.relocate)) {
+        await stockref();
+        const b = await assemble(name, SRCDIR, defs);
         if (!fs.existsSync(bin)) fail('assemble', `the first assemble for mod ${m.name}'s addresses`, b.out.split(/\r?\n/).filter((l) => /error/i.test(l)).slice(0, 8).join('\n'));
         const rl = await run(process.execPath, [path.join(m.dir, m.relocate), path.join(BUILD, 'stockref .lst'), path.join(BUILD, 'stockref.raw.bin'), lst, bin, BUILD]);
         if (rl.status !== 0) fail('assemble', `mod ${m.name}'s addresses (mods/${m.name}/${m.relocate})`, rl.out);

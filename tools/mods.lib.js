@@ -20,7 +20,8 @@
 //                 every ROM with at least one mod, applied last, left out of the ROM's name: the boot screen), "settings": [{"env": "VAR",
 //                 "title": "...", "choices": [{"value": "", "title": "..."}, ...]}] (a choice the mod's build reads
 //                 from the environment: the menu cycles it, mods.config.json keeps it, the build sets VAR; the first
-//                 choice is the default)}
+//                 choice is the default), "drops": ["Label", "/regex/", ...] (stock data the mod replaces: the build
+//                 takes those blocks' bytes out of its copy of the source, keeping the labels, see dropStock)}
 //   src/         files the mod adds (copied into the build's source tree at the same paths)
 //   src.patch    a unified diff against src/ (paths a/src/..., b/src/...): its changes to stock files
 // A modded build copies src/ to modsrc/ (beside src/, so ..\output and ..\Extracted still resolve), lays each
@@ -646,4 +647,53 @@ function availablePicks(picks, env = process.env, leagueName = readLeague()) {
 // the preset rows of the menu, in order (custom: the last picks of your own)
 const MENU_PRESETS = [{ name: 'recommended-classic', title: 'Recommended 93/94' }, { name: 'recommended-current', title: 'Recommended current' }, { name: 'cartridge', title: 'Cartridge' }, { name: 'custom', title: 'Custom' }];
 
-module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+// dropStock: the stock data a mod replaces (mod.json "drops": labels, or /regex/ for many) leaves the build's copy of the
+// source, so the ROM does not carry art and rosters nothing reads. Each block runs from its label (in column 0) to the
+// next one; its data lines (incbin, dc, dcb, ds, Player, String) and local labels go, the label itself stays (zero size,
+// so a table of the stock's that names it still assembles) and so do even / cnop / IF / include lines. src/ is never
+// touched. keep: labels something still points to (the league's tables, relocLeague), left in. Returns { dropped, notes }.
+const DROP_DATA = /^\s+(incbin|dcb?\.[bwl]|ds\.[bwl]|Player|String)\b/i;
+function dropStock(mods, files, keep = new Set()) {
+    const pats = [];
+    for (const m of mods) for (const d of m.drops || []) {
+        const r = /^\/(.*)\/$/.exec(d);
+        pats.push({ mod: m.name, test: r ? ((x) => new RegExp(r[1]).test(x)) : ((x) => x === d) });
+    }
+    const dropped = [], kept = [], bytesBy = {};
+    if (!pats.length) return { dropped, kept, notes: [] };
+    for (const file of files) {
+        if (!fs.existsSync(file)) continue;
+        const eol = /\r\n/.test(fs.readFileSync(file, 'latin1').slice(0, 4000)) ? '\r\n' : '\n';
+        const lines = fs.readFileSync(file, 'latin1').split(/\r?\n/);
+        let cur = null, changed = false;
+        const out = [];
+        for (const line of lines) {
+            const lab = /^([A-Za-z_][A-Za-z0-9_]*)(?=\s|$)/.exec(line);
+            if (lab) {
+                const p = pats.find((x) => x.test(lab[1]));
+                cur = null;
+                if (p && /\bequ\b|=/.test(line.slice(lab[1].length).split(';')[0])) { out.push(line); continue; }
+                if (p && keep.has(lab[1])) kept.push(lab[1]);
+                else if (p) { cur = p; dropped.push(lab[1]); }
+                out.push(line);
+                continue;
+            }
+            if (cur && (DROP_DATA.test(line) || /^\.[A-Za-z0-9_]+(\s|$)/.test(line))) {
+                const inc = /^\s+incbin\s+([^\s;]+)/i.exec(line);
+                if (inc) {
+                    const f = path.resolve(MODSRC, inc[1].replace(/\\/g, '/'));   // (the assembler runs in modsrc/)
+                    if (fs.existsSync(f)) bytesBy[cur.mod] = (bytesBy[cur.mod] || 0) + fs.statSync(f).size;
+                }
+                changed = true;
+                continue;
+            }
+            out.push(line);
+        }
+        if (changed) fs.writeFileSync(file, out.join(eol), 'latin1');
+    }
+    const notes = Object.entries(bytesBy).map(([m, b]) => `${m} drops ${Math.round(b / 1024)} KB of stock art`);
+    if (kept.length) notes.push(`kept (still used by the league): ${kept.join(', ')}`);
+    return { dropped, kept, notes };
+}
+
+module.exports = { dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

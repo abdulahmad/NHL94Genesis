@@ -9,6 +9,7 @@
     "cdmods\\ealogodata94.asm"
   ],
   "prebuild": "eaLogo.js",
+  "drops": ["EASportsSplashMap"],
   "needsFiles": [
     "STARTER.BIN"
   ],

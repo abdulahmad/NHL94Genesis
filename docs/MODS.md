@@ -251,6 +251,20 @@ window is paged (segacd-ealogo's logo and voice), then `"includeLast"` data the 
 files for tools), which may pass `$300000`. Recommended current with every mod: code to `$2092D0`, organ, the PC
 sprites pool at `$240000` to `$2F5C66`, the league files to `$303298`.
 
+## Stock data a mod replaces
+
+A mod that replaces stock art or data lists it in mod.json `"drops"` (labels, or `/regex/`). The build takes those
+blocks' bytes out of its copy of the source (modsrc/ and output/obj/teamdata94.asm; `src/` is never touched), keeping
+each label at zero size so the stock tables that name it still assemble (tools/mods.lib.js `dropStock`). With a league
+(expansion), whatever its tables still point to stays: `relocLeague.js --uses` reads them from the stock listing before
+the drop, and a pointer of the league directory's (for tools that read the ROM back) to dropped art becomes 0.
+
+| Mod | Drops |
+|---|---|
+| expansion | the 144 stock player cards, the 28 team logos, the setup screen banners (TeamBitmaps), the 28 stock team records (rosters, lines, palettes): 194 KB of the first MB with today's league |
+| segacd-ealogo | the cartridge's EA SPORTS splash map (4 KB) |
+| segacd-screens | the cartridge's title screen pictures (26 KB) |
+
 ## What a mod costs
 
 Each mod.json carries a `cost`, measured by `python3 tools/modcost.py` (all mods, or `--mods a,b`): the mod alone
