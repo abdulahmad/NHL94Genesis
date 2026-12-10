@@ -72,7 +72,7 @@
       "name": "recommended-current",
       "title": "Recommended current",
       "era": "modern",
-      "about": "Abdul's recommended mods for a ROM with today's teams: a current league (the NHL9X Studio's 2026-27 Current set, unless a current league is already picked), today's rink markings, faceoffs on the dots and hybrid icing, shot block, the smarter CPU opponent and the rocket pass fix. No Sega CD rosters, no arena rinks (both are 1993-94 things and can't be built with a league).",
+      "about": "Abdul's recommended mods for a ROM with today's teams: a current league (the NHL9X Studio's 2026-27 Current set, unless a current league is already picked), today's rink markings, faceoffs on the dots and hybrid icing, shot block, the smarter CPU opponent and the rocket pass fix. No Sega CD rosters, no arena rinks (both are 1993-94 things and can't be built with a league). No bench floor: with a league the code before $100000 has a fixed size, and the bench floor's 512 bytes there don't fit with the rest (398 bytes over, 2026-12-10).",
       "league": "studio:current",
       "mods": [
         "season",
@@ -81,7 +81,6 @@
         "cpu",
         "fourlines",
         "fight",
-        "bench-floor",
         "ice-white",
         "rink-solid",
         "rink-modern",
