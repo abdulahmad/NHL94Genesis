@@ -278,7 +278,7 @@ The menu's preset rows (Abdul, 2026-12-10):
   CD rosters league (`whenLeague`).
 - **Recommended current** (`recommended-current`): for a ROM with today's teams. Keeps a current league, else picks the
   NHL9X Studio's 2026-27 Current set (`"league": "studio:current"`; `git submodule update --init studio-leagues`). Adds
-  today's rink markings, faceoffs on the dots and hybrid icing; leaves out the 1993-94 things (Sega CD rosters, script,
+  today's rink markings, faceoffs on the dots and hybrid icing; leaves out the bench floor (its 512 bytes before $100000 do not fit with a league and the rest: 398 bytes over) and the 1993-94 things (Sega CD rosters, script,
   colours and photos, arena rinks, colour photos).
 - Changing the league with a Recommended preset on keeps it on, and a league of the other era swaps to the other one.
   R picks the Recommended preset for the league shown.
