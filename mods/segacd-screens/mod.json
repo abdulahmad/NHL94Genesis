@@ -6,6 +6,7 @@
     "cdmods\\screens94.asm"
   ],
   "prebuild": "cdScreens.js",
+  "drops": ["TitleScreenImg", "NHLShieldImg", "PAlogoImg", "TitleImg"],
   "needsFiles": [
     "STARTER.BIN",
     "GRAPH2.BIN"
