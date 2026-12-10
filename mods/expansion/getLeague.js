@@ -31,7 +31,7 @@ if (set) {
             'Fix them in the league folder (or NHL9XStudio\'s League editor) and build again.');
         process.exit(1);
     }
-    if (!r.league) { console.error('the native port (beside this repository, or PORT_DIR) and your NHL 94 ROM are needed to build a league folder'); process.exit(1); }
+    if (!r.league) { console.error('the native port (beside this repository, or PORT_DIR) with its build/romleague, and your NHL 94 ROM, are needed to build a league folder (the note above says which is missing)'); process.exit(1); }
     dir = r.league;
 }
 if (!dir || !['league.inc', 'league.bin'].every((f) => fs.existsSync(path.join(dir, f)))) {

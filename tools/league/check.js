@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { checkLeague, format } = require('./rules');
-const { romleague, cartridge } = require('./port');
+const { romleague, cartridge, findPort } = require('./port');
 const { findFixes, fixLeague } = require('./fix');
 
 /** a folder's files as { 'teams.csv': Buffer, 'art/logos/BOS.png': Buffer ... } */
@@ -40,7 +40,7 @@ function checkFolder(dir, opts = {}) {
     let league = null;
     if (!errors && !opts.noBuild) {                       // (the port builds it: what only a build shows)
         const exe = romleague(true), rom = cartridge();
-        if (!exe || !rom) lines.push(`note    ${!exe ? 'the native port is not beside this repository (or PORT_DIR)' : 'no NHL 94 ROM in this folder'}: the pictures' colours and the league's size are checked when the ROM is built`);
+        if (!exe || !rom) lines.push(`note    ${!exe ? (findPort() ? `the native port's build/romleague is not built (and make could not build it): make -C ${findPort()} build/romleague (MSYS2 on Windows)` : 'the native port is not beside this repository (or PORT_DIR)') : 'no NHL 94 ROM in this folder'}: the pictures' colours and the league's size are checked when the ROM is built`);
         else {
             league = opts.out || fs.mkdtempSync(path.join(os.tmpdir(), 'league-'));
             fs.mkdirSync(league, { recursive: true });
