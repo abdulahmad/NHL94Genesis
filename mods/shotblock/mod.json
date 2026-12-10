@@ -9,5 +9,16 @@
     "moves",
     "pcsprites"
   ],
-  "prebuild": "shotblock.js"
+  "prebuild": "shotblock.js",
+  "needsData": [
+    {
+      "anyOf": [
+        "$NHL95_ISO",
+        "NHL95.iso",
+        "../NHL94Genesis-C-Port/build/NHL95.iso"
+      ],
+      "what": "your NHL 95 PC disc",
+      "how": "NHL95_ISO, or NHL95.iso in the repo folder"
+    }
+  ]
 }

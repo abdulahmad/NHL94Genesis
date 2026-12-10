@@ -35,5 +35,15 @@
     ],
     "lines": 0.0
   },
-  "recommended": true
+  "recommended": true,
+  "needsData": [
+    {
+      "anyOf": [
+        "$SEGACD_DIR",
+        "cdbin/GRAPH2.BIN"
+      ],
+      "what": "your NHL '94 Sega CD disc's files (GRAPH2.BIN, GTABLE.BIN)",
+      "how": "copy them into cdbin/ or set SEGACD_DIR"
+    }
+  ]
 }

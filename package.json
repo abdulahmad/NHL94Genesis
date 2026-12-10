@@ -19,7 +19,8 @@
     "build:segacd": "node tools/build.js --segacd",
     "sync": "node tools/sync.js",
     "seg": "node tools/build.js --seg",
-    "clean": "node tools/build.js --clean"
+    "clean": "node tools/build.js --clean",
+    "pcs:data": "node mods/pcsprites/makeData.js"
   },
   "devDependencies": {
     "asm80": "1.11.14",

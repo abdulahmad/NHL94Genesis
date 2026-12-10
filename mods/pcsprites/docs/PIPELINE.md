@@ -22,6 +22,15 @@ make goes into `output/` (ignored by git). None of it is ever committed.
   palette and slot table, the crest tables, the penalty-box men, the face-off close-up table, the jersey selector's
   names, alternates, and the anthem skater drawn through each template.
 
+## One command
+
+`npm run pcs:data` (`makeData.js`) makes the data for the cartridge's (and the Sega CD's) rosters in `output/pcs-93-94/`;
+`npm run pcs:data -- current` makes it for a roster set (`PCS_ROSTERS/sets/current`) in `output/pcs-current/` (steps 1-5
+below, with the league's palettes from the native port's romleague and option B's settings). The data is per league: the
+mod's prebuild copies `output/pcs-<league>/` (93-94 for the cartridge's and the Sega CD's rosters, else the league folder's
+name) to `output/pcs/` and writes `output/pcs/SET.txt`. A preset (npm run mods) leaves pcsprites and shot block out, with a
+note, when the league's set is not there.
+
 ## What you need
 
 - Python 3 with `numpy` and `pycdlib` (`pip install numpy pycdlib`).

@@ -88,13 +88,21 @@ for (const m of mods) {
 
 // 2. builds
 // every preset (mods/presets.json) names mods that exist and can be built together
+// with each league it may build with: a "classic" preset with the cartridge's and the Sega CD's rosters, a "modern" one
+// with a current league (expansion and the preset's modern extras)
 for (const p of lib.presets()) {
-    try {
-        const names = lib.presetMods(p.name, '');
-        const r = lib.resolve(names);
-        lib.settingsEnv(r, p.settings || {}, {});
-        say(true, `preset ${p.name}: ${names.join(', ') || 'no mods'}`);
-    } catch (e) { say(false, `preset ${p.name}: ${e.message}`); }
+    const cases = p.era === 'modern' ? ['modern'] : p.era === 'classic' ? ['', lib.SEGACD_LEAGUE] : [''];
+    for (const lg of cases) {
+        const tag = `preset ${p.name}${lg === 'modern' ? ' (a current league)' : lg ? ' (Sega CD rosters)' : ''}`;
+        try {
+            const names = lg === 'modern'
+                ? [...new Set([...lib.presetMods(p.name, ''), ...((p.whenLeague || {}).modern || []), ...(p.whenModernLeague || []), 'expansion'])]
+                : lib.applyLeagueToPicks(lib.presetMods(p.name, lg), lg);
+            const r = lib.resolve(names);
+            lib.settingsEnv(r, p.settings || {}, {});
+            say(true, `${tag}: ${names.join(', ') || 'no mods'}`);
+        } catch (e) { say(false, `${tag}: ${e.message}`); }
+    }
 }
 if (applyOnly) { console.log(fails ? `${fails} failed` : `all ${mods.length} mods apply to src/`); process.exit(fails ? 1 : 0); }
 const skip = new Set();

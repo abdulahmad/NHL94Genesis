@@ -34,5 +34,15 @@
     ],
     "lines": 5.0
   },
-  "recommended": true
+  "recommended": true,
+  "needsData": [
+    {
+      "anyOf": [
+        "$SEGACD_DIR",
+        "cdbin/STARTER.BIN"
+      ],
+      "what": "your NHL '94 Sega CD disc's files (STARTER.BIN)",
+      "how": "copy them into cdbin/ or set SEGACD_DIR"
+    }
+  ]
 }
