@@ -10,8 +10,8 @@ and the mods in a grid, help pages where something is missing (pcsprites' SSF2 b
 then the notice that the ROM is free from the NHL94.com community. Start skips each page.
 
 The text comes from `output/obj/modinfo.inc`, which every modded build writes (`tools/mods.lib.js` `modInfo`):
-`ModName`, `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (the mods, a parent's name
-for its sub-mods; hidden mods left out), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper case, and `ModTeams equ N`.
+`ModName`, `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (one line, `X OF Y MODS
+INSTALLED`: mods ticked of all mods, hidden parts, a parent and the boot screen not counted), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper case, and `ModTeams equ N`.
 The mods grid uses its own 8x8 font (X11 misc-fixed 5x8, public domain) at VRAM tiles `$420`-`$47E` (`$400` + the ASCII
 code); the rest is the game's small font.
 

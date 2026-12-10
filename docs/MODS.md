@@ -96,8 +96,8 @@ not set, a league's `format.ini` may name a built-in preset in `[build]` or `[mo
 my-league` (a folder path, `studio-leagues/leagues/current`, `__segacd__` for Sega CD rosters, or `--league cartridge` for the
 stock one). The pick is kept in `mods.config.json` (`"league": "leagues/my-league"`), and `--list` shows the leagues there
 are. Init Studio sets once: `git submodule update --init studio-leagues`. Every modded build writes `output/obj/modinfo.inc` for the boot
-screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (the mods, a parent's name for its
-sub-mods), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
+screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (one line, `X OF Y MODS INSTALLED`: hidden
+parts, parents and the boot screen not counted), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
 
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
 and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (`art/ice/`, the default),

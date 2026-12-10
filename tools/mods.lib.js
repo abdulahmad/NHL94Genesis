@@ -333,10 +333,16 @@ function readLeague() {
 }
 
 // output/obj/modinfo.inc, written by every modded build for the boot screen (the pcsprites mod's): the league
-// (ModLeague: rosters.ini's name, else the folder's; the cartridge's "NHL 94"), the mods (ModList: their short names as in the
-// ROM's file name, romLabel: no segacd- prefix, no dashes; a parent's for its sub-mods), the
+// (ModLeague: rosters.ini's name, else the folder's; the cartridge's "NHL 94"), the mods (ModList: one line,
+// "X OF Y MODS INSTALLED", from modCount), the
 // build date (ModDate, YYYY-MM-DD), ModTeams, the league's team count, and ModName, the ROM's name (ROM_NAME, from
 // npm run mods' name; else "MODDED ROM"). Strings upper-case ASCII, no quotes.
+// the boot screen's mods line: how many of the mods (not hidden parts, not the boot screen, not a parent that only ticks
+// its sub-mods) this ROM has, of all there are: "43 OF 66 MODS INSTALLED"
+function modCount(mods) {
+    const real = (m) => !m.hidden && !m.always && !m.parent;
+    return `${mods.filter(real).length} OF ${list().filter(real).length} MODS INSTALLED`;
+}
 function modInfo(mods, env = process.env, date = new Date()) {
     const txt = (s, n = 64) => String(s).toUpperCase().replace(/[^ -~]|['"]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
     const exp = mods.some((m) => m.name === 'expansion');
@@ -351,7 +357,7 @@ function modInfo(mods, env = process.env, date = new Date()) {
     const d = date.toISOString().slice(0, 10);
     return [';\tmodinfo.inc: written by tools/build.js for a modded build (the boot screen shows it)',
         `ModLeague\tdc.b\t'${txt(name) || 'LEAGUE'}',0`, '\teven',
-        `ModList\tdc.b\t'${txt(romNames(mods).filter((n) => !(mods.find((m) => m.name === n) || {}).hidden).map(romLabel).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
+        `ModList\tdc.b\t'${modCount(mods)}',0`, '\teven',   // ("X OF Y INSTALLED": too many mods for the page, Abdul 2026-12-10)
         `ModDate\tdc.b\t'${d}',0`, '\teven',
         `ModName\tdc.b\t'${txt(env.ROM_NAME || '', 24) || 'MODDED ROM'}',0`, '\teven',
         `ModTeams\tequ\t${teams}`, ''].join('\r\n');
