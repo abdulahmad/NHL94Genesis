@@ -27,13 +27,15 @@ const pairs = [];
 for (const [k, v] of R) if (B.has(k) && v < 0x100000) pairs.push([v, B.get(k), k]);
 pairs.sort((a, b) => a[0] - b[0]);
 if (pairs.length < 100) { console.error(`relocLeague: only ${pairs.length} labels in both listings`); process.exit(1); }
+const MOD_DATA = new Set(['Rinktilelist']);
 const rb = fs.readFileSync(retailBin), bb = fs.readFileSync(buildBin);
 function map(p) {
     let lo = 0, hi = pairs.length - 1, k = -1;
     while (lo <= hi) { const mid = (lo + hi) >> 1; if (pairs[mid][0] <= p) { k = mid; lo = mid + 1; } else hi = mid - 1; }
     if (k < 0) throw new Error(`$${p.toString(16)}: no label below it`);
     const q = pairs[k][1] + (p - pairs[k][0]);
-    if (!rb.subarray(p, p + 16).equals(bb.subarray(q, q + 16))) throw new Error(`$${p.toString(16)} (${pairs[k][2]}+${p - pairs[k][0]}) is not the same bytes at $${q.toString(16)} in the build`);
+    // (inside a table a mod rewrites, the bytes differ by design: rink-art redraws the rink's tile list)
+    if (!MOD_DATA.has(pairs[k][2]) && !rb.subarray(p, p + 16).equals(bb.subarray(q, q + 16))) throw new Error(`$${p.toString(16)} (${pairs[k][2]}+${p - pairs[k][0]}) is not the same bytes at $${q.toString(16)} in the build`);
     return q;
 }
 const lb = fs.readFileSync(path.join(dir, 'league.bin'));
