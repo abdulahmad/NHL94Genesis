@@ -40,7 +40,7 @@ const pairs = [];
 for (const [k, v] of R) if (B.has(k) && v < 0x100000) pairs.push([v, B.get(k), k]);
 pairs.sort((a, b) => a[0] - b[0]);
 if (pairs.length < 100) { console.error(`relocLeague: only ${pairs.length} labels in both listings`); process.exit(1); }
-const MOD_DATA = new Set(['Rinktilelist']);
+const MOD_DATA = new Set(['Rinktilelist', 'Sprites', 'Spritetiles', 'frameSprData']);   // (pcsprites' spriteTrim.js cuts the sprite tiles)
 const rb = fs.readFileSync(retailBin), bb = fs.readFileSync(buildBin);
 const droppedFile = path.join(dir, 'dropped.txt');
 const dropped = new Set(fs.existsSync(droppedFile) ? fs.readFileSync(droppedFile, 'latin1').split(/\r?\n/).filter(Boolean) : []);

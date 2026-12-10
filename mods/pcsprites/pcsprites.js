@@ -24,3 +24,5 @@ if (fs.existsSync(src) && !miss(src).length) {
         `Make it with npm run pcs:data${set === '93-94' ? '' : ` -- ${set}`} (mods/pcsprites/docs/PIPELINE.md).`);
     process.exit(1);
 }
+// the cartridge's player sprite tiles: drawn from the templates instead, so the build leaves them out (spriteTrim.js)
+require('./spriteTrim.js');
