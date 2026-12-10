@@ -1646,7 +1646,11 @@ PlayerLeaderJumps	;League Leaders: per category (StatWork+2) handler that builds
 	dc.l	PlayerLeadersPoints
 	dc.l	PlayerLeadersGAA
 
-BuildLeaderList	;One stat: list each player whose stat is above 0
+BuildLeaderList	;BuildLeaderList_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	BuildLeaderList_0
+	jmp	(SramOut).l		;(keeps the flags)
+BuildLeaderList_0	;One stat: list each player whose stat is above 0
 	movem.l	d0-d3/a0-a3,-(sp)
 	movea.l	#SaveRAM,a1
 	add.l	d0,d0
@@ -1671,7 +1675,11 @@ BuildLeaderList	;One stat: list each player whose stat is above 0
 	movem.l	(sp)+,d0-d3/a0-a3
 	rts
 
-BuildLeaderListSum	;Goals plus assists for points
+BuildLeaderListSum	;BuildLeaderListSum_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	BuildLeaderListSum_0
+	jmp	(SramOut).l		;(keeps the flags)
+BuildLeaderListSum_0	;Goals plus assists for points
 	movem.l	d0-d5/a0-a3,-(sp)
 	movea.l	#SaveRAM,a1
 	move.l	d0,d4
@@ -1706,7 +1714,11 @@ BuildLeaderListSum	;Goals plus assists for points
 	movem.l	(sp)+,d0-d5/a0-a3
 	rts
 
-BuildLeaderListPct	;Goalie GAA from goals against and minutes
+BuildLeaderListPct	;BuildLeaderListPct_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	BuildLeaderListPct_0
+	jmp	(SramOut).l		;(keeps the flags)
+BuildLeaderListPct_0	;Goalie GAA from goals against and minutes
 	movem.l	d0-d7/a0-a3,-(sp)
 	movea.l	#SaveRAM,a1
 	move.l	d0,d4

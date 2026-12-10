@@ -1,6 +1,10 @@
 ;	Playoff seeding, schedule, series tracking, and PlayoffTreeScreen. Ported from NHL 95 awards95.asm.
 	IF LEAGUE=32
-InitPlayoffs	;LEAGUE=32: the league's format (SeasonFormat). SFSeeding 1: each division's bracket (SeedConference: the top 3 of each
+InitPlayoffs	;InitPlayoffs_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	InitPlayoffs_0
+	jmp	(SramOut).l		;(keeps the flags)
+InitPlayoffs_0	;LEAGUE=32: the league's format (SeasonFormat). SFSeeding 1: each division's bracket (SeedConference: the top 3 of each
 	;division and 2 wild cards, or the top 4); 0: the top 8 of each conference, 2: the top 16 of the league (SeedOrder, PairSeeds)
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#StandingsBuf,a0
@@ -223,7 +227,11 @@ SeedIndex	;d0 = the team d0's place in SeedList (16: none)
 	movem.l	(sp)+,d1/a0
 	rts
 
-ReseedRound	;LEAGUE=32, SFReseed: the round's pairings (SRPORound, CollectSeriesWinners') again, in each conference (SFSeeding 2:
+ReseedRound	;ReseedRound_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	ReseedRound_0
+	jmp	(SramOut).l		;(keeps the flags)
+ReseedRound_0	;LEAGUE=32, SFReseed: the round's pairings (SRPORound, CollectSeriesWinners') again, in each conference (SFSeeding 2:
 	;over the league) the best seed left v the worst left, the second best v the second worst. Seeds as the playoffs began:
 	;the regular season's standings (SeedOrder)
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -314,7 +322,11 @@ ReseedRound	;LEAGUE=32, SFReseed: the round's pairings (SRPORound, CollectSeries
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-RoundWins32	;d6 = the wins a series of the round (SRPORound) needs: the league's (SFWins), 1 without best of seven (SeasonFlags bit 1)
+RoundWins32	;RoundWins32_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	RoundWins32_0
+	jmp	(SramOut).l		;(keeps the flags)
+RoundWins32_0	;d6 = the wins a series of the round (SRPORound) needs: the league's (SFWins), 1 without best of seven (SeasonFlags bit 1)
 	movem.l	d0/a0,-(sp)
 	moveq	#1,d6
 	btst	#1,(SeasonDay+1).w
@@ -619,7 +631,11 @@ PrintSpotMark	;Print team d1's playoff place (SpotCodes, PlayoffSpots) at printx
 
 
 	ELSE
-InitPlayoffs	;Seed the playoffs: the two conferences (ConferenceTeams1 / 2) sorted by points (SortSeeds), 1 v 8 ... 4 v 5 to save RAM SRPOPairings
+InitPlayoffs	;InitPlayoffs_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	InitPlayoffs_0
+	jmp	(SramOut).l		;(keeps the flags)
+InitPlayoffs_0	;Seed the playoffs: the two conferences (ConferenceTeams1 / 2) sorted by points (SortSeeds), 1 v 8 ... 4 v 5 to save RAM SRPOPairings
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	#$B,d0
 	movea.l	#AwardIds,a0
@@ -754,7 +770,11 @@ ConferenceTeams1	;The 12 teams of the first conference
 ConferenceTeams2	;The 14 teams of the second conference
 	dc.b	1,2,9,$B,$F,$11,$12,8,$C,$D,$E,$10,$15,$18
 
-SetupPlayoffs	;Start the playoffs: save the season header (SRSeasonHeaderSave), reset it for the playoffs (SeasonFlags bit 5), clear the playoff stats, round 1 (NextPlayoffRound)
+SetupPlayoffs	;SetupPlayoffs_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	SetupPlayoffs_0
+	jmp	(SramOut).l		;(keeps the flags)
+SetupPlayoffs_0	;Start the playoffs: save the season header (SRSeasonHeaderSave), reset it for the playoffs (SeasonFlags bit 5), clear the playoff stats, round 1 (NextPlayoffRound)
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#SaveRAM+2*SRSeasonHeader,a0
 	movea.l	#SaveRAM+2*SRSeasonHeaderSave,a1
@@ -806,7 +826,11 @@ SetupPlayoffs	;Start the playoffs: save the season header (SRSeasonHeaderSave), 
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-RestoreSeasonHeader	;Put back the season header saved by SetupPlayoffs. Nothing calls it
+RestoreSeasonHeader	;RestoreSeasonHeader_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	RestoreSeasonHeader_0
+	jmp	(SramOut).l		;(keeps the flags)
+RestoreSeasonHeader_0	;Put back the season header saved by SetupPlayoffs. Nothing calls it
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#SaveRAM+2*SRSeasonHeader,a0
 	movea.l	#SaveRAM+2*SRSeasonHeaderSave,a1
@@ -820,7 +844,11 @@ RestoreSeasonHeader	;Put back the season header saved by SetupPlayoffs. Nothing 
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-NextPlayoffRound	;Next playoff round: the winners of the last round (CollectSeriesWinners), the series (InitPlayoffSeries) and the games (BuildPlayoffDayGames)
+NextPlayoffRound	;NextPlayoffRound_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	NextPlayoffRound_0
+	jmp	(SramOut).l		;(keeps the flags)
+NextPlayoffRound_0	;Next playoff round: the winners of the last round (CollectSeriesWinners), the series (InitPlayoffSeries) and the games (BuildPlayoffDayGames)
 	movem.l	d0-d7/a0-a6,-(sp)
 	clr.l	(SaveRAM+2*SRPODay).l
 	move.l	(SaveRAM+2*SRPORound).l,d0
@@ -836,7 +864,11 @@ NextPlayoffRound	;Next playoff round: the winners of the last round (CollectSeri
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-InitPlayoffSeries	;The series of the round at save RAM SRPOSeries ($20 bytes each: the two teams, wins cleared)
+InitPlayoffSeries	;InitPlayoffSeries_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	InitPlayoffSeries_0
+	jmp	(SramOut).l		;(keeps the flags)
+InitPlayoffSeries_0	;The series of the round at save RAM SRPOSeries ($20 bytes each: the two teams, wins cleared)
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr.w	GetRoundPairings
 	movea.l	#SaveRAM+2*SRPOSeries,a0
@@ -861,7 +893,11 @@ InitPlayoffSeries	;The series of the round at save RAM SRPOSeries ($20 bytes eac
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-BuildPlayoffDayGames	;The games of day SeasonDay: the series of the round not yet won (4 wins, 1 without SeasonFlags bit 1); d0 = the count (0 = round over)
+BuildPlayoffDayGames	;BuildPlayoffDayGames_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	BuildPlayoffDayGames_0
+	jmp	(SramOut).l		;(keeps the flags)
+BuildPlayoffDayGames_0	;The games of day SeasonDay: the series of the round not yet won (4 wins, 1 without SeasonFlags bit 1); d0 = the count (0 = round over)
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#SaveRAM+2*(SRPOSchedule+1),a0
 	clr.w	d0
@@ -920,7 +956,11 @@ BuildPlayoffDayGames	;The games of day SeasonDay: the series of the round not ye
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-SeriesInRound	;d0 = the series in the round (SeriesCountTbl)
+SeriesInRound	;SeriesInRound_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	SeriesInRound_0
+	jmp	(SramOut).l		;(keeps the flags)
+SeriesInRound_0	;d0 = the series in the round (SeriesCountTbl)
 	movem.l	a3,-(sp)
 	movea.l	#SeriesCountTbl,a3
 	move.w	(SaveRAM+2*(SRPORound+1)).l,d0
@@ -933,7 +973,11 @@ SeriesInRound	;d0 = the series in the round (SeriesCountTbl)
 SeriesCountTbl	;Series per round
 	dc.w	8,4,2,1
 
-GetRoundPairings	;a1 = the pairings of the round in save RAM SRPOPairings
+GetRoundPairings	;GetRoundPairings_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	GetRoundPairings_0
+	jmp	(SramOut).l		;(keeps the flags)
+GetRoundPairings_0	;a1 = the pairings of the round in save RAM SRPOPairings
 	movem.l	d0/a0,-(sp)
 	movea.l	#SaveRAM+2*SRPOPairings,a1
 	move.w	(SaveRAM+2*(SRPORound+1)).l,d0
@@ -948,7 +992,11 @@ GetRoundPairings	;a1 = the pairings of the round in save RAM SRPOPairings
 RoundPairOffsets	;GetRoundPairings offset of each round
 	dc.b	0,$20,$30,$38,$3C,$FF
 
-ReadPlayoffSchedule	;PlayoffSchedule = the low bytes of the $EF words at save RAM SRPOSchedule
+ReadPlayoffSchedule	;ReadPlayoffSchedule_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	ReadPlayoffSchedule_0
+	jmp	(SramOut).l		;(keeps the flags)
+ReadPlayoffSchedule_0	;PlayoffSchedule = the low bytes of the $EF words at save RAM SRPOSchedule
 	movem.l	d4-d5/a5-a6,-(sp)
 	movea.l	#SaveRAM+2*SRPOSchedule,a5
 	move.w	#$EF,d4
@@ -961,7 +1009,11 @@ ReadPlayoffSchedule	;PlayoffSchedule = the low bytes of the $EF words at save RA
 	movem.l	(sp)+,d4-d5/a5-a6
 	rts
 
-RecordPlayoffGame	;In the playoffs (SeasonFlags bit 5): add the game a0 (teams, scores) to its series wins
+RecordPlayoffGame	;RecordPlayoffGame_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	RecordPlayoffGame_0
+	jmp	(SramOut).l		;(keeps the flags)
+RecordPlayoffGame_0	;In the playoffs (SeasonFlags bit 5): add the game a0 (teams, scores) to its series wins
 	btst	#5,(SeasonDay+1).w
 	beq.w	.exit
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -1000,7 +1052,11 @@ RecordPlayoffGame	;In the playoffs (SeasonFlags bit 5): add the game a0 (teams, 
 .exit
 	rts
 
-CollectSeriesWinners	;The winners of the round series to the next round pairings (RoundSeriesOffsets, RoundSeriesCounts)
+CollectSeriesWinners	;CollectSeriesWinners_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	CollectSeriesWinners_0
+	jmp	(SramOut).l		;(keeps the flags)
+CollectSeriesWinners_0	;The winners of the round series to the next round pairings (RoundSeriesOffsets, RoundSeriesCounts)
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#SaveRAM+2*SRPOPairings,a0
 	move.l	(SaveRAM+2*SRPORound).l,d0
@@ -1052,6 +1108,7 @@ PlayoffTreeScreen	;Playoff tree: the series (gstruct), bosgames, gamelevel and t
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	#7,d0
 	movea.l	#gstruct,a0
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	movea.l	#SaveRAM+2*SRPOSeries,a1
 	move.w	#$40,d1
 .series
@@ -1087,6 +1144,7 @@ PlayoffTreeScreen	;Playoff tree: the series (gstruct), bosgames, gamelevel and t
 	move.w	(a0)+,d1
 	move.b	d1,(a1)+
 	dbf	d0,.pairs
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	move.b	#$FF,(potree+$1F).w			;no team highlighted as the user's (95: none with sflags11 bit 2): potreeteam on
 	move.w	#$1F,(potreeteam).w			;the tree's unused last entry, which matches no team
 	jsr	(PlayoffScreen).l

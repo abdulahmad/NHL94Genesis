@@ -698,7 +698,11 @@ GetCreateName	;Copy player name (CreateListRow-1)*18 from M68K_RAM to a1, 0->-, 
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-SaveCreateName	;Save entered name to the created-player record (new or existing); invalid name -> message; d0=0 ok/-1
+SaveCreateName	;SaveCreateName_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	SaveCreateName_0
+	jmp	(SramOut).l		;(keeps the flags)
+SaveCreateName_0	;Save entered name to the created-player record (new or existing); invalid name -> message; d0=0 ok/-1
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr.w	BuildEnteredName
 	bmi.w	InvalidName
@@ -829,7 +833,11 @@ SaveNameRet	;SaveCreateName: return
 .exit
 	rts
 
-ReadCreatedPlayers	;Read created players: load $36-byte list from save RAM SRFreeAgentList, build 18-byte name records at M68K_RAM and ids at CreatedIds, count in createdcount, add an empty slot if room
+ReadCreatedPlayers	;ReadCreatedPlayers_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	ReadCreatedPlayers_0
+	jmp	(SramOut).l		;(keeps the flags)
+ReadCreatedPlayers_0	;Read created players: load $36-byte list from save RAM SRFreeAgentList, build 18-byte name records at M68K_RAM and ids at CreatedIds, count in createdcount, add an empty slot if room
 	movem.l	d0-d7/a0-a6,-(sp)
 	clr.w	(createdcount).l
 .0
@@ -1088,7 +1096,11 @@ CreateRatingsGfx	;Set up the create player screen: VDP setup, decompress graphic
 	jsr	(SeasonBackdrop).l
 	rts
 
-CheckCreateSlots	;Check free create slots: d0/flags = -1 (N set) if 20 created players exist, else 1
+CheckCreateSlots	;CheckCreateSlots_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	CheckCreateSlots_0
+	jmp	(SramOut).l		;(keeps the flags)
+CheckCreateSlots_0	;Check free create slots: d0/flags = -1 (N set) if 20 created players exist, else 1
 	movem.w	d0,-(sp)
 	move.w	(SaveRAM+2*SRCreateCount).l,d0
 	cmp.b	#$14,d0
@@ -1196,7 +1208,11 @@ DeleteCreatedPlayer	;Delete created player #TempWord1: remove it from the save R
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-GetCreatedId	;Return player id word for created entry d0 from table SRFreeAgentList (4-byte entries)
+GetCreatedId	;GetCreatedId_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	GetCreatedId_0
+	jmp	(SramOut).l		;(keeps the flags)
+GetCreatedId_0	;Return player id word for created entry d0 from table SRFreeAgentList (4-byte entries)
 	movem.l	d1-d7/a0-a6,-(sp)
 	movea.l	#SaveRAM+2*SRFreeAgentList,a0
 	add.w	d0,d0
@@ -2137,7 +2153,11 @@ ClearAttribDeltas	;Clear 16-byte attribute buffer AttribDeltas
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-LoadCreateTemplate	;Copy 32-word player template (index CreateIndex) from SRCreatedPlayers into byte record CreateRecord, set CreateType from last byte
+LoadCreateTemplate	;LoadCreateTemplate_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	LoadCreateTemplate_0
+	jmp	(SramOut).l		;(keeps the flags)
+LoadCreateTemplate_0	;Copy 32-word player template (index CreateIndex) from SRCreatedPlayers into byte record CreateRecord, set CreateType from last byte
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	#$1F,d0
 	movea.l	#SaveRAM+2*SRCreatedPlayers,a0
@@ -2176,7 +2196,11 @@ SetPointsPool	;CreatePoints = 300 for a goalie, 450 for a skater
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-CommitCreatedPlayer	;Commit created player: store type bits, add attribute deltas into record via CommitAttribJumps handlers, save record via WriteSRAM and MakeSRAMChecksum
+CommitCreatedPlayer	;CommitCreatedPlayer_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	CommitCreatedPlayer_0
+	jmp	(SramOut).l		;(keeps the flags)
+CommitCreatedPlayer_0	;Commit created player: store type bits, add attribute deltas into record via CommitAttribJumps handlers, save record via WriteSRAM and MakeSRAMChecksum
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#SaveRAM+2*SRFreeAgentList,a0
 	move.w	(CreateWork).l,d0
@@ -2453,7 +2477,9 @@ FreeAgentRedraw	;SignFreeAgents: redraw the lists
 	bsr.w	TestFreeAgents
 	beq.w	FreeAgentsEmpty
 	clr.w	(TradeData+$4).l
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	move.w	(SaveRAM+2*SRFreeAgentCount).l,d0
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	subq.b	#1,d0
 .0
 	andi.w	#$FF,d0
@@ -2507,11 +2533,13 @@ FreeAgentLoop	;SignFreeAgents: input loop
 	addq.w	#1,(TradeData).l
 	bra.w	FreeAgentLoop
 .4
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	move.w	(SaveRAM+2*SRFreeAgentCount).l,d0
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	andi.w	#$FF,d0
 	subq.w	#1,d0
 	cmp.w	(TradeData+$6).l,d0
-	ble.s	.input
+	ble.w	.input
 	addq.w	#1,(TradeData+$4).l
 	addq.w	#1,(TradeData+$6).l
 	bra.w	FreeAgentLoop
@@ -2648,7 +2676,11 @@ CheckMaxDefense	;Compare GetPlayerCountD7 - GetDefenseStartD7 with $F
 	cmp.w	#$F,d0
 	rts
 
-FreeAgentArrows	;Draw scroll up/down arrows for the list
+FreeAgentArrows	;FreeAgentArrows_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	FreeAgentArrows_0
+	jmp	(SramOut).l		;(keeps the flags)
+FreeAgentArrows_0	;Draw scroll up/down arrows for the list
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(printsmallz).l
 	String	CC_SetFont,$1
@@ -2831,7 +2863,11 @@ FreeAgentMsgText	;Message string list for PrintSmallListItem
 	String	$F9,3,$FD,6,$FC,$D,'Free agent list is now empty.',0
 	rts
 
-BuildFreeAgentList	;Copy the free agent list (SRFreeAgentList, count in SRFreeAgentCount) to work table TradeRoster1 and index list TradeRoster2
+BuildFreeAgentList	;BuildFreeAgentList_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	BuildFreeAgentList_0
+	jmp	(SramOut).l		;(keeps the flags)
+BuildFreeAgentList_0	;Copy the free agent list (SRFreeAgentList, count in SRFreeAgentCount) to work table TradeRoster1 and index list TradeRoster2
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	(SaveRAM+2*SRFreeAgentCount).l,d0
 	andi.w	#$FF,d0
@@ -2857,7 +2893,11 @@ BuildFreeAgentList	;Copy the free agent list (SRFreeAgentList, count in SRFreeAg
 rtsCreate4	;Empty routine
 	rts
 
-TestFreeAgents	;Test free-agent count byte (SRFreeAgentCount+1), flags only, d0 preserved
+TestFreeAgents	;TestFreeAgents_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	TestFreeAgents_0
+	jmp	(SramOut).l		;(keeps the flags)
+TestFreeAgents_0	;Test free-agent count byte (SRFreeAgentCount+1), flags only, d0 preserved
 	movem.w	d0,-(sp)
 	move.w	(SaveRAM+2*SRFreeAgentCount).l,d0
 	tst.b	d0
@@ -2885,7 +2925,9 @@ ReleasePlayers	;Release Player screen: up/down scroll roster, switch team, relea
 	bclr	#2,(disflags).w
 
 ReleaseRedraw	;ReleasePlayers: redraw the roster
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	move.w	(SaveRAM+2*SRFreeAgentCount).l,d0
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	andi.w	#$FF,d0
 	cmp.w	#$1A,d0
 	bge.w	FreeAgentsFull
@@ -3018,6 +3060,7 @@ ReleaseLoop	;ReleasePlayers: input loop
 	move.w	(TradeData+$C).l,(tradeteam1).w
 	move.w	(TradeData+$C).l,(tradeteam2).w
 	jsr	(CheckSavedLines).l
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	movea.l	#SaveRAM+2*SRFreeAgentList,a0
 	clr.w	(rosterscroll).w
 .find
@@ -3027,6 +3070,7 @@ ReleaseLoop	;ReleasePlayers: input loop
 	addq.w	#1,(rosterscroll).w
 	bra.s	.find
 .9
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	move.w	(M68K_RAM).l,d0
 	andi.w	#$1FFF,d0
 	move.b	(TempWord1).w,d1
@@ -3068,6 +3112,7 @@ ReleaseLoop	;ReleasePlayers: input loop
 	dbf	d6,.block
 	jsr	(WriteTeamPlayerStats).l
 	movem.l	(sp)+,d0-d7/a0-a6
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	movea.l	#SaveRAM+2*SRFreeAgentJerseys,a0
 	move.w	(rosterscroll).w,d0
 	add.w	d0,d0
@@ -3075,6 +3120,7 @@ ReleaseLoop	;ReleasePlayers: input loop
 	move.w	(M68K_RAM+2).l,d1
 	move.w	d1,(a0)
 	addq.w	#1,(SaveRAM+2*SRFreeAgentCount).l
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	jsr	(MakeSRAMChecksum).l
 	jsr	(printz).l
 	String	-(TXPRI+TXMAP1),$B,9,0

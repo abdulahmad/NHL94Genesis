@@ -48,7 +48,11 @@ SeasonFgtbyte	;setInjuryType's getFgtbyte (a2 the checker): NHL 95 skips it afte
 .rts
 	rts
 
-SetSeasonInjuries	;Players of team a2 with injury games left (SRAM SRInjuries) are out ($FFFC). Only in a season game
+SetSeasonInjuries	;SetSeasonInjuries_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	SetSeasonInjuries_0
+	jmp	(SramOut).l		;(keeps the flags)
+SetSeasonInjuries_0	;Players of team a2 with injury games left (SRAM SRInjuries) are out ($FFFC). Only in a season game
 	;(GameFlags bit 3), as NHL 95's setpersonel calls it: a Regular Game keeps everyone. Called at a game's start
 	;(restoreteams): no multi-game injury yet this game (NHL 95 clears sflags13 with the game's variables)
 	bclr	#1,(sflags13).w
@@ -92,7 +96,11 @@ TickTeamInjuries	;A game played: one injury game off for teams d0 and d1, then s
 	movem.l	(sp)+,d2-d4/a0
 	rts
 
-TickInjuries	;One game off every injury of team d0 (SRAM SRInjuries, a nibble per player)
+TickInjuries	;TickInjuries_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	TickInjuries_0
+	jmp	(SramOut).l		;(keeps the flags)
+TickInjuries_0	;One game off every injury of team d0 (SRAM SRInjuries, a nibble per player)
 	movea.l	#SaveRAM+2*SRInjuries,a0
 	mulu.w	#$1C,d0
 	adda.l	d0,a0
@@ -116,7 +124,11 @@ TickInjuries	;One game off every injury of team d0 (SRAM SRInjuries, a nibble pe
 	dbf	d2,.loop
 	rts
 
-SetInjuryGames	;Injury games d0 for player d1 of team d7 (SRAM SRInjuries); sflags12 bit 1 and injurygames
+SetInjuryGames	;SetInjuryGames_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	SetInjuryGames_0
+	jmp	(SramOut).l		;(keeps the flags)
+SetInjuryGames_0	;Injury games d0 for player d1 of team d7 (SRAM SRInjuries); sflags12 bit 1 and injurygames
 	movem.l	d0-d7/a0-a7,-(sp)
 	bset	#1,(sflags12).w
 	move.w	d0,(injurygames).w
@@ -141,7 +153,11 @@ SetInjuryGames	;Injury games d0 for player d1 of team d7 (SRAM SRInjuries); sfla
 	movem.l	(sp)+,d0-d7/a0-a7
 	rts
 
-GetInjuryGames	;d0 = injury games of player d1 of team d7 (SRAM SRInjuries)
+GetInjuryGames	;GetInjuryGames_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	GetInjuryGames_0
+	jmp	(SramOut).l		;(keeps the flags)
+GetInjuryGames_0	;d0 = injury games of player d1 of team d7 (SRAM SRInjuries)
 	movem.l	d1-d7/a0,-(sp)
 	movea.l	#SaveRAM+2*SRInjuries,a0
 	mulu.w	#$1C,d7
@@ -158,7 +174,11 @@ GetInjuryGames	;d0 = injury games of player d1 of team d7 (SRAM SRInjuries)
 	movem.l	(sp)+,d1-d7/a0
 	rts
 
-InsertInjurySlot	;Open an injury slot at player d1 of team d7 (later nibbles up one); player traded in
+InsertInjurySlot	;InsertInjurySlot_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	InsertInjurySlot_0
+	jmp	(SramOut).l		;(keeps the flags)
+InsertInjurySlot_0	;Open an injury slot at player d1 of team d7 (later nibbles up one); player traded in
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#SaveRAM+2*SRInjuries,a0
 	mulu.w	#$1C,d7
@@ -190,7 +210,11 @@ InsertInjurySlot	;Open an injury slot at player d1 of team d7 (later nibbles up 
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-DeleteInjurySlot	;Remove injury slot of player d1 of team d7 (later nibbles down one); player traded out
+DeleteInjurySlot	;DeleteInjurySlot_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	DeleteInjurySlot_0
+	jmp	(SramOut).l		;(keeps the flags)
+DeleteInjurySlot_0	;Remove injury slot of player d1 of team d7 (later nibbles down one); player traded out
 	movem.l	d0-d7/a0-a6,-(sp)
 	movea.l	#SaveRAM+2*SRInjuries,a0
 	mulu.w	#$1C,d7

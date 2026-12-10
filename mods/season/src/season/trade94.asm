@@ -2034,7 +2034,11 @@ WriteTeamPlayerStats	;Write the five stat blocks of team d7 from a0 (as ReadTeam
 	rts
 
 
-MarkSeasonRosters	;Set bit 15 of every player's goals and shots words in save RAM, for all $1A teams (all on the roster)
+MarkSeasonRosters	;MarkSeasonRosters_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	MarkSeasonRosters_0
+	jmp	(SramOut).l		;(keeps the flags)
+MarkSeasonRosters_0	;Set bit 15 of every player's goals and shots words in save RAM, for all $1A teams (all on the roster)
 	movem.l	d0-d7/a0-a6,-(sp)
 	clr.w	d7
 	movea.l	#SaveRAM+2*SRGoals,a0
@@ -2526,7 +2530,11 @@ SeasonAttribRatingHook	;AttribRating (pause / stats roster pages): Z (and d0 = 0
 	clr.w	d0
 	rts
 
-SeasonPlayerOut	;Unless sflags11 bit 6: Z set when player d0 of team d7 is out (roster $1E or SRInjuries games left)
+SeasonPlayerOut	;SeasonPlayerOut_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	SeasonPlayerOut_0
+	jmp	(SramOut).l		;(keeps the flags)
+SeasonPlayerOut_0	;Unless sflags11 bit 6: Z set when player d0 of team d7 is out (roster $1E or SRInjuries games left)
 	btst	#6,(sflags11).w
 	bne.w	.exit
 	movem.l	d0-d7/a0-a2,-(sp)	;all kept (the 95 routine kept d0/d7/a0 and used no more; the injury check does)
