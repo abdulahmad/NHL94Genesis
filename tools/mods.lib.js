@@ -9,8 +9,8 @@
 //                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs), "needsData" (files from your own discs or another tool: a preset leaves the mod out without them),
 //                 "conflicts": ["other mod"] (never built together), "includeHigh": [...] (data only, laid after
 //                 every other mod's code, up to 4 MB: see docs/MODS.md "What fits"), "highAligned": true (its includeHigh data
-//                 starts on a 128 KB boundary: laid after the other mods' includeHigh), "includeLast": [...] (data the
-//                 game never reads, laid last), "saveRam": true (code that runs with
+//                 starts on a 128 KB boundary: laid after the other mods' includeHigh), "includeBoot": [...] (data read
+//                 only at power-on, before any SSF2 window is paged), "includeLast": [...] (data the game never reads, laid last), "saveRam": true (code that runs with
 //                 the save RAM mapped in: laid right after the "first" mods and kept below $200000; every other mod's
 //                 code may go anywhere up to 4 MB, the savemap mod keeps the ROM mapped there), "group": "x" (shown
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
@@ -526,8 +526,10 @@ function prepare(mods) {
     lines.push('ModsCodeEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' code is past 4 MB, the most a cartridge maps"', '\tENDIF');
     // the data the game reads first, then a mod whose data starts on a 128 KB boundary ("highAligned": pcsprites' tile
     // pool, which must end below the SSF2 windows at $300000), so the other data does not leave a gap before it; then
+    // "includeBoot", data read only at power-on before any SSF2 window is paged (segacd-ealogo), then
     // "includeLast", data the game never reads (expansion's league files for tools), which may pass $300000
     for (const m of [...order.filter((x) => !x.highAligned), ...order.filter((x) => x.highAligned)]) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
+    for (const m of order) for (const f of m.includeBoot || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (read only at power-on, SSF2 windows as on the cartridge: may pass $300000)`);
     for (const m of order) for (const f of m.includeLast || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (never read by the game: may pass $300000)`);
     lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
     fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');

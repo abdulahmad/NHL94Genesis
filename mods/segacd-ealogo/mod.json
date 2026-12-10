@@ -5,6 +5,9 @@
   "include": [
     "cdmods\\ealogo94.asm"
   ],
+  "includeBoot": [
+    "cdmods\\ealogodata94.asm"
+  ],
   "prebuild": "eaLogo.js",
   "needsFiles": [
     "STARTER.BIN"
