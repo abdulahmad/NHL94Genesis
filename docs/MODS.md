@@ -156,7 +156,7 @@ parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hi
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
 `section` names the mod's page (see Sections below).
-`needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `settings` lists choices the build reads from the environment
+`needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `needsData` names files the mod's build reads that never come with the repo (`[{ "anyOf": [...] or "allOf": [...], "what", "how" }]`, paths from the repo folder or `$VAR`): pcsprites' `output/pcs/`, shotblock's NHL 95 PC disc, the Sega CD disc files, the colour faces. A preset build leaves such a mod out (and every mod that needs it) with a "Left out" line saying what is missing; picks of your own stop at the mod's prebuild instead. `settings` lists choices the build reads from the environment
 (`[{"env": "LEAGUE_CREST", "title": "Centre ice crest", "choices": [{"value": "", "title": "Upright"}, ...]}]`, the first
 choice the default): the menu, `--set`, presets (`"settings": {...}`) and the NHL9X Studio's ROM mods page offer them. A prebuild gets the build's mods in `NHL94_MODS` (a,b,...), and its output lines that start with `warning ` are always shown. `includeTop` files go before
 the stock code (expansion's `league.inc`), `first` puts the mod's include files right at `$100000`, and `relocate`
@@ -265,8 +265,26 @@ takes its own range, clear of these.
 ## Presets
 
 `mods/presets.json` names sets of mods picked together: `npm run mods -- --preset all-mods` builds one, `npm run mods -- --list`
-lists them, and `npm run check:mods` checks that each names mods that can be built together. The NHL9X Studio's ROM mods page
+lists them, and `npm run check:mods` checks that each names mods that can be built together (a `classic` preset with the
+cartridge's and the Sega CD's rosters, a `modern` one with a league). The NHL9X Studio's ROM mods page
 reads the same file and shows a picture of what the look mods change. Add a preset there when a set of mods is asked for often.
+
+The menu's preset rows (Abdul, 2026-12-10):
+
+- **Recommended 93/94** (`recommended-classic`; `--preset recommended` still picks it): for a 1993-94 ROM. Keeps the
+  cartridge's or the Sega CD's rosters (any other league goes back to the cartridge's); arena rinks, colour photos, the Sega
+  CD's look and fixes, NOSE4Web's recommended fixes with the rocket pass fix (in place of the drop pass: they conflict),
+  shot block and the smarter CPU opponent. The Sega CD's Ron Barr script (it needs the Sega CD rosters) only with the Sega
+  CD rosters league (`whenLeague`).
+- **Recommended current** (`recommended-current`): for a ROM with today's teams. Keeps a current league, else picks the
+  NHL9X Studio's 2026-27 Current set (`"league": "studio:current"`; `git submodule update --init studio-leagues`). Adds
+  today's rink markings, faceoffs on the dots and hybrid icing; leaves out the 1993-94 things (Sega CD rosters, script,
+  colours and photos, arena rinks, colour photos).
+- Changing the league with a Recommended preset on keeps it on, and a league of the other era swaps to the other one.
+  R picks the Recommended preset for the league shown.
+
+Preset keys: `mods`, `league` ('' the cartridge's, a league name, or `studio:ID`), `era` (`classic` / `modern`: a league
+of that era is kept), `whenLeague` ({ `segacd` | `modern`: [mods] } added with such a league), `aliases`, `settings`.
 
 ## The all-mods ROM
 

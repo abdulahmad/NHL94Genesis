@@ -144,8 +144,8 @@ function applyLeaguePreset(ticked, L) {
     const rom = lib.leagueRomSetup(L.dir);
     if (rom && rom.mods.length) {
         try { lib.resolve(lib.applyLeagueToPicks(rom.mods, leagueName)); } catch (e) { console.error(`league ROM set-up (${L.name}): ${e.message}`); return; }
-        const builtIn = lib.presets().some((x) => x.name === String(rom.preset || '').toLowerCase());
-        activePreset = builtIn ? String(rom.preset).toLowerCase() : 'custom';
+        let builtIn = null; try { builtIn = lib.preset(rom.preset || '').name; } catch (e) { /* (the league's own) */ }
+        activePreset = builtIn || 'custom';
         ticked.clear();
         for (const m of lib.applyLeagueToPicks(rom.mods, leagueName)) ticked.add(m);
         Object.keys(settings).forEach((k) => delete settings[k]);
@@ -178,19 +178,26 @@ function applyPreset(ticked, name, { league: touchLeague = true } = {}) {
         for (const m of picks) ticked.add(m);
         return;
     }
-    let p;
-    try { p = lib.preset(name); lib.resolve(lib.presetMods(name, leagueName)); } catch (e) { console.error(e.message); return; }
-    activePreset = name;
+    let p, lg = leagueName;
+    try {
+        p = lib.preset(name);
+        if (touchLeague) { const l = lib.presetLeague(p, leagueName); if (l != null) lg = l; }
+        lib.resolve(lib.applyLeagueToPicks(lib.presetMods(name, lg), lg));
+    } catch (e) { presetError = e.message; return; }
+    presetError = '';
+    activePreset = p.name;
+    leagueName = lg;
     ticked.clear();
-    for (const m of lib.presetMods(name, leagueName)) ticked.add(m);
+    for (const m of lib.applyLeagueToPicks(lib.presetMods(p.name, lg), lg)) ticked.add(m);
     Object.assign(settings, p.settings || {});
-    if (touchLeague && p.league != null) leagueName = p.league;
 }
+let presetError = '';
+const isPreset = (n) => n !== 'custom' && n !== 'cartridge' && lib.presets().some((x) => x.name === n);
 
 function setLeague(ticked, name) {
     leagueName = name;
     const L = lib.league(leagueName);
-    if (activePreset === 'recommended') applyPreset(ticked, 'recommended', { league: false });
+    if (isPreset(activePreset)) applyPreset(ticked, activePreset, { league: false });
     else applyLeaguePreset(ticked, L);
     const picks = lib.applyLeagueToPicks([...ticked], leagueName);
     ticked.clear();
@@ -211,6 +218,15 @@ function build(picks) {
         return 1;
     }
     if (L.kind === 'segacd' && !picks.includes('segacd-rosters')) picks = [...picks, 'segacd-rosters'];
+    // a preset leaves out the mods whose data (from your own discs, or made by another tool) is not here, and says so;
+    // picks of your own stop the build instead (the mod's prebuild says what is missing)
+    if (isPreset(activePreset)) {
+        try {
+            const a = lib.availablePicks(picks, process.env, leagueName);
+            for (const x of a.left) console.log(c.yellow(`Left out ${x.name}: ${x.why}`));
+            picks = a.picks;
+        } catch (e) { console.error(e.message); return 1; }
+    }
     try { if (picks.length) lib.settingsEnv(lib.resolve(picks), settings); } catch (e) { console.error(e.message); return 1; }
     lib.writeConfig(picks, settings, leagueName, romName, { keepCustom: activePreset !== 'custom', activePreset });
     if (flags.has('--no-build')) { console.log(`Saved: ${picks.join(', ') || 'none'} (mods.config.json)`); return 0; }
@@ -331,11 +347,15 @@ function keyMenu(ticked) {
             foot.push(...wrapText('The league the ROM is built with: its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos. ' +
                 `The cartridge's own, or a league folder in leagues/ (npm run league:new -- NAME makes one) built in with the expansion mod. Leagues: ${ls.map((l) => l.title).join(', ')}.`, width() - 2).map((l) => '  ' + c.dim(l)));
         } else if (r.preset) {
-            if (r.preset === 'recommended') {
+            if (isPreset(r.preset)) {
                 try {
-                    const p = lib.preset('recommended');
-                    foot.push('  ' + c.dim(`Enable recommended settings: ${lib.presetMods('recommended', leagueName).join(', ') || 'none'}`));
-                    foot.push('  ' + c.dim(p.about || ''));
+                    const p = lib.preset(r.preset);
+                    let lg = leagueName;
+                    try { const l = lib.presetLeague(p, leagueName); if (l != null) lg = l; } catch (e) { foot.push('  ' + c.yellow(e.message)); }
+                    const pm = lib.applyLeagueToPicks(lib.presetMods(p.name, lg), lg);
+                    foot.push(...wrapText(p.about || '', width() - 2).map((l) => '  ' + c.dim(l)));
+                    foot.push(...wrapText(`League: ${lib.league(lg).title}. Mods: ${pm.join(', ') || 'none'}`, width() - 2).map((l) => '  ' + c.dim(l)));
+                    for (const x of lib.availablePicks(pm, process.env, lg).left) foot.push(...wrapText(`Left out when built here: ${x.name} (${x.why})`, width() - 2).map((l) => '  ' + c.yellow(l)));
                 } catch (e) { foot.push('  ' + c.dim(e.message)); }
             } else if (r.preset === 'cartridge') foot.push('  ' + c.dim('Stock ROM mods: none. League: Cartridge rosters – 93–94 deadline.'));
             else foot.push('  ' + c.dim('Your last customized picks (saved in mods.config.json as customMods).'));
@@ -355,6 +375,7 @@ function keyMenu(ticked) {
             foot.push('  ' + c.dim(`mods/${m.name}`));
         }
         if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with it`));
+        if (presetError) foot.push(...wrapText(presetError, width() - 2).map((l) => '  ' + c.yellow(l)));
         const picks = [...ticked];
         let name;
         try { name = picks.length ? `output/${romFileFor(picks)}` : 'output/nhl94.bin (stock)'; }
@@ -398,12 +419,19 @@ function keyMenu(ticked) {
         k = k || {};
         const list = rowsOf(), r = list[at] || {};
         dropped = k.name === 'space' || k.name === 'return' || k.name === 'enter' ? dropped : [];
+        presetError = '';
         if (k.ctrl && k.name === 'c') done(130);
         else if (k.name === 'up' || k.name === 'k') at = (at + list.length - 1) % list.length;
         else if (k.name === 'down' || k.name === 'j') at = (at + 1) % list.length;
-        else if (r.league && (k.name === 'space' || k.name === 'left' || k.name === 'right' || k.name === 'return' || k.name === 'enter')) { activePreset = 'custom'; cycleLeague(ticked, k.name === 'left' ? -1 : 1); }
+        else if (r.league && (k.name === 'space' || k.name === 'left' || k.name === 'right' || k.name === 'return' || k.name === 'enter')) {
+            // (with a Recommended preset on, a league of the other era takes the other Recommended preset; else the picks become your own)
+            const rec = /^recommended-/.test(activePreset);
+            if (!rec) activePreset = 'custom';
+            cycleLeague(ticked, k.name === 'left' ? -1 : 1);
+            if (rec) applyPreset(ticked, lib.leagueIsModern(leagueName) ? 'recommended-current' : 'recommended-classic', { league: false });
+        }
         else if (r.preset && (k.name === 'space' || k.name === 'return' || k.name === 'enter')) applyPreset(ticked, r.preset);
-        else if (k.name === 'r') applyPreset(ticked, 'recommended');
+        else if (k.name === 'r') applyPreset(ticked, lib.leagueIsModern(leagueName) ? 'recommended-current' : 'recommended-classic');
         else if (r.node && (k.name === 'right' || k.name === 'return' || k.name === 'enter' || k.name === 'space')) open(r.node);
         else if (r.mod && (k.name === 'space' || k.name === 'return' || k.name === 'enter')) tick(r.mod);
         else if (r.mod && (s === ',' || s === '.')) { activePreset = 'custom'; cycleSetting(r.mod, s === ',' ? -1 : 1); }
@@ -430,14 +458,12 @@ function wrapText(t, w) {
 if (flags.has('--list')) printList();
 else if (presetName != null) {
     let p;
-    try { p = lib.preset(presetName); lib.resolve(lib.presetMods(presetName, leagueName)); } catch (e) { console.error(e.message); process.exit(1); }
-    if (p.league != null) leagueName = p.league;
+    try { p = lib.preset(presetName); const l = lib.presetLeague(p, leagueName); if (l != null) leagueName = l; lib.resolve(lib.applyLeagueToPicks(lib.presetMods(p.name, leagueName), leagueName)); } catch (e) { console.error(e.message); process.exit(1); }
     Object.assign(settings, p.settings || {});
-  const pm = lib.presetMods(presetName, leagueName);
-  console.log(`Preset ${p.title}: ${pm.join(', ') || 'no mods'}`);
-  if (presetName === 'cartridge') activePreset = 'cartridge';
-  else if (presetName === 'recommended') activePreset = 'recommended';
-  process.exit(build(pm) || 0);
+    const pm = lib.presetMods(p.name, leagueName);
+    console.log(`Preset ${p.title}: ${pm.join(', ') || 'no mods'}`);
+    activePreset = p.name;
+    process.exit(build(pm) || 0);
 }
 else if (names.length) {
     try { lib.resolve(names); } catch (e) { console.error(e.message); process.exit(1); }
@@ -448,7 +474,8 @@ else {
     const known = new Set(mods.map((m) => m.name));
     const ticked = new Set(lib.readConfig().filter((n) => known.has(n)));
     const savedPreset = lib.readConfigObj().activePreset;
-    if (savedPreset && ['recommended', 'cartridge', 'custom'].includes(savedPreset)) activePreset = savedPreset;
+    if (savedPreset === 'recommended') activePreset = 'recommended-classic';   // (the old single Recommended)
+    else if (savedPreset && lib.MENU_PRESETS.some((x) => x.name === savedPreset)) activePreset = savedPreset;
     if (process.stdin.isTTY && process.stdout.isTTY && typeof process.stdin.setRawMode === 'function') keyMenu(ticked);
     else lineMenu(ticked);
 }

@@ -6,7 +6,7 @@
 //                 "needs": ["other mod"] (optional), "defines": {"NAME": 1} (optional: assembler /e defines, 0 when the
 //                 mod is not picked), "includeTop": [...] (included before the stock code), "first": true (its include
 //                 files first, at $100000), "relocate": "x.js" (run between a first and the real assemble with the
-//                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs),
+//                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs), "needsData" (files from your own discs or another tool: a preset leaves the mod out without them),
 //                 "conflicts": ["other mod"] (never built together), "includeHigh": [...] (data only, laid after
 //                 every other mod's code; it may pass 2 MB, up to 4 MB, and is then read only with the backup RAM
 //                 switched out through the Sega mapper at $A130F1: see docs/MODS.md "Past 2 MB"), "group": "x" (shown
@@ -107,7 +107,10 @@ function romFile(mods, { dev = false, league = false } = {}) {
     if (!labels.length) return { file: head + '.bin', labels, listed: false };
     const key = (ms) => [...new Set(ms.map((m) => m.name))].sort().join(',');
     let p = null;
-    try { p = presets().find((x) => x.mods.length && key(resolve(x.mods)) === key(mods)); } catch (e) { /* a broken preset names nothing */ }
+    // (a preset's build may add the league's mods and the preset's league extras: those don't count)
+    const leagueMods = new Set(['expansion', 'segacd-rosters']);
+    const keyOf = (ms, p) => { const extra = new Set([...Object.values(p.whenLeague || {}).flat(), ...(p.whenModernLeague || []), ...leagueMods]); return key(ms.filter((m) => !extra.has(m.name))); };
+    try { p = presets().find((x) => x.mods.length && keyOf(resolve(x.mods.filter((n) => !leagueMods.has(n))), x) === keyOf(mods, x)); } catch (e) { /* a broken preset names nothing */ }
     if (p) return { file: `${head}-${romLabel(p.name)}${league && mods.some((m) => m.name === 'season') ? '32' : ''}.bin`, labels, listed: true, preset: p.name };
     const base = `${head}-${labels.join('-')}`;
     if (base.length + 4 <= ROM_NAME_MAX) return { file: base + '.bin', labels, listed: false };
@@ -518,7 +521,8 @@ function presets() {
     return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).presets || [] : [];
 }
 function preset(name) {
-    const p = presets().find((x) => x.name === String(name).toLowerCase());
+    const n = String(name).toLowerCase();
+    const p = presets().find((x) => x.name === n) || presets().find((x) => (x.aliases || []).includes(n));   // ("recommended": the old single preset)
     if (!p) throw new Error(`no preset '${name}'; presets: ${presets().map((x) => x.name).join(', ') || 'none'}`);
     return p;
 }
@@ -539,10 +543,62 @@ function leagueIsModern(leagueName, env = process.env) {
 function presetMods(presetName, leagueName = readLeague(), env = process.env) {
     const p = preset(presetName);
     let mods = [...(p.mods || [])];
-    for (const n of p.whenModernLeague || []) if (leagueIsModern(leagueName, env) && !mods.includes(n)) mods.push(n);
+    const kind = (() => { try { return league(leagueName, env).kind; } catch (e) { return ''; } })();
+    const extra = [...(p.whenModernLeague || []).filter(() => leagueIsModern(leagueName, env)),
+        ...((p.whenLeague || {})[kind] || []), ...((p.whenLeague || {}).modern || []).filter(() => leagueIsModern(leagueName, env))];
+    for (const n of extra) if (!mods.includes(n)) mods.push(n);
     return mods;
 }
 
-const MENU_PRESETS = [{ name: 'recommended', title: 'Recommended' }, { name: 'cartridge', title: 'Cartridge' }, { name: 'custom', title: 'Custom' }];
+/** the league a preset builds with, given the league picked now: a preset's "era" keeps a league of its own era
+ * ("classic": the cartridge's or the Sega CD's rosters; "modern": a current league) and otherwise takes its "league"
+ * ('' = the cartridge's; "studio:ID" = that NHL9X Studio demo set). null = leave the league as it is. Throws when the
+ * preset's league is not there (the Studio sets come with the studio-leagues submodule). */
+function presetLeague(p, leagueName, env = process.env) {
+    if (p.league == null) return null;
+    if (p.era === 'classic') { try { if (['cartridge', 'segacd'].includes(league(leagueName, env).kind)) return leagueName; } catch (e) { /* (gone) */ } }
+    if (p.era === 'modern' && leagueIsModern(leagueName, env)) return leagueName;
+    const m = /^studio:(.+)$/.exec(p.league);
+    if (!m) return league(p.league, env).name;
+    const hit = leagues(env).find((l) => l.kind === 'studio' && l.dir && path.basename(l.dir) === m[1]);
+    if (!hit) throw new Error(`the ${p.title} preset builds with the NHL9X Studio's '${m[1]}' league, which is not here: git submodule update --init studio-leagues (or set STUDIO_LEAGUES, or pick a current league first)`);
+    return hit.name;
+}
 
-module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+/** the league's name in data folders made per league ("{league}" in a needsData path; the pcsprites data,
+ * output/pcs-<id>/): 93-94 for the cartridge's and the Sega CD's rosters (the same teams and jerseys), else the league
+ * folder's name (studio current -> current) */
+function leagueDataId(leagueName, env = process.env) {
+    let L; try { L = league(leagueName, env); } catch (e) { return '93-94'; }
+    return L.kind === 'cartridge' || L.kind === 'segacd' || !L.dir ? '93-94' : path.basename(L.dir);
+}
+
+/** mod.json "needsData": files the mod's build reads that never come with the repo (made from your own discs or by
+ * another tool). [{ "anyOf": ["path or $VAR", ...] (one of them; paths from the repo folder) or "allOf": [...] (each),
+ * "what": "...", "how": "..." }]
+ * -> the first need not met, or null */
+function missingData(m, env = process.env, leagueName = readLeague()) {
+    const id = leagueDataId(leagueName, env);
+    for (const need of m.needsData || []) {
+        const at = (ps) => (ps || []).map((p) => p.startsWith('$') ? env[p.slice(1)] : path.resolve(ROOT, p.replace('{league}', id))).filter(Boolean);
+        if (need.anyOf && !at(need.anyOf).some((p) => fs.existsSync(p))) return need;
+        if (need.allOf && !need.allOf.every((p) => at([p]).some((q) => fs.existsSync(q)))) return need;
+    }
+    return null;
+}
+/** the picks a preset can build here: the picks less every mod whose data is missing, and every mod that needs one of
+ * those. -> { picks, left: [{ name, why }] } */
+function availablePicks(picks, env = process.env, leagueName = readLeague()) {
+    const all = new Map(list().map((m) => [m.name, m]));
+    const bad = new Map();
+    for (const m of resolve(picks)) { const need = missingData(m, env, leagueName); if (need) bad.set(m.name, `${need.what.replace('{league}', leagueDataId(leagueName, env))} missing (${need.how})`); }
+    const uses = (n, seen = new Set()) => { if (bad.has(n)) return n; if (seen.has(n)) return null; seen.add(n); for (const d of (all.get(n) || {}).needs || []) { const b = uses(d, seen); if (b) return b; } return null; };
+    const left = [];
+    const keep = picks.filter((n) => { const b = uses(n); if (b) left.push({ name: n, why: b === n ? bad.get(n) : `needs ${b}: ${bad.get(b)}` }); return !b; });
+    return { picks: keep, left };
+}
+
+// the preset rows of the menu, in order (custom: the last picks of your own)
+const MENU_PRESETS = [{ name: 'recommended-classic', title: 'Recommended 93/94' }, { name: 'recommended-current', title: 'Recommended current' }, { name: 'cartridge', title: 'Cartridge' }, { name: 'custom', title: 'Custom' }];
+
+module.exports = { sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

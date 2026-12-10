@@ -33,5 +33,16 @@
     ],
     "lines": -5.4
   },
-  "recommended": true
+  "recommended": true,
+  "needsData": [
+    {
+      "anyOf": [
+        "$COLORED_FACES_DIR",
+        "../EA-NHL-Tools/NHL94-colored-faces/faces",
+        "../../EA-NHL-Tools/NHL94-colored-faces/faces"
+      ],
+      "what": "the NHL94-colored-faces folder (EA-NHL-Tools)",
+      "how": "clone EA-NHL-Tools beside this repo or set COLORED_FACES_DIR"
+    }
+  ]
 }

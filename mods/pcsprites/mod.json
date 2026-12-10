@@ -36,5 +36,14 @@
     ],
     "lines": 25.6
   },
-  "recommended": true
+  "recommended": true,
+  "needsData": [
+    {
+      "anyOf": [
+        "output/pcs-{league}/pcspool.bin"
+      ],
+      "what": "the PC sprite data for this league (output/pcs-{league}/)",
+      "how": "npm run pcs:data, or copy a made set there: mods/pcsprites/docs/PIPELINE.md"
+    }
+  ]
 }
