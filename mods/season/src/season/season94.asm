@@ -15,10 +15,14 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	bsr.w	SeasonShootoutOver
 .noso
 	ENDIF
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	move.w	(SaveRAM+2*SRSeasonMark).l,d0
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	tst.b	d0
 	beq.w	.0
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	clr.w	(SaveRAM+2*SRSeasonMark).l
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	jsr	(MakeSRAMChecksum).l
 	jsr	(ReadSeasonHeader).l		;a save reopened at the season's end: the header is not in RAM yet (GamesToday reads it),
 	bra.w	.playoffs					;and .playoffs writes it back (without SeasonFlags bit 3 the playoffs read the regular schedule)
@@ -29,7 +33,9 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	beq.w	.day
 	jsr	(SeasonSetup).l
 	jsr	(ClearSeasonData).l
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	clr.w	(SaveRAM+2*SRSeasonMark).l
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	jsr	(MakeSRAMChecksum).l
 	bsr.w	PickSeasonStartDay
 	bclr	#4,(GameFlags).w
@@ -68,10 +74,14 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	clr.b	(AutoplayDay).w
 	bset	#0,(sflags11).w
 	bset	#5,(sflags12).w
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	move.w	#$64,(SaveRAM+2*SRSeasonMark).l
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	jsr	(MakeSRAMChecksum).l
 	jsr	(SeasonOptions).l
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	clr.w	(SaveRAM+2*SRSeasonMark).l
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	jsr	(MakeSRAMChecksum).l
 	bclr	#5,(sflags12).w
 	bclr	#0,(sflags11).w
@@ -127,7 +137,9 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	bclr	#1,(sflags11).w
 	btst	#0,(SimFlags).w
 	beq.w	.awards
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	move.w	(SaveRAM+2*SRCupWinner).l,(cupwinner).w
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	andi.w	#$FF,(cupwinner).w
 	jsr	(StanleyCupScreen).l
 .awards
@@ -855,7 +867,11 @@ PrevSeasonDay	;SeasonDay - 1, not below 0
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-NextSeasonDay	;SeasonDay + 1; at SeasonLength set SeasonFlags bit 3. In the playoffs advance the day and round
+NextSeasonDay	;NextSeasonDay_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	NextSeasonDay_0
+	jmp	(SramOut).l		;(keeps the flags)
+NextSeasonDay_0	;SeasonDay + 1; at SeasonLength set SeasonFlags bit 3. In the playoffs advance the day and round
 	btst	#5,(SeasonFlags).w
 	bne.w	.2
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -1084,7 +1100,11 @@ SeasonGameOver	;After a human season game, copy the score into today's list and 
 .exit
 	rts
 
-SaveSimGame	;Save the player lines and the team lines of the game just finished
+SaveSimGame	;SaveSimGame_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	SaveSimGame_0
+	jmp	(SramOut).l		;(keeps the flags)
+SaveSimGame_0	;Save the player lines and the team lines of the game just finished
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	(tmstruct+$28).w,(SaveRAM+2*SRCupWinner).l
 	move.w	(HmGoals).w,d7

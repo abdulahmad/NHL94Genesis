@@ -48,14 +48,21 @@ CcUnpack							;UnpackPicture a2: a colour photo for it? ne: made in picturebuf,
 .x	movem.l	(sp)+,d0-d1/a0-a1
 	rts
 
-CcMapRom							;the ROM past 2 MB in (interrupts off around it: the caller's)
+CcMapRom							;the ROM past 2 MB in (interrupts off around it: the caller's). MapRomWanted +
+									;1 (savemap94.asm: the save RAM stays out until the last ROM reader is done)
 	cmpi.l	#$200000,(CcRomEnd).w
 	blo.s	.x
+	addq.b	#1,(lognametext).w		;MapRomWanted
 	move.b	#0,(CcMapper).l
 .x	rts
-CcMapRam							;the backup RAM back
+CcMapRam							;the save RAM back if the main code wants it (SramWanted) and no other reader
+									;wants the ROM
 	cmpi.l	#$200000,(CcRomEnd).w
 	blo.s	.x
+	subq.b	#1,(lognametext).w		;MapRomWanted
+	bne.s	.x
+	tst.b	(lognametext+2).w		;SramWanted
+	beq.s	.x
 	move.b	#1,(CcMapper).l
 .x	rts
 

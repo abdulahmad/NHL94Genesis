@@ -8,8 +8,9 @@
 //                 files first, at $100000), "relocate": "x.js" (run between a first and the real assemble with the
 //                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs), "needsData" (files from your own discs or another tool: a preset leaves the mod out without them),
 //                 "conflicts": ["other mod"] (never built together), "includeHigh": [...] (data only, laid after
-//                 every other mod's code; it may pass 2 MB, up to 4 MB, and is then read only with the backup RAM
-//                 switched out through the Sega mapper at $A130F1: see docs/MODS.md "Past 2 MB"), "group": "x" (shown
+//                 every other mod's code, up to 4 MB: see docs/MODS.md "Past 2 MB"), "saveRam": true (code that runs with
+//                 the save RAM mapped in: laid right after the "first" mods and kept below $200000; every other mod's
+//                 code may go anywhere up to 4 MB, the savemap mod keeps the ROM mapped there), "group": "x" (shown
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
 //                 are its sub-mods, and the ROM is named after it), "needsFiles": [...] (Sega CD disc files its
 //                 prebuild reads from SEGACD_DIR, else cdbin/), "hidden": true (a part that other mods list in
@@ -333,10 +334,16 @@ function readLeague() {
 }
 
 // output/obj/modinfo.inc, written by every modded build for the boot screen (the pcsprites mod's): the league
-// (ModLeague: rosters.ini's name, else the folder's; the cartridge's "NHL 94"), the mods (ModList: their short names as in the
-// ROM's file name, romLabel: no segacd- prefix, no dashes; a parent's for its sub-mods), the
+// (ModLeague: rosters.ini's name, else the folder's; the cartridge's "NHL 94"), the mods (ModList: one line,
+// "X OF Y MODS INSTALLED", from modCount), the
 // build date (ModDate, YYYY-MM-DD), ModTeams, the league's team count, and ModName, the ROM's name (ROM_NAME, from
 // npm run mods' name; else "MODDED ROM"). Strings upper-case ASCII, no quotes.
+// the boot screen's mods line: how many of the mods (not hidden parts, not the boot screen, not a parent that only ticks
+// its sub-mods) this ROM has, of all there are: "43 OF 66 MODS INSTALLED"
+function modCount(mods) {
+    const real = (m) => !m.hidden && !m.always && !m.parent;
+    return `${mods.filter(real).length} OF ${list().filter(real).length} MODS INSTALLED`;
+}
 function modInfo(mods, env = process.env, date = new Date()) {
     const txt = (s, n = 64) => String(s).toUpperCase().replace(/[^ -~]|['"]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
     const exp = mods.some((m) => m.name === 'expansion');
@@ -351,7 +358,7 @@ function modInfo(mods, env = process.env, date = new Date()) {
     const d = date.toISOString().slice(0, 10);
     return [';\tmodinfo.inc: written by tools/build.js for a modded build (the boot screen shows it)',
         `ModLeague\tdc.b\t'${txt(name) || 'LEAGUE'}',0`, '\teven',
-        `ModList\tdc.b\t'${txt(romNames(mods).filter((n) => !(mods.find((m) => m.name === n) || {}).hidden).map(romLabel).join(','), 240)}',0`, '\teven',   // (a parent mod for its sub-mods, as the ROM's name)
+        `ModList\tdc.b\t'${modCount(mods)}',0`, '\teven',   // ("X OF Y INSTALLED": too many mods for the page, Abdul 2026-12-10)
         `ModDate\tdc.b\t'${d}',0`, '\teven',
         `ModName\tdc.b\t'${txt(env.ROM_NAME || '', 24) || 'MODDED ROM'}',0`, '\teven',
         `ModTeams\tequ\t${teams}`, ''].join('\r\n');
@@ -496,8 +503,14 @@ function prepare(mods) {
     // tools/modcost.py's ROM space numbers; labels only, no bytes)
     main = main.replace(fill, (l, ws) => `ModsLowEnd${eol}${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
     const lines = [];
-    const order = [...mods.filter((m) => m.first), ...mods.filter((m) => !m.first)];   // "first": its code right at $100000
-    for (const m of order) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
+    // "first": its code right at $100000; then "saveRam" mods (code that runs with the save RAM mapped in at $200000:
+    // savemap, season), which must end below $200000; then every other mod's code, anywhere up to 4 MB (savemap keeps
+    // the ROM mapped there except while the save code works)
+    const low = (m) => m.first || m.saveRam;
+    const order = [...mods.filter((m) => m.first), ...mods.filter((m) => !m.first && m.saveRam), ...mods.filter((m) => !low(m))];
+    for (const m of order.filter(low)) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
+    lines.push('ModsSaveEnd', '\tIF $200000<*', '\t\tinform\t3,"The code that runs with the save RAM mapped (mod.json saveRam: savemap, season) passes $200000"', '\tENDIF');
+    for (const m of order.filter((m) => !low(m))) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
     // "includeTop": equates the whole build needs before the stock code (expansion: league.inc)
     const topInc = mods.flatMap((m) => (m.includeTop || []).map((f) => `\tinclude\t${f}\t\t;mods/${m.name}`));
     if (topInc.length) {
@@ -505,9 +518,8 @@ function prepare(mods) {
         if (at < 0) throw new Error('nhl94.asm: no include of main94.asm to put the mods\' includeTop before');
         main = main.slice(0, at) + topInc.join(eol) + eol + main.slice(at);
     }
-    // code and data the game reads with the backup RAM mapped in must stay below $200000; only "includeHigh"
-    // files (data read with the backup RAM switched out) may pass it, up to the cartridge's 4 MB
-    lines.push('ModsCodeEnd', '\tIF $200000<*', '\t\tinform\t3,"The mods\' code overlaps backup RAM at $200000 (only includeHigh data may go past 2 MB)"', '\tENDIF');
+    // ModsCodeEnd: where the mods' code ends (tools/modcost.py); "includeHigh" data after it, up to the cartridge's 4 MB
+    lines.push('ModsCodeEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' code is past 4 MB, the most a cartridge maps"', '\tENDIF');
     for (const m of order) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
     lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
     fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');

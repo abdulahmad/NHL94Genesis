@@ -1,0 +1,9 @@
+diff -r -U2 a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -5,4 +5,3 @@
+ VBjsr								;Vertical blank interrupt (vector $78), jumps through the VBint RAM vector
+-	move.l	(VBint).w,-(sp)			;push handler address
+-	rts								;and "return" into it
++	jmp	(SaveMapVB).l			;savemap mod: the ROM mapped for the handler, then the save RAM back if wanted
+ 

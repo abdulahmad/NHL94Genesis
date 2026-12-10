@@ -96,8 +96,8 @@ not set, a league's `format.ini` may name a built-in preset in `[build]` or `[mo
 my-league` (a folder path, `studio-leagues/leagues/current`, `__segacd__` for Sega CD rosters, or `--league cartridge` for the
 stock one). The pick is kept in `mods.config.json` (`"league": "leagues/my-league"`), and `--list` shows the leagues there
 are. Init Studio sets once: `git submodule update --init studio-leagues`. Every modded build writes `output/obj/modinfo.inc` for the boot
-screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (the mods, a parent's name for its
-sub-mods), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
+screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (one line, `X OF Y MODS INSTALLED`: hidden
+parts, parents and the boot screen not counted), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
 
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
 and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (`art/ice/`, the default),
@@ -125,9 +125,10 @@ off (like `build:dev`) and are not verified, because there is nothing to verify 
    - the files in `mods/<name>/src/` are copied into `modsrc/` at the same paths (its new code and data);
    - `mods/<name>/src.patch`, a unified diff against `src/`, is applied (its hooks into the stock code);
    - its `prebuild` script runs (for example the organ's `organEcho.js`, which writes the echo tunes).
-3. The `include` files of every mod are added at the end of `modsrc/nhl94.asm`, after the 1 MB fill, followed by a
-   check that nothing reaches the backup RAM at `$200000`. Mods never patch `nhl94.asm` for their includes, so two
-   mods never fight over the same lines there.
+3. The `include` files of every mod are added at the end of `modsrc/nhl94.asm`, after the 1 MB fill: the `first`
+   mods, then the `saveRam` mods (savemap, season: code that runs with the save RAM mapped) with a check that they end
+   below `$200000`, then every other mod's code, then the `includeHigh` data. Mods never patch `nhl94.asm` for their
+   includes, so two mods never fight over the same lines there.
 4. The 1 MB fill only pads when there is room: the stock code fills the first megabyte almost to the byte, and the
    hooks of several mods together can pass it.
 5. `modsrc/` is assembled with the defines the mods ask for (`defines` in `mod.json`, for example `SEASON=1`).
@@ -219,12 +220,22 @@ folder, `tools/` or `make/`. Generators kept in the mods today:
 
 A cartridge maps up to 4 MB of ROM. The backup RAM sits at `$200000`, so past 2 MB the Sega mapper register `$A130F1`
 picks ROM or backup RAM there (bit 0 set: backup RAM; the way Phantasy Star IV, emulators, flash carts and MiSTer
-do it). A modded ROM over 2 MB maps the backup RAM in at the first `p_music_vblank` of `Begin`, before
-`InitSaveRAM`, and keeps it mapped like a 2 MB cartridge. So everything the game reads with the backup RAM mapped,
-which is all code and nearly all data, must stay below `$200000`; the build stops if it does not. Only
-`includeHigh` data may pass it, and the mod reads it with the ROM mapped: `organ`'s streams are read by
-`OrganTrack` (each music slot in vblank) and `OrganFirstDelay` (a song's first delay byte, interrupts off), which
-switch `$A130F1` to 0 and back to 1. On a ROM of 2 MB or less (header ROM end below `$200000`) they never touch it.
+do it). The `savemap` mod, built into every modded ROM, keeps the ROM mapped and maps the save RAM in only while the
+save code works, so mod code and data may sit anywhere up to 4 MB:
+
+- `SramIn` / `SramOut` (counter `SramWanted`) map the save RAM in and the ROM back. The stock save routines
+  (`InitSaveRAM`, `ClearSRAM`, `WriteSRAM`, `MakeSRAMChecksum`, `ReadSRAM`) are renamed `NAME_0` by `savemap.js` and
+  wrapped; the season mod's routines that read save RAM directly are wrapped the same way (`NAME` calls `NAME_0`
+  between the two), and its menu loops call them around each save RAM line.
+- Readers of ROM data past 2 MB (`pcsprites`, `organ`, `colourcards`) count in `MapRomWanted`, map the ROM, and at
+  the end map the save RAM back only if the main code wants it (`SramWanted`) and no other reader the ROM.
+- VBlank (`VBjsr` jumps to `SaveMapVB`) always runs with the ROM mapped (it counts in `MapRomWanted`) and puts back
+  the save RAM on its way out if the main code had it.
+- Code that runs with the save RAM mapped must sit below `$200000`: its mods say `"saveRam": true` (savemap, season)
+  and go right after the `first` mods; the build stops if they pass `$200000`. Season's save windows call only
+  season and stock code; a new mod whose code runs inside them must be `saveRam` too.
+
+On a ROM of 2 MB or less (header ROM end below `$200000`) nothing touches the mapper: the save RAM is always there.
 
 The stock code fills the first 1 MB almost to the byte (1,264 bytes free), and every hook a mod adds there pushes it
 further. Expansion's league must start at `$100000` (its tables point into themselves), so the hooks of all mods
@@ -243,7 +254,7 @@ mod and adds up the picks; NHL9X Studio's ROM mods page shows the same numbers.
 | `lines` | Mean raster lines of work a game loop (vertical blank code + game logic) more than the stock game's (262 = a whole frame; negative = faster). |
 | `missedPct`, `missedStockPct` | Game loops that took 2 frames or more, in percent, per scripted game (`seeds`), with the mod and in the stock game. |
 | `lowBytes` | Bytes it adds to the first MB (the stock code's own, 1,264 bytes free). |
-| `codeBytes` | Its code and data after the first MB (must all stay under 2 MB). |
+| `codeBytes` | Its code and data after the first MB (up to 4 MB; `saveRam` mods' under 2 MB). |
 | `highBytes` | Its `includeHigh` data, after all the code (may pass 2 MB, up to 4 MB). |
 
 The games are Genesis Plus GX playing `tools/perfprobe.py`'s scripted exhibition (18,000 frames, 5 minutes of play

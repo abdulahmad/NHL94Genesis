@@ -32,9 +32,10 @@ PcsJBuf		equ	PALflag+$BE8		;String: the selector's name line (length word + 28 b
 PcsJFont	equ	$4E0				;controller setup: the white small font (line 1 colour 13, black shade)
 PcsJChars	equ	$540				;controller setup: the home skater's 15 chars, the visitors' 16 later
 PcsCrestBuf	equ	PALflag+$A60		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
-MapRomWanted	=	lognametext		;byte: how many of the main code's reads want the ROM at $200000 (an unused stock
-									;variable, cleared at Begin): VBlank code that maps the backup RAM back (organ,
-									;PcsDoDMAlist) leaves the ROM mapped while it is nonzero
+MapRomWanted	=	lognametext		;byte: how many readers want the ROM at $200000 (an unused stock variable, cleared
+									;at Begin; savemap94.asm: VBlank counts too). The save RAM is mapped only while
+									;SramWanted is set and this is 0
+SramWanted	=	lognametext+2		;byte: save RAM users at work (savemap94.asm: SramIn / SramOut)
 PcsAF2		=	lognametext+1		;byte: addframe2 has the ROM mapped (PcsFrameTable -> PcsAF2Exit)
 PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
 	include	..\output\pcs\pcsnum.inc		;PcsNumBase: the base templates (7, or 4 for a cart shared with other mods)
@@ -583,6 +584,8 @@ PcsRomIn							;the ROM at $200000 for the main code (the tables may sit past 2 
 PcsRomOut							;the backup RAM back when no other reader wants the ROM. Keeps all but the flags
 	subq.b	#1,(MapRomWanted).w
 	bne.s	.r
+	tst.b	(SramWanted).w		;the save RAM back only if the main code wants it (savemap94.asm)
+	beq.s	.r
 	move.b	#1,(PcsMapper).l
 .r	rts
 
@@ -607,6 +610,8 @@ PcsSetSort							;setsortcords, in place of its first two lines (jmp): the stock
 	clr.b	(PcsAF2).w
 	subq.b	#1,(MapRomWanted).w
 	bne.s	.r
+	tst.b	(SramWanted).w		;the save RAM back only if the main code wants it (savemap94.asm)
+	beq.s	.r
 	move.b	#1,(PcsMapper).l
 .r
 	endif
@@ -619,6 +624,8 @@ PcsAF2Exit							;addframe2's end, in place of 'move.w (sp)+,attribute(a3) / rts
 	clr.b	(PcsAF2).w
 	subq.b	#1,(MapRomWanted).w		;PcsRomOut, inline
 	bne.s	.r
+	tst.b	(SramWanted).w		;the save RAM back only if the main code wants it (savemap94.asm)
+	beq.s	.r
 	move.b	#1,(PcsMapper).l
 .r	move.w	(sp)+,attribute(a3)
 	rts
@@ -628,10 +635,13 @@ PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool sits the
 	blo.s	.small
 	move	sr,-(sp)
 	move	#$2700,sr
+	addq.b	#1,(MapRomWanted).w
 	move.b	#0,(PcsMapper).l
 	jsr	(dodmalist_0).l
-	tst.b	(MapRomWanted).w		;the main code was reading past 2 MB: keep the ROM
+	subq.b	#1,(MapRomWanted).w		;the save RAM back only if the main code wants it and no other reader the ROM
 	bne.s	.k
+	tst.b	(SramWanted).w
+	beq.s	.k
 	move.b	#1,(PcsMapper).l
 .k	move	(sp)+,sr
 	rts

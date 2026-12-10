@@ -6,7 +6,7 @@
 //   sets (PCS_ROSTERS, else ../NHLClassic or ../nhl-classic classic/rosters-modern), the native port (beside this repo:
 //   its PC-style gap pictures, and build/romleague for a league's palettes), EA-NHL-Tools (beside this repo) and
 //   Extracted/ (npm run build:retail first). Python 3 with numpy and pycdlib. About 10 minutes a set.
-//   A league set: PCS_NBASE=2 PCS_TABHIGH=1 MAXP=6 (the 12-08 league cartridge's "option B"); its pcsprites.csv picks apply.
+//   93-94: PCS_NBASE=3 (the pool must end below $300000). A league set: PCS_NBASE=2 PCS_TABHIGH=1 MAXP=6 (the 12-08 league cartridge's "option B"); its pcsprites.csv picks apply.
 const fs = require('fs'), path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
@@ -38,7 +38,12 @@ for (const set of sets) {
         fs.mkdirSync(work, { recursive: true });
         console.log(`pcs:data ${set}: ${lg}`);
         run(['lgpal.py', r.league], env);
-    } else { fs.mkdirSync(work, { recursive: true }); console.log('pcs:data 93-94'); }
+    } else {
+        // 3 base templates: the pool (about 290 KB a template) must end below $300000 (the SSF2 windows) after a full
+        // set's code; 7 (the tools' default) is 2 MB and passes it in every build
+        Object.assign(env, { PCS_NBASE: process.env.PCS_NBASE || '3' });
+        fs.mkdirSync(work, { recursive: true }); console.log('pcs:data 93-94');
+    }
     run(['extract.py', iso, path.join(work, 'pc95.pkl')], env);
     run(['group3.py'], env);
     run(['fallback2.py', '1.6'], env);

@@ -221,3 +221,11 @@ Each hunk of `src.patch`, by the stock file and the routine it lands in (`npm ru
 ## Cost
 
 Measured 2026-12-08 at `cf1786a` (`tools/modcost.py`, docs/MODS.md "What a mod costs"): 922 bytes in the first MB, 205252 after it, 0 of high data; +3.3 raster lines a game loop; missed frames [6.9, 6.9, 7.3] % against the stock game's [6.7, 6.7, 5.7] %.
+
+## Save RAM on a ROM over 2 MB
+
+The save RAM is mapped in only while the save code works (the savemap mod, built into every modded ROM): each
+routine here that reads save RAM directly is wrapped (`NAME` calls `NAME_0` between `SramIn` and `SramOut`), and
+the menu loops (`SeasonMain`, `FreeAgentLoop`, `ReleaseLoop`, `PlayoffTreeScreen` ...) call them around each save RAM
+line. `mod.json` `"saveRam": true` keeps this mod's code below `$200000`. New code that touches `SaveRAM` must do
+the same (docs/MODS.md, "What fits").

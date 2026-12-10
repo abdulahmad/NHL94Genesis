@@ -1,0 +1,11 @@
+{
+  "title": "Save RAM map (any modded ROM over 2 MB)",
+  "about": "Built into every ROM with at least one mod. A cartridge over 2 MB has the ROM and the battery save RAM at the same addresses ($200000 up): the Sega mapper register $A130F1 picks one. This keeps the ROM there and maps the save RAM in only while the game reads or writes a save (the stock save routines, the season mod's save code), so mod code and data may sit anywhere up to 4 MB. VBlank always runs with the ROM mapped and puts back what the main code had. A ROM of 2 MB or less never touches the mapper.",
+  "hidden": true,
+  "always": true,
+  "saveRam": true,
+  "include": [
+    "savemap\\savemap94.asm"
+  ],
+  "prebuild": "savemap.js"
+}

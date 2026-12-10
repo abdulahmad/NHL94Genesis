@@ -24,7 +24,8 @@ make goes into `output/` (ignored by git). None of it is ever committed.
 
 ## One command
 
-`npm run pcs:data` (`makeData.js`) makes the data for the cartridge's (and the Sega CD's) rosters in `output/pcs-93-94/`;
+`npm run pcs:data` (`makeData.js`) makes the data for the cartridge's (and the Sega CD's) rosters in `output/pcs-93-94/`
+(3 base templates, `PCS_NBASE=3`: the pool, about 290 KB a template, must end below `$300000` after a full set's code);
 `npm run pcs:data -- current` makes it for a roster set (`PCS_ROSTERS/sets/current`) in `output/pcs-current/` (steps 1-5
 below, with the league's palettes from the native port's romleague and option B's settings). The data is per league: the
 mod's prebuild copies `output/pcs-<league>/` (93-94 for the cartridge's and the Sega CD's rosters, else the league folder's
