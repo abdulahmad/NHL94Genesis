@@ -35,7 +35,7 @@ TickerAfterInit						;the end of InitScores (gamelevel 0 or 1 only: InitScores r
 	sub.w	gss2(a0),d0
 	addq.w	#1,d0
 	cmpi.w	#2,d0
-	bls.s	.ex						;in its 3rd within a goal: its highlight will come
+	bls.w	.ex						;in its 3rd within a goal: its highlight will come
 .cand
 	cmpi.w	#3,gsper(a0)
 	bgt.s	.next
