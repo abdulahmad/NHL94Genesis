@@ -238,10 +238,17 @@ save code works, so mod code and data may sit anywhere up to 4 MB:
 On a ROM of 2 MB or less (header ROM end below `$200000`) nothing touches the mapper: the save RAM is always there.
 
 The stock code fills the first 1 MB almost to the byte (1,264 bytes free), and every hook a mod adds there pushes it
-further. Expansion's league must start at `$100000` (its tables point into themselves), so the hooks of all mods
-together must fit those 1,264 bytes: today season takes 922, msu 116, perf 44, organ 4 (178 left with all of them).
-Keep hooks to a `jsr` or `jmp` into the mod's own file. Every combination builds; with `expansion` and `season`,
-adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination that does not fit as too big.
+further. Expansion's league must start at `$100000` (its tables point into themselves). With it, the build moves two
+stock pictures from the end of the first MB to after the save RAM code (`spillFirstMB` in `tools/mods.lib.js`: the
+Player Cards screen and the NHL logo, about 14 KB, only in `modsrc/graphics94.asm`; they are read through their labels,
+so the assembler repoints everything, and they stay inside one 128 KB block). Keep hooks to a `jsr` or `jmp` into the
+mod's own file.
+
+Past the code, the `includeHigh` data: the data the game reads first (organ's streams, colour cards), then
+`"highAligned"` mods' (pcsprites: its tile pool starts on a 128 KB boundary and with its tables must end below `$300000`,
+where the SSF2 cartridge pages its template banks), then `"includeLast"` data the game never reads (expansion's league
+files for tools), which may pass `$300000`. Recommended current with every mod: code to `$2092D0`, organ, the PC
+sprites pool at `$240000` to `$2F5C66`, the league files to `$303298`.
 
 ## What a mod costs
 

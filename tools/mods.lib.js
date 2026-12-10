@@ -8,7 +8,9 @@
 //                 files first, at $100000), "relocate": "x.js" (run between a first and the real assemble with the
 //                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs), "needsData" (files from your own discs or another tool: a preset leaves the mod out without them),
 //                 "conflicts": ["other mod"] (never built together), "includeHigh": [...] (data only, laid after
-//                 every other mod's code, up to 4 MB: see docs/MODS.md "Past 2 MB"), "saveRam": true (code that runs with
+//                 every other mod's code, up to 4 MB: see docs/MODS.md "What fits"), "highAligned": true (its includeHigh data
+//                 starts on a 128 KB boundary: laid after the other mods' includeHigh), "includeLast": [...] (data the
+//                 game never reads, laid last), "saveRam": true (code that runs with
 //                 the save RAM mapped in: laid right after the "first" mods and kept below $200000; every other mod's
 //                 code may go anywhere up to 4 MB, the savemap mod keeps the ROM mapped there), "group": "x" (shown
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
@@ -508,8 +510,10 @@ function prepare(mods) {
     // the ROM mapped there except while the save code works)
     const low = (m) => m.first || m.saveRam;
     const order = [...mods.filter((m) => m.first), ...mods.filter((m) => !m.first && m.saveRam), ...mods.filter((m) => !low(m))];
-    for (const m of order.filter(low)) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
+    for (const m of order.filter((m) => m.first)) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
+    for (const m of order.filter((m) => !m.first && m.saveRam)) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
     lines.push('ModsSaveEnd', '\tIF $200000<*', '\t\tinform\t3,"The code that runs with the save RAM mapped (mod.json saveRam: savemap, season) passes $200000"', '\tENDIF');
+    if (order.some((m) => m.first)) lines.push(...spillFirstMB(eol));
     for (const m of order.filter((m) => !low(m))) for (const f of m.include || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name}`);
     // "includeTop": equates the whole build needs before the stock code (expansion: league.inc)
     const topInc = mods.flatMap((m) => (m.includeTop || []).map((f) => `\tinclude\t${f}\t\t;mods/${m.name}`));
@@ -520,10 +524,37 @@ function prepare(mods) {
     }
     // ModsCodeEnd: where the mods' code ends (tools/modcost.py); "includeHigh" data after it, up to the cartridge's 4 MB
     lines.push('ModsCodeEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' code is past 4 MB, the most a cartridge maps"', '\tENDIF');
-    for (const m of order) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
+    // the data the game reads first, then a mod whose data starts on a 128 KB boundary ("highAligned": pcsprites' tile
+    // pool, which must end below the SSF2 windows at $300000), so the other data does not leave a gap before it; then
+    // "includeLast", data the game never reads (expansion's league files for tools), which may pass $300000
+    for (const m of [...order.filter((x) => !x.highAligned), ...order.filter((x) => x.highAligned)]) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
+    for (const m of order) for (const f of m.includeLast || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (never read by the game: may pass $300000)`);
     lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
     fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');
     return notes;
+}
+// A "first" mod (expansion: the league, whose tables point into themselves) must start at $100000, so every mod's hooks
+// share the first MB's 1,264 free bytes. With one, the build moves two stock pictures from the end of the first MB
+// (modsrc/graphics94.asm only: src/ is untouched) to after the save RAM code: the Player Cards screen and the NHL logo
+// (about 14 KB more room for hooks; read through their labels only, so the assembler points everything at the new
+// place). They are never read with the save RAM mapped, so they may pass 2 MB; they stay inside one 128 KB block.
+const SPILL = ['PlayerCardsScreenPic', 'NHLLogoMap'];
+function spillFirstMB(eol) {
+    const f = path.join(MODSRC, 'graphics94.asm');
+    const src = fs.readFileSync(f, 'latin1').split(/\r?\n/);
+    const start = src.findIndex((l) => l.startsWith(SPILL[0]));
+    const end = src.findIndex((l) => l.startsWith('NHLPALogoMap')) - 1;   // (the picture after them)
+    if (start < 0 || end < start) throw new Error(`modsrc/graphics94.asm: the pictures to move (${SPILL.join(', ')}) are not where the build expects`);
+    const block = src.slice(start, end + 1);
+    let size = 0;
+    for (const l of block) {
+        const m = l.match(/^\s+incbin\s+(\S+)/);
+        if (m) { size += fs.statSync(path.join(MODSRC, m[1].replace(/\\/g, '/'))).size; size += size & 1; }
+    }
+    if (block.filter((l) => /^\s+incbin/.test(l)).length !== SPILL.length) throw new Error('modsrc/graphics94.asm: a mod changed the pictures the build moves past the first MB');
+    fs.writeFileSync(f, [...src.slice(0, start), ...src.slice(end + 1)].join(eol), 'latin1');
+    return [`;\t(tools/mods.lib.js) stock pictures moved from the end of the first MB: ${SPILL.join(', ')}, ${size} bytes`,
+        `\tIF ((*+${size}-1)>>17)<>(*>>17)`, '\t\tcnop\t0,$20000', '\tENDIF', ...block];
 }
 function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); }
 
