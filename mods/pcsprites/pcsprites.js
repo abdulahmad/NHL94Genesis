@@ -39,5 +39,18 @@ if (fs.existsSync(src) && !miss(src).length) {
 }
 // PcsNumExtra: the SSF2 templates in this data (one a 512 KB bank)
 fs.writeFileSync(path.join(dir, 'pcsextra.inc'), `PcsNumExtra\tequ\t${bankCount(dir)}\t\t\t\t\t;SSF2 templates (pcsprites.js: output/pcs/pcsbanks.bin's 512 KB banks)\r\n`);
+// the crest maps, sparse (pcs94.asm .crest): a word offset per map from the table's start, then per map its tile's non-clear
+// bytes (2 pixels each) as (byte 0-31, left pixel's cell + 1, right pixel's cell + 1), and $FF. A frame's crest is built
+// in RAM at each frame change: this way only its few pixels are looked up (a crest has 11 of 64 on average)
+{
+    const m = fs.readFileSync(path.join(dir, 'pcscrest.bin')), n = m.length / 64, body = [];
+    const head = Buffer.alloc(2 * n);
+    for (let k = 0; k < n; k++) {
+        head.writeUInt16BE(2 * n + body.length, 2 * k);
+        for (let b = 0; b < 32; b++) { const l = m[64 * k + 2 * b], r = m[64 * k + 2 * b + 1]; if (l || r) body.push(b, l, r); }
+        body.push(0xFF);
+    }
+    fs.writeFileSync(path.join(dir, 'pcscrestsp.bin'), Buffer.concat([head, Buffer.from(body)]));
+}
 // the cartridge's player sprite tiles: drawn from the templates instead, so the build leaves them out (spriteTrim.js)
 require('./spriteTrim.js');
