@@ -389,7 +389,11 @@ function keyMenu(ticked) {
         out.write('\x1b[H' + lines.map((l) => `\x1b[2K${l}`).join('\n') + '\x1b[J');
     };
     // N: type the ROM's name (the boot screen shows it in place of MODDED ROM; empty = none)
+    // (while the name is typed, the picker's keys are off: before, each letter typed was also a picker key, so an n, b, s or
+    // q in the name re-asked, built, saved or quit, and arrows moved the list underneath)
+    let naming = false;
     const askName = () => {
+        naming = true;
         process.stdin.setRawMode(false);
         out.write('\x1b[?25h\x1b[2J\x1b[H');
         const rl = readline.createInterface({ input: process.stdin, output: out });
@@ -400,7 +404,8 @@ function keyMenu(ticked) {
             process.stdin.setRawMode(true);
             process.stdin.resume();
             out.write('\x1b[?25l');
-            draw();
+            // (the Enter that ended the name is still going through the key listeners: picker keys back on after it)
+            setImmediate(() => { naming = false; draw(); });
         });
     };
     readline.emitKeypressEvents(process.stdin);
@@ -416,6 +421,7 @@ function keyMenu(ticked) {
     };
     const tick = (m) => { activePreset = 'custom'; toggle(ticked, m.name); if (m.name === 'expansion' && !ticked.has('expansion')) leagueName = ''; };
     process.stdin.on('keypress', (s, k) => {
+        if (naming) return;
         k = k || {};
         const list = rowsOf(), r = list[at] || {};
         dropped = k.name === 'space' || k.name === 'return' || k.name === 'enter' ? dropped : [];
