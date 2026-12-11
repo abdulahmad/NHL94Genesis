@@ -264,10 +264,14 @@ function fastShowCrowd() {
     let L = f.mod.slice(r[0], r[1]);
     const idx = (want, from = 0) => { for (let i = from; i < L.length; i++) if (code(L[i]) === want) return i; return -1; };
     const win = ['cmp.w seY(a0),d2', 'bgt.w .next', 'cmp.w seY(a0),d3', 'blt.w .next', 'cmp.w (a0),d0', 'bgt.w .next', 'cmp.w (a0),d1', 'blt.w .next'];
+    // arenas: each sprite's y where it is drawn (ArenaCrowdY, in ArenaTmp); on a cartridge rink (no ArenaRec) and in
+    // the horizontal view that is its own y, so the groups are used then
+    const winA = ['jsr (ArenaCrowdY).l', 'bgt.s .next', 'cmp.w (ArenaTmp).w,d3', 'blt.w .next', 'cmp.w (a0),d0', 'bgt.w .next', 'cmp.w (a0),d1', 'blt.w .next'];
     const lp = L.findIndex((l) => labelOf(l) === '.loop');
     let k = lp + 1; const got = [];
     while (k < L.length && got.length < 8) { if (code(L[k]) !== '') got.push(code(L[k])); k++; }
-    if (lp < 0 || got.join('|') !== win.join('|')) return 'its window test is not the stock code (arenas draws the crowd its own way)';
+    const arenas = got.join('|') === winA.join('|');
+    if (lp < 0 || (got.join('|') !== win.join('|') && !arenas)) return 'its window test is neither the stock code nor the arenas mod\'s';
     const pre = idx('move.w (sp)+,d4'), push = idx('movem.l d0-d5,-(sp)'), pop = idx('movem.l (sp)+,d0-d5');
     const nx = L.findIndex((l) => labelOf(l) === '.next');
     if (pre < 0 || pre > lp || push < 0 || push > pre || pop < 0 || nx < 0 || code(L[nx + 1]) !== 'addq.w #8,a0' || code(L[nx + 2]) !== 'dbf d4,.loop' || labelOf(L[nx + 3]) !== '.ex')
@@ -276,44 +280,32 @@ function fastShowCrowd() {
         const c = code(l);
         if (BRANCH.test(c) && /^[A-Za-z_]/.test(c.split(/[\s,]+/).pop()) && !/\brtss2$/.test(c)) return `it branches to ${c.split(/[\s,]+/).pop()}`;
     }
+    // what a sprite in view writes (the lines after the window test, up to .next), for the groups' own loop
+    const emit = L.slice(k, nx);
+    if (emit.some((l) => labelOf(l))) return 'a label inside its sprite loop';
+    const gEmit = emit.map((l) => {
+        let t = l;
+        if (arenas) t = t.replace('(ArenaTmp).w', 'seY(a0)');
+        if (code(t) === 'beq.w .ex') t = t.replace('.ex', '.gx40');
+        return t;
+    });
     // every local label prefixed (the copy sits in the speed mod's code), rtss2 (an rts elsewhere) a local rts
     const ren = (l) => {
         const semi = l.indexOf(';');
         const [a, b] = semi >= 0 ? [l.slice(0, semi), l.slice(semi)] : [l, ''];
         return a.replace(/(^|[\s,(])\.(\w+)\b/g, '$1.fsc$2').replace(/\brtss2\b/, '.fscrts') + b;
     };
-    // (edits from the end up, so the line numbers above stay right)
+    // (edits from the end up, so the line numbers above stay right) the groups' loop after the stock loop
     L[pop] = L[pop].replace('d0-d5', 'd0-d5/d7/a2');
-    L.splice(nx + 2, 1,
-        '\tsubq.w\t#1,d7\t\t\t\t\t;speed mod: after a group\'s last sprite, test the next group',
-        '\tbmi.s\t.ng',
-        '\tdbf\td4,.loop',
-        '\tbra.s\t.ex',
-        '.ng\taddq.w\t#8,a2',
-        '\tdbf\td4,.grp',
-        '\tbra.s\t.ex',
-        '.skip\taddq.w\t#8,a2\t\t\t\t\t;a group out of view: its 8 sprites passed over',
-        '\tsubq.w\t#8,d4',
-        '\tbmi.s\t.skl',
-        '\tlea\t64(a0),a0',
-        '\tbra.w\t.grp',
-        '.skl\taddi.w\t#8+1,d4\t\t\t\t;the frame\'s last group: a0 past its last sprite, as the stock loop leaves it',
-        '\tlsl.w\t#3,d4',
-        '\tadda.w\td4,a0');
-    L.splice(lp, 0,
-        '\ttst.w\td4\t\t\t\t\t\t;speed mod: the frame\'s groups (SpeedCrowdP: its first in SpeedCrowdG),',
-        '\tbmi.s\t.plain\t\t\t\t\t;unless the frame list is not the cartridge\'s (a mod\'s)',
-        '\tcmpa.l\t#CrowdSprites+SpeedCrowdFrom,a0',
-        '\tblo.s\t.plain',
-        '\tcmpa.l\t#CrowdSprites+SpeedCrowdTo,a0',
-        '\tbhs.s\t.plain',
-        '\tadd.w\td7,d7',
+    L.splice(nx + 3, 0,
+        '\tbra.w\t.ex',
+        '.gfast\tadd.w\td7,d7\t\t\t\t\t;speed mod: the frame\'s groups (SpeedCrowdP: its first in SpeedCrowdG)',
         '\tlea\tSpeedCrowdP,a2',
         '\tmove.w\t0(a2,d7.w),d7',
-        '\tbmi.s\t.plain',
+        '\tbmi.w\t.loop',
         '\tlea\tSpeedCrowdG,a2',
         '\tadda.w\td7,a2',
-        '.grp\tcmp.w\t2(a2),d2\t\t\t\t;above the window (its lowest sprite)',
+        '.grp\tcmp.w\t2(a2),d2\t\t\t\t;the group\'s box: above the window (its lowest sprite)',
         '\tbgt.w\t.skip',
         '\tcmp.w\t(a2),d3\t\t\t\t\t;below it',
         '\tblt.w\t.skip',
@@ -322,8 +314,43 @@ function fastShowCrowd() {
         '\tcmp.w\t4(a2),d1\t\t\t\t;right of it',
         '\tblt.w\t.skip',
         '\tmoveq\t#7,d7',
-        '\tbra.s\t.loop',
-        '.plain\tmove.w\t#$7FFF,d7\t\t\t\t;no groups: every sprite tested');
+        '.gloop\tcmp.w\tseY(a0),d2\t\t\t\t;each sprite of a group in view: as the stock loop',
+        '\tbgt.w\t.gnext',
+        '\tcmp.w\tseY(a0),d3',
+        '\tblt.w\t.gnext',
+        '\tcmp.w\t(a0),d0',
+        '\tbgt.w\t.gnext',
+        '\tcmp.w\t(a0),d1',
+        '\tblt.w\t.gnext',
+        ...gEmit,
+        '.gnext\taddq.w\t#8,a0',
+        '\tsubq.w\t#1,d7\t\t\t\t\t;after a group\'s last sprite, test the next group',
+        '\tbmi.s\t.gng',
+        '\tdbf\td4,.gloop',
+        '\tbra.s\t.gx',
+        '.gng\taddq.w\t#8,a2',
+        '\tdbf\td4,.grp',
+        '\tbra.s\t.gx',
+        '.skip\taddq.w\t#8,a2\t\t\t\t\t;a group out of view: its 8 sprites passed over',
+        '\tsubq.w\t#8,d4',
+        '\tbmi.s\t.skl',
+        '\tlea\t64(a0),a0',
+        '\tbra.w\t.grp',
+        '.skl\taddi.w\t#8+1,d4\t\t\t\t;the frame\'s last group: a0 past its last sprite, as the stock loop leaves it',
+        '\tlsl.w\t#3,d4',
+        '\tadda.w\td4,a0',
+        ...(arenas ? ['.gx\tmove.w\tseY-8(a0),(ArenaTmp).w\t;ArenaTmp as ArenaCrowdY leaves it: the last sprite\'s y', '\tbra.w\t.ex',
+            '.gx40\tmove.w\tseY(a0),(ArenaTmp).w', '\tbra.w\t.ex'] : ['.gx', '.gx40\tbra.w\t.ex']));
+    L.splice(lp, 0,
+        '\ttst.w\td4\t\t\t\t\t\t;speed mod: the frame\'s sprites in groups (.gfast), unless the frame list is',
+        '\tbmi.w\t.loop\t\t\t\t\t;not the cartridge\'s (a mod\'s)',
+        '\tcmpa.l\t#CrowdSprites+SpeedCrowdFrom,a0',
+        '\tblo.w\t.loop',
+        '\tcmpa.l\t#CrowdSprites+SpeedCrowdTo,a0',
+        '\tbhs.w\t.loop',
+        ...(arenas ? ['\ttst.l\t(ArenaRec).w\t\t\t;(arenas: only where each sprite is drawn at its own y)', '\tbeq.s\t.raw',
+            '\tbtst\t#sfhor,(sflags).w', '\tbeq.w\t.loop', '.raw'] : []),
+        '\tbra.w\t.gfast');
     L.splice(push + 1, 0, '\tmove.w\td0,d7\t\t\t\t\t;speed mod: the frame (its groups)');
     L[push] = L[push].replace('d0-d5', 'd0-d5/d7/a2');
     L = L.map(ren);
