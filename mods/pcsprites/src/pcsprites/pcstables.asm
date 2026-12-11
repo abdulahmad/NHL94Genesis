@@ -26,8 +26,8 @@ PcsFoLut							;home team x visitors x (home SSF2/base, visitors SSF2/base): 8 b
 PcsCLut								;per jersey: 32 bytes crest cell + 1 -> SSF2 template slot, 32 -> base template slot
 	incbin	..\output\pcs\pcsclut.bin
 	even
-PcsCrest							;crest maps, 8 x 8 bytes: crest cell + 1 (0 = clear). A frame's crest is its first
-	incbin	..\output\pcs\pcscrest.bin	;piece, tile word $C000 + the map's number
+PcsCrest							;crest maps (a frame's crest is its first piece, tile word $C000 + the map's number):
+	incbin	..\output\pcs\pcscrestsp.bin	;a word offset each, then each map's non-clear bytes (pcsprites.js)
 	even
 PcsGeom								;the base templates' frames: tile word = 16 x the piece's place in its frame (so
 	incbin	..\output\pcs\pcsgeom.bin	;addframe2's shared-tiles test never pairs two pieces)

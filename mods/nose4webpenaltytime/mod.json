@@ -1,0 +1,46 @@
+{
+  "title": "Penalty time",
+  "section": "n4w-penalties",
+  "about": "How many seconds each penalty minute keeps a player in the box, for leagues that play shorter periods. The statistics still show the usual minutes. Number only, in place: no ROM space.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": false,
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_PENALTY_SECONDS",
+      "title": "A penalty minute",
+      "choices": [
+        {
+          "value": "",
+          "title": "60 s",
+          "about": "the cartridge's"
+        },
+        {
+          "value": "45",
+          "title": "45 s"
+        },
+        {
+          "value": "40",
+          "title": "40 s"
+        },
+        {
+          "value": "30",
+          "title": "30 s"
+        },
+        {
+          "value": "20",
+          "title": "20 s"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_PENALTY_SECONDS",
+      "file": "engine/penalty94.asm",
+      "find": "\tmulu.w\t#$3C,d2",
+      "to": "\tmulu.w\t#${h},d2"
+    }
+  ],
+  "group": "nose4web"
+}

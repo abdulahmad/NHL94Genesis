@@ -46,6 +46,7 @@ To change a fix: change its entry in `modspec.py`, run `mkmods.py <name>`, then 
 | `tools/doc.py` | the table of mods in `docs/NOSE4WEB.md` |
 | `tools/mkmods.py` | writes the nose4web mods from `modspec.py` |
 | `tools/readme.py` | writes a nose4web mod's `README.md` |
+| `values.js` | the prebuild of the nose4web mods that change numbers: puts each setting's value (mod.json `settings`) in the cartridge's instruction (mod.json `values`: file, the line, its new text) |
 | `tools/modspec.py` | The nose4web mods: our own source changes for the fixes NOSE4Web carries, written from the bug descriptions. |
 
 ## Cost

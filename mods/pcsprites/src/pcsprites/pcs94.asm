@@ -603,36 +603,43 @@ PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, f
 	move.l	(sp)+,d0
 	rts
 
-.crest								;the frame's crest map (a cell + 1 a pixel, 0 = clear) through the jersey's cell table
+.crest								;the frame's crest map through the jersey's cell table (cell + 1 -> colour slot): the
+									;tile cleared, then its non-clear bytes (PcsCrest: byte 0-31, left, right cell + 1; $FF)
 	movem.l	d0-d1/a0-a1/a4,-(sp)
 	move.w	seTile(a2),d2
 	andi.w	#$3FFF,d2
-	lsl.w	#6,d2
+	add.w	d2,d2
 	lea	PcsCrest,a0
-	adda.w	d2,a0
-	moveq	#0,d0
+	adda.w	0(a0,d2.w),a0
 	move.w	a3,d0
 	subi.w	#(SortCords-M68K_RAM),d0
-	divu.w	#SCstruct,d0
 	movea.l	(PcsCLutH).w,a4
-	cmpi.w	#6,d0
+	cmpi.w	#6*SCstruct,d0
 	blo.s	.ch
 	movea.l	(PcsCLutV).w,a4
-.ch	lsl.w	#5,d0
+.ch	lsr.w	#scsize-5,d0			;the player's 32 bytes in PcsCrestBuf
 	movea.w	#(PcsCrestBuf-M68K_RAM),a1
 	adda.w	d0,a1
-	move.l	a1,d2					;the DMA's source
-	moveq	#31,d1
-.cb	moveq	#0,d0
-	move.b	(a0)+,d0
-	move.b	0(a4,d0.w),d0
-	lsl.b	#4,d0
-	move.b	d0,(a1)
 	moveq	#0,d0
+	move.l	d0,(a1)
+	move.l	d0,4(a1)
+	move.l	d0,8(a1)
+	move.l	d0,12(a1)
+	move.l	d0,16(a1)
+	move.l	d0,20(a1)
+	move.l	d0,24(a1)
+	move.l	d0,28(a1)
+	moveq	#0,d1
+	bra.s	.cn
+.cb	move.b	(a0)+,d0
+	move.b	0(a4,d0.w),d2
+	lsl.b	#4,d2
 	move.b	(a0)+,d0
-	move.b	0(a4,d0.w),d0
-	or.b	d0,(a1)+
-	dbf	d1,.cb
+	or.b	0(a4,d0.w),d2
+	move.b	d2,0(a1,d1.w)
+.cn	move.b	(a0)+,d1
+	bpl.s	.cb
+	move.l	a1,d2					;the DMA's source
 	movem.l	(sp)+,d0-d1/a0-a1/a4
 	rts
 

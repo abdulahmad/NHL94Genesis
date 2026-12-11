@@ -50,3 +50,12 @@ pointers into the ROM that the recorded RAM holds stay valid in the speed ROM.
   Compare the speed ROM's result with the stock ROM's on the same file: the same calls must pass.
 - Record from a build without `speed` and replay with the same mods plus `speed`; mods are laid in name order,
   so only the code of mods after `speed` (bootinfo) moves.
+
+## Crests (pcsprites): crestprobe.py
+
+`prof_shim.c` also logs the start of up to 8 watched addresses (`prof_watch`, with a2, a3 and the cycle). `crestprobe.py
+ROM SEED FRAMES OUT.json` watches pcsprites' crest builder (`PcsTileFix` `.crest`, entry and `rts`) and addframe2's
+`.noref`: crest builds a play frame and their raster lines, and which crest maps are built and drawn. 2026-12-11, 93-94
+data, seeds 1 and 7, 18,000 frames: a crest is built only at a frame change (14% of play frames), 0.16 builds a frame;
+109 of 199 maps seen, the top 20 are 89% of builds. The sparse builder took a build from 7.1 to 2.2 lines (1.09 to
+0.34 lines a frame, worst frame 28.8 to about 11), pixel for pixel the same tiles (`CHECK=1`).
