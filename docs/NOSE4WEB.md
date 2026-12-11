@@ -46,6 +46,7 @@ smozROM, which is GPL).
 | `nose4webhitenergy` | Energy lost to hits | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), amounts measured by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code. |
 | `nose4webhotcold` | Hot and cold range | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webhybridicing` | Hybrid icing | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webinjuries` | Injuries | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos (NHL94 forums) and the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code. |
 | `nose4webinstigator` | Instigator minutes to the fighter | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4weblinebox` | Line change box time | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webnoicing` | No icing | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |

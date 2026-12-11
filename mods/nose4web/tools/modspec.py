@@ -884,3 +884,33 @@ MODS += [
                 (C, 560, 560, '#SPAflail,d1',
                  f"{T}jsr{T}(N4WHoldEnergy).l{T}{T}{T};nose4webhitenergy: a3 loses energy\n{T}move.w{T}#SPAflail,d1")]),
 ]
+
+# ---- group B batch 3 (2026-12-11): injuries.
+def when(e, choices):
+    e['when'] = choices
+    return e
+
+
+MODS += [
+    dict(name='nose4webinjuries', recommended=False, section='n4w-checking', title='Injuries',
+         about="What a hit that would injure does: the cartridge's (the checker's Fighting rating picks the period or the "
+               "game), never an injury (just a fall), every injury for the period, every injury for the game, or the "
+               "penalty with no injury (the player lies down a while and skates on). Branches only, in place.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos (NHL94 forums) and ' + MV + '; our own code.',
+         prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[dict(env='N4W_INJURIES', title='Injuries', choices=[
+             choice('', 'As the cartridge'), choice('never', 'Never'), choice('period', 'For the period'),
+             choice('game', 'For the game'), choice('penalty', 'Penalty, no injury')])],
+         values=[
+             when(val('N4W_INJURIES', C, '\tbtst\t#gmclock,(gmode).w\t\t;check if clock running\n\tbne.w\t.22\n',
+                      '\tbtst\t#gmclock,(gmode).w\t\t;check if clock running\n\tbra.w\t.22\t\t\t\t\t\t;nose4webinjuries: never an injury\n'), ['never']),
+             when(val('N4W_INJURIES', C, '\tbne.w\t.not0\t\t\t\t\t;branch if H/F was more than 3\n',
+                      '\t\t\t\t\t\t\t\t;nose4webinjuries: every injury for the period (was bne.w .not0)\n'), ['period']),
+             when(val('N4W_INJURIES', C, '\tbne.w\t.not0\t\t\t\t\t;branch if H/F was more than 3\n',
+                      '\tbra.w\t.injurygame\t\t\t\t;nose4webinjuries: every injury for the game\n'), ['game']),
+             when(val('N4W_INJURIES', C, '\tbsr.w\tsetInjuryType\n',
+                      '\t\t\t\t\t\t\t\t;nose4webinjuries: the penalty with no injury (was bsr.w setInjuryType)\n'), ['penalty']),
+             when(val('N4W_INJURIES', C, '\tmove.w\t#4,(InjCntDown).w\n',
+                      '\t\t\t\t\t\t\t\t;nose4webinjuries: no injury box (was move.w #4,(InjCntDown).w)\n'), ['penalty']),
+         ]),
+]

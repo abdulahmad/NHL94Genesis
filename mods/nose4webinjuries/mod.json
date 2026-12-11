@@ -1,0 +1,84 @@
+{
+  "title": "Injuries",
+  "section": "n4w-checking",
+  "about": "What a hit that would injure does: the cartridge's (the checker's Fighting rating picks the period or the game), never an injury (just a fall), every injury for the period, every injury for the game, or the penalty with no injury (the player lies down a while and skates on). Branches only, in place.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos (NHL94 forums) and the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
+  "recommended": false,
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_INJURIES",
+      "title": "Injuries",
+      "choices": [
+        {
+          "value": "",
+          "title": "As the cartridge"
+        },
+        {
+          "value": "never",
+          "title": "Never"
+        },
+        {
+          "value": "period",
+          "title": "For the period"
+        },
+        {
+          "value": "game",
+          "title": "For the game"
+        },
+        {
+          "value": "penalty",
+          "title": "Penalty, no injury"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_INJURIES",
+      "file": "engine/collide94.asm",
+      "find": "\tbtst\t#gmclock,(gmode).w\t\t;check if clock running\n\tbne.w\t.22\n",
+      "to": "\tbtst\t#gmclock,(gmode).w\t\t;check if clock running\n\tbra.w\t.22\t\t\t\t\t\t;nose4webinjuries: never an injury\n",
+      "when": [
+        "never"
+      ]
+    },
+    {
+      "env": "N4W_INJURIES",
+      "file": "engine/collide94.asm",
+      "find": "\tbne.w\t.not0\t\t\t\t\t;branch if H/F was more than 3\n",
+      "to": "\t\t\t\t\t\t\t\t;nose4webinjuries: every injury for the period (was bne.w .not0)\n",
+      "when": [
+        "period"
+      ]
+    },
+    {
+      "env": "N4W_INJURIES",
+      "file": "engine/collide94.asm",
+      "find": "\tbne.w\t.not0\t\t\t\t\t;branch if H/F was more than 3\n",
+      "to": "\tbra.w\t.injurygame\t\t\t\t;nose4webinjuries: every injury for the game\n",
+      "when": [
+        "game"
+      ]
+    },
+    {
+      "env": "N4W_INJURIES",
+      "file": "engine/collide94.asm",
+      "find": "\tbsr.w\tsetInjuryType\n",
+      "to": "\t\t\t\t\t\t\t\t;nose4webinjuries: the penalty with no injury (was bsr.w setInjuryType)\n",
+      "when": [
+        "penalty"
+      ]
+    },
+    {
+      "env": "N4W_INJURIES",
+      "file": "engine/collide94.asm",
+      "find": "\tmove.w\t#4,(InjCntDown).w\n",
+      "to": "\t\t\t\t\t\t\t\t;nose4webinjuries: no injury box (was move.w #4,(InjCntDown).w)\n",
+      "when": [
+        "penalty"
+      ]
+    }
+  ],
+  "group": "nose4web"
+}

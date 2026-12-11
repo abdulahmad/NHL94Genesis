@@ -3,7 +3,7 @@
 //   { "env": a setting's environment variable (mod.json "settings"), "file": a file under modsrc/, "find": the text of one
 //     line (or lines) that must be in it exactly once, or "count" times (with the mods before this one laid over src/),
 //     "to": the new text }
-// and, when the setting is not its default (empty: the cartridge's own), puts "to" in place of every "find" with {v} the
+// (an entry with "when": [choices] only for those), and, when the setting is not its default (empty: the cartridge's own), puts "to" in place of every "find" with {v} the
 // setting's value, {m} the entry's "map" for it, {h} it in hex, {h2} it as two hex digits and {nh} minus it as a 16-bit hex word (for a lower limit). Nothing changes when every setting is
 // the cartridge's.
 const fs = require('fs');
@@ -16,7 +16,7 @@ module.exports = function values(dir) {
     const done = [];
     for (const e of mod.values || []) {
         const raw = (process.env[e.env] || '').trim();
-        if (raw === '') continue;
+        if (raw === '' || (e.when && !e.when.includes(raw))) continue;   // ("when": only for those choices)
         const setting = (mod.settings || []).find((s) => s.env === e.env);
         if (setting && !setting.choices.some((c) => c.value === raw)) {
             console.error(`${name}: ${e.env}=${raw} is not one of ${setting.choices.map((c) => c.value || '(default)').join(', ')}`);
