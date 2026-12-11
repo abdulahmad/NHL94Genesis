@@ -1,6 +1,7 @@
 {
   "title": "Sega CD team colours",
   "section": "segacd-look",
+  "source": "From NHL '94 on Sega CD (EA, 1994)",
   "about": "Hartford's home uniform and Ottawa's away uniform in the Sega CD's colours: lighter green stripes for HFD, black with dark-blue pants for OTW (the cartridge's grey with dark-red pants). No ROM space.",
   "prebuild": "cdPals.js",
   "group": "segacd",

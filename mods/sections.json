@@ -1,7 +1,8 @@
 {
-  "about": "The menu tree every mod menu shares (the native port's Game page, NHL Classic's, npm run mods, Studio's Build ROM page and League editor Mods tab). Each mod.json names its section; a section with no mods in a place is not shown there. A page lists its child sections first (each with how many of its settings are on), then its own rows. Keep a page to about 9 lines.",
+  "about": "The menu tree every mod menu shares (the native port's Game page, NHL Classic's, npm run mods, Studio's Build ROM page and League editor Mods tab). Each mod.json names its section; a section with no mods in a place is not shown there. A page lists its child sections first (each with how many of its settings are on), then its own rows. A page holds at most 9 mods (npm run check:mods fails past that): past 9, add a sub-section. A family's parent mod (\"parent\": true) is not a row: each page has Tick all / Recommended / None in its place. Every shown mod has a one-line \"source\" (or credits). npm run catalog (output/catalog.json) lists it all for the Studio, the native port and NHL Classic.",
   "sections": [
     { "id": "rosters", "title": "Rosters and season" },
+    { "id": "rosterpack", "title": "Comes with the roster", "parent": "rosters", "about": "Rules, rinks and lines of the roster's era: a league's format.ini [rules] and era tick them (the native port's League's rows)." },
     { "id": "gameplay", "title": "Gameplay" },
     { "id": "moves", "title": "Moves", "parent": "gameplay" },
     { "id": "lines", "title": "Lines and controls", "parent": "gameplay" },
@@ -14,6 +15,7 @@
     { "id": "n4w-checking", "title": "Checking", "parent": "nose4web" },
     { "id": "n4w-penalties", "title": "Penalties", "parent": "nose4web" },
     { "id": "n4w-skating", "title": "Skating and passing", "parent": "nose4web" },
+    { "id": "n4w-energy", "title": "Energy and momentum", "parent": "nose4web" },
     { "id": "n4w-teams", "title": "Team ratings", "parent": "nose4web" },
     { "id": "n4w-sound", "title": "Sound", "parent": "nose4web" },
     { "id": "n4w-league", "title": "League rules", "parent": "nose4web" },

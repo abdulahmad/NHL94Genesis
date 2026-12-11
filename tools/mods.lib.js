@@ -655,7 +655,10 @@ function availablePicks(picks, env = process.env, leagueName = readLeague()) {
 }
 
 // the preset rows of the menu, in order (custom: the last picks of your own)
-const MENU_PRESETS = [{ name: 'recommended-classic', title: 'Recommended 93/94' }, { name: 'recommended-current', title: 'Recommended current' }, { name: 'cartridge', title: 'Cartridge' }, { name: 'custom', title: 'Custom' }];
+// the menu's one row of presets (Abdul 2026-12-11): Recommended follows the league's era (recommended-classic for the
+// cartridge's or Sega CD rosters and 1993-94 leagues, recommended-current for today's)
+const MENU_PRESETS = [{ name: 'cartridge', title: 'Cartridge' }, { name: 'recommended', title: 'Recommended' }, { name: 'sega-cd', title: 'Sega CD' }, { name: 'all-mods', title: 'All mods' }, { name: 'custom', title: 'Custom' }];
+const eraPreset = (name, leagueName) => (name === 'recommended' ? (leagueIsModern(leagueName) ? 'recommended-current' : 'recommended-classic') : name);
 
 // dropStock: the stock data a mod replaces (mod.json "drops": labels, or /regex/ for many) leaves the build's copy of the
 // source, so the ROM does not carry art and rosters nothing reads. Each block runs from its label (in column 0) to the
@@ -706,4 +709,4 @@ function dropStock(mods, files, keep = new Set()) {
     return { dropped, kept, notes };
 }
 
-module.exports = { dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

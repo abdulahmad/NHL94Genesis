@@ -1,6 +1,7 @@
 {
   "title": "Sega CD corner bounces",
   "section": "segacd-play",
+  "source": "From NHL '94 on Sega CD (EA, 1994)",
   "about": "checkcornercoll's corner radius squared is $42 as on the Sega CD (the cartridge's $1000): a body-checked player near the boards gets the corner bounce almost anywhere in a corner zone. No ROM space.",
   "group": "segacd",
   "recommended": true,
