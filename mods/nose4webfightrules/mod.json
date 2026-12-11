@@ -1,0 +1,272 @@
+{
+  "title": "Fight rules",
+  "section": "fighting",
+  "about": "With the fight mod: who gets the instigator's minor, how many fights a player may have in a game, how often the loser is hurt, how long fighters sit, whether fights leave the teams 4 on 4, and a lift for the winner's team. Every setting's first choice is the fight mod's own, and nothing changes then.",
+  "credits": "Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": false,
+  "include": [
+    "n4w\\fightrules94.asm"
+  ],
+  "needs": [
+    "fight"
+  ],
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_INSTIGATOR",
+      "title": "Instigator minor",
+      "choices": [
+        {
+          "value": "",
+          "title": "Sometimes",
+          "about": "the fight mod's: 1 fight in 4 (NHL 93), or the shoulder checker who starts it (NHL 92)"
+        },
+        {
+          "value": "always",
+          "title": "Every fight",
+          "about": "the player who started it"
+        },
+        {
+          "value": "never",
+          "title": "Never"
+        }
+      ]
+    },
+    {
+      "env": "N4W_FIGHT_LIMIT",
+      "title": "Fights a game",
+      "choices": [
+        {
+          "value": "",
+          "title": "No limit",
+          "about": "the fight mod's"
+        },
+        {
+          "value": "1",
+          "title": "One",
+          "about": "a player who has fought fights no more that game"
+        },
+        {
+          "value": "2",
+          "title": "Two"
+        },
+        {
+          "value": "3",
+          "title": "Three"
+        }
+      ]
+    },
+    {
+      "env": "N4W_FIGHT_INJURIES",
+      "title": "Loser hurt",
+      "choices": [
+        {
+          "value": "",
+          "title": "By checking",
+          "about": "the fight mod's: the winner's Checking out of 60"
+        },
+        {
+          "value": "often",
+          "title": "Twice as often"
+        },
+        {
+          "value": "always",
+          "title": "Always"
+        },
+        {
+          "value": "never",
+          "title": "Never"
+        }
+      ]
+    },
+    {
+      "env": "N4W_FIGHT_SECONDS",
+      "title": "Fighters sit",
+      "choices": [
+        {
+          "value": "",
+          "title": "5 minutes",
+          "about": "the fight mod's major"
+        },
+        {
+          "value": "180",
+          "title": "3 minutes"
+        },
+        {
+          "value": "120",
+          "title": "2 minutes"
+        },
+        {
+          "value": "60",
+          "title": "1 minute"
+        }
+      ]
+    },
+    {
+      "env": "N4W_FIGHTS_FOUR",
+      "title": "While they sit",
+      "choices": [
+        {
+          "value": "",
+          "title": "Full teams",
+          "about": "the fight mod's: the majors cancel out"
+        },
+        {
+          "value": "1",
+          "title": "4 on 4",
+          "about": "each team a skater short while its fighter is in the box"
+        }
+      ]
+    },
+    {
+      "env": "N4W_FIGHT_MOMENTUM",
+      "title": "Winner's team",
+      "choices": [
+        {
+          "value": "",
+          "title": "As before",
+          "about": "the fight mod's"
+        },
+        {
+          "value": "1",
+          "title": "+1 Agility and Speed",
+          "about": "for 90 seconds of game clock"
+        },
+        {
+          "value": "2",
+          "title": "+2 Agility and Speed",
+          "about": "for 90 seconds (NOSE4Web's)"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_INSTIGATOR",
+      "file": "engine/fight94.asm",
+      "find": "\tandi.w\t#3,d0\n\tbne.w\tFightRts",
+      "to": "\tandi.w\t#0,d0\t\t\t\t\t;nose4webfightrules N4W_INSTIGATOR: every fight (was #3)\n\tbne.w\tFightRts",
+      "when": [
+        "always"
+      ]
+    },
+    {
+      "env": "N4W_INSTIGATOR",
+      "file": "engine/fight94.asm",
+      "find": "\tbsr.w\tFightInst92\n\texg\ta2,a3\n\tbsr.w\tFightInst92\n",
+      "to": "\tbsr.w\tFightInst92\t\t\t;nose4webfightrules N4W_INSTIGATOR: the one who started it, every fight\n\texg\ta2,a3\n\tnop\n",
+      "when": [
+        "always"
+      ]
+    },
+    {
+      "env": "N4W_INSTIGATOR",
+      "file": "engine/fight94.asm",
+      "find": "\tbne.w\tFightRts\t\t\t\t;not in a shoulder check\n",
+      "to": "\t\t\t\t\t\t\t\t\t;nose4webfightrules N4W_INSTIGATOR: shoulder check or not\n",
+      "when": [
+        "always"
+      ]
+    },
+    {
+      "env": "N4W_INSTIGATOR",
+      "file": "engine/fight94.asm",
+      "find": "\tandi.w\t#3,d0\n\tbne.w\tFightRts",
+      "to": "\tori.w\t#1,d0\t\t\t\t\t;nose4webfightrules N4W_INSTIGATOR: never (was andi.w #3)\n\tbne.w\tFightRts",
+      "when": [
+        "never"
+      ]
+    },
+    {
+      "env": "N4W_INSTIGATOR",
+      "file": "engine/fight94.asm",
+      "find": "\tcmpi.w\t#SPAshoulderchkl,SPA(a3)\n",
+      "to": "\tbra.w\tFightRts\t\t\t\t;nose4webfightrules N4W_INSTIGATOR: never\n\tcmpi.w\t#SPAshoulderchkl,SPA(a3)\n",
+      "when": [
+        "never"
+      ]
+    },
+    {
+      "env": "N4W_FIGHT_LIMIT",
+      "file": "n4w/fightrules94.asm",
+      "find": "N4WFightMax\tequ\t0",
+      "to": "N4WFightMax\tequ\t{v}"
+    },
+    {
+      "env": "N4W_FIGHT_LIMIT",
+      "file": "engine/fight94.asm",
+      "find": "\tmovea.l\ta2,a0\n\tbsr.w\t.away\n\tbeq.w\t.ex\n",
+      "to": "\tmovea.l\ta2,a0\n\tbsr.w\t.away\n\tbeq.w\t.ex\n\tjsr\t(N4WFightOk).l\t\t\t;nose4webfightrules N4W_FIGHT_LIMIT\n\tbeq.w\t.ex\n"
+    },
+    {
+      "env": "N4W_FIGHT_INJURIES",
+      "file": "engine/fight94.asm",
+      "find": "\tmoveq\t#$3C,d0\n\tjsr\t(randomd0).l\n\tcmp.b\tchecking(a0),d0\n",
+      "to": "\tmoveq\t#$1E,d0\t\t\t\t\t;nose4webfightrules N4W_FIGHT_INJURIES: out of 30 (was 60)\n\tjsr\t(randomd0).l\n\tcmp.b\tchecking(a0),d0\n",
+      "when": [
+        "often"
+      ]
+    },
+    {
+      "env": "N4W_FIGHT_INJURIES",
+      "file": "engine/fight94.asm",
+      "find": "\tmoveq\t#$3C,d0\n\tjsr\t(randomd0).l\n\tcmp.b\tchecking(a0),d0\n\tbgt.w\t.noinj\n",
+      "to": "\t\t\t\t\t\t\t\t\t;nose4webfightrules N4W_FIGHT_INJURIES: always\n",
+      "when": [
+        "always"
+      ]
+    },
+    {
+      "env": "N4W_FIGHT_INJURIES",
+      "file": "engine/fight94.asm",
+      "find": "\tmoveq\t#$3C,d0\n\tjsr\t(randomd0).l\n\tcmp.b\tchecking(a0),d0\n\tbgt.w\t.noinj\n",
+      "to": "\tbra.w\t.noinj\t\t\t\t\t;nose4webfightrules N4W_FIGHT_INJURIES: never\n",
+      "when": [
+        "never"
+      ]
+    },
+    {
+      "env": "N4W_FIGHT_SECONDS",
+      "file": "engine/penalty94.asm",
+      "find": "\tbset\t#$D,d2",
+      "to": "\tbtst\t#5,(sflags5).w\t\t\t;nose4webfightrules N4W_FIGHT_SECONDS: a major (a fight)\n\tbeq.s\t.n4wfs\n\tmove.w\t#{v},d2\t\t\t\t;sits this many seconds\n.n4wfs\n\tbset\t#$D,d2"
+    },
+    {
+      "env": "N4W_FIGHTS_FOUR",
+      "file": "engine/penalty94.asm",
+      "find": "\tbtst\t#5,(sflags5).w\t\t\t;coincidental for a 5 minute penalty only\n\tbeq.s\t.ctop\n",
+      "to": "\tbra.s\t.ctop\t\t\t\t\t;nose4webfightrules N4W_FIGHTS_FOUR: majors never cancel out (4 on 4)\n"
+    },
+    {
+      "env": "N4W_FIGHT_MOMENTUM",
+      "file": "n4w/fightrules94.asm",
+      "find": "N4WMomBonus\tequ\t0",
+      "to": "N4WMomBonus\tequ\t{v}"
+    },
+    {
+      "env": "N4W_FIGHT_MOMENTUM",
+      "file": "engine/fight94.asm",
+      "find": ".nf\tmovem.l\t(sp)+,a1\n",
+      "to": ".nf\tmovem.l\t(sp)+,a1\n\tjsr\t(N4WMomStart).l\t\t\t;nose4webfightrules N4W_FIGHT_MOMENTUM: a0 won\n"
+    },
+    {
+      "env": "N4W_FIGHT_MOMENTUM",
+      "file": "engine/collide94.asm",
+      "find": "\tmove.b\td3,legstr(a3)",
+      "to": "\tjsr\t(N4WMomentum).l\t\t\t;nose4webfightrules N4W_FIGHT_MOMENTUM\n\tmove.b\td3,legstr(a3)"
+    },
+    {
+      "env": "N4W_FIGHT_MOMENTUM",
+      "file": "engine/collide94.asm",
+      "find": "\tmove.b\td3,legspd(a3)",
+      "to": "\tjsr\t(N4WMomentum).l\t\t\t;nose4webfightrules N4W_FIGHT_MOMENTUM\n\tmove.b\td3,legspd(a3)"
+    },
+    {
+      "env": "N4W_FIGHT_MOMENTUM",
+      "file": "engine/hockey94.asm",
+      "find": "\tclr.w\t(PenSumLength).w\n",
+      "to": "\tclr.w\t(PenSumLength).w\n\tclr.b\t(N4WMomTeam).w\t\t\t;nose4webfightrules: no fight won yet\n"
+    }
+  ],
+  "group": "nose4web"
+}
