@@ -1041,3 +1041,17 @@ MODS += [
          edits=[(L, 183, 183, 'Yvel slowed',
                  f".y2{T}{T}{T}{T}{T}{T}{T}{T}{T};Yvel slowed\n{T}jsr{T}(N4WChoppyIce).l{T}{T}{T};nose4webchoppyice: the puck a little more")]),
 ]
+
+# ---- group B batch 5 (2026-12-11): the real-time clock.
+MODS += [
+    dict(name='nose4webrealtime', recommended=False, section='n4w-league', title='Real-time clock',
+         about="The game clock, the penalty clocks and the shootout clock count true seconds (60 frames a second), not "
+               "the cartridge's 2.5 times as fast: a 20-minute period takes 20 minutes. Numbers only, in place.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from the NHL94 forums; our own code.',
+         edits=[('engine/video94.asm', 31, 31, '#jiffy',
+                 f"{T}subi.w{T}#$444,(gameclock+2).w{T};nose4webrealtime: 1/60 s a frame (was #jiffy, 1/24 s)"),
+                ('engine/video94.asm', 49, 49, '#$AAA',
+                 f"{T}subi.w{T}#$444,(shootoutjiffy).w{T};nose4webrealtime: 1/60 s a frame (was #$AAA)"),
+                ('engine/penalty94.asm', 774, 774, '#jps',
+                 f"{T}addi.w{T}#60,(Penaltytimer).w{T};nose4webrealtime: 60 a second (was #jps, 24)")]),
+]
