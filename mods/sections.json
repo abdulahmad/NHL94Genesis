@@ -9,8 +9,6 @@
     { "id": "computer", "title": "Computer", "parent": "gameplay" },
     { "id": "fixes", "title": "Fixes" },
     { "id": "cartbugs", "title": "Cartridge bugs", "parent": "fixes" },
-    { "id": "cb-goalies", "title": "Goalies and shots", "parent": "cartbugs" },
-    { "id": "cb-play", "title": "Skaters", "parent": "cartbugs" },
     { "id": "nose4web", "title": "NOSE4Web", "parent": "fixes" },
     { "id": "n4w-scoring", "title": "Scoring and assists", "parent": "nose4web" },
     { "id": "n4w-checking", "title": "Checking", "parent": "nose4web" },

@@ -1,6 +1,6 @@
 {
   "title": "Five-hole blind spot fix",
-  "section": "cb-goalies",
+  "section": "n4w-goalies",
   "about": "A loose puck 8 to 14 from a goalie's blade touched nothing: in reach of the stick, so the body was never tested, but too far for the stick to play it. Butterfly and kick saves put the blade just that far to the side, so pucks went through the five-hole. The goalie's body now stops them. A few bytes of code, run only when the puck is in a stick's reach.",
   "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
   "recommended": false,
