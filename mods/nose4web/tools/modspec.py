@@ -1213,3 +1213,86 @@ MODS += [
                  '\tclr.w\t(PenSumLength).w\n\tclr.b\t(N4WMomTeam).w\t\t\t;nose4webfightrules: no fight won yet\n'),
          ]),
 ]
+
+# ---- group B batch 7 (2026-12-11): injury penalty names, the injured sit out the shootout.
+INJNAMES_ASM = f""";{T}nose4webinjurynames (mods/nose4webinjurynames): an injuring hit's penalty gets a name of its own. Our own code.
+
+N4WInjuryPen{T}{T}{T}{T}{T}{T}{T};FallDown: d0.l = the penalty for a hit that injured: Elbowing, Kneeing or Boarding at random
+{T}{T}{T}{T}{T}{T}{T}{T}{T};(the cartridge's: Roughing, $12). Every other register kept
+{T}moveq{T}#3,d0
+{T}jsr{T}(randomd0).l{T}{T}{T};0-2
+{T}add.w{T}d0,d0
+{T}addi.w{T}#PenElbowing,d0
+{T}ext.l{T}d0
+{T}rts
+"""
+SOINJ_ASM = f""";{T}nose4webshootoutinj (mods/nose4webshootoutinj): the injured sit out the shootout. Our own code.
+
+N4WSoHealthy{T}{T}{T}{T}{T}{T}{T};InitShooters: d1 = the roster index (0-based) for the list's slot d0 (5: the goalie, kept),
+{T}{T}{T}{T}{T}{T}{T}{T}{T};a1 just past its byte in the line sets, a0 the list so far (5 - d0 entries). A skater out
+{T}{T}{T}{T}{T}{T}{T}{T}{T};injured (tmpdst negative) gives way to the same place on the next line set that is healthy and
+{T}{T}{T}{T}{T}{T}{T}{T}{T};not on the list yet (up to 5 line sets on); none: he stays. Every other register kept
+{T}cmpi.w{T}#5,d0
+{T}beq.s{T}.ex
+{T}movem.l{T}d2-d4/a2-a3,-(sp)
+{T}movea.w{T}#(tmstruct-M68K_RAM),a2
+{T}tst.w{T}(shootoutteam).w
+{T}beq.s{T}.t
+{T}adda.w{T}#tmsize,a2
+.t{T}moveq{T}#0,d3{T}{T}{T}{T}{T}{T};the line set on from his
+{T}move.w{T}d1,-(sp){T}{T}{T}{T}{T};his own, if no one is found
+.try{T}move.w{T}d1,d2
+{T}add.w{T}d2,d2
+{T}tst.w{T}tmpdst(a2,d2.w)
+{T}bpl.s{T}.dup{T}{T}{T}{T}{T}{T};healthy
+.next{T}addq.w{T}#8,d3
+{T}cmpi.w{T}#8*5,d3
+{T}bhi.s{T}.none
+{T}clr.w{T}d1
+{T}move.b{T}-1(a1,d3.w),d1
+{T}subq.w{T}#1,d1
+{T}bmi.s{T}.next{T}{T}{T}{T}{T}{T};an empty place
+{T}bra.s{T}.try
+.dup{T}moveq{T}#4,d4
+{T}sub.w{T}d0,d4{T}{T}{T}{T}{T}{T};the list's entries - 1
+{T}bmi.s{T}.ok
+{T}movea.l{T}a0,a3
+.dl{T}cmp.w{T}(a3)+,d1
+{T}beq.s{T}.next{T}{T}{T}{T}{T}{T};on the list already
+{T}dbf{T}d4,.dl
+.ok{T}addq.w{T}#2,sp
+{T}movem.l{T}(sp)+,d2-d4/a2-a3
+.ex{T}rts
+.none{T}move.w{T}(sp)+,d1
+{T}movem.l{T}(sp)+,d2-d4/a2-a3
+{T}rts
+"""
+MODS += [
+    dict(name='nose4webinjurynames', recommended=False, section='n4w-penalties', title='Injury penalty names',
+         about="A hit that injures a player is called Elbowing, Kneeing or Boarding, at random, not always Roughing. The "
+               "same 2 minutes; the statistics show the name. A few bytes of code and three penalty texts.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         include=['n4w\\injnames94.asm'], files={'n4w/injnames94.asm': INJNAMES_ASM},
+         edits=[('tables94.asm', 231, 231, 'PenDatarough2',
+                 f"PenDataelbow{T}dc.w{T}$0a02{T}{T};nose4webinjurynames: as PenDatarough2, its own name\n{T}String{T}'Elbowing'\n"
+                 f"{T}dc.w{T}$0004,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,-$0101\n"
+                 f"PenDataknee{T}dc.w{T}$0a02\n{T}String{T}'Kneeing'\n"
+                 f"{T}dc.w{T}$0004,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,-$0101\n"
+                 f"PenDataboard{T}dc.w{T}$0a02\n{T}String{T}'Boarding'\n"
+                 f"{T}dc.w{T}$0004,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,-$0101\n"
+                 f"PenDatarough2{T}dc.w{T}$0a02{T}{T};ttmm: slow down $0a, 2 minutes"),
+                ('tables94.asm', 168, 168, 'PenDataslashps',
+                 f"{T}dc.w{T}PenDataslashps-Penaltylist\n"
+                 f"PenElbowing{T}equ{T}(*-Penaltylist){T};$3E nose4webinjurynames: an injuring hit\n{T}dc.w{T}PenDataelbow-Penaltylist\n"
+                 f"PenKneeing{T}equ{T}(*-Penaltylist){T};$40\n{T}dc.w{T}PenDataknee-Penaltylist\n"
+                 f"PenBoarding{T}equ{T}(*-Penaltylist){T};$42\n{T}dc.w{T}PenDataboard-Penaltylist"),
+                ('engine/collide94.asm', 941, 941, '#$12,d0',
+                 f"{T}jsr{T}(N4WInjuryPen).l{T}{T}{T};nose4webinjurynames: Elbowing, Kneeing or Boarding (was Roughing, $12)")]),
+    dict(name='nose4webshootoutinj', recommended=False, section='n4w-scoring', title='Injured sit out the shootout',
+         about="A skater out injured is not one of his team's shootout shooters: the same place on the next line takes his "
+               "turn. A few bytes of code, run as the shootout starts.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         include=['n4w\\soinj94.asm'], files={'n4w/soinj94.asm': SOINJ_ASM},
+         edits=[('front/shootout94.asm', 173, 173, 'roster index 0-based',
+                 f"{T}subq.w{T}#1,d1{T}{T}{T}{T}{T};roster index 0-based\n{T}jsr{T}(N4WSoHealthy).l{T}{T}{T};nose4webshootoutinj: an injured skater gives way")]),
+]
