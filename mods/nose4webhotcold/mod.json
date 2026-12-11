@@ -1,0 +1,42 @@
+{
+  "title": "Hot and cold range",
+  "section": "n4w-teams",
+  "about": "How far hot and cold swing a player's ratings each game: the cartridge rolls -9 to +8 for each. Number only, in place: no ROM space.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": false,
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_HOT_COLD",
+      "title": "Swing",
+      "choices": [
+        {
+          "value": "",
+          "title": "-9 to 8",
+          "about": "the cartridge's"
+        },
+        {
+          "value": "6",
+          "title": "-6 to 5"
+        },
+        {
+          "value": "3",
+          "title": "-3 to 2"
+        },
+        {
+          "value": "1",
+          "title": "-1 to 0 (almost none)"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_HOT_COLD",
+      "file": "front/crowd94.asm",
+      "find": "\tmove.w\t#9,d0\t",
+      "to": "\tmove.w\t#{v},d0\t"
+    }
+  ],
+  "group": "nose4web"
+}
