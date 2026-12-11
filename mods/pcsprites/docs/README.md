@@ -43,7 +43,7 @@ With the fight mod its own frame numbers (1-23 fights, 24+ bleeding) are turned 
 
 ## SSF2
 
-`npm run build` with pcsprites writes both cartridges: the 4 MB ROM and `<same name>-ssf2.bin` (the banks appended after the 4 MB; no banks in `output/pcs/` = a warning and the 4 MB ROM only). `node mods/pcsprites/ssf2.js output/nhl94-pcsprites.bin out.bin [banks]` does it by hand (banks: keep fewer).
+`npm run build` with pcsprites writes the ROM sizes (docs/MODS.md "ROM sizes"): the 4 MB ROM and `<same name>-<N>mb.bin` (the banks appended after the 4 MB; no banks in `output/pcs/` = a warning and the 4 MB ROM only). A size other than 10 MB is assembled again with its own data (`PCS_SIZE`, `output/pcs-<set>/ssf<banks>/`, made by `npm run pcs:data -- <set> --banks <banks>`); `pcsprites.js` picks the data and writes `output/pcs/pcsextra.inc` (`PcsNumExtra`, the data's bank count). `node mods/pcsprites/ssf2.js output/nhl94-pcsprites.bin out.bin [banks]` does it by hand (banks: keep fewer).
 At boot (PcsDetect) window 7 ($A130FF) is set to bank 1: if $380000 then reads as $080000 (and as bank 7 again after
 setting it back) the mapper answered. Then banks 8, 9, ... are paged in while each starts with 'PCSB' and its own
 number. ROM reachable = banks / 2 MB. A jersey uses its SSF2 template only if that bank was found, else its base

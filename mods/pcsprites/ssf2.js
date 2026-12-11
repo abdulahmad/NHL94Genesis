@@ -3,8 +3,8 @@
 // turns its Sega mapper on for a file past 4 MB only when the header says 4 MB or less;
 // Genesis Plus GX and PicoDrive go by the file size. Usage: node mods/pcsprites/ssf2.js in.bin out.bin [banks]
 // (banks: how many to keep, to try a smaller cartridge; default all). The boot screen counts the banks it can reach.
-// tools/build.js calls ssf2() after every build with pcsprites, so a build gives both cartridges:
-// the 4 MB one (base templates only, any flash cart or emulator) and the SSF2 one (<name>-ssf2.bin, 10 MB).
+// tools/build.js calls ssf2() after every build with pcsprites for each ROM size (<name>-<N>mb.bin: docs/MODS.md
+// "ROM sizes"); the 4 MB one has the base templates only (any flash cart or emulator).
 const fs = require('fs'), path = require('path');
 const BANKS = path.join(__dirname, '..', '..', 'output', 'pcs', 'pcsbanks.bin');
 

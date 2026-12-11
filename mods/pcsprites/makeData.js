@@ -19,7 +19,15 @@ const die = (t) => { console.error(`pcs:data: ${t}`); process.exit(1); };
 if (!iso) die('no NHL 95 PC disc: set NHL95_ISO, or put NHL95.iso in this folder');
 if (!rosters) die('no roster sets: set PCS_ROSTERS (a folder with sets/<set>/pcjerseys.csv ...), or clone the roster sets beside this repo');
 if (!fs.existsSync(path.join(ROOT, 'Extracted', 'NHL94', 'Graphics'))) die('no Extracted/NHL94/Graphics: npm run build:retail first');
-const sets = process.argv.slice(2).length ? process.argv.slice(2) : ['93-94'];
+// --banks 6,8,22,56,max: also the data for ROMs with that many SSF2 banks (a 7, 8, 15, 32 MB ROM: (MB - 4) x 2), each in
+// output/pcs-<SET>/ssf<N>/ (its jersey tables pick from those templates); 12 (10 MB) is the set's own data.
+// --reuse: steps 1-3 are not run again when the work folder has their files (only step 5 for each bank count)
+const argv = process.argv.slice(2);
+const bi = argv.indexOf('--banks');
+const banks = bi >= 0 ? argv[bi + 1].split(',').map((n) => (n === 'max' ? 'max' : Number(n))).filter((n) => n === 'max' || (n > 0 && n !== 12)) : [];   // (max: every template, the unlimited ROM)
+const reuse = argv.includes('--reuse');
+const sets = argv.filter((a, k) => !a.startsWith('--') && argv[k - 1] !== '--banks');
+if (!sets.length) sets.push('93-94');
 const run = (args, env) => {
     console.log(`  ${py} ${args.join(' ')}`);
     const r = spawnSync(py, args, { cwd: TOOLS, stdio: 'inherit', env: { ...process.env, ...env } });
@@ -44,9 +52,17 @@ for (const set of sets) {
         Object.assign(env, { PCS_NBASE: process.env.PCS_NBASE || '3' });
         fs.mkdirSync(work, { recursive: true }); console.log('pcs:data 93-94');
     }
-    run(['extract.py', iso, path.join(work, 'pc95.pkl')], env);
-    run(['group3.py'], env);
-    run(['fallback2.py', '1.6'], env);
-    run(['rom.py'], env);
+    const done = reuse && ['pc95.pkl', 'groups4.pkl', 'fallback2_1.6.pkl'].every((f) => fs.existsSync(path.join(work, f)));
+    if (!done) {
+        run(['extract.py', iso, path.join(work, 'pc95.pkl')], env);
+        run(['group3.py'], env);
+        run(['fallback2.py', '1.6'], env);
+    }
+    if (!done || !fs.existsSync(path.join(out, 'pcsbanks.bin'))) run(['rom.py'], env);
     console.log(`pcs:data ${set}: output/pcs-${set}/`);
+    for (const n of banks) {
+        const o = path.join(out, `ssf${n}`);
+        run(['rom.py'], { ...env, PCS_EXTRA: n === 'max' ? '999' : String(n), PCS_OUT: o });
+        console.log(`pcs:data ${set}: output/pcs-${set}/ssf${n}/ (${n === 'max' ? 'every template, the unlimited ROM' : `${n} SSF2 banks, a ${4 + n / 2} MB ROM`})`);
+    }
 }
