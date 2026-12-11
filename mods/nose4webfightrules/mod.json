@@ -3,6 +3,7 @@
   "section": "fighting",
   "about": "With the fight mod: who gets the instigator's minor, how many fights a player may have in a game, how often the loser is hurt, how long fighters sit, whether fights leave the teams 4 on 4, and a lift for the winner's team. Every setting's first choice is the fight mod's own, and nothing changes then.",
   "credits": "Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "include": [
     "n4w\\fightrules94.asm"

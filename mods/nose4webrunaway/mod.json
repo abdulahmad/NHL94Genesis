@@ -1,8 +1,9 @@
 {
   "title": "Runaway speed fix",
-  "section": "cartbugs",
+  "section": "n4w-skating",
   "about": "A skater no longer shoots off at up to twice top speed. The glide flag (pfdoff) that lets a pass receiver or a falling player slide is left on in three ways: a pad player taking over a pass receiver, getting up from a fall, and a one-timer that misses. Each now clears it. 22 bytes after the first MB.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Found by the NHL94 Match Viewer project; brought to ROMs by NOSE4Web (Tickenest)",
   "recommended": false,
   "include": [
     "n4w\\runaway94.asm"

@@ -1,8 +1,9 @@
 {
   "title": "Short-handed lineup fix",
-  "section": "cartbugs",
+  "section": "n4w-penalties",
   "about": "A team always keeps at least three skaters, however many of its players go to the box. When no player on the ice was free for a change, setpersonel's search ran on through memory (its count wrapped) and put the player on a random object, and a penalty ending with six already on the ice searched past the team. Both searches now stop where they should.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Found by the NHL94 Match Viewer project; brought to ROMs by NOSE4Web (Tickenest)",
   "recommended": true,
   "group": "nose4web",
   "cost": {

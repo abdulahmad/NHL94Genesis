@@ -3,6 +3,7 @@
   "section": "n4w-skating",
   "about": "How fast the puck slows on the ice: it loses 1/512 of its speed a frame in the cartridge (a pass receiver and a sliding skater the same). Nothing in the air. Number only, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos's forum post; our own code.",
+  "source": "Option in NOSE4Web (Tickenest), from chaos (NHL94 forums)",
   "recommended": false,
   "prebuild": "values.js",
   "settings": [

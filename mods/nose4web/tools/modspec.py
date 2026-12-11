@@ -1296,3 +1296,42 @@ MODS += [
          edits=[('front/shootout94.asm', 173, 173, 'roster index 0-based',
                  f"{T}subq.w{T}#1,d1{T}{T}{T}{T}{T};roster index 0-based\n{T}jsr{T}(N4WSoHealthy).l{T}{T}{T};nose4webshootoutinj: an injured skater gives way")]),
 ]
+
+# ---- menu sections and the one-line "source" each row shows (the mod build flow, 2026-12-11): set here for every mod.
+MV1 = 'Found by the NHL94 Match Viewer project; brought to ROMs by NOSE4Web (Tickenest)'
+OPT1 = 'Option in NOSE4Web (Tickenest)'
+FIX1 = 'Found and fixed in NOSE4Web (Tickenest)'
+PLACE = {
+    'n4w-scoring': ['comeback', 'assist', 'regainassist', 'onetimerassist', 'stickshots', 'sniping', 'shotscatter', 'shootoutinj'],
+    'n4w-checking': ['aggression', 'bcheck', 'repeatcheck', 'injuries'],
+    'n4w-penalties': ['pstable', 'penaltyshot', 'benchhop', 'shorthanded', 'penaltytime', 'referees', 'injurynames'],
+    'n4w-skating': ['awareness', 'rocketpass', 'runaway', 'centredefence', 'puckfriction'],
+    'n4w-energy': ['energy', 'hitenergy', 'clutch', 'crowd', 'choppyice'],
+    'n4w-teams': ['powerplay', 'hotcold', 'baseweight'],
+    'n4w-goalies': ['goalie', 'goalieturn', 'goalieblade', 'blindring'],
+    'n4w-lines': ['linebox', 'offlinesc1', 'shootoutsc1', 'restedlines'],
+    'n4w-league': ['noicing', 'realtime'],
+    'n4w-looks': ['greenfan'],
+    'rosterpack': ['fodots', 'hybridicing'],
+    'fighting': ['instigator', 'fightrules'],
+    'cartbugs': ['weightfix'],
+}
+SOURCE = {
+    'weightfix': 'C-then-B found by smozoma; fix by the NHL94 Match Viewer project',
+    'bcheck': 'Found by CoachMac and the NHL94 Match Viewer project; brought to ROMs by NOSE4Web',
+    'touch': 'Brought to ROMs by NOSE4Web (Tickenest)',
+    'centredefence': 'Found by chaos (NHL94 forums); fixed in NOSE4Web (Tickenest)',
+    'puckfriction': 'Option in NOSE4Web (Tickenest), from chaos (NHL94 forums)',
+    'injuries': 'Option in NOSE4Web (Tickenest), from chaos (NHL94 forums)',
+    'realtime': 'Option in NOSE4Web (Tickenest), from the NHL94 forums',
+}
+PARENT['source'] = 'NOSE4Web (Tickenest); fixes found by the NHL94 Match Viewer project and others'
+for _m in MODS:
+    _n = _m['name'][len('nose4web'):]
+    for _s, _ns in PLACE.items():
+        if _n in _ns:
+            _m['section'] = _s
+    _c = _m.get('credits', '')
+    _m['source'] = SOURCE.get(_n) or (MV1 if _c.startswith('Found by the NHL94 Match Viewer') else
+                                      FIX1 if _c.startswith('Found and fixed in NOSE4Web') else OPT1)
+    assert len(_m['source']) <= 90, _m['name']

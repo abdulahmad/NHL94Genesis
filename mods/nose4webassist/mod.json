@@ -1,8 +1,9 @@
 {
   "title": "Second assist fix",
-  "section": "cartbugs",
+  "section": "n4w-scoring",
   "about": "A give and go no longer loses the second assist. When the first assist takes the puck back from the scorer, the cartridge moved him down to second assist, found him there again as the scorer's teammate, and cleared it: C to B to A to B to A, goal by A, gave B one assist and no one the second. Now C keeps it.",
   "credits": "Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Found by the NHL94 Match Viewer project; brought to ROMs by NOSE4Web (Tickenest)",
   "recommended": true,
   "needs": [
     "nose4webtouch"

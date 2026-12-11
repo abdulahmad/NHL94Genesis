@@ -3,6 +3,7 @@
   "section": "n4w-league",
   "about": "Icing is never called. One branch changed, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "conflicts": [
     "nose4webhybridicing"

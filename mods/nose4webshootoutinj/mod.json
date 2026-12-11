@@ -3,6 +3,7 @@
   "section": "n4w-scoring",
   "about": "A skater out injured is not one of his team's shootout shooters: the same place on the next line takes his turn. A few bytes of code, run as the shootout starts.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "include": [
     "n4w\\soinj94.asm"
