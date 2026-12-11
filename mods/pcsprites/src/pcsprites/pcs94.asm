@@ -39,12 +39,30 @@ SramWanted	=	lognametext+2		;byte: save RAM users at work (savemap94.asm: SramIn
 PcsAF2		=	lognametext+1		;byte: addframe2 has the ROM mapped (PcsFrameTable -> PcsAF2Exit)
 PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
 	include	..\output\pcs\pcsnum.inc		;PcsNumBase: the base templates (7, or 4 for a cart shared with other mods)
-PcsNumExtra	equ	12					;SSF2 templates
+;	PcsNumExtra: the SSF2 templates (pcsprites.js counts the data's 512 KB banks: 12 for a 10 MB ROM, 56 for 32 MB)
+	include	..\output\pcs\pcsextra.inc
+;	PcsSetWin source,slot: the SSF2 bank (a byte) into window 6 ($300000) or 7 ($380000). With the ssffs mod (the
+;	32 MB ROM) through SsfSetBank, which loads a bank past 8 MB from the SD card on a Mega EverDrive Pro
+PcsSetWin	macro
+	if	SSFFS
+	movem.l	d0-d1,-(sp)
+	moveq	#0,d1
+	move.b	\1,d1
+	moveq	#\2,d0
+	jsr	(SsfSetBank).l
+	movem.l	(sp)+,d0-d1
+	else
+	move.b	\1,(PcsWin\2).l
+	endif
+	endm
 
 ;	---- boot: find the SSF2 banks and say what was found
 
 PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
 	movem.l	d0-d2/a0-a1,-(sp)
+	if	SSFFS
+	jsr	(SsfInit).l				;ssffs: the SD card's ROM file on a Mega EverDrive Pro, else the plain mapper
+	endif
 	clr.l	(PcsTblH).w
 	clr.l	(PcsTblV).w
 	move.w	#8,(PcsBanks).w
@@ -75,6 +93,14 @@ PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
 	cmpi.w	#64,d1
 	blo.s	.bank
 .end
+	if	SSFFS
+	tst.w	(SsfMapMode).w			;banks past 8 MB come from the SD card: not probed (each would load), all there
+	beq.s	.e2
+	cmpi.w	#16,d1
+	bne.s	.e2
+	move.w	#8+PcsNumExtra,d1
+.e2
+	endif
 	move.w	d1,(PcsBanks).w
 .nomap
 	move.b	#7,(PcsWin7).l			;identity again
@@ -193,10 +219,10 @@ PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, 
 	move.w	(HomeTeam).w,d0
 	moveq	#0,d1
 	bsr.w	PcsPick
-	move.b	#6,(PcsWin6).l
+	PcsSetWin	#6,6
 	tst.w	d2
 	beq.s	.h
-	move.b	d2,(PcsWin6).l
+	PcsSetWin	d2,6
 .h	move.l	a2,(PcsTblH).w
 	move.l	a1,(PcsLstH).w
 	bsr.w	PcsCLutOf
@@ -208,10 +234,10 @@ PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, 
 	move.w	(VisTeam).w,d0
 	moveq	#1,d1
 	bsr.w	PcsPick
-	move.b	#7,(PcsWin7).l
+	PcsSetWin	#7,7
 	tst.w	d2
 	beq.s	.v
-	move.b	d2,(PcsWin7).l
+	PcsSetWin	d2,7
 .v	move.l	a2,(PcsTblV).w
 	move.l	a1,(PcsLstV).w
 	bsr.w	PcsCLutOf

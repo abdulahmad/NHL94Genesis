@@ -9,6 +9,7 @@
 //   npm run mods -- --set LEAGUE_CREST=turned ...   a mod's setting ("settings" in its mod.json), kept with the picks
 //   npm run mods -- --name "MY ROM"  the ROM's name on the boot screen (in place of MODDED ROM), kept with the picks
 //   npm run mods -- --league NAME    the league: a folder in leagues/ (or a path) built in with the expansion mod; cartridge = its own
+//   npm run mods -- --sizes extended the ROM sizes with the PC sprites (default 4,10,32; extended 4,7,8,10,15,32; or a list)
 // Add --no-build to only save the picks. The picks are kept in mods.config.json (local, not committed).
 const { spawnSync } = require('child_process');
 const path = require('path');
@@ -34,6 +35,11 @@ let romName = lib.readRomName();
 {
     const ni = args.findIndex((a) => a === '--name' || a.startsWith('--name='));
     if (ni >= 0) { romName = args[ni].includes('=') ? args[ni].slice(7) : args[ni + 1] || ''; args.splice(ni, args[ni].includes('=') ? 1 : 2); }
+}
+// --sizes LIST (or --sizes=LIST): the ROM sizes a PC sprites build writes (tools/build.js; ROM_SIZES)
+{
+    const si = args.findIndex((a) => a === '--sizes' || a.startsWith('--sizes='));
+    if (si >= 0) { process.env.ROM_SIZES = args[si].includes('=') ? args[si].slice(8) : args[si + 1] || ''; args.splice(si, args[si].includes('=') ? 1 : 2); }
 }
 const romNameText = () => `ROM name: ${romName ? romName.toUpperCase() : 'MODDED ROM (none given)'}`;
 for (let i = 0; i < args.length; i++) {
@@ -238,7 +244,7 @@ function build(picks) {
     try { const r = lib.resolve(picks); order = r.map((m) => m.name); env = lib.settingsEnv(r, settings); } catch (e) { console.error(e.message); return 1; }
     if (L.kind !== 'cartridge' && L.kind !== 'segacd' && L.dir) env.LEAGUE_SET = L.dir;
     env.ROM_NAME = romName;
-    console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}${order.includes('pcsprites') ? ` + output/${romFileFor(picks).replace(/\.bin$/, '-ssf2.bin')} (SSF2, 10 MB)` : ''}`);
+    console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}${order.includes('pcsprites') ? ` + ${(process.env.ROM_SIZES || '4,10,32')} MB sizes (output/${romFileFor(picks).replace(/\.bin$/, '-<N>mb.bin')})` : ''}`);
     console.log(`  ${leagueText()}`);
     console.log(`  ${romNameText()}`);
     for (const m of lib.resolve(picks)) if (m.settings) console.log(`  ${m.name}: ${settingText(m)}`);

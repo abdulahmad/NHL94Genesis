@@ -100,15 +100,16 @@ PcsJsSide							;d1 = side (0 home, 1 visitors): its jersey's colours, skater an
 	tst.w	d7
 	beq.s	.p
 	lea	$20(a3),a3
-	move.b	#7,(PcsWin7).l
+	PcsSetWin	#7,7
 	tst.w	d2
 	beq.s	.c
-	move.b	d2,(PcsWin7).l
+	PcsSetWin	d2,7
 	bra.s	.c
-.p	move.b	#6,(PcsWin6).l
+.p
+	PcsSetWin	#6,6
 	tst.w	d2
 	beq.s	.c
-	move.b	d2,(PcsWin6).l
+	PcsSetWin	d2,6
 .c	moveq	#7,d0
 .cp	move.l	(a0)+,(a3)+
 	dbf	d0,.cp

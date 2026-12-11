@@ -22,7 +22,7 @@ build lays the mods you pick over a copy of `src/`.
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
-| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 7 templates on a 4 MB cartridge, 12 more with the SSF2 mapper. Every build with it writes BOTH cartridges: `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-ssf2.bin` (10 MB, the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
+| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 7 templates on a 4 MB cartridge, 12 more with the SSF2 mapper. Every build with it writes the ROM sizes (see ROM sizes below): `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-10mb.bin`, `-32mb.bin` (the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
 | `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
@@ -260,6 +260,46 @@ every photo at its piece (`league-photos.json`, labels `LgPhotosN`).
 Recommended current (2026-12-11, colour photos): stock code and hooks to `$8DF30`, 13 photo pieces to `$F7E10`, league
 and save RAM code to `$15F900`, other code to `$16FE60`, the other 13 photo pieces and organ, the PC sprites pool at
 `$220000`, everything to `$2F4228`.
+
+## ROM sizes
+
+A build with the PC sprites (`pcsprites`) writes the same game in several sizes (Abdul, 2026-12-11). Past 4 MB the
+SSF2 mapper pages in one more jersey template per 512 KB bank, so a bigger ROM shows more jerseys in their own colours
+and fewer fall back to the nearest base template. Every size has the same game: the same code, rosters, rules and data.
+Only the jersey templates differ, so no size cuts anything that changes how the game plays.
+
+`npm run mods` (or `--sizes default`) writes 4, 7, 10 and 32 MB and unlimited: Abdul's key sizes are 4 and 7 MB (what
+most flash carts take), then 32 MB, then unlimited (2026-12-11); 10 MB costs no extra build. `--sizes extended` adds 8 and
+15 MB. A list (`--sizes 4,15,unlimited`) or `ROM_SIZES` works too. Files: `output/<name>.bin` (4 MB),
+`output/<name>-<N>mb.bin` and `output/<name>-unlimited.bin`.
+
+| Size | For | Keeps |
+| --- | --- | --- |
+| 4 MB | A plain cartridge with no mapper. | The base templates only (2 with a league, 3 with the cartridge's rosters). |
+| 7 MB | Mega EverDrive Core, X3, X5 (krikzz carts keep 1 MB for their menu). | The base templates and 6 SSF2 templates. |
+| 8 MB | Terraonion MegaSD. | The base templates and 8 SSF2 templates. |
+| 10 MB | Emulators and builds held to Genesis Plus GX's old 10 MB default. | The base templates and 12 SSF2 templates. |
+| 15 MB | EverDrive X7, and the Mega EverDrive Pro without ssf-fs. | The base templates and 22 SSF2 templates. |
+| 32 MB | Desktop emulators (RetroArch Genesis Plus GX desktop builds, BlastEm, PicoDrive, ares), and the Mega EverDrive Pro with ssf-fs. | The base templates and up to 56 SSF2 templates, plus krikzz's ssf-fs (the `ssffs` mod). |
+| Unlimited | The Mega EverDrive Pro with ssf-fs only (emulators stop at 32 MB: Genesis Plus GX won't load it). | Every template the league has (2026-27: 63 SSF2 templates, 35.5 MB), plus ssf-fs. |
+
+How many templates exist depends on the league. The 2026-27 league has 65 for its 132 jerseys, so its 32 MB ROM holds 58.
+The cartridge's rosters have 34 for their 56 jerseys, so their 32 MB ROM holds all 34 and comes out at 19.5 MB.
+
+Which templates a size keeps: the data scripts (`gen7.py`) add SSF2 templates one at a time. Each one is the template
+that most lowers the worst colour error over the league's jerseys, so every size keeps the best set for its room. Each
+size's jersey tables pick only from its own templates, so a jersey never asks for a bank its ROM doesn't have. Each size
+past 10 MB, and 7 and 8 MB, is assembled again with its own data, `output/pcs-<set>/ssf<banks>/`. Make that data with
+`npm run pcs:data -- <set> --banks 6,8,22,56,max --reuse` (`max`: the unlimited ROM's, in `ssfmax/`) (`--reuse` skips steps 1-3 when their files are there). The size
+whose banks match the set's own data (12: 10 MB) is the main build's 4 MB image with the banks appended. A size with no
+data is skipped with a warning that gives the command.
+
+The 32 MB ROM adds the hidden `ssffs` mod (mods/ssffs/README.md). On a Mega EverDrive Pro that can open its ROM file
+(firmware v26.1202 or newer for ROMs past 16 MB), a bank past 8 MB is loaded from the SD card the first time it is paged
+in, about 100 ms. The PC sprites page their banks only when the teams' jerseys are set (game setup, the jersey selector),
+never during play. Everywhere else the plain SSF2 mapper pages it. The header stays the plain one, so the save RAM stays
+the Sega mapper's (`$A130F1`) on every system. Checked in Genesis Plus GX (2026-12-11): the 32 MB Recommended current
+ROM boots with 58 templates found and plays, and the 7 MB Recommended 93/94 with 9. Not run on a Mega EverDrive Pro.
 
 ## Stock data a mod replaces
 
