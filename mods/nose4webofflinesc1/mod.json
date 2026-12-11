@@ -1,0 +1,8 @@
+{
+  "title": "Line changes Off: Sc1",
+  "section": "n4w-lines",
+  "about": "With line changes Off (or Auto), the teams play their Sc1 line all game, not the NLC (no line change) line. Six bytes more code.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": false,
+  "group": "nose4web"
+}

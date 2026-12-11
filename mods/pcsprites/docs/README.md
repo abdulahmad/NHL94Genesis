@@ -22,7 +22,7 @@ cartridge's own sprites. [PIPELINE.md](PIPELINE.md) gives every step with its co
 | pcstpl.bin | per template: its bank (0 = base) |
 | pcslut.bin | per jersey: stock palette slot -> template slot (SSF2, base), for the centre ice crest tiles |
 | pcsfolut.bin | per home team x visitors x (SSF2/base each): nibble remap table for the face-off close-up |
-| pcsclut.bin, pcscrest.bin | crest: per jersey cell -> slot tables; 8x8 crest maps (cell + 1 a pixel) |
+| pcsclut.bin, pcscrest.bin | crest: per jersey cell -> slot tables; 8x8 crest maps (cell + 1 a pixel). The build packs the maps into pcscrestsp.bin (only their non-clear bytes), which the ROM reads |
 
 ## Jersey selector
 

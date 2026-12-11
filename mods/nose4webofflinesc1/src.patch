@@ -1,0 +1,17 @@
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..a6c1999 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -697,9 +697,9 @@ CopyTeamLines						;'Set Original lines' (line editor exit menu): copy the team
+ 	movea.l	tmdata(a2),a0
+ 	adda.w	LineSets(a0),a0
+ 	lea	tmlines(a2),a1
+-	move.l	(a0)+,(a1)+				;line 1: the no-line-change line
+-	move.l	(a0)+,(a1)+
+-	addq.w	#8,a0					;skip line 2 (Sc1)
++	move.l	8(a0),(a1)+			;nose4webofflinesc1: Sc1 (line 2) in line 1's place
++	move.l	12(a0),(a1)+
++	lea	16(a0),a0				;lines 3-8 next
+ 	move.w	#$B,d0					;lines 3-8
+ .loop								;copy the line data
+ 	move.l	(a0)+,(a1)+
