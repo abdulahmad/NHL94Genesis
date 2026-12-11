@@ -8,6 +8,12 @@
   "include": [
     "expansion\\league_data.asm"
   ],
+  "includeLowGap": [
+    "expansion\\league_photos_low.asm"
+  ],
+  "includeHigh": [
+    "expansion\\league_photos.asm"
+  ],
   "includeLast": [
     "expansion\\league_files.asm"
   ],

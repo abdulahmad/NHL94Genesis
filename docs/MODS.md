@@ -9,7 +9,7 @@ build lays the mods you pick over a copy of `src/`.
 | `arenas` | The shorter rinks of 1993 for their home teams: Boston Garden, Buffalo's Memorial Auditorium and Chicago Stadium. Whole tile rows of ice are left out and play skips over them, so no game constant, tile or line moves. Not with `expansion`. About 50 KB. See "Rink" below. |
 | `bootinfo` | Not in the menu: built into every ROM with at least one mod (`"always": true`; the stock ROM never has it). A page with the ROM's name (`npm run mods` N or `--name "..."`, else MODDED ROM), the league, its team count, the build date and the mods in a grid in a small 8x8 font (with `pcsprites`, its cartridge check on the same page: mapper, ROM size, templates, how many are in the 4 MB cart and how many only in the SSF2 banks), then help pages where something is missing (pcsprites: the SSF2 banks not reached, and what runs them; msu: no Mega CD found, and what CD music needs), then a page saying the ROM is free from the NHL94.com community and that anyone who paid for it was scammed. Start skips each page. The mods grid's 8x8 font is X11 misc-fixed 5x8 (public domain; `mods/bootinfo/tools/font.py`); the rest is the game's small font. Reads `output/obj/modinfo.inc`. |
 | `bench-floor` | The floors of the benches, the penalty boxes and the timekeeper's stall in a near-black grey instead of clear (the ice colour). See "Rink" below. |
-| `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
+| `colourcards` | The player photos in colour (15 colours each) on the setup screen, matchups and player cards, in place of the grey ones (one set): the cartridge's 144 from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`), a league's from its `art/photos/cart`. About 45 KB more than the grey ones for the cartridge's. |
 | `cpu` | A CPU Opponent line on the game setup menu: Original (the cartridge's computer) or Human-like, the C port's smarter computer: quicker decisions and steering, good shots taken at once, no early face off jumps, a late goalie pull, and the pad player's rule values for its puck carrier and goalie. Original costs nothing measurable. [mods/cpu/docs/cpu.md](../mods/cpu/docs/cpu.md) |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_SET` (a league folder: `npm run league:new` makes one, `npm run league:check` lists every rule it breaks; [leagues/README.md](../leagues/README.md)) or `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
 | `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Style (`FIGHT_STYLE`): **hybrid** (default; 93's hard-hit test or 92's roll), `93`, or `92`, as the native port's Fighting row. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
@@ -248,8 +248,18 @@ Past the code, the `includeHigh` data: the data the game reads first (organ's st
 `"highAligned"` mods' (pcsprites: its tile pool starts on a 128 KB boundary and with its tables must end below `$300000`,
 where the SSF2 cartridge pages its template banks), then `"includeBoot"` data read only at power-on before any
 window is paged (segacd-ealogo's logo and voice), then `"includeLast"` data the game never reads (expansion's league
-files for tools), which may pass `$300000`. Recommended current with every mod: code to `$2092D0`, organ, the PC
-sprites pool at `$240000` to `$2F5C66`, the league files to `$303298`.
+files for tools), which may pass `$300000`.
+
+`"includeLowGap"` files go right after the stock code (`ModsLowEnd`), in the first MB's free room: since the drops and
+the sprite trim (below) a league build has about 460 KB there. Expansion's colour photos use it: getLeague.js cuts the
+league's `league-photos.bin` into pieces of whole photos (about 32 KB, `output/obj/league-photos-N.bin`), and each piece
+goes low while it and every piece before it fit below `$100000` (`league_photos_low.asm`), the rest after the code
+(`league_photos.asm`, in `includeHigh`). The assembler decides it, so no second build is needed; relocLeague.js points
+every photo at its piece (`league-photos.json`, labels `LgPhotosN`).
+
+Recommended current (2026-12-11, colour photos): stock code and hooks to `$8DF30`, 13 photo pieces to `$F7E10`, league
+and save RAM code to `$15F900`, other code to `$16FE60`, the other 13 photo pieces and organ, the PC sprites pool at
+`$220000`, everything to `$2F4228`.
 
 ## Stock data a mod replaces
 
@@ -312,8 +322,8 @@ The menu's preset rows (Abdul, 2026-12-10):
   CD rosters league (`whenLeague`).
 - **Recommended current** (`recommended-current`): for a ROM with today's teams. Keeps a current league, else picks the
   NHL9X Studio's 2026-27 Current set (`"league": "studio:current"`; `git submodule update --init studio-leagues`). Adds
-  today's rink markings, faceoffs on the dots and hybrid icing; leaves out the bench floor (its 512 bytes before $100000 do not fit with a league and the rest: 398 bytes over) and the 1993-94 things (Sega CD rosters, script,
-  colours and photos, arena rinks, colour photos).
+  today's rink markings, faceoffs on the dots and hybrid icing; colour photos (the league's `art/photos/cart`, 2026-12-11); leaves out the bench floor (its 512 bytes before $100000 do not fit with a league and the rest: 398 bytes over) and the 1993-94 things (Sega CD rosters, script,
+  colours and photos, arena rinks).
 - Changing the league with a Recommended preset on keeps it on, and a league of the other era swaps to the other one.
   R picks the Recommended preset for the league shown.
 
