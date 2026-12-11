@@ -1,5 +1,5 @@
-;	mods/colourcards: the cartridge's player photos in colour, 15 colours each (colourcardsdata94.asm, an includeHigh
-;	file, so it may sit past 2 MB: read with the ROM mapped through $A130F1 and interrupts off).
+;	mods/colourcards: the player photos in colour, 15 colours each, in place of the grey ones (a "CCLR" record: README.md;
+;	a league's may sit past 2 MB, so they are read with the ROM mapped through $A130F1 and interrupts off).
 ;	The three places the game shows a photo, and the palette line each colour photo gets (checked in an emulator
 ;	with every colour of every line made distinct: these lines' other colours are not on screen there):
 ;	- the game setup screen's featured player (PlayerCardScreen part, cards94.asm): line 2, not line 1, whose colours
@@ -20,21 +20,25 @@ CcUnpack							;UnpackPicture a2: a colour photo for it? ne: made in picturebuf,
 	movem.l	d0-d1/a0-a1,-(sp)
 	move.l	(CcLast).w,(CcPrev).w
 	clr.l	(CcLast).w
-	lea	(CcTable).l,a0
-.find	move.l	(a0)+,d0
-	beq.s	.none
-	cmpa.l	d0,a2
-	beq.s	.hit
-	addq.l	#4,a0
-	bra.s	.find
-.hit	movea.l	(a0),a0
-	move.l	a0,(CcLast).w
-	lea	30(a0),a0				;past the colours: $24, then the tiles
-	movea.l	#picturebuf,a1
-	move.w	#(2+36*32)/2-1,d1
 	move	sr,-(sp)
 	move	#$2700,sr
 	bsr.w	CcMapRom
+	cmpi.l	#'CCLR',-8(a2)			;a photo in colour itself (the build's: colourCards.js, romleague --photos cart):
+	bne.s	.tab					;"CCLR", a 0 long, then its colours where a grey one has its tiles
+	movea.l	a2,a0
+	bra.s	.hit
+.tab	lea	(CcTable).l,a0			;else a grey picture with a colour one (CcTable)
+.find	move.l	(a0)+,d0
+	beq.s	.none
+	cmpa.l	d0,a2
+	beq.s	.tabhit
+	addq.l	#4,a0
+	bra.s	.find
+.tabhit	movea.l	(a0),a0
+.hit	move.l	a0,(CcLast).w
+	lea	30(a0),a0				;past the colours: $24, then the tiles
+	movea.l	#picturebuf,a1
+	move.w	#(2+36*32)/2-1,d1
 .copy	move.w	(a0)+,(a1)+
 	dbf	d1,.copy
 	bsr.w	CcMapRam
@@ -44,7 +48,9 @@ CcUnpack							;UnpackPicture a2: a colour photo for it? ne: made in picturebuf,
 	move.l	a0,12(sp)
 	moveq	#1,d0					;ne
 	bra.s	.x
-.none	moveq	#0,d0					;eq
+.none	bsr.w	CcMapRam
+	move	(sp)+,sr
+	moveq	#0,d0					;eq
 .x	movem.l	(sp)+,d0-d1/a0-a1
 	rts
 

@@ -1,6 +1,20 @@
 # Colour player photos (`colourcards`)
 
-The cartridge's 144 grey player photos in colour (15 colours each), on the game setup screen, the matchups and the player cards. Made at build from the faces in EA-NHL-Tools' NHL94-colored-faces (COLORED_FACES_DIR, or that folder beside this repo). A player with no photo keeps the grey generic picture. About 170 KB, laid after every other mod.
+The player photos in colour (15 colours each), on the game setup screen, the matchups and the player cards, as the only set: each colour photo takes the place of its grey one in the ROM. The cartridge's 144 come from EA-NHL-Tools' NHL94-colored-faces (COLORED_FACES_DIR, or that folder beside this repo); a league's come from its art/photos/cart (the league's own grey photo where it has none). About 45 KB more than the grey ones for the cartridge's.
+
+## One set of photos (2026-12-11)
+
+The ROM holds one photo per player, never a grey one and a colour one (Abdul, 2026-12-11). The colour photo is a
+"CCLR" record: `"CCLR"`, a 0 long, 15 Genesis colours, `$0024` and 36 tiles of 4 bit pixels 1-15 (1192 bytes; a grey
+photo is 874). `CcUnpack` sees the `"CCLR"` 8 bytes before the picture it is given and unpacks it in colour; any other
+picture is grey as before.
+
+- The cartridge's rosters: `colourCards.js` writes each face as `Extracted/ColourCards/CardNNN.bin` and points the
+  `CardNNN` incbin of the build's `modsrc/graphics94.asm` at it (src/ is untouched). The cards without a face stay grey.
+- A league (expansion): the native port's `romleague --photos cart` writes each player that has
+  `art/photos/cart/NAME.png` as a CCLR record and the rest grey, in `league-photos.bin`. getLeague.js lays it in pieces,
+  as many as fit in the first MB's free room and the rest after the code (`includeLowGap`, docs/MODS.md), and
+  relocLeague.js points the league's tables at them. `colourCards.js` does nothing then.
 
 ## How it works
 
@@ -14,8 +28,8 @@ matchups visitors line 1 and home line 2 (`CcMatchupPal`), the player card line 
 From `src/colour/colourcards94.asm`:
 
 ```text
-mods/colourcards: the cartridge's player photos in colour, 15 colours each (colourcardsdata94.asm, an includeHigh
-file, so it may sit past 2 MB: read with the ROM mapped through $A130F1 and interrupts off).
+mods/colourcards: the player photos in colour, 15 colours each, in place of the grey ones (a "CCLR" record: README.md;
+a league's may sit past 2 MB, so they are read with the ROM mapped through $A130F1 and interrupts off).
 The three places the game shows a photo, and the palette line each colour photo gets (checked in an emulator
 with every colour of every line made distinct: these lines' other colours are not on screen there):
 - the game setup screen's featured player (PlayerCardScreen part, cards94.asm): line 2, not line 1, whose colours

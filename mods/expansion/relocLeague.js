@@ -15,7 +15,7 @@ if (process.argv[2] === '--uses') {
     const at = (p) => { let lo = 0, hi = labs.length - 1, k = -1; while (lo <= hi) { const mid = (lo + hi) >> 1; if (labs[mid][1] <= p) { k = mid; lo = mid + 1; } else hi = mid - 1; } return k < 0 ? null : labs[k][0]; };
     const { refs, dirFrom, dirTo } = leagueRefs(objDir);
     const uses = new Set();
-    for (const [where, p] of refs) if (!(where >= dirFrom && where < dirTo)) { const l = at(p); if (l) uses.add(l); }
+    for (const [where, p] of refs) if (p < 0x100000 && !(where >= dirFrom && where < dirTo)) { const l = at(p); if (l) uses.add(l); }
     console.log(JSON.stringify([...uses]));
     process.exit(0);
 }
@@ -46,7 +46,16 @@ const droppedFile = path.join(dir, 'dropped.txt');
 const dropped = new Set(fs.existsSync(droppedFile) ? fs.readFileSync(droppedFile, 'latin1').split(/\r?\n/).filter(Boolean) : []);
 const { dirFrom, dirTo } = leagueRefs(dir);
 let zeroed = 0;
+// the photos in colour (romleague --photos cart): in league-photos.bin at LgPhotoBase, laid by the build in pieces
+// (getLeague.js: league-photos.json [offset, bytes], piece k at label LgPhotosK, in the first MB or after the code)
+const PHOTO_BASE = 0xE00000, photoPieces = fs.existsSync(path.join(dir, 'league-photos.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'league-photos.json'), 'utf8')) : [];
 function map(p, where = -1) {
+    if (p >= PHOTO_BASE && p < PHOTO_BASE + 0x200000) {
+        const off = p - PHOTO_BASE, k = photoPieces.findIndex(([o, n]) => off >= o && off < o + n);
+        const at = k < 0 ? undefined : B.get(`LgPhotos${k}`);
+        if (at === undefined) throw new Error(`$${p.toString(16)}: a photo of league-photos.bin, but the build has no piece for it (LgPhotosK)`);
+        return at + (off - photoPieces[k][0]);
+    }
     let lo = 0, hi = pairs.length - 1, k = -1;
     while (lo <= hi) { const mid = (lo + hi) >> 1; if (pairs[mid][0] <= p) { k = mid; lo = mid + 1; } else hi = mid - 1; }
     if (k < 0) throw new Error(`$${p.toString(16)}: no label below it`);

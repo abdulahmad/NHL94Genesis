@@ -16,6 +16,14 @@ const MODSRC = path.join(ROOT, 'modsrc');
 const OUTDIR = path.join(ROOT, 'Extracted', 'ColourCards');
 const tries = [process.env.COLORED_FACES_DIR, path.join(ROOT, '..', 'EA-NHL-Tools', 'NHL94-colored-faces'),
     path.join(ROOT, '..', '..', 'EA-NHL-Tools', 'NHL94-colored-faces')].filter(Boolean);
+const league = (process.env.NHL94_MODS || '').split(',').includes('expansion');
+if (league) {   // a league: its own photos come in colour from romleague --photos cart (mods/expansion getLeague.js), not these
+    fs.mkdirSync(path.join(MODSRC, 'colour'), { recursive: true });
+    fs.writeFileSync(path.join(MODSRC, 'colour', 'colourcardsdata94.asm'), ';\tmods/colourcards: none (a league: its photos are in colour in league_photos.asm)\n', 'latin1');
+    fs.writeFileSync(path.join(MODSRC, 'colour', 'colourcardstable94.asm'), 'CcTable\n\tdc.l\t0\n', 'latin1');
+    console.log('colourcards: the league\'s photos in colour (romleague --photos cart); the cartridge\'s faces are not used');
+    process.exit(0);
+}
 const dir = tries.find((d) => fs.existsSync(path.join(d, 'faces')));
 if (!dir) { console.error(`colourcards: the NHL94-colored-faces folder (EA-NHL-Tools) is not at ${tries.join(' or ')}; set COLORED_FACES_DIR`); process.exit(1); }
 
@@ -69,27 +77,32 @@ function palette(px) {
 const faces = fs.readdirSync(path.join(dir, 'faces')).filter((f) => /^Card\d{3}_.*\.png$/.test(f)).sort();
 fs.mkdirSync(OUTDIR, { recursive: true });
 fs.mkdirSync(path.join(MODSRC, 'colour'), { recursive: true });
-const data = [';\tmods/colourcards: the colour player photos (written by colourCards.js from NHL94-colored-faces)'];
-const table = [';\tmods/colourcards: each grey picture\'s tiles (CardNNN+8, what UnpackPicture is given) and its colour one',
-    'CcTable'];
+// one set of photos: each card with a colour face is that face in place of its grey picture (the label CardNNN, its
+// incbin in the build's graphics94.asm, now Extracted/ColourCards/CardNNN.bin: "CCLR", a 0 long, 15 colours, $24 and the 36
+// tiles, what CcUnpack finds by its "CCLR"); the cards without one stay grey
+const gfx = path.join(MODSRC, 'graphics94.asm');
+let asm = fs.readFileSync(gfx, 'latin1');
+let made = 0;
 for (const f of faces) {
     const card = f.slice(0, 7), { w, h, px } = readPng(path.join(dir, 'faces', f));
     if (w !== 48 || h !== 48) throw new Error(`colourcards: ${f} is ${w} x ${h}, not 48 x 48`);
     const pal = palette(px), cols = pal.map((g) => g.map(rgb));
     const idx = px.map((p) => { let bi = 0, bd = Infinity; cols.forEach((c, i) => { const d = d2(p, c); if (d < bd) { bd = d; bi = i; } }); return bi + 1; });
-    const out = Buffer.alloc(30 + 2 + 36 * 32);
-    pal.forEach((g, i) => out.writeUInt16BE((g[2] << 9) | (g[1] << 5) | (g[0] << 1), 2 * i));
-    out.writeUInt16BE(0x24, 30);
+    const out = Buffer.alloc(8 + 30 + 2 + 36 * 32);
+    out.write('CCLR', 0, 'latin1');
+    pal.forEach((g, i) => out.writeUInt16BE((g[2] << 9) | (g[1] << 5) | (g[0] << 1), 8 + 2 * i));
+    out.writeUInt16BE(0x24, 8 + 30);
     for (let t = 0; t < 36; t++) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x += 2) {
         const sx = (t % 6) * 8 + x, sy = Math.floor(t / 6) * 8 + y;
-        out[32 + t * 32 + y * 4 + x / 2] = (idx[sy * 48 + sx] << 4) | idx[sy * 48 + sx + 1];
+        out[8 + 32 + t * 32 + y * 4 + x / 2] = (idx[sy * 48 + sx] << 4) | idx[sy * 48 + sx + 1];
     }
     fs.writeFileSync(path.join(OUTDIR, `${card}.bin`), out);
-    data.push(`Cc${card}\t\t\t\t\t\t\t;${f}: 15 colours, then $24 and 36 tiles`, `\tincbin\t..\\Extracted\\ColourCards\\${card}.bin`);
-    table.push(`\tdc.l\t${card}+8,Cc${card}`);
+    const re = new RegExp(`(^${card}\\b[^\\n]*\\n(?:[ \\t]*;[^\\n]*\\n)*[ \\t]+incbin[ \\t]+)[^\\s;]+`, 'm');
+    if (!re.test(asm)) throw new Error(`colourcards: no incbin after ${card} in modsrc/graphics94.asm`);
+    asm = asm.replace(re, `$1..\\Extracted\\ColourCards\\${card}.bin`);
+    made++;
 }
-table.push('\tdc.l\t0', '');
-data.push('\teven', '');
-fs.writeFileSync(path.join(MODSRC, 'colour', 'colourcardsdata94.asm'), data.join('\n'), 'latin1');
-fs.writeFileSync(path.join(MODSRC, 'colour', 'colourcardstable94.asm'), table.join('\n'), 'latin1');
-console.log(`colourcards: ${faces.length} colour photos from ${dir}`);
+fs.writeFileSync(gfx, asm, 'latin1');
+fs.writeFileSync(path.join(MODSRC, 'colour', 'colourcardsdata94.asm'), ';\tmods/colourcards: none here (the colour photos are in place of the grey ones)\n', 'latin1');
+fs.writeFileSync(path.join(MODSRC, 'colour', 'colourcardstable94.asm'), 'CcTable\n\tdc.l\t0\n', 'latin1');
+console.log(`colourcards: ${made} colour photos in place of the grey ones, from ${dir}`);

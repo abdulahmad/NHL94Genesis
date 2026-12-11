@@ -9,7 +9,9 @@
 //                 stock and the build's listings), "needsEnv": ["VAR"] (the environment the build needs), "needsData" (files from your own discs or another tool: a preset leaves the mod out without them),
 //                 "conflicts": ["other mod"] (never built together), "includeHigh": [...] (data only, laid after
 //                 every other mod's code, up to 4 MB: see docs/MODS.md "What fits"), "highAligned": true (its includeHigh data
-//                 starts on a 128 KB boundary: laid after the other mods' includeHigh), "includeBoot": [...] (data read
+//                 starts on a 128 KB boundary: laid after the other mods' includeHigh), "includeLowGap": [...] (data that
+//                 sits in the first MB's free room when it fits, else its own includeHigh does: expansion's colour photos),
+//                 "includeBoot": [...] (data read
 //                 only at power-on, before any SSF2 window is paged), "includeLast": [...] (data the game never reads, laid last), "saveRam": true (code that runs with
 //                 the save RAM mapped in: laid right after the "first" mods and kept below $200000; every other mod's
 //                 code may go anywhere up to 4 MB, the savemap mod keeps the ROM mapped there), "group": "x" (shown
@@ -504,7 +506,10 @@ function prepare(mods) {
     if (!fill.test(main)) throw new Error('nhl94.asm: the 1 MB fill line (dcb.b $100000-*,$FF) is missing');
     // (ModsLowEnd / ModsCodeEnd / ModsRomEnd: where the first MB's code, the mods' code and the whole ROM end, for
     // tools/modcost.py's ROM space numbers; labels only, no bytes)
-    main = main.replace(fill, (l, ws) => `ModsLowEnd${eol}${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
+    // "includeLowGap": data that goes in the first MB's free room when it fits (expansion's colour photos, in pieces
+    // that decide for themselves: the rest goes in its "includeHigh")
+    const gap = mods.flatMap((m) => (m.includeLowGap || []).map((f) => `${eol}\tinclude\t${f}\t\t;mods/${m.name} (in the first MB's free room)`)).join('');
+    main = main.replace(fill, (l, ws) => `ModsLowEnd${gap}${eol}${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
     const lines = [];
     // "first": its code right at $100000; then "saveRam" mods (code that runs with the save RAM mapped in at $200000:
     // savemap, season), which must end below $200000; then every other mod's code, anywhere up to 4 MB (savemap keeps
