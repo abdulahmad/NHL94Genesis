@@ -307,6 +307,13 @@ in, about 100 ms. The PC sprites page their banks only when the teams' jerseys a
 never during play. Everywhere else the plain SSF2 mapper pages it. The header stays the plain one, so the save RAM stays
 the Sega mapper's (`$A130F1`) on every system. Checked in Genesis Plus GX (2026-12-11): the 32 MB Recommended current
 ROM boots with 58 templates found and plays, and the 7 MB Recommended 93/94 with 9. Not run on a Mega EverDrive Pro.
+Since #444 (4 base templates): 60 and 10.
+
+Genesis Plus GX 1.7.4 (2022, still in some RetroArch and Linux packages) puts `$200000-$3FFFFF` back to the plain ROM
+when the save RAM goes out (`$A130F1` = 0), which drops windows 6 and 7. Newer versions and the hardware keep them.
+So every place that maps the ROM back sets the two windows again: pcsprites' `PcsMapRom`, and `PcsWinRe` in savemap's
+`SramOut` / `SaveMapVB` and organ's `OrganTrack` / `OrganFirstDelay`. Without it a jersey in an SSF2 bank read the
+colour photos laid there and crashed at the opening face-off (Utah, Detroit or Edmonton at home, 10 MB and 32 MB).
 
 ## Stock data a mod replaces
 

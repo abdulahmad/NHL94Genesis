@@ -44,6 +44,7 @@ PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
 ;	PcsSetWin source,slot: the SSF2 bank (a byte) into window 6 ($300000) or 7 ($380000). With the ssffs mod (the
 ;	32 MB ROM) through SsfSetBank, which loads a bank past 8 MB from the SD card on a Mega EverDrive Pro
 PcsSetWin	macro
+	move.b	\1,(PcsWinNow\2).l		;first (PcsWinRe in a VBlank between the two puts this bank back)
 	if	SSFFS
 	movem.l	d0-d1,-(sp)
 	moveq	#0,d1
@@ -54,8 +55,28 @@ PcsSetWin	macro
 	else
 	move.b	\1,(PcsWin\2).l
 	endif
-	move.b	\1,(PcsWinNow\2).l		;(PcsWinBack puts it back after a reader paged the window home)
 	endm
+
+;	PcsMapRom: the ROM at $200000-$3FFFFF (the backup RAM out), and windows 6 and 7 set again to the banks PcsSetWin
+;	chose: Genesis Plus GX 1.7.4 (2022) puts $200000-$3FFFFF back to the plain ROM when the backup RAM goes out,
+;	dropping the SSF2 windows (newer versions and the hardware keep them). Same on a cartridge, a few cycles more
+PcsMapRom	macro
+	move.b	#0,(PcsMapper).l
+	PcsWinSet
+	endm
+PcsWinSet	macro
+	if	SSFFS
+	move.w	(SsfSlotMap+12).l,(SsfSlot+12).l
+	move.w	(SsfSlotMap+14).l,(SsfSlot+14).l
+	else
+	move.b	(PcsWinNow6).l,(PcsWin6).l
+	move.b	(PcsWinNow7).l,(PcsWin7).l
+	endif
+	endm
+PcsWinRe							;the same for the other mods that map the ROM back (savemap, organ). Keeps every
+	move	sr,-(sp)				;register and the flags
+	PcsWinSet
+	rtr
 
 ;	PcsWinHome / PcsWinBack: windows 6 and 7 home ($300000-$3FFFFF as the ROM is), then back to the banks PcsSetWin
 ;	set, for data laid there (mod.json "includeWindow": colourcards' CcMapRom / CcMapRam). Interrupts off: the caller's
@@ -560,7 +581,7 @@ PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartr
 	bne.s	.x						;(already: this addframe2's, or PcsSetSort's for all 16 objects)
 	st	(PcsAF2).w
 	addq.b	#1,(MapRomWanted).w		;PcsRomIn, inline (every player's addframe2)
-	move.b	#0,(PcsMapper).l
+	PcsMapRom
 .x	add.w	d4,d4
 	rts
 PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, from the template
@@ -672,7 +693,7 @@ PcsJsEnd							;leaving the screen: no skaters
 PcsRomIn							;the ROM at $200000 for the main code (the tables may sit past 2 MB). Interrupts stay
 									;on: VBlank maps the backup RAM back only when nobody wants the ROM. Keeps all
 	addq.b	#1,(MapRomWanted).w
-	move.b	#0,(PcsMapper).l
+	PcsMapRom
 	rts
 PcsRomOut							;the backup RAM back when no other reader wants the ROM. Keeps all but the flags
 	subq.b	#1,(MapRomWanted).w
@@ -688,7 +709,7 @@ PcsSetSort							;setsortcords, in place of its first two lines (jmp): the stock
 	if	PcsTabHigh
 	move.b	#1,(PcsAF2).w
 	addq.b	#1,(MapRomWanted).w
-	move.b	#0,(PcsMapper).l
+	PcsMapRom
 	endif
 	movea.w	#(OOlist-M68K_RAM),a4
 	move.w	#$F,d0
@@ -729,7 +750,7 @@ PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool sits the
 	move	sr,-(sp)
 	move	#$2700,sr
 	addq.b	#1,(MapRomWanted).w
-	move.b	#0,(PcsMapper).l
+	PcsMapRom
 	jsr	(dodmalist_0).l
 	subq.b	#1,(MapRomWanted).w		;the save RAM back only if the main code wants it and no other reader the ROM
 	bne.s	.k
