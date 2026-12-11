@@ -7,28 +7,17 @@
   ],
   "prebuild": "scoreBox92.js",
   "cost": {
-    "lowBytes": -28,
-    "codeBytes": 7862,
+    "lowBytes": -30,
+    "codeBytes": 7856,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [
-      1,
-      3,
-      7
-    ],
-    "measured": "2026-12-08",
-    "commit": "cf1786a",
-    "missedPct": [
-      6.4,
-      7.1,
-      6.9
-    ],
-    "missedStockPct": [
-      6.7,
-      6.7,
-      5.7
-    ],
-    "lines": 7.5
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [7.4, 7.0],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 2.7,
+    "ownLines": 0.0
   },
   "recommended": true
 }

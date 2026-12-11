@@ -6,14 +6,15 @@
   "recommended": false,
   "cost": {
     "lowBytes": 0,
-    "codeBytes": 8,
+    "codeBytes": 0,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [1, 3, 7],
-    "measured": "2026-12-08",
-    "commit": "8ba3ce3",
-    "missedPct": [6.2, 7.3, 7.1],
-    "missedStockPct": [7.2, 6.6, 5.7],
-    "lines": -0.7
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [5.6, 7.4],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -2.7,
+    "ownLines": 0.0
   }
 }

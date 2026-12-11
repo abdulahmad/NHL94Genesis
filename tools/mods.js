@@ -70,7 +70,7 @@ function costText(m) {
     const k = m.cost;
     if (!k) return 'Cost: not measured yet (python3 tools/modcost.py --mods ' + m.name + ')';
     const sp = k.lines == null ? `speed not measured (${k.note || 'no game reached'})`
-        : `${lnText(k.lines)} raster lines of 68000 work a game tick (262 = a frame; under 10 is within the games' noise)${k.ownLines ? `, ${k.ownLines.toFixed(1)} of them in its own code` : ''}, missed frames ${k.missedPct.map((x) => x.toFixed(1)).join(' / ')}% (stock ${k.missedStockPct.map((x) => x.toFixed(1)).join(' / ')}%)`;
+        : `${lnText(k.lines)} raster lines of 68000 work a game tick (262 = a frame; under 15 is within the games' noise)${k.ownLines ? `, ${k.ownLines.toFixed(1)} of them in its own code` : ''}, missed frames ${k.missedPct.map((x) => x.toFixed(1)).join(' / ')}% (stock ${k.missedStockPct.map((x) => x.toFixed(1)).join(' / ')}%)`;
     return `Cost: ${sp}. ROM: ${kb(k.codeBytes)} code and data${k.lowBytes ? `, ${kb(k.lowBytes)} in the first MB` : ''}${k.highBytes ? `, ${kb(k.highBytes)} data past the code (may pass 2 MB)` : ''} (measured ${k.measured})`;
 }
 // the picks together, roughly (each mod was measured alone; the mods it needs are in its own numbers)

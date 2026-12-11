@@ -20,6 +20,7 @@ Needs what the mods' builds need (NHLPA93_ROM, NHL95_ROM, SEGACD_DIR, COLORED_FA
 a mod whose build fails is reported and keeps its old numbers), wine for the assembler, and the C port's
 Genesis Plus GX (ORACLE_DIR, as for perfprobe.py)."""
 import argparse, json, os, re, shutil, statistics as st, subprocess, sys, time
+os.environ.setdefault('ROM_SIZES', '4')   # (one 4 MB ROM a build: the other sizes' builds would replace its listing)
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -88,11 +89,13 @@ def work(rom, seed, frames):
     rb = open(rom, 'rb').read()
     lib.prof_install(C.c_uint32(struct.unpack('>I', rb[0x78:0x7C])[0]))
     B = 0xFFDEF2 + 0x640
-    lastn, seen, played = None, 0, False
-    presses = [900 + seed + 600 * k for k in range(6)]; T0 = presses[-1] + 600   # (as perfprobe.py)
+    lastn, seen, played = None, None, False
+    presses = [900 + seed + 600 * k for k in range(10)]; T0 = presses[-1] + 600   # (as perfprobe.py: T0 = 600 frames after the first game loop)
     rng = random.Random(seed)
-    for f in range(T0 + frames):
-        if f in presses and not (f == presses[-1] and f - seen < 30): core.set_buttons(0, ['START'])
+    f = -1
+    while f + 1 < T0 + frames:
+        f += 1
+        if f in presses and seen is None: core.set_buttons(0, ['START'])
         if f - 10 in presses: core.set_buttons(0, [])
         if f >= T0 and seed and (f - T0) % 20 == 0:
             k = rng.random(); core.set_buttons(0, [rng.choice(['UP', 'DOWN', 'LEFT', 'RIGHT', 'UP', 'DOWN'])] + (['C'] if k < .08 else ['B'] if k < .2 else []))
@@ -101,7 +104,8 @@ def work(rom, seed, frames):
         lib.prof_enable(1 if f >= T0 and played else 0)
         core.run()
         n = core.ram_w(B + 6)
-        played = n != lastn
+        played = lastn is not None and n != lastn
+        if played and seen is None: T0 = f + 600
         if played: seen = f
         lastn = n
     tab = np.zeros(2 * N, dtype=np.uint32); lib.prof_get(tab.ctypes.data_as(C.c_void_p))

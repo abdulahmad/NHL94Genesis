@@ -5,5 +5,18 @@
   "include": [
     "ticker\\ticker94.asm"
   ],
-  "recommended": true
+  "recommended": true,
+  "cost": {
+    "lowBytes": 4,
+    "codeBytes": 244,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [7.1, 4.9],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -16.0,
+    "ownLines": 0.0
+  }
 }

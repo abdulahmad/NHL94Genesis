@@ -333,7 +333,7 @@ mod and adds up the picks; NHL9X Studio's ROM mods page shows the same numbers.
 
 The games are Genesis Plus GX playing `tools/perfprobe.py`'s scripted exhibition (18,000 frames, 5 minutes of play
 each). A mod that changes play (fights, the CPU, rinks) plays a different game, so its missed frames carry a
-point or two of noise, and `lines` up to about 10 lines either way: read `lines` under 10 as "no measurable cost"
+point or two of noise, and `lines` up to about 15 lines either way: read `lines` under 15 as "no measurable cost"
 unless `ownLines` says otherwise (`ownLines` has no such noise). Mods that change nothing in play (rink-solid,
 segacd-colours) play the stock game frame for frame and show 0. Re-run the tool after changing a mod (it needs what the
 mods' builds need: NHLPA93_ROM, NHL95_ROM, SEGACD_DIR, COLORED_FACES_DIR, LEAGUE_DIR or LEAGUE_SET; and the C
