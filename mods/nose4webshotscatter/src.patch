@@ -1,0 +1,13 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..947ce1f 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -2024,7 +2024,7 @@ doshot								;stick is at puck so launch puck toward goal
+ .lessx								;Y adjust clamped
+ 	tst.w	4(sp)
+ 	bpl.w	.ycalc
+-	lsr.w	#1,d0
++	;nose4webshotscatter: the bottom net's y scatter as the top net's (was lsr.w #1,d0)
+ .ycalc								;d0 = random adjustment of the y aim
+ 	bsr.w	randomd0s				;RNG adjustment
+ 	add.w	d0,4(sp)				;add to y diff

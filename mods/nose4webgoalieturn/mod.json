@@ -1,0 +1,8 @@
+{
+  "title": "Goalie turning fix",
+  "section": "cb-goalies",
+  "about": "A computer goalie turning toward the puck is meant never to turn round through his own net. The cartridge checks that only from the top goalie's side, so the bottom goalie, with the puck going behind his net, could turn the long way, through it. One number changed, in place.",
+  "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
+  "recommended": false,
+  "group": "nose4web"
+}

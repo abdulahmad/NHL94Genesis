@@ -670,3 +670,108 @@ MODS += [
                  f"{T}move.l{T}8(a0),(a1)+{T}{T}{T};nose4webofflinesc1: Sc1 (line 2) in line 1's place\n"
                  f"{T}move.l{T}12(a0),(a1)+\n{T}lea{T}16(a0),a0{T}{T}{T}{T};lines 3-8 next")]),
 ]
+
+# ---- group A (2026-12-11, Abdul picked "All of A, B and C"): the cartridge bugs NOSE4Web fixes that were not built yet.
+# None is in NOSE4Web's recommended set, so none is in ours: each is a mod that is off until ticked.
+FIXN = 'Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with ' + MV + '; our own code.'
+
+BLADE_JS = r"""// nose4webgoalieblade prebuild: the bottom goalie's stick blade where the top goalie's is, mirrored. Each frame of the
+// game has a hot spot (HotList: a signed x and y byte a frame), and a puck at the ice near it touches the stick. The
+// goalie's facing-up frames (the bottom goalie's) do not mirror his facing-down ones: his blade sits nearer his body.
+// This gives each facing-up frame the hot spot of its facing-down partner with y turned over (a glove frame takes the
+// other hand's: facing up his right hand is on screen-right, facing down on screen-left). The sideways frames serve
+// both nets and stay. Reads Extracted/NHL94/Graphics/Hotlist.bin (from your ROM) and writes Hotlistmod.bin beside it,
+// which this mod's src.patch includes in its place. Our own code.
+const fs = require('fs');
+const path = require('path');
+const dir = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
+const name = fs.readdirSync(dir).find(f => f.toLowerCase() === 'hotlist.bin');
+const d = Buffer.from(fs.readFileSync(path.join(dir, name)));
+if (d.length !== 838 * 2) { console.error('nose4webgoalieblade: Hotlist.bin is not the cartridge\'s (838 frames)'); process.exit(1); }
+// facing-up frame <- facing-down partner: ready, glove right, glove left for up, up-right, up-left
+const pairs = [[407, 419], [408, 421], [409, 420], [410, 416], [411, 418], [412, 417], [428, 422], [429, 424], [430, 423]];
+for (const [up, down] of pairs) {
+    d.writeInt8(d.readInt8(2 * down), 2 * up);
+    d.writeInt8(-d.readInt8(2 * down + 1), 2 * up + 1);
+}
+fs.writeFileSync(path.join(dir, 'Hotlistmod.bin'), d);
+console.log('nose4webgoalieblade: the bottom goalie\'s stick blade (9 frames)');
+"""
+
+RING_ASM = f""";{T}nose4webblindring (mods/nose4webblindring): the goalie's five-hole ring. Our own code.
+;{T}checkpuckcoll hands a puck in a player's stick reach (14 from the blade) to puckstick and skips the body test. For a
+;{T}goalie and a loose puck puckstick does nothing past 8 from the blade, so a puck 8 to 14 from it touched nothing: the
+;{T}butterfly and kick saves put the blade 10 to 13 to the side, the goalie's middle in that ring. Such a puck now goes on
+;{T}to the body test. In: a2 = the player, d0 = distance squared to the blade. Out: Z set = the body test, clear = done.
+
+N4WBlindRing
+{T}tst.w{T}position(a2){T}{T}{T};a goalie,
+{T}bne.s{T}.stick
+{T}tst.w{T}(puckc).w{T}{T}{T}{T};a loose puck,
+{T}bpl.s{T}.stick
+{T}btst{T}#gmhl,(gmode).w{T}{T};not a highlight (the goalie lets it in),
+{T}bne.s{T}.stick
+{T}cmpi.l{T}#$40,d0{T}{T}{T}{T};past 8 from the blade:
+{T}bls.s{T}.stick
+{T}ori{T}#4,ccr{T}{T}{T}{T}{T};Z: the body test
+{T}rts
+.stick
+{T}jsr{T}(puckstick).l
+{T}andi{T}#$FB,ccr{T}{T}{T}{T};not Z: done
+{T}rts
+"""
+
+MODS += [
+    dict(name='nose4websniping', recommended=False, section='cb-goalies', title='Pulled-goalie sniping fix',
+         about="With a team's own goalie off the ice (a delayed penalty, or pulled late in the game), its shots from close in "
+               "were always dead on target. They now take the usual accuracy roll. Some leagues like the sniping, so it is "
+               "off in every preset. One instruction removed, in place: no ROM space.",
+         credits=FIXN,
+         edits=[(L, 1989, 1989, 'bmi.w',
+                 f"{T};nose4websniping: no sure shot with our own goalie off (was bmi.w .perf): the accuracy roll as ever")]),
+    dict(name='nose4webshotscatter', recommended=False, section='cb-goalies', title='Bottom net shot aim fix',
+         about="A shot that is not dead on gets a random change to its aim. For shots at the bottom net the cartridge halved "
+               "the up-and-down part, so they missed less than shots at the top net. Both nets now get the same. One "
+               "instruction removed, in place.",
+         credits=FIXN,
+         edits=[(L, 2027, 2027, 'lsr.w',
+                 f"{T};nose4webshotscatter: the bottom net's y scatter as the top net's (was lsr.w #1,d0)")]),
+    dict(name='nose4webcentredefence', recommended=False, section='cb-play', title="Computer centre's defence fix",
+         about="Outside its own zone a computer centre on defence skates to between the puck and its own slot. For the team "
+               "shooting at the bottom net the cartridge worked that out mirrored, so the centre backed in as the puck went "
+               "up the ice and came out as it came at him. Teams change ends each period, so each team had it in turn. "
+               "One instruction changed, in place.",
+         credits='Found by chaos (NHL94 forums); fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         edits=[(L, 3134, 3134, '(pucky).w,d1',
+                 f"{T}add.w{T}d2,d1{T}{T}{T}{T}{T};nose4webcentredefence: the puck's y turned for his end (was (pucky).w)")]),
+    dict(name='nose4webgoalieturn', recommended=False, section='cb-goalies', title='Goalie turning fix',
+         about="A computer goalie turning toward the puck is meant never to turn round through his own net. The cartridge "
+               "checks that only from the top goalie's side, so the bottom goalie, with the puck going behind his net, "
+               "could turn the long way, through it. One number changed, in place.",
+         credits=FIXN,
+         edits=[(L, 3801, 3801, '#$42',
+                 f"{T}btst{T}d1,#$44{T}{T}{T}{T}{T};nose4webgoalieturn: facing 2 or 6 (was #$42, 1 or 6: the bottom goalie needs 2)")]),
+    dict(name='nose4webgoalieblade', recommended=False, section='cb-goalies', title="Bottom goalie's stick fix",
+         about="The bottom goalie's stick blade now sits where the top goalie's does, mirrored. In the cartridge his facing-up "
+               "frames keep the blade nearer his body (4 to the side where the top goalie's is 11), so low shots beat him "
+               "differently. Data only, from your ROM at build time: no ROM space.",
+         credits=FIXN, prebuild='goalieblade.js', extra={'goalieblade.js': BLADE_JS},
+         edits=[('graphics94.asm', 61, 61, 'HotList.bin',
+                 f"{T}incbin{T}..\\Extracted\\NHL94\\Graphics\\Hotlistmod.bin{T};nose4webgoalieblade")]),
+    dict(name='nose4webblindring', recommended=False, section='cb-goalies', title='Five-hole blind spot fix',
+         about="A loose puck 8 to 14 from a goalie's blade touched nothing: in reach of the stick, so the body was never "
+               "tested, but too far for the stick to play it. Butterfly and kick saves put the blade just that far to the "
+               "side, so pucks went through the five-hole. The goalie's body now stops them. A few bytes of code, run only "
+               "when the puck is in a stick's reach.",
+         credits=FIXN, include=['n4w\\blindring94.asm'], files={'n4w/blindring94.asm': RING_ASM},
+         edits=[('engine/collide94.asm', 1778, 1779, 'puckstick',
+                 f"{T}jsr{T}(N4WBlindRing).l{T}{T}{T};nose4webblindring: puckstick, or a goalie's body for a loose puck\n"
+                 f"{T}bne.w{T}.exit{T}{T}{T}{T}{T};else (Z) on to the body test below")]),
+    dict(name='nose4webcrowd', recommended=False, section='cb-play', title='Crowd bonus fix', conflicts=['segacd-skating'],
+         about="When the crowd meter passes its record, skaters are meant to get +2 Agility and Speed while it lasts. A "
+               "flag the cartridge always sets gave the bonus all game. It now comes only while the crowd is past its "
+               "record (about 3/4 of play). Not with Sega CD skating, which doubles the bonus. In place: no ROM space.",
+         credits=FIXN,
+         edits=[('helpers94.asm', 7, 7, 'bra.w',
+                 f"{T};nose4webcrowd: the bclr below runs (was bra.w .set): the bonus follows the crowd meter")]),
+]
