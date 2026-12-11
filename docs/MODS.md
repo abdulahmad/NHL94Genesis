@@ -22,7 +22,7 @@ build lays the mods you pick over a copy of `src/`.
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
-| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 7 templates on a 4 MB cartridge, 12 more with the SSF2 mapper. Every build with it writes the ROM sizes (see ROM sizes below): `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-10mb.bin`, `-32mb.bin` (the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
+| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 4 base templates on a 4 MB cartridge, more with the SSF2 mapper. Every build with it writes the ROM sizes (see ROM sizes below): `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-10mb.bin`, `-32mb.bin` (the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
 | `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
@@ -253,13 +253,20 @@ files for tools), which may pass `$300000`.
 `"includeLowGap"` files go right after the stock code (`ModsLowEnd`), in the first MB's free room: since the drops and
 the sprite trim (below) a league build has about 460 KB there. Expansion's colour photos use it: getLeague.js cuts the
 league's `league-photos.bin` into pieces of whole photos (about 32 KB, `output/obj/league-photos-N.bin`), and each piece
-goes low while it and every piece before it fit below `$100000` (`league_photos_low.asm`), the rest after the code
-(`league_photos.asm`, in `includeHigh`). The assembler decides it, so no second build is needed; relocLeague.js points
-every photo at its piece (`league-photos.json`, labels `LgPhotosN`).
+goes low while it and every piece before it fit below `$100000` (`league_photos_low.asm`). The rest go after the
+PC sprites pool (`league_photos_win.asm`, in `"includeWindow"`), or after the code for pieces of grey photos
+(`league_photos.asm`, in `includeHigh`: the game's own UnpackPicture reads those). The assembler decides it, so no
+second build is needed; relocLeague.js points every photo at its piece (`league-photos.json`, labels `LgPhotosN`).
 
-Recommended current (2026-12-11, colour photos): stock code and hooks to `$8DF30`, 13 photo pieces to `$F7E10`, league
-and save RAM code to `$15F900`, other code to `$16FE60`, the other 13 photo pieces and organ, the PC sprites pool at
-`$220000`, everything to `$2F4228`.
+`"includeWindow"` files go right after the `highAligned` data (the PC sprites pool and its tables) and may pass
+`$300000`: data read only by code that pages SSF2 windows 6 and 7 home first. The colour cards' reader does that
+(colourcards94.asm `CcMapRom` calls pcsprites' `PcsWinHome`, `CcMapRam` calls `PcsWinBack`, which puts back the banks
+`PcsSetWin` set, kept in `PcsWinNow6/7`). With the colour photos there, the pool starts 512 KB lower, which is room for
+two more base templates.
+
+Recommended current (2026-12-11, colour photos past the pool): stock code and hooks to `$8DF30`, 13 photo pieces to
+`$F7E10`, league and save RAM code to `$15F900`, other code to `$16FEE8`, organ and the other high data, the PC sprites
+pool at `$1A0000` (4 base templates), the other 12 photo pieces from about `$2EC000`, everything to about `$36C000`.
 
 ## ROM sizes
 
@@ -275,7 +282,7 @@ most flash carts take), then 32 MB, then unlimited (2026-12-11); 10 MB costs no 
 
 | Size | For | Keeps |
 | --- | --- | --- |
-| 4 MB | A plain cartridge with no mapper. | The base templates only (2 with a league, 3 with the cartridge's rosters). |
+| 4 MB | A plain cartridge with no mapper. | The base templates only (4: a league or the cartridge's rosters). |
 | 7 MB | Mega EverDrive Core, X3, X5 (krikzz carts keep 1 MB for their menu). | The base templates and 6 SSF2 templates. |
 | 8 MB | Terraonion MegaSD. | The base templates and 8 SSF2 templates. |
 | 10 MB | Emulators and builds held to Genesis Plus GX's old 10 MB default. | The base templates and 12 SSF2 templates. |
@@ -283,7 +290,7 @@ most flash carts take), then 32 MB, then unlimited (2026-12-11); 10 MB costs no 
 | 32 MB | Desktop emulators (RetroArch Genesis Plus GX desktop builds, BlastEm, PicoDrive, ares), and the Mega EverDrive Pro with ssf-fs. | The base templates and up to 56 SSF2 templates, plus krikzz's ssf-fs (the `ssffs` mod). |
 | Unlimited | The Mega EverDrive Pro with ssf-fs only (emulators stop at 32 MB: Genesis Plus GX won't load it). | Every template the league has (2026-27: 63 SSF2 templates, 35.5 MB), plus ssf-fs. |
 
-How many templates exist depends on the league. The 2026-27 league has 65 for its 132 jerseys, so its 32 MB ROM holds 58.
+How many templates exist depends on the league. The 2026-27 league has 65 for its 132 jerseys, so its 32 MB ROM holds 60 (4 base, 56 SSF2).
 The cartridge's rosters have 34 for their 56 jerseys, so their 32 MB ROM holds all 34 and comes out at 19.5 MB.
 
 Which templates a size keeps: the data scripts (`gen7.py`) add SSF2 templates one at a time. Each one is the template
@@ -300,6 +307,13 @@ in, about 100 ms. The PC sprites page their banks only when the teams' jerseys a
 never during play. Everywhere else the plain SSF2 mapper pages it. The header stays the plain one, so the save RAM stays
 the Sega mapper's (`$A130F1`) on every system. Checked in Genesis Plus GX (2026-12-11): the 32 MB Recommended current
 ROM boots with 58 templates found and plays, and the 7 MB Recommended 93/94 with 9. Not run on a Mega EverDrive Pro.
+Since #444 (4 base templates): 60 and 10.
+
+Genesis Plus GX 1.7.4 (2022, still in some RetroArch and Linux packages) puts `$200000-$3FFFFF` back to the plain ROM
+when the save RAM goes out (`$A130F1` = 0), which drops windows 6 and 7. Newer versions and the hardware keep them.
+So every place that maps the ROM back sets the two windows again: pcsprites' `PcsMapRom`, and `PcsWinRe` in savemap's
+`SramOut` / `SaveMapVB` and organ's `OrganTrack` / `OrganFirstDelay`. Without it a jersey in an SSF2 bank read the
+colour photos laid there and crashed at the opening face-off (Utah, Detroit or Edmonton at home, 10 MB and 32 MB).
 
 ## Stock data a mod replaces
 
@@ -343,7 +357,7 @@ perfprobe can't share a ROM).
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF` and `$A60`-`$C05`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `expansion` full-circle crest at `PALflag+$9A0`-`$9A3` (`XIceFirst`, `XIceExtra`), `nose4weborgan` at `PALflag+$A00`-`$A49`. A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF`, `$A60`-`$C05` and `$C7C`-`$C7D` (`PcsWinNow6/7`), `ssffs` at `PALflag+$C10`-`$C7B`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `expansion` full-circle crest at `PALflag+$9A0`-`$9A3` (`XIceFirst`, `XIceExtra`), `nose4weborgan` at `PALflag+$A00`-`$A49`. A new mod
 takes its own range, clear of these.
 
 ## Presets

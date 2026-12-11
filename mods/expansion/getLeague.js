@@ -20,7 +20,7 @@ let dir = process.env.LEAGUE_DIR || process.env.league_dir;
 const season = (process.env.NHL94_MODS || '').split(',').includes('season');
 const fourlines = (process.env.NHL94_MODS || '').split(',').includes('fourlines');
 // with the colourcards mod the league's photos are its art/photos/cart ones in colour (romleague --photos cart), laid by
-// the build in the first MB's free room and after the code (league_photos_low.asm, league_photos.asm)
+// the build in the first MB's free room and after the PC sprites pool (league_photos_low.asm, league_photos_win.asm)
 const colour = (process.env.NHL94_MODS || '').split(',').includes('colourcards');
 
 if (set) {
@@ -47,17 +47,21 @@ fs.mkdirSync(obj, { recursive: true });
 for (const f of ['league.inc', 'league.bin', 'league.rel']) if (fs.existsSync(path.join(dir, f))) fs.copyFileSync(path.join(dir, f), path.join(obj, f));
 {   // the photos in colour (romleague --photos cart), else none. Cut into pieces of whole photos (~32 KB): the build lays
     // as many as fit in the first MB's free room (league_photos_low.asm, mod.json "includeLowGap"), the rest after the
-    // code (league_photos.asm); relocLeague.js points each photo at its piece (league-photos.json)
+    // PC sprites pool (league_photos_win.asm, "includeWindow"; grey ones after the code: league_photos.asm); relocLeague.js points each photo at its piece (league-photos.json)
     const pf = path.join(dir, 'league-photos.bin'), data = fs.existsSync(pf) ? fs.readFileSync(pf) : Buffer.alloc(0);
     for (const f of fs.readdirSync(obj)) if (/^league-photos/.test(f)) fs.rmSync(path.join(obj, f), { force: true });
-    const pieces = [];
-    for (let o = 0, start = 0; o <= data.length; ) {
-        if (o === data.length || o - start >= 0x8000) {
-            if (o > start) { pieces.push([start, o - start]); fs.writeFileSync(path.join(obj, `league-photos-${pieces.length - 1}.bin`), data.subarray(start, o)); }
+    // (a piece holds colour (CCLR) records only or grey ones only: a grey one is read by the game's own UnpackPicture,
+    // so it stays below the SSF2 windows; colourcards' reader pages the windows home, so colour pieces may go there)
+    const pieces = [], colourPiece = [];
+    for (let o = 0, start = 0, kind = null; o <= data.length; ) {
+        const cclr = o < data.length && data.toString('latin1', o, o + 4) === 'CCLR';
+        if (o === data.length || o - start >= 0x8000 || (o > start && cclr !== kind)) {
+            if (o > start) { pieces.push([start, o - start]); colourPiece.push(kind); fs.writeFileSync(path.join(obj, `league-photos-${pieces.length - 1}.bin`), data.subarray(start, o)); }
             start = o;
             if (o === data.length) break;
         }
-        const len = data.toString('latin1', o, o + 4) === 'CCLR' ? 8 + 30 + 2 + 36 * 32
+        kind = cclr;
+        const len = cclr ? 8 + 30 + 2 + 36 * 32
             : data.subarray(o, o + 8).every((x) => !x) && data.readUInt16BE(o + 8) === 0x24 ? 8 + 2 + 36 * 24 : 0;
         if (!len || o + len > data.length) { console.error(`league-photos.bin: no photo at offset ${o}`); process.exit(1); }
         o += len;
@@ -68,13 +72,17 @@ for (const f of ['league.inc', 'league.bin', 'league.rel']) if (fs.existsSync(pa
     // low: piece k while it and every piece before it fit below $100000 (a 256 byte margin, so no pass of the assembler
     // decides otherwise); LgPhLowK: 1 where piece k went low
     const low = [';\tmods/expansion: the league\'s colour photos that fit in the first MB\'s free room (getLeague.js)', 'LgPhLow\tset\t1'];
-    const high = [';\tmods/expansion: the league\'s colour photos that did not fit in the first MB (getLeague.js)'];
+    const high = [';\tmods/expansion: the league\'s grey photos that did not fit in the first MB (getLeague.js)'];
+    // window: the colour ones that did not fit, after the PC sprites pool (mod.json "includeWindow": may pass $300000)
+    const win = [';\tmods/expansion: the league\'s colour photos that did not fit in the first MB (getLeague.js; read by colourcards\'',
+        ';\tCcUnpack with SSF2 windows 6 and 7 paged home)'];
     pieces.forEach(([, n], k) => {
         low.push(`\tIF LgPhLow&((*+${n})<=$FFF00)`, `LgPhotos${k}`, `\tincbin\t..\\output\\obj\\league-photos-${k}.bin`, '\tELSE', 'LgPhLow\tset\t0', '\tENDIF', `LgPhLow${k}\tequ\tLgPhLow`);
-        high.push(`\tIF LgPhLow${k}=0`, `LgPhotos${k}`, `\tincbin\t..\\output\\obj\\league-photos-${k}.bin`, '\tENDIF');
+        (colourPiece[k] ? win : high).push(`\tIF LgPhLow${k}=0`, `LgPhotos${k}`, `\tincbin\t..\\output\\obj\\league-photos-${k}.bin`, '\tENDIF');
     });
     fs.writeFileSync(path.join(exp, 'league_photos_low.asm'), crlf(low), 'latin1');
     fs.writeFileSync(path.join(exp, 'league_photos.asm'), crlf(high), 'latin1');
+    fs.writeFileSync(path.join(exp, 'league_photos_win.asm'), crlf(win), 'latin1');
     if (data.length) console.log(`league photos in colour: ${data.length} bytes in ${pieces.length} pieces`);
     else if (colour) console.log('warning colourcards: the league has no colour photos (art/photos/cart): its photos stay grey');
 }
