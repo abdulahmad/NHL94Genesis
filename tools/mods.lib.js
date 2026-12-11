@@ -12,7 +12,9 @@
 //                 starts on a 128 KB boundary: laid after the other mods' includeHigh), "includeLowGap": [...] (data that
 //                 sits in the first MB's free room when it fits, else its own includeHigh does: expansion's colour photos),
 //                 "includeBoot": [...] (data read
-//                 only at power-on, before any SSF2 window is paged), "includeLast": [...] (data the game never reads, laid last), "saveRam": true (code that runs with
+//                 only at power-on, before any SSF2 window is paged), "includeWindow": [...] (data read only
+//                 through the colour cards' reader, which pages SSF2 windows 6 and 7 home first: laid after the pool, may pass
+//                 $300000), "includeLast": [...] (data the game never reads, laid last), "saveRam": true (code that runs with
 //                 the save RAM mapped in: laid right after the "first" mods and kept below $200000; every other mod's
 //                 code may go anywhere up to 4 MB, the savemap mod keeps the ROM mapped there), "group": "x" (shown
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
@@ -535,6 +537,9 @@ function prepare(mods) {
     // "includeBoot", data read only at power-on before any SSF2 window is paged (segacd-ealogo), then
     // "includeLast", data the game never reads (expansion's league files for tools), which may pass $300000
     for (const m of [...order.filter((x) => !x.highAligned), ...order.filter((x) => x.highAligned)]) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
+    // "includeWindow": data read only with SSF2 windows 6 and 7 paged home (expansion's colour photos: colourcards'
+    // CcMapRom pages them home, CcMapRam back), so it may pass $300000 and leaves room below the pool
+    for (const m of order) for (const f of m.includeWindow || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (read with SSF2 windows 6 and 7 home: may pass $300000)`);
     for (const m of order) for (const f of m.includeBoot || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (read only at power-on, SSF2 windows as on the cartridge: may pass $300000)`);
     for (const m of order) for (const f of m.includeLast || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (never read by the game: may pass $300000)`);
     lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');

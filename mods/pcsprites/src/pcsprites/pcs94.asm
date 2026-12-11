@@ -54,7 +54,55 @@ PcsSetWin	macro
 	else
 	move.b	\1,(PcsWin\2).l
 	endif
+	move.b	\1,(PcsWinNow\2).l		;(PcsWinBack puts it back after a reader paged the window home)
 	endm
+
+;	PcsWinHome / PcsWinBack: windows 6 and 7 home ($300000-$3FFFFF as the ROM is), then back to the banks PcsSetWin
+;	set, for data laid there (mod.json "includeWindow": colourcards' CcMapRom / CcMapRam). Interrupts off: the caller's
+PcsWinNow6	equ	PALflag+$C7C			;the bank PcsSetWin put in window 6 / 7
+PcsWinNow7	equ	PALflag+$C7D
+PcsWinHome
+	cmpi.b	#6,(PcsWinNow6).l
+	bne.s	.page
+	cmpi.b	#7,(PcsWinNow7).l
+	beq.s	.x
+.page
+	if	SSFFS
+	movem.l	d0-d1,-(sp)
+	moveq	#6,d0
+	moveq	#6,d1
+	jsr	(SsfSetBank).l
+	moveq	#7,d0
+	moveq	#7,d1
+	jsr	(SsfSetBank).l
+	movem.l	(sp)+,d0-d1
+	else
+	move.b	#6,(PcsWin6).l
+	move.b	#7,(PcsWin7).l
+	endif
+.x	rts
+PcsWinBack
+	cmpi.b	#6,(PcsWinNow6).l
+	bne.s	.page
+	cmpi.b	#7,(PcsWinNow7).l
+	beq.s	.x
+.page
+	if	SSFFS
+	movem.l	d0-d1,-(sp)
+	moveq	#6,d0
+	moveq	#0,d1
+	move.b	(PcsWinNow6).l,d1
+	jsr	(SsfSetBank).l
+	moveq	#7,d0
+	moveq	#0,d1
+	move.b	(PcsWinNow7).l,d1
+	jsr	(SsfSetBank).l
+	movem.l	(sp)+,d0-d1
+	else
+	move.b	(PcsWinNow6).l,(PcsWin6).l
+	move.b	(PcsWinNow7).l,(PcsWin7).l
+	endif
+.x	rts
 
 ;	---- boot: find the SSF2 banks and say what was found
 
@@ -105,6 +153,8 @@ PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
 .nomap
 	move.b	#7,(PcsWin7).l			;identity again
 	move.b	#6,(PcsWin6).l
+	move.b	#6,(PcsWinNow6).l
+	move.b	#7,(PcsWinNow7).l
 	movem.l	(sp)+,d0-d2/a0-a1
 	rts
 
@@ -118,9 +168,11 @@ PcsBoot								;Begin, before the boot screen (bootinfo mod): detect the SSF2 ma
 	bsr.w	PcsDetect
 	move.l	#PcsCheck,(PALflag+$988).w	;bootinfo's BiExtra
 	move.l	#'ROWS',(PALflag+$98C).w	;bootinfo's BiMagic
+	bsr.w	PcsWant
+	move.w	d0,d1
 	bsr.w	PcsExtra
-	cmpi.w	#PcsNumExtra,d0
-	beq.s	.full
+	cmp.w	d1,d0
+	bhs.s	.full
 	move.l	#PcsHelp,(PALflag+$994).w	;not every template reachable: bootinfo adds PcsHelp's page
 	move.l	#'PAGE',(PALflag+$990).w
 .full
@@ -136,6 +188,14 @@ PcsHelp								;bootinfo's extra page when the SSF2 banks are not all reachable:
 	bsr.w	PcsRomIn
 	jsr	(PcsHelpH).l
 	bra.w	PcsRomOut
+
+PcsWant								;d0 = SSF2 templates this ROM file has: 0 in the 4 MB ROM, PcsNumExtra in a
+									;bigger one (ssf2.js sets PcsWantN; the header's ROM end says 4 MB in both)
+	moveq	#0,d0
+	move.w	(PcsWantN).l,d0
+	rts
+	dc.b	'PCSWANT',0				;ssf2.js finds PcsWantN here: the templates, then the same negated, so the
+PcsWantN	dc.w	0,0					;word sum (the checksum) stays the same
 
 PcsExtra							;d0 = SSF2 templates reachable
 	move.w	(PcsBanks).w,d0
