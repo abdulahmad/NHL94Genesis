@@ -11,7 +11,7 @@ result as the stock code, register for register and RAM byte for RAM byte; only 
 | checkplcoll | The x test of each neighbour before calling checkcx. | collisions together: |
 | checkcoll | A quick test for the middle of the rink (no board can be touched) before checkwallcoll; GetHot inline. | 22327 -> 15770 a game tick |
 | updateplayers (written by `speedHooks.js`) | The position step (17 or 22 times d7) once a call instead of a mulu per object; updateanim and loadTeamStruct inline; one andi for two bclr; checkcoll straight to its fast copy. | 26637 -> 24429 a game tick |
-| showcrowd (written by `speedHooks.js`, `crowd94.asm`) | A crowd frame's sprites (up to 80, round the whole rink) are taken 8 at a time: a group whose box (a table made at build time from the cartridge's Crowd.anim) is wholly outside the view is passed over. Same sprites, same order. Not with arenas (its own crowd window). | 4453 -> 3801 a call |
+| showcrowd (written by `speedHooks.js`, `crowd94.asm`) | A crowd frame's sprites (up to 80, round the whole rink) are taken 8 at a time: a group whose box (a table made at build time from the cartridge's Crowd.anim) is wholly outside the view is passed over. Same sprites, same order. With arenas: on a cartridge-length rink and in the horizontal view (where each sprite is drawn at its own y); on an arena-length rink each sprite is placed one at a time as before. | 4453 -> 3801 a call; arenas: showcrowd + ArenaCrowdY 14.2 -> 7.4 lines a frame |
 
 Missed frames (`mods/perfprobe` + `tools/perfprobe.py`, 18000 frames, seeds 1 and 7): stock 6.7% / 5.7%,
 with this mod 1.7% / 2.0%. Heaviest set (league cart, season, organ, fight, MSU, PC sprites, shot block, fake shot,
