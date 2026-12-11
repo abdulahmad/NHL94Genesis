@@ -23,7 +23,7 @@
     "nose4webstickshots",
     "nose4webweightfix"
   ],
-  "section": "nose4web",
+  "section": "cartbugs",
   "cost": {
     "lowBytes": -86,
     "codeBytes": 394,
