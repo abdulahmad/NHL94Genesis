@@ -43,6 +43,7 @@ smozROM, which is GPL).
 | `nose4webgoalieblade` | Bottom goalie's stick fix | no | Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code. |
 | `nose4webgoalieturn` | Goalie turning fix | no | Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code. |
 | `nose4webgreenfan` | The fan in green | yes | Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webhitenergy` | Energy lost to hits | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), amounts measured by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code. |
 | `nose4webhotcold` | Hot and cold range | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webhybridicing` | Hybrid icing | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webinstigator` | Instigator minutes to the fighter | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
@@ -56,10 +57,12 @@ smozROM, which is GPL).
 | `nose4webpowerplay` | Power play and penalty kill fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer) (the disassembly marks it a bug). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webpstable` | Penalty shot table fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webpuckfriction` | Puck friction | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos's forum post; our own code. |
+| `nose4webreferees` | Referees | no | Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); the delayed penalty bug found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code. |
 | `nose4webregainassist` | Regained puck assist fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webrepeatcheck` | Repeated checks fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webrocketpass` | Rocket pass fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webrunaway` | Runaway speed fix | no | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
+| `nose4webshootoutsc1` | Shootout shooters from Sc1 | no | An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webshorthanded` | Short-handed lineup fix | yes | Found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code. |
 | `nose4webshotscatter` | Bottom net shot aim fix | no | Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code. |
 | `nose4websniping` | Pulled-goalie sniping fix | no | Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code. |

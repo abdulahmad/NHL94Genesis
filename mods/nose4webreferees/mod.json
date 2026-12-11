@@ -1,0 +1,80 @@
+{
+  "title": "Referees",
+  "section": "n4w-penalties",
+  "about": "How strict the referee is with holding, hooking, tripping, charging, roughing and goalie interference (every player's Aggression counting as before), and whether a team can be called while the other team's penalty is delayed (the cartridge never calls it: a known bug). Numbers and one branch, in place.",
+  "credits": "Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); the delayed penalty bug found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
+  "recommended": false,
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_REFEREES",
+      "title": "Referee",
+      "choices": [
+        {
+          "value": "",
+          "title": "As the cartridge"
+        },
+        {
+          "value": "26",
+          "title": "Very lenient",
+          "about": "about half the calls"
+        },
+        {
+          "value": "17",
+          "title": "Lenient"
+        },
+        {
+          "value": "9",
+          "title": "Strict"
+        },
+        {
+          "value": "6",
+          "title": "Very strict",
+          "about": "about twice the calls"
+        }
+      ]
+    },
+    {
+      "env": "N4W_DELAYED_CALLS",
+      "title": "Calls on a delayed penalty",
+      "choices": [
+        {
+          "value": "",
+          "title": "Never",
+          "about": "the cartridge's: the other team cannot be called"
+        },
+        {
+          "value": "1",
+          "title": "As at any time"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_REFEREES",
+      "file": "engine/collide94.asm",
+      "find": "\tmulu.w\t#$D,d0\t\t\t\t\t;multiply d0 with 13 decimal",
+      "to": "\tmulu.w\t#{v},d0\t\t\t\t\t;nose4webreferees: the penalty roll's range"
+    },
+    {
+      "env": "N4W_REFEREES",
+      "file": "engine/collide94.asm",
+      "find": "\tcmp.w\t#4,d0\t\t\t\t\t;d0 = RNG(28-aggres)",
+      "to": "\tcmp.w\t#{m},d0\t\t\t\t\t;nose4webreferees: goalie interference",
+      "map": {
+        "26": "2",
+        "17": "3",
+        "9": "6",
+        "6": "10"
+      }
+    },
+    {
+      "env": "N4W_DELAYED_CALLS",
+      "file": "engine/collide94.asm",
+      "find": ".teamchk\t\t\t\t\t\t\t;penalty check by team\n\tbtst\t#pfteam,pflags(a3)\t\t;checks if home or away team\n",
+      "to": ".teamchk\t\t\t\t\t\t\t;penalty check by team\n\tbra.w\t.end\t\t\t\t\t\t;nose4webreferees: calls on a delayed penalty as at any time\n"
+    }
+  ],
+  "group": "nose4web"
+}

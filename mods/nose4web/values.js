@@ -4,7 +4,7 @@
 //     line (or lines) that must be in it exactly once, or "count" times (with the mods before this one laid over src/),
 //     "to": the new text }
 // and, when the setting is not its default (empty: the cartridge's own), puts "to" in place of every "find" with {v} the
-// setting's value, {h} it in hex, {h2} it as two hex digits and {nh} minus it as a 16-bit hex word (for a lower limit). Nothing changes when every setting is
+// setting's value, {m} the entry's "map" for it, {h} it in hex, {h2} it as two hex digits and {nh} minus it as a 16-bit hex word (for a lower limit). Nothing changes when every setting is
 // the cartridge's.
 const fs = require('fs');
 const path = require('path');
@@ -31,7 +31,8 @@ module.exports = function values(dir) {
             console.error(`${name}: modsrc/${e.file}: "${e.find.trim()}" is there ${parts.length - 1} times, not ${want} (another mod changed it?)`);
             process.exit(1);
         }
-        const to = e.to.replace(/\{v\}/g, String(v)).replace(/\{h2\}/g, v.toString(16).toUpperCase().padStart(2, '0'))
+        const m = e.map ? e.map[raw] : undefined;   // (a value of its own for each choice: {m})
+        const to = e.to.replace(/\{m\}/g, String(m)).replace(/\{v\}/g, String(v)).replace(/\{h2\}/g, v.toString(16).toUpperCase().padStart(2, '0'))
             .replace(/\{h\}/g, v.toString(16).toUpperCase()).replace(/\{nh\}/g, ((-v) & 0xFFFF).toString(16).toUpperCase());
         t = parts.join(to);
         fs.writeFileSync(file, t, 'latin1');

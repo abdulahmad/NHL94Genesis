@@ -575,8 +575,8 @@ def choice(v, title, about=''):
     return dict(value=v, title=title, about=about) if about else dict(value=v, title=title)
 
 
-def val(env, f, find, to, count=1):
-    return dict(env=env, file=f, find=find, to=to, **({'count': count} if count > 1 else {}))
+def val(env, f, find, to, count=1, vmap=None):
+    return dict(env=env, file=f, find=find, to=to, **({'count': count} if count > 1 else {}), **({'map': vmap} if vmap else {}))
 
 
 L = 'engine/logic94.asm'
@@ -780,10 +780,10 @@ MODS += [
          edits=[('engine/collide94.asm', 1778, 1779, 'puckstick',
                  f"{T}jsr{T}(N4WBlindRing).l{T}{T}{T};nose4webblindring: puckstick, or a goalie's body for a loose puck\n"
                  f"{T}bne.w{T}.exit{T}{T}{T}{T}{T};else (Z) on to the body test below")]),
-    dict(name='nose4webcrowd', recommended=False, section='n4w-skating', title='Crowd bonus fix', conflicts=['segacd-skating'],
+    dict(name='nose4webcrowd', recommended=False, section='n4w-skating', title='Crowd bonus fix',
          about="When the crowd meter passes its record, skaters are meant to get +2 Agility and Speed while it lasts. A "
                "flag the cartridge always sets gave the bonus all game. It now comes only while the crowd is past its "
-               "record (about 3/4 of play). Not with Sega CD skating, which doubles the bonus. In place: no ROM space.",
+               "record (about 3/4 of play). With Sega CD skating its doubled bonus follows the meter too. In place: no ROM space.",
          credits=FIXN,
          edits=[('helpers94.asm', 7, 7, 'bra.w',
                  f"{T};nose4webcrowd: the bclr below runs (was bra.w .set): the bonus follows the crowd meter")]),
@@ -810,4 +810,77 @@ MODS += [
              choice('', '140 lb', "the cartridge's"), choice('150', '150 lb'), choice('160', '160 lb'), choice('170', '170 lb')])],
          values=[val('N4W_BASE_WEIGHT', 'front/stats94.asm', '\taddi.w\t#$8C,d0\t\t\t\t\t;add 140 lbs (minimum weight)',
                      '\taddi.w\t#${h},d0\t\t\t\t\t;nose4webbaseweight: the lightest weight')]),
+]
+
+# ---- group B batch 2 (2026-12-11): referees, calls on a delayed penalty, shootout shooters, energy lost to hits and holds.
+C = 'engine/collide94.asm'
+ENERGY_ASM = f""";{T}nose4webhitenergy (mods/nose4webhitenergy): energy lost when knocked down or held. Our own code.
+;{T}The amounts are set at build time (mods/nose4web/values.js: N4W_HIT_ENERGY, N4W_HOLD_ENERGY); $1000 is full energy.
+
+N4WHitEnergy{T}{T}{T}{T}{T}{T};FallDown: a2 knocked down
+{T}movem.l{T}d0-d1/a2-a3,-(sp)
+{T}movea.l{T}a2,a3
+{T}move.w{T}#$CC,d1{T}{T}{T}{T};the knockdown's cost
+{T}bra.s{T}N4WLoseEnergy
+N4WHoldEnergy{T}{T}{T}{T}{T}{T};holdcheck: a3 held or hooked
+{T}movem.l{T}d0-d1/a2-a3,-(sp)
+{T}move.w{T}#$66,d1{T}{T}{T}{T};the hold's cost
+N4WLoseEnergy{T}{T}{T}{T}{T}{T};a3 the player, d1 the cost (the registers on the stack)
+{T}tst.w{T}position(a3){T}{T}{T};not a goalie
+{T}beq.s{T}.ex
+{T}move.w{T}d1,-(sp)
+{T}jsr{T}(getpde).l{T}{T}{T}{T};d0 his energy, a2 his team, d1 his place * 2
+{T}sub.w{T}(sp)+,d0
+{T}jsr{T}(setpde).l{T}{T}{T}{T};(none below 0)
+.ex
+{T}movem.l{T}(sp)+,d0-d1/a2-a3
+{T}rts
+"""
+MODS += [
+    dict(name='nose4webreferees', recommended=False, section='n4w-penalties', title='Referees',
+         about="How strict the referee is with holding, hooking, tripping, charging, roughing and goalie interference "
+               "(every player's Aggression counting as before), and whether a team can be called while the other team's "
+               "penalty is delayed (the cartridge never calls it: a known bug). Numbers and one branch, in place.",
+         credits='Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); the delayed penalty bug found by ' + MV + '; our own code.',
+         prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[
+             dict(env='N4W_REFEREES', title='Referee', choices=[
+                 choice('', 'As the cartridge'), choice('26', 'Very lenient', 'about half the calls'), choice('17', 'Lenient'),
+                 choice('9', 'Strict'), choice('6', 'Very strict', 'about twice the calls')]),
+             dict(env='N4W_DELAYED_CALLS', title='Calls on a delayed penalty', choices=[
+                 choice('', 'Never', "the cartridge's: the other team cannot be called"), choice('1', 'As at any time')]),
+         ],
+         values=[
+             val('N4W_REFEREES', C, '\tmulu.w\t#$D,d0\t\t\t\t\t;multiply d0 with 13 decimal', '\tmulu.w\t#{v},d0\t\t\t\t\t;nose4webreferees: the penalty roll\'s range'),
+             val('N4W_REFEREES', C, '\tcmp.w\t#4,d0\t\t\t\t\t;d0 = RNG(28-aggres)', '\tcmp.w\t#{m},d0\t\t\t\t\t;nose4webreferees: goalie interference',
+                 vmap={'26': '2', '17': '3', '9': '6', '6': '10'}),
+             val('N4W_DELAYED_CALLS', C, '.teamchk\t\t\t\t\t\t\t;penalty check by team\n\tbtst\t#pfteam,pflags(a3)\t\t;checks if home or away team\n',
+                 '.teamchk\t\t\t\t\t\t\t;penalty check by team\n\tbra.w\t.end\t\t\t\t\t\t;nose4webreferees: calls on a delayed penalty as at any time\n'),
+         ]),
+    dict(name='nose4webshootoutsc1', recommended=False, section='n4w-lines', title='Shootout shooters from Sc1',
+         about="A shootout's shooters come from each team's Sc1 line (the roster's, as Set Original Lines gives it), not "
+               "the NLC line. Two bytes more code, in place.",
+         credits=OPT,
+         edits=[('front/shootout94.asm', 169, 169, '#5,d0',
+                 f"{T}moveq{T}#5,d0{T}{T}{T}{T}{T};6 starters\n{T}addq.w{T}#8,a1{T}{T}{T}{T}{T};nose4webshootoutsc1: line 2, Sc1 (was line 1, NLC)")]),
+    dict(name='nose4webhitenergy', recommended=False, section='n4w-skating', title='Energy lost to hits',
+         about="With line changes on, a skater knocked down, or caught by a hold or hook, loses energy (the cartridge: "
+               "none). For leagues that want hits to wear players down. A few bytes of code, run on a knockdown or a hold.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), amounts measured by ' + MV + '; our own code.',
+         include=['n4w\\hitenergy94.asm'], files={'n4w/hitenergy94.asm': ENERGY_ASM},
+         prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[
+             dict(env='N4W_HIT_ENERGY', title='A knockdown costs', choices=[
+                 choice('', '5% of full', "a speed burst's cost"), choice('410', '10%'), choice('1365', 'A third'), choice('0', 'Nothing')]),
+             dict(env='N4W_HOLD_ENERGY', title='A hold or hook costs', choices=[
+                 choice('', '2.5% of full'), choice('204', '5%'), choice('682', 'A sixth'), choice('0', 'Nothing')]),
+         ],
+         values=[
+             val('N4W_HIT_ENERGY', 'n4w/hitenergy94.asm', '#$CC,d1', '#${h},d1'),
+             val('N4W_HOLD_ENERGY', 'n4w/hitenergy94.asm', '#$66,d1', '#${h},d1'),
+         ],
+         edits=[(C, 708, 708, '#$78,nopuck(a2)',
+                 f"{T}jsr{T}(N4WHitEnergy).l{T}{T}{T};nose4webhitenergy: a2 loses energy\n{T}move.b{T}#$78,nopuck(a2)"),
+                (C, 560, 560, '#SPAflail,d1',
+                 f"{T}jsr{T}(N4WHoldEnergy).l{T}{T}{T};nose4webhitenergy: a3 loses energy\n{T}move.w{T}#SPAflail,d1")]),
 ]
