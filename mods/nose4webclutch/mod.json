@@ -1,0 +1,11 @@
+{
+  "title": "Clutch time",
+  "section": "n4w-skating",
+  "about": "In the last 2:00 of a close third period (within a goal) everyone on the ice plays half a rating point better, Aggression aside. It starts and ends at the next faceoff or change. A few bytes of code, run as a player's ratings are set.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
+  "recommended": false,
+  "include": [
+    "n4w\\clutch94.asm"
+  ],
+  "group": "nose4web"
+}

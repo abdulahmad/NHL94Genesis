@@ -1,0 +1,11 @@
+{
+  "title": "Computer's most rested line",
+  "section": "n4w-lines",
+  "about": "With line changes on, at even strength the computer sends out whichever of its three lines has the most energy (on a tie the lower line), whatever the other team has on. The cartridge's home team matches the other team's line and the visitors take Sc1, else Sc2, so the Chk line hardly plays. Power plays and penalty kills as before. A few bytes of code, at a line change.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from a league's report and the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
+  "recommended": false,
+  "include": [
+    "n4w\\rested94.asm"
+  ],
+  "group": "nose4web"
+}
