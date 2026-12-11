@@ -575,8 +575,8 @@ def choice(v, title, about=''):
     return dict(value=v, title=title, about=about) if about else dict(value=v, title=title)
 
 
-def val(env, f, find, to):
-    return dict(env=env, file=f, find=find, to=to)
+def val(env, f, find, to, count=1):
+    return dict(env=env, file=f, find=find, to=to, **({'count': count} if count > 1 else {}))
 
 
 L = 'engine/logic94.asm'
@@ -597,6 +597,8 @@ MODS += [
                  choice('', '231', "the cartridge's (from centre ice)"), choice('245', '245 (not as far)'), choice('215', '215 (farther)'), choice('200', '200 (farther still)')]),
              dict(env='N4W_GOALIE_LINE', title='Pad goalie: carry the puck to', choices=[
                  choice('', '170', "the cartridge's (from centre ice; past it the whistle)"), choice('200', '200 (less far)'), choice('140', '140 (farther)')]),
+             dict(env='N4W_GOALIE_DELAY', title='Hold B to take the goalie', choices=[
+                 choice('', '17', "the cartridge's count"), choice('8', '8 (sooner)'), choice('12', '12'), choice('24', '24'), choice('34', '34 (later)')]),
          ],
          values=[
              val('N4W_GOALIE_HOLD', 'engine/collide94.asm', '\tmove.w\t#$8C,temp5(a2)', '\tmove.w\t#${h},temp5(a2)'),
@@ -607,6 +609,8 @@ MODS += [
              val('N4W_GOALIE_OUT', L, '\tcmpi.w\t#$FF19,Ypos(a3)', '\tcmpi.w\t#${nh},Ypos(a3)'),
              val('N4W_GOALIE_LINE', L, '\tcmp.w\t#$AA,d1', '\tcmp.w\t#${h},d1'),
              val('N4W_GOALIE_LINE', L, '\tcmp.w\t#$FF56,d1', '\tcmp.w\t#${nh},d1'),
+             val('N4W_GOALIE_DELAY', L, '\tmove.w\t#$1111,(bholdtimer', '\tmove.w\t#${h2}{h2},(bholdtimer', 2),
+             val('N4W_GOALIE_DELAY', L, '\tmove.b\t#$11,(bholdtimer', '\tmove.b\t#${h2},(bholdtimer', 6),
          ]),
     dict(name='nose4webenergy', recommended=False, section='n4w-skating', title='Energy and skating',
          about="With line changes on: how fast players tire on the ice and get their energy back on the bench, what a C-button "
@@ -624,6 +628,10 @@ MODS += [
                  choice('', 'By energy', "the cartridge's: up to 32, less when tired"), choice('32', '32, tired or not')]),
              dict(env='N4W_TURN', title='Stopping and turning', choices=[
                  choice('', '150', "the cartridge's"), choice('225', '225 (sharper)'), choice('100', '100 (longer slide)')]),
+             dict(env='N4W_STAMINA', title='Unlimited stamina', choices=[
+                 choice('', 'Off', "the cartridge's"), choice('1', 'On', 'no energy is ever lost: skating, hits and holds')]),
+             dict(env='N4W_SKATE_DRAIN', title='Skating costs energy', choices=[
+                 choice('', 'Yes', "the cartridge's"), choice('0', 'No', 'hits, holds and bursts still cost energy')]),
          ],
          values=[
              val('N4W_DRAIN', L, '\tsubi.w\t#$21,d0', '\tsubi.w\t#${h},d0'),
@@ -634,6 +642,10 @@ MODS += [
              val('N4W_TURN', L, '\tsubi.w\t#$96,Xvel(a3)', '\tsubi.w\t#${h},Xvel(a3)'),
              val('N4W_TURN', L, '\taddi.w\t#$96,Yvel(a3)', '\taddi.w\t#${h},Yvel(a3)'),
              val('N4W_TURN', L, '\tsubi.w\t#$96,Yvel(a3)', '\tsubi.w\t#${h},Yvel(a3)'),
+             val('N4W_STAMINA', 'engine/collide94.asm', '\tmove.w\td0,tmpde(a2,d1.w)\n',
+                 '\t;nose4webenergy N4W_STAMINA: the new energy is not kept (was move.w d0,tmpde(a2,d1.w))\n'),
+             val('N4W_SKATE_DRAIN', L, '\ttst.w\t(OptLine).w\n\tbne.w\trtss2\n\tmove.w\t(HVcount).l,d0',
+                 '\ttst.w\t(OptLine).w\n\tbra.w\trtss2\t\t\t\t\t;nose4webenergy N4W_SKATE_DRAIN: skating costs nothing (was bne.w)\n\tmove.w\t(HVcount).l,d0'),
          ]),
     dict(name='nose4webpenaltytime', recommended=False, section='n4w-penalties', title='Penalty time',
          about="How many seconds each penalty minute keeps a player in the box, for leagues that play shorter periods. The "
@@ -775,4 +787,27 @@ MODS += [
          credits=FIXN,
          edits=[('helpers94.asm', 7, 7, 'bra.w',
                  f"{T};nose4webcrowd: the bclr below runs (was bra.w .set): the bonus follows the crowd meter")]),
+]
+
+# ---- group B batch 1 (2026-12-11): more numbers in place.
+MODS += [
+    dict(name='nose4webpuckfriction', recommended=False, section='n4w-skating', title='Puck friction',
+         about="How fast the puck slows on the ice: it loses 1/512 of its speed a frame in the cartridge (a pass receiver "
+               "and a sliding skater the same). Nothing in the air. Number only, in place: no ROM space.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos\'s forum post; our own code.',
+         prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[dict(env='N4W_PUCK_FRICTION', title='The puck slides', choices=[
+             choice('', 'As the cartridge', '1/512 of its speed lost a frame'), choice('8', 'Less far', '1/256 a frame'),
+             choice('10', 'Farther', '1/1024 a frame'), choice('11', 'Much farther', '1/2048 a frame')])],
+         values=[val('N4W_PUCK_FRICTION', L, '\tmoveq\t#9,d2\t\t\t\t\t;this value used when player receiving pass',
+                     '\tmoveq\t#{v},d2\t\t\t\t\t;this value used when player receiving pass')]),
+    dict(name='nose4webbaseweight', recommended=False, section='n4w-teams', title='Base weight',
+         about="The weight in pounds a player's lightest weight value stands for: the screens show it plus 8 lb a step "
+               "(140 to 260 in the cartridge). For rosters of another era. The screens only: play uses the steps as ever. "
+               "Number only, in place.",
+         credits=OPT, prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[dict(env='N4W_BASE_WEIGHT', title='Lightest weight', choices=[
+             choice('', '140 lb', "the cartridge's"), choice('150', '150 lb'), choice('160', '160 lb'), choice('170', '170 lb')])],
+         values=[val('N4W_BASE_WEIGHT', 'front/stats94.asm', '\taddi.w\t#$8C,d0\t\t\t\t\t;add 140 lbs (minimum weight)',
+                     '\taddi.w\t#${h},d0\t\t\t\t\t;nose4webbaseweight: the lightest weight')]),
 ]
