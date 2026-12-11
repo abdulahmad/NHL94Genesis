@@ -296,11 +296,6 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		move.w	(sp)+,d0
 		rts
 XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word. a3 = header.
-		move.w	#$4000,d6			;line 2: the home jersey in CRAM
-		tst.b	1(a3)				;crowd crest: line 1, the same in every game
-		beq.s	.ln
-		move.w	#$2000,d6
-.ln
 		tst.w	d3
 		beq.s	.ipx
 .ip
@@ -309,9 +304,31 @@ XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word. a3 = 
 		bsr.w	XIceLe
 		move.w	d0,d1
 		move.w	(sp)+,d0
-		andi.w	#$9FFF,d1			;drop the cell's old line. The 24 centre cells are already
-		or.w	d6,d1				;line 2; the ring around them is line 0 (the ice). The tiles
-								;are indexed for the home palette, not the ice.
+		move.w	d1,d6
+		andi.w	#$6000,d6			;palette the packer stored
+		move.w	d0,d2
+		sub.w	(VmMAP2).w,d2
+		lsr.w	#1,d2
+		lsr.w	#6,d2				;rink map row. The stock centre line is rows 45 and 46
+		cmpi.w	#45,d2
+		beq.s	.stock
+		cmpi.w	#46,d2
+		bne.s	.keep
+.stock
+		moveq	#0,d6				;baked retail line pixels, so these cells stay line 0
+		bra.s	.apply
+.keep
+		tst.w	d6
+		bne.s	.pal
+		moveq	#0,d6
+		bra.s	.apply
+.pal
+		tst.b	1(a3)				;crowd crest: line 1, the same in every game
+		beq.s	.apply
+		move.w	#$2000,d6
+.apply
+		andi.w	#$9FFF,d1
+		or.w	d6,d1				;any other crest cell is line 2 (line 1 for a crowd crest)
 		move.w	d0,d2				;romleague's address uses the rink map's row, and plane B is
 		sub.w	(VmMAP2).w,d2			;only 32 rows (updatescroll puts map row y on plane row y&$1F).
 		bmi.s	.abs				;An address past the plane lands in the tiles and the sprites.

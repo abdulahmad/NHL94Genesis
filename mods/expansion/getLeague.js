@@ -7,12 +7,16 @@
 //   LEAGUE_DIR=FOLDER   romleague's output already made (league.inc, league.bin and league.rel), as before.
 //   LEAGUE_CREST=turned with LEAGUE_SET: each team's centre ice crest from the folder's art/ice/turned/ (its logo turned as its
 //                       arena paints it) where it has one, art/ice/ elsewhere (romleague --ice turned).
-//   LEAGUE_CREST=full: art/ice/full/ (split full-circle crest; romleague --ice full). LEAGUE_CREST=realistic: art/ice/ only,
+//   LEAGUE_CREST=full: art/ice/full/ (split full-circle crest; romleague --ice full). When the set has
+//                       art/ice/rgba/, composeIceFull.py rebuilds art/ice/full/ from the stock upright
+//                       art/ice/TEAM.png plus the ring in art/ice/text/ before the pack.
+//                       LEAGUE_CREST=realistic: art/ice/ only,
 //                       built from quantized full-colour sources (romleague --ice realistic → same path as upright).
 //   LEAGUE_FILES=none   leave the league folder's own text files out of the ROM (they go in by default: tools/league/files.js,
 //                       so the native port and NHL9XStudio can open the built ROM again as this league).
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
 const obj = path.join(ROOT, 'output', 'obj');
 const set = process.env.LEAGUE_SET || process.env.league_set;
@@ -23,6 +27,10 @@ const fourlines = (process.env.NHL94_MODS || '').split(',').includes('fourlines'
 // the build in the first MB's free room and after the code (league_photos_low.asm, league_photos.asm)
 const colour = (process.env.NHL94_MODS || '').split(',').includes('colourcards');
 
+if (set && (process.env.LEAGUE_CREST || process.env.league_crest || '') === 'full'
+    && fs.existsSync(path.join(set, 'art', 'ice', 'rgba'))) {
+    execFileSync('python3', [path.join(__dirname, 'tools', 'composeIceFull.py'), set, '--all'], { stdio: 'inherit' });
+}
 if (set) {
     const { checkFolder } = require('../../tools/league/check');
     const out = path.join(ROOT, 'output', 'league-build');
