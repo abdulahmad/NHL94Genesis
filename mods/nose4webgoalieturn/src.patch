@@ -1,0 +1,13 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..f19464d 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -3798,7 +3798,7 @@ AdjustFacingDirection				;Turn facedir one step toward direction d0
+ 	subq.w	#1,d0					;d0 = +1/-1
+ 	btst	#pfjoycon,pflags(a3)	;pfjoycon
+ 	bne.w	.add
+-	btst	d1,#$42					;facing 1 or 6
++	btst	d1,#$44					;nose4webgoalieturn: facing 2 or 6 (was #$42, 1 or 6: the bottom goalie needs 2)
+ 	beq.w	.add					;no: plain single step
+ 	add.w	d0,d1					;step once and test the new facing
+ 	btst	#pfgoal,pflags(a3)		;pfgoal

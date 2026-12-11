@@ -1,0 +1,13 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..10e9228 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -1986,7 +1986,7 @@ doshot								;stick is at puck so launch puck toward goal
+ 	cmp.w	#$C8,d3					;C8 = 200 decimal
+ 	bhi.w	.notperf				;too far away from perfect shot
+ 	jsr	(ReadGoaliePulled).l		;checks if shooting team's G pulled
+-	bmi.w	.perf					;perfect shot with pulled goalie
++	;nose4websniping: no sure shot with our own goalie off (was bmi.w .perf): the accuracy roll as ever
+ 	btst	#0,(gmode2).w			;check if shootout
+ 	bne.w	.perf					;perfect shot in shootout
+ 	moveq	#$10,d0					;start value for ShA calc
