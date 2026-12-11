@@ -18,6 +18,10 @@ function ssf2(rom, keep, banksFile = BANKS) {
     if (rom.length < 0x400000) rom = Buffer.concat([rom, Buffer.alloc(0x400000 - rom.length, 0xFF)]);
     const all = Buffer.concat([rom, banks]);
     all.writeUInt32BE(0x3FFFFF, 0x1A4);
+    // the boot page's count of SSF2 templates this file has (pcs94.asm PcsWant: 0 in the 4 MB ROM), and its negation
+    // so the 4 MB's word sum, the checksum, stays the same
+    const at = all.indexOf('PCSWANT\0', 0, 'latin1');
+    if (at >= 0 && at + 12 <= 0x400000) { const n = banks.length / 0x80000; all.writeUInt16BE(n, at + 8); all.writeUInt16BE((0x10000 - n) & 0xFFFF, at + 10); }
     return { rom: all, banks: banks.length / 0x80000 };
 }
 module.exports = { ssf2, BANKS };

@@ -251,6 +251,132 @@ function fastUpdatePlayers() {
     }
 }
 
+// ---- FastShowCrowd, written from modsrc/'s showcrowd: the crowd frames' sprites in groups of 8 ----
+// A crowd frame has up to 80 sprites round the whole rink, about a third of them in view. A table made here from
+// the cartridge's Crowd.anim gives each group of 8 sprites (in the frame's own order) its box; a group wholly outside
+// the view window is passed over without testing its sprites. The sprites drawn, and their order, are the stock ones.
+function fastShowCrowd() {
+    const rel = 'engine/video94.asm', f = file(rel);
+    const r = routine(f.mod, 'showcrowd');
+    if (!r) return 'no showcrowd';
+    const anim = path.join(ROOT, 'Extracted', 'NHL94', 'Graphics', 'Crowd.anim');
+    if (!fs.existsSync(anim)) return 'no Extracted/NHL94/Graphics/Crowd.anim';
+    let L = f.mod.slice(r[0], r[1]);
+    const idx = (want, from = 0) => { for (let i = from; i < L.length; i++) if (code(L[i]) === want) return i; return -1; };
+    const win = ['cmp.w seY(a0),d2', 'bgt.w .next', 'cmp.w seY(a0),d3', 'blt.w .next', 'cmp.w (a0),d0', 'bgt.w .next', 'cmp.w (a0),d1', 'blt.w .next'];
+    const lp = L.findIndex((l) => labelOf(l) === '.loop');
+    let k = lp + 1; const got = [];
+    while (k < L.length && got.length < 8) { if (code(L[k]) !== '') got.push(code(L[k])); k++; }
+    if (lp < 0 || got.join('|') !== win.join('|')) return 'its window test is not the stock code (arenas draws the crowd its own way)';
+    const pre = idx('move.w (sp)+,d4'), push = idx('movem.l d0-d5,-(sp)'), pop = idx('movem.l (sp)+,d0-d5');
+    const nx = L.findIndex((l) => labelOf(l) === '.next');
+    if (pre < 0 || pre > lp || push < 0 || push > pre || pop < 0 || nx < 0 || code(L[nx + 1]) !== 'addq.w #8,a0' || code(L[nx + 2]) !== 'dbf d4,.loop' || labelOf(L[nx + 3]) !== '.ex')
+        return 'the frame loop is not the stock code';
+    for (const l of L.slice(1)) {
+        const c = code(l);
+        if (BRANCH.test(c) && /^[A-Za-z_]/.test(c.split(/[\s,]+/).pop()) && !/\brtss2$/.test(c)) return `it branches to ${c.split(/[\s,]+/).pop()}`;
+    }
+    // every local label prefixed (the copy sits in the speed mod's code), rtss2 (an rts elsewhere) a local rts
+    const ren = (l) => {
+        const semi = l.indexOf(';');
+        const [a, b] = semi >= 0 ? [l.slice(0, semi), l.slice(semi)] : [l, ''];
+        return a.replace(/(^|[\s,(])\.(\w+)\b/g, '$1.fsc$2').replace(/\brtss2\b/, '.fscrts') + b;
+    };
+    // (edits from the end up, so the line numbers above stay right)
+    L[pop] = L[pop].replace('d0-d5', 'd0-d5/d7/a2');
+    L.splice(nx + 2, 1,
+        '\tsubq.w\t#1,d7\t\t\t\t\t;speed mod: after a group\'s last sprite, test the next group',
+        '\tbmi.s\t.ng',
+        '\tdbf\td4,.loop',
+        '\tbra.s\t.ex',
+        '.ng\taddq.w\t#8,a2',
+        '\tdbf\td4,.grp',
+        '\tbra.s\t.ex',
+        '.skip\taddq.w\t#8,a2\t\t\t\t\t;a group out of view: its 8 sprites passed over',
+        '\tsubq.w\t#8,d4',
+        '\tbmi.s\t.skl',
+        '\tlea\t64(a0),a0',
+        '\tbra.w\t.grp',
+        '.skl\taddi.w\t#8+1,d4\t\t\t\t;the frame\'s last group: a0 past its last sprite, as the stock loop leaves it',
+        '\tlsl.w\t#3,d4',
+        '\tadda.w\td4,a0');
+    L.splice(lp, 0,
+        '\ttst.w\td4\t\t\t\t\t\t;speed mod: the frame\'s groups (SpeedCrowdP: its first in SpeedCrowdG),',
+        '\tbmi.s\t.plain\t\t\t\t\t;unless the frame list is not the cartridge\'s (a mod\'s)',
+        '\tcmpa.l\t#CrowdSprites+SpeedCrowdFrom,a0',
+        '\tblo.s\t.plain',
+        '\tcmpa.l\t#CrowdSprites+SpeedCrowdTo,a0',
+        '\tbhs.s\t.plain',
+        '\tadd.w\td7,d7',
+        '\tlea\tSpeedCrowdP,a2',
+        '\tmove.w\t0(a2,d7.w),d7',
+        '\tbmi.s\t.plain',
+        '\tlea\tSpeedCrowdG,a2',
+        '\tadda.w\td7,a2',
+        '.grp\tcmp.w\t2(a2),d2\t\t\t\t;above the window (its lowest sprite)',
+        '\tbgt.w\t.skip',
+        '\tcmp.w\t(a2),d3\t\t\t\t\t;below it',
+        '\tblt.w\t.skip',
+        '\tcmp.w\t6(a2),d0\t\t\t\t;left of it',
+        '\tbgt.w\t.skip',
+        '\tcmp.w\t4(a2),d1\t\t\t\t;right of it',
+        '\tblt.w\t.skip',
+        '\tmoveq\t#7,d7',
+        '\tbra.s\t.loop',
+        '.plain\tmove.w\t#$7FFF,d7\t\t\t\t;no groups: every sprite tested');
+    L.splice(push + 1, 0, '\tmove.w\td0,d7\t\t\t\t\t;speed mod: the frame (its groups)');
+    L[push] = L[push].replace('d0-d5', 'd0-d5/d7/a2');
+    L = L.map(ren);
+    L[0] = 'FastShowCrowd';
+    L.push('.fscrts\trts');
+    // the groups: per frame, every 8 sprites (from the frame's first) one box: ymin, ymax, xmin, xmax
+    const d = fs.readFileSync(anim), jd = d.readUInt32BE(4), nf = d.readUInt16BE(jd + 2) / 2;
+    let from = d.length, to = 0;
+    const P = [], G = [];
+    for (let i = 0; i < nf - 1; i++) {
+        const a = jd + d.readUInt16BE(jd + 2 * i), b = jd + d.readUInt16BE(jd + 2 * i + 2);
+        if (b <= a) { P.push(-1); continue; }
+        from = Math.min(from, a); to = Math.max(to, b);
+        P.push(8 * G.length);
+        for (let s = a; s < b; s += 64) {
+            let y0 = 32767, y1 = -32768, x0 = 32767, x1 = -32768;
+            for (let t = s; t < Math.min(b, s + 64); t += 8) {
+                const x = d.readInt16BE(t), y = d.readInt16BE(t + 2);
+                y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+            }
+            G.push([y0, y1, x0, x1]);
+        }
+    }
+    while (P.length < 64) P.push(-1);   // (frames past the table: no groups)
+    const w = (v) => '$' + (v & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+    const rows = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push('\tdc.w\t' + a.slice(i, i + n).map(w).join(',')); return o; };
+    return [
+        ';	showcrowd (engine/video94.asm), whole routine: written by mods/speed/speedHooks.js from the build\'s own',
+        ';	showcrowd. The stock entry jumps here. A crowd frame\'s sprites are taken 8 at a time: a group whose box',
+        ';	(SpeedCrowdG) is wholly outside the view window is passed over; the others are tested sprite by sprite',
+        ';	as in the stock code. Same sprites, same order, same registers at return (the flags are not kept: the',
+        ';	caller\'s next code, showref, tests only Z after its bclr).',
+        `SpeedCrowdFrom\tequ\t$${from.toString(16).toUpperCase()}\t\t\t\t;Crowd.anim's sprite lists (from the file's start)`,
+        `SpeedCrowdTo\tequ\t$${to.toString(16).toUpperCase()}`,
+        ...L, '', '\teven',
+        'SpeedCrowdP\t\t\t\t\t\t\t;per frame: its first group in SpeedCrowdG (bytes), -1 none',
+        ...rows(P, 16),
+        'SpeedCrowdG\t\t\t\t\t\t\t;each group of 8 sprites: ymin, ymax, xmin, xmax',
+        ...rows(G.flat(), 16), '\teven', ''];
+}
+{
+    const out = path.join(MODSRC, 'speed', 'crowd94.asm');
+    const t = fastShowCrowd();
+    if (typeof t === 'string') {
+        warn(`showcrowd: ${t}: the stock showcrowd runs`);
+        if (!DRY) fs.writeFileSync(out, ';	speed mod: showcrowd is left as it is (see the build\'s warnings)\n', 'latin1');
+    } else {
+        hook('engine/video94.asm', 'showcrowd', 'FastShowCrowd', 1, 6);
+        on.showcrowd = true;
+        if (!DRY) fs.writeFileSync(out, t.join('\n'), 'latin1');
+    }
+}
+
 if (!DRY) for (const [rel, f] of Object.entries(files)) if (f.changed) fs.writeFileSync(path.join(MODSRC, rel), f.mod.join(f.eol) + (f.endsNl ? f.eol : ''), 'latin1');
 console.log(`speed: hooks in for ${Object.entries(on).filter(([, v]) => v).map(([k]) => k).join(', ')}`);
 for (const t of notes) console.log(t);

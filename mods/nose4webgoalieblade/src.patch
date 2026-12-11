@@ -1,0 +1,13 @@
+diff --git a/src/graphics94.asm b/src/graphics94.asm
+index 66adabf..777b40b 100644
+--- a/src/graphics94.asm
++++ b/src/graphics94.asm
+@@ -58,7 +58,7 @@ frameSprData						;sprite piece data of each frame
+ 	incbin	..\Extracted\NHL94\Graphics\frameSprData.bin
+ 	even
+ HotList								;the hot spot byte pair of each frame
+-	incbin	..\Extracted\NHL94\Graphics\HotList.bin
++	incbin	..\Extracted\NHL94\Graphics\Hotlistmod.bin	;nose4webgoalieblade
+ 	even
+ CrowdSprites						;showcrowd
+ 	incbin	..\Extracted\NHL94\Graphics\Crowd.anim

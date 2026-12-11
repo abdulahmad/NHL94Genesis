@@ -1,0 +1,12 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..d649c58 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -181,6 +181,7 @@ updateplayers						;this routine calls all collision/animation/assignment code f
+ .y1									;at least 1
+ 	sub.w	d0,Yvel(a3)				;sub d0 from Yvel
+ .y2									;Yvel slowed
++	jsr	(N4WChoppyIce).l			;nose4webchoppyice: the puck a little more
+ 	move.w	Xvel(a3),d0
+ 	beq.w	.x3						;branch if d0 is 0
+ 	muls.w	d4,d0					;mult d0 by d4

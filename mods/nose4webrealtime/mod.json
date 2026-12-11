@@ -1,0 +1,8 @@
+{
+  "title": "Real-time clock",
+  "section": "n4w-league",
+  "about": "The game clock, the penalty clocks and the shootout clock count true seconds (60 frames a second), not the cartridge's 2.5 times as fast: a 20-minute period takes 20 minutes. Numbers only, in place.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from the NHL94 forums; our own code.",
+  "recommended": false,
+  "group": "nose4web"
+}

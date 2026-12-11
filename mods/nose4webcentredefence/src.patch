@@ -1,0 +1,13 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..43b04c2 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -3131,7 +3131,7 @@ asscenterd							;player a3 is center on defense
+ 	moveq	#$FFFFFF80,d1			;-128 - own high slot
+ 	cmp.w	#$FFA8,d2				;-88 - own blue line
+ 	blt.w	.chkgoal				;branch if puck in defensive zone
+-	add.w	(pucky).w,d1			;add pucky position to d1
++	add.w	d2,d1					;nose4webcentredefence: the puck's y turned for his end (was (pucky).w)
+ 	asr.w	#1,d1					;divide by 2
+ .chkgoal							;puck in our zone: use its y as is
+ 	btst	#pfgoal,pflags(a3)		;pfgoal - check which net to shoot at

@@ -34,6 +34,9 @@ SramOut								;the ROM back when the last save RAM user is done. Keeps every re
 	cmpi.l	#$200000,(SaveMapRomEnd).w
 	blo.s	.x
 	move.b	#0,(SaveMapper).l
+	if	PCSPR
+	jsr	(PcsWinRe).l		;the SSF2 windows again (pcs94.asm PcsMapRom: Genesis Plus GX 1.7.4)
+	endif
 .x	move	(sp)+,sr
 	rts
 
@@ -44,6 +47,9 @@ SaveMapVB							;VBjsr (vector $78): on a ROM over 2 MB the handler runs with th
 	blo.s	.small
 	addq.b	#1,(MapRomWanted).w
 	move.b	#0,(SaveMapper).l
+	if	PCSPR
+	jsr	(PcsWinRe).l		;the SSF2 windows again (pcs94.asm PcsMapRom: Genesis Plus GX 1.7.4)
+	endif
 	pea	(SaveMapVBExit).l		;an exception frame for the handler's rte: SaveMapVBExit, this sr
 	move	sr,-(sp)
 .small

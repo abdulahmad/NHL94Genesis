@@ -13,7 +13,8 @@ picture is grey as before.
   `CardNNN` incbin of the build's `modsrc/graphics94.asm` at it (src/ is untouched). The cards without a face stay grey.
 - A league (expansion): the native port's `romleague --photos cart` writes each player that has
   `art/photos/cart/NAME.png` as a CCLR record and the rest grey, in `league-photos.bin`. getLeague.js lays it in pieces,
-  as many as fit in the first MB's free room and the rest after the code (`includeLowGap`, docs/MODS.md), and
+  as many as fit in the first MB's free room and the rest after the PC sprites pool (`includeLowGap`,
+  `includeWindow`, docs/MODS.md: this mod's reader pages SSF2 windows 6 and 7 home while it reads), and
   relocLeague.js points the league's tables at them. `colourCards.js` does nothing then.
 
 ## How it works

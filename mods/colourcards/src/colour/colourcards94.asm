@@ -55,14 +55,22 @@ CcUnpack							;UnpackPicture a2: a colour photo for it? ne: made in picturebuf,
 	rts
 
 CcMapRom							;the ROM past 2 MB in (interrupts off around it: the caller's). MapRomWanted +
-									;1 (savemap94.asm: the save RAM stays out until the last ROM reader is done)
+									;1 (savemap94.asm: the save RAM stays out until the last ROM reader is done).
+									;With PC sprites, SSF2 windows 6 and 7 home too: a league's colour photos may
+									;sit at $300000-$3FFFFF (mod.json "includeWindow")
+	if	PCSPR
+	jsr	(PcsWinHome).l
+	endif
 	cmpi.l	#$200000,(CcRomEnd).w
 	blo.s	.x
 	addq.b	#1,(lognametext).w		;MapRomWanted
 	move.b	#0,(CcMapper).l
 .x	rts
 CcMapRam							;the save RAM back if the main code wants it (SramWanted) and no other reader
-									;wants the ROM
+									;wants the ROM; with PC sprites, windows 6 and 7 back to their templates' banks
+	if	PCSPR
+	jsr	(PcsWinBack).l
+	endif
 	cmpi.l	#$200000,(CcRomEnd).w
 	blo.s	.x
 	subq.b	#1,(lognametext).w		;MapRomWanted

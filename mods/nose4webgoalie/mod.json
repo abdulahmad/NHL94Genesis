@@ -108,6 +108,33 @@
           "title": "140 (farther)"
         }
       ]
+    },
+    {
+      "env": "N4W_GOALIE_DELAY",
+      "title": "Hold B to take the goalie",
+      "choices": [
+        {
+          "value": "",
+          "title": "17",
+          "about": "the cartridge's count"
+        },
+        {
+          "value": "8",
+          "title": "8 (sooner)"
+        },
+        {
+          "value": "12",
+          "title": "12"
+        },
+        {
+          "value": "24",
+          "title": "24"
+        },
+        {
+          "value": "34",
+          "title": "34 (later)"
+        }
+      ]
     }
   ],
   "values": [
@@ -158,6 +185,20 @@
       "file": "engine/logic94.asm",
       "find": "\tcmp.w\t#$FF56,d1",
       "to": "\tcmp.w\t#${nh},d1"
+    },
+    {
+      "env": "N4W_GOALIE_DELAY",
+      "file": "engine/logic94.asm",
+      "find": "\tmove.w\t#$1111,(bholdtimer",
+      "to": "\tmove.w\t#${h2}{h2},(bholdtimer",
+      "count": 2
+    },
+    {
+      "env": "N4W_GOALIE_DELAY",
+      "file": "engine/logic94.asm",
+      "find": "\tmove.b\t#$11,(bholdtimer",
+      "to": "\tmove.b\t#${h2},(bholdtimer",
+      "count": 6
     }
   ],
   "group": "nose4web",

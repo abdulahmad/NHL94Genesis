@@ -1,0 +1,14 @@
+diff --git a/src/front/shootout94.asm b/src/front/shootout94.asm
+index d7c65ba..9bd8c7b 100644
+--- a/src/front/shootout94.asm
++++ b/src/front/shootout94.asm
+@@ -166,7 +166,8 @@ InitShooters						;Shootout: the 6 starters of the home (shootoutteam 0) or away
+ 	asl.w	#2,d0
+ 	movea.l	0(a1,d0.w),a1
+ 	adda.w	LineSets(a1),a1
+-	move.w	#5,d0					;6 starters
++	moveq	#5,d0					;6 starters
++	addq.w	#8,a1					;nose4webshootoutsc1: line 2, Sc1 (was line 1, NLC)
+ .loop								;each starter
+ 	clr.w	d1
+ 	move.b	(a1)+,d1

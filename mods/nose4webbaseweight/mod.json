@@ -1,0 +1,42 @@
+{
+  "title": "Base weight",
+  "section": "n4w-teams",
+  "about": "The weight in pounds a player's lightest weight value stands for: the screens show it plus 8 lb a step (140 to 260 in the cartridge). For rosters of another era. The screens only: play uses the steps as ever. Number only, in place.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": false,
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_BASE_WEIGHT",
+      "title": "Lightest weight",
+      "choices": [
+        {
+          "value": "",
+          "title": "140 lb",
+          "about": "the cartridge's"
+        },
+        {
+          "value": "150",
+          "title": "150 lb"
+        },
+        {
+          "value": "160",
+          "title": "160 lb"
+        },
+        {
+          "value": "170",
+          "title": "170 lb"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_BASE_WEIGHT",
+      "file": "front/stats94.asm",
+      "find": "\taddi.w\t#$8C,d0\t\t\t\t\t;add 140 lbs (minimum weight)",
+      "to": "\taddi.w\t#${h},d0\t\t\t\t\t;nose4webbaseweight: the lightest weight"
+    }
+  ],
+  "group": "nose4web"
+}

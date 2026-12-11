@@ -575,8 +575,8 @@ def choice(v, title, about=''):
     return dict(value=v, title=title, about=about) if about else dict(value=v, title=title)
 
 
-def val(env, f, find, to):
-    return dict(env=env, file=f, find=find, to=to)
+def val(env, f, find, to, count=1, vmap=None):
+    return dict(env=env, file=f, find=find, to=to, **({'count': count} if count > 1 else {}), **({'map': vmap} if vmap else {}))
 
 
 L = 'engine/logic94.asm'
@@ -597,6 +597,8 @@ MODS += [
                  choice('', '231', "the cartridge's (from centre ice)"), choice('245', '245 (not as far)'), choice('215', '215 (farther)'), choice('200', '200 (farther still)')]),
              dict(env='N4W_GOALIE_LINE', title='Pad goalie: carry the puck to', choices=[
                  choice('', '170', "the cartridge's (from centre ice; past it the whistle)"), choice('200', '200 (less far)'), choice('140', '140 (farther)')]),
+             dict(env='N4W_GOALIE_DELAY', title='Hold B to take the goalie', choices=[
+                 choice('', '17', "the cartridge's count"), choice('8', '8 (sooner)'), choice('12', '12'), choice('24', '24'), choice('34', '34 (later)')]),
          ],
          values=[
              val('N4W_GOALIE_HOLD', 'engine/collide94.asm', '\tmove.w\t#$8C,temp5(a2)', '\tmove.w\t#${h},temp5(a2)'),
@@ -607,6 +609,8 @@ MODS += [
              val('N4W_GOALIE_OUT', L, '\tcmpi.w\t#$FF19,Ypos(a3)', '\tcmpi.w\t#${nh},Ypos(a3)'),
              val('N4W_GOALIE_LINE', L, '\tcmp.w\t#$AA,d1', '\tcmp.w\t#${h},d1'),
              val('N4W_GOALIE_LINE', L, '\tcmp.w\t#$FF56,d1', '\tcmp.w\t#${nh},d1'),
+             val('N4W_GOALIE_DELAY', L, '\tmove.w\t#$1111,(bholdtimer', '\tmove.w\t#${h2}{h2},(bholdtimer', 2),
+             val('N4W_GOALIE_DELAY', L, '\tmove.b\t#$11,(bholdtimer', '\tmove.b\t#${h2},(bholdtimer', 6),
          ]),
     dict(name='nose4webenergy', recommended=False, section='n4w-skating', title='Energy and skating',
          about="With line changes on: how fast players tire on the ice and get their energy back on the bench, what a C-button "
@@ -624,6 +628,10 @@ MODS += [
                  choice('', 'By energy', "the cartridge's: up to 32, less when tired"), choice('32', '32, tired or not')]),
              dict(env='N4W_TURN', title='Stopping and turning', choices=[
                  choice('', '150', "the cartridge's"), choice('225', '225 (sharper)'), choice('100', '100 (longer slide)')]),
+             dict(env='N4W_STAMINA', title='Unlimited stamina', choices=[
+                 choice('', 'Off', "the cartridge's"), choice('1', 'On', 'no energy is ever lost: skating, hits and holds')]),
+             dict(env='N4W_SKATE_DRAIN', title='Skating costs energy', choices=[
+                 choice('', 'Yes', "the cartridge's"), choice('0', 'No', 'hits, holds and bursts still cost energy')]),
          ],
          values=[
              val('N4W_DRAIN', L, '\tsubi.w\t#$21,d0', '\tsubi.w\t#${h},d0'),
@@ -634,6 +642,10 @@ MODS += [
              val('N4W_TURN', L, '\tsubi.w\t#$96,Xvel(a3)', '\tsubi.w\t#${h},Xvel(a3)'),
              val('N4W_TURN', L, '\taddi.w\t#$96,Yvel(a3)', '\taddi.w\t#${h},Yvel(a3)'),
              val('N4W_TURN', L, '\tsubi.w\t#$96,Yvel(a3)', '\tsubi.w\t#${h},Yvel(a3)'),
+             val('N4W_STAMINA', 'engine/collide94.asm', '\tmove.w\td0,tmpde(a2,d1.w)\n',
+                 '\t;nose4webenergy N4W_STAMINA: the new energy is not kept (was move.w d0,tmpde(a2,d1.w))\n'),
+             val('N4W_SKATE_DRAIN', L, '\ttst.w\t(OptLine).w\n\tbne.w\trtss2\n\tmove.w\t(HVcount).l,d0',
+                 '\ttst.w\t(OptLine).w\n\tbra.w\trtss2\t\t\t\t\t;nose4webenergy N4W_SKATE_DRAIN: skating costs nothing (was bne.w)\n\tmove.w\t(HVcount).l,d0'),
          ]),
     dict(name='nose4webpenaltytime', recommended=False, section='n4w-penalties', title='Penalty time',
          about="How many seconds each penalty minute keeps a player in the box, for leagues that play shorter periods. The "
@@ -669,4 +681,377 @@ MODS += [
          edits=[('engine/setup94.asm', 700, 702, 'skip line 2',
                  f"{T}move.l{T}8(a0),(a1)+{T}{T}{T};nose4webofflinesc1: Sc1 (line 2) in line 1's place\n"
                  f"{T}move.l{T}12(a0),(a1)+\n{T}lea{T}16(a0),a0{T}{T}{T}{T};lines 3-8 next")]),
+]
+
+# ---- group A (2026-12-11, Abdul picked "All of A, B and C"): the cartridge bugs NOSE4Web fixes that were not built yet.
+# None is in NOSE4Web's recommended set, so none is in ours: each is a mod that is off until ticked. Sections as the native
+# port's Game page has them (Fixes > NOSE4Web > ...).
+FIXN = 'Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with ' + MV + '; our own code.'
+
+BLADE_JS = r"""// nose4webgoalieblade prebuild: the bottom goalie's stick blade where the top goalie's is, mirrored. Each frame of the
+// game has a hot spot (HotList: a signed x and y byte a frame), and a puck at the ice near it touches the stick. The
+// goalie's facing-up frames (the bottom goalie's) do not mirror his facing-down ones: his blade sits nearer his body.
+// This gives each facing-up frame the hot spot of its facing-down partner with y turned over (a glove frame takes the
+// other hand's: facing up his right hand is on screen-right, facing down on screen-left). The sideways frames serve
+// both nets and stay. Reads Extracted/NHL94/Graphics/Hotlist.bin (from your ROM) and writes Hotlistmod.bin beside it,
+// which this mod's src.patch includes in its place. Our own code.
+const fs = require('fs');
+const path = require('path');
+const dir = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
+const name = fs.readdirSync(dir).find(f => f.toLowerCase() === 'hotlist.bin');
+const d = Buffer.from(fs.readFileSync(path.join(dir, name)));
+if (d.length !== 838 * 2) { console.error('nose4webgoalieblade: Hotlist.bin is not the cartridge\'s (838 frames)'); process.exit(1); }
+// facing-up frame <- facing-down partner: ready, glove right, glove left for up, up-right, up-left
+const pairs = [[407, 419], [408, 421], [409, 420], [410, 416], [411, 418], [412, 417], [428, 422], [429, 424], [430, 423]];
+for (const [up, down] of pairs) {
+    d.writeInt8(d.readInt8(2 * down), 2 * up);
+    d.writeInt8(-d.readInt8(2 * down + 1), 2 * up + 1);
+}
+fs.writeFileSync(path.join(dir, 'Hotlistmod.bin'), d);
+console.log('nose4webgoalieblade: the bottom goalie\'s stick blade (9 frames)');
+"""
+
+RING_ASM = f""";{T}nose4webblindring (mods/nose4webblindring): the goalie's five-hole ring. Our own code.
+;{T}checkpuckcoll hands a puck in a player's stick reach (14 from the blade) to puckstick and skips the body test. For a
+;{T}goalie and a loose puck puckstick does nothing past 8 from the blade, so a puck 8 to 14 from it touched nothing: the
+;{T}butterfly and kick saves put the blade 10 to 13 to the side, the goalie's middle in that ring. Such a puck now goes on
+;{T}to the body test. In: a2 = the player, d0 = distance squared to the blade. Out: Z set = the body test, clear = done.
+
+N4WBlindRing
+{T}tst.w{T}position(a2){T}{T}{T};a goalie,
+{T}bne.s{T}.stick
+{T}tst.w{T}(puckc).w{T}{T}{T}{T};a loose puck,
+{T}bpl.s{T}.stick
+{T}btst{T}#gmhl,(gmode).w{T}{T};not a highlight (the goalie lets it in),
+{T}bne.s{T}.stick
+{T}cmpi.l{T}#$40,d0{T}{T}{T}{T};past 8 from the blade:
+{T}bls.s{T}.stick
+{T}ori{T}#4,ccr{T}{T}{T}{T}{T};Z: the body test
+{T}rts
+.stick
+{T}jsr{T}(puckstick).l
+{T}andi{T}#$FB,ccr{T}{T}{T}{T};not Z: done
+{T}rts
+"""
+
+MODS += [
+    dict(name='nose4websniping', recommended=False, section='n4w-scoring', title='Pulled-goalie sniping fix',
+         about="With a team's own goalie off the ice (a delayed penalty, or pulled late in the game), its shots from close in "
+               "were always dead on target. They now take the usual accuracy roll. Some leagues like the sniping, so it is "
+               "off in every preset. One instruction removed, in place: no ROM space.",
+         credits=FIXN,
+         edits=[(L, 1989, 1989, 'bmi.w',
+                 f"{T};nose4websniping: no sure shot with our own goalie off (was bmi.w .perf): the accuracy roll as ever")]),
+    dict(name='nose4webshotscatter', recommended=False, section='n4w-scoring', title='Bottom net shot aim fix',
+         about="A shot that is not dead on gets a random change to its aim. For shots at the bottom net the cartridge halved "
+               "the up-and-down part, so they missed less than shots at the top net. Both nets now get the same. One "
+               "instruction removed, in place.",
+         credits=FIXN,
+         edits=[(L, 2027, 2027, 'lsr.w',
+                 f"{T};nose4webshotscatter: the bottom net's y scatter as the top net's (was lsr.w #1,d0)")]),
+    dict(name='nose4webcentredefence', recommended=False, section='n4w-skating', title="Computer centre's defence fix",
+         about="Outside its own zone a computer centre on defence skates to between the puck and its own slot. For the team "
+               "shooting at the bottom net the cartridge worked that out mirrored, so the centre backed in as the puck went "
+               "up the ice and came out as it came at him. Teams change ends each period, so each team had it in turn. "
+               "One instruction changed, in place.",
+         credits='Found by chaos (NHL94 forums); fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         edits=[(L, 3134, 3134, '(pucky).w,d1',
+                 f"{T}add.w{T}d2,d1{T}{T}{T}{T}{T};nose4webcentredefence: the puck's y turned for his end (was (pucky).w)")]),
+    dict(name='nose4webgoalieturn', recommended=False, section='n4w-goalies', title='Goalie turning fix',
+         about="A computer goalie turning toward the puck is meant never to turn round through his own net. The cartridge "
+               "checks that only from the top goalie's side, so the bottom goalie, with the puck going behind his net, "
+               "could turn the long way, through it. One number changed, in place.",
+         credits=FIXN,
+         edits=[(L, 3801, 3801, '#$42',
+                 f"{T}btst{T}d1,#$44{T}{T}{T}{T}{T};nose4webgoalieturn: facing 2 or 6 (was #$42, 1 or 6: the bottom goalie needs 2)")]),
+    dict(name='nose4webgoalieblade', recommended=False, section='n4w-goalies', title="Bottom goalie's stick fix",
+         about="The bottom goalie's stick blade now sits where the top goalie's does, mirrored. In the cartridge his facing-up "
+               "frames keep the blade nearer his body (4 to the side where the top goalie's is 11), so low shots beat him "
+               "differently. Data only, from your ROM at build time: no ROM space.",
+         credits=FIXN, prebuild='goalieblade.js', extra={'goalieblade.js': BLADE_JS},
+         edits=[('graphics94.asm', 61, 61, 'HotList.bin',
+                 f"{T}incbin{T}..\\Extracted\\NHL94\\Graphics\\Hotlistmod.bin{T};nose4webgoalieblade")]),
+    dict(name='nose4webblindring', recommended=False, section='n4w-goalies', title='Five-hole blind spot fix',
+         about="A loose puck 8 to 14 from a goalie's blade touched nothing: in reach of the stick, so the body was never "
+               "tested, but too far for the stick to play it. Butterfly and kick saves put the blade just that far to the "
+               "side, so pucks went through the five-hole. The goalie's body now stops them. A few bytes of code, run only "
+               "when the puck is in a stick's reach.",
+         credits=FIXN, include=['n4w\\blindring94.asm'], files={'n4w/blindring94.asm': RING_ASM},
+         edits=[('engine/collide94.asm', 1778, 1779, 'puckstick',
+                 f"{T}jsr{T}(N4WBlindRing).l{T}{T}{T};nose4webblindring: puckstick, or a goalie's body for a loose puck\n"
+                 f"{T}bne.w{T}.exit{T}{T}{T}{T}{T};else (Z) on to the body test below")]),
+    dict(name='nose4webcrowd', recommended=False, section='n4w-skating', title='Crowd bonus fix',
+         about="When the crowd meter passes its record, skaters are meant to get +2 Agility and Speed while it lasts. A "
+               "flag the cartridge always sets gave the bonus all game. It now comes only while the crowd is past its "
+               "record (about 3/4 of play). With Sega CD skating its doubled bonus follows the meter too. In place: no ROM space.",
+         credits=FIXN,
+         edits=[('helpers94.asm', 7, 7, 'bra.w',
+                 f"{T};nose4webcrowd: the bclr below runs (was bra.w .set): the bonus follows the crowd meter")]),
+]
+
+# ---- group B batch 1 (2026-12-11): more numbers in place.
+MODS += [
+    dict(name='nose4webpuckfriction', recommended=False, section='n4w-skating', title='Puck friction',
+         about="How fast the puck slows on the ice: it loses 1/512 of its speed a frame in the cartridge (a pass receiver "
+               "and a sliding skater the same). Nothing in the air. Number only, in place: no ROM space.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos\'s forum post; our own code.',
+         prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[dict(env='N4W_PUCK_FRICTION', title='The puck slides', choices=[
+             choice('', 'As the cartridge', '1/512 of its speed lost a frame'), choice('8', 'Less far', '1/256 a frame'),
+             choice('10', 'Farther', '1/1024 a frame'), choice('11', 'Much farther', '1/2048 a frame')])],
+         values=[val('N4W_PUCK_FRICTION', L, '\tmoveq\t#9,d2\t\t\t\t\t;this value used when player receiving pass',
+                     '\tmoveq\t#{v},d2\t\t\t\t\t;this value used when player receiving pass')]),
+    dict(name='nose4webbaseweight', recommended=False, section='n4w-teams', title='Base weight',
+         about="The weight in pounds a player's lightest weight value stands for: the screens show it plus 8 lb a step "
+               "(140 to 260 in the cartridge). For rosters of another era. The screens only: play uses the steps as ever. "
+               "Number only, in place.",
+         credits=OPT, prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[dict(env='N4W_BASE_WEIGHT', title='Lightest weight', choices=[
+             choice('', '140 lb', "the cartridge's"), choice('150', '150 lb'), choice('160', '160 lb'), choice('170', '170 lb')])],
+         values=[val('N4W_BASE_WEIGHT', 'front/stats94.asm', '\taddi.w\t#$8C,d0\t\t\t\t\t;add 140 lbs (minimum weight)',
+                     '\taddi.w\t#${h},d0\t\t\t\t\t;nose4webbaseweight: the lightest weight')]),
+]
+
+# ---- group B batch 2 (2026-12-11): referees, calls on a delayed penalty, shootout shooters, energy lost to hits and holds.
+C = 'engine/collide94.asm'
+ENERGY_ASM = f""";{T}nose4webhitenergy (mods/nose4webhitenergy): energy lost when knocked down or held. Our own code.
+;{T}The amounts are set at build time (mods/nose4web/values.js: N4W_HIT_ENERGY, N4W_HOLD_ENERGY); $1000 is full energy.
+
+N4WHitEnergy{T}{T}{T}{T}{T}{T};FallDown: a2 knocked down
+{T}movem.l{T}d0-d1/a2-a3,-(sp)
+{T}movea.l{T}a2,a3
+{T}move.w{T}#$CC,d1{T}{T}{T}{T};the knockdown's cost
+{T}bra.s{T}N4WLoseEnergy
+N4WHoldEnergy{T}{T}{T}{T}{T}{T};holdcheck: a3 held or hooked
+{T}movem.l{T}d0-d1/a2-a3,-(sp)
+{T}move.w{T}#$66,d1{T}{T}{T}{T};the hold's cost
+N4WLoseEnergy{T}{T}{T}{T}{T}{T};a3 the player, d1 the cost (the registers on the stack)
+{T}tst.w{T}position(a3){T}{T}{T};not a goalie
+{T}beq.s{T}.ex
+{T}move.w{T}d1,-(sp)
+{T}jsr{T}(getpde).l{T}{T}{T}{T};d0 his energy, a2 his team, d1 his place * 2
+{T}sub.w{T}(sp)+,d0
+{T}jsr{T}(setpde).l{T}{T}{T}{T};(none below 0)
+.ex
+{T}movem.l{T}(sp)+,d0-d1/a2-a3
+{T}rts
+"""
+MODS += [
+    dict(name='nose4webreferees', recommended=False, section='n4w-penalties', title='Referees',
+         about="How strict the referee is with holding, hooking, tripping, charging, roughing and goalie interference "
+               "(every player's Aggression counting as before), and whether a team can be called while the other team's "
+               "penalty is delayed (the cartridge never calls it: a known bug). Numbers and one branch, in place.",
+         credits='Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); the delayed penalty bug found by ' + MV + '; our own code.',
+         prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[
+             dict(env='N4W_REFEREES', title='Referee', choices=[
+                 choice('', 'As the cartridge'), choice('26', 'Very lenient', 'about half the calls'), choice('17', 'Lenient'),
+                 choice('9', 'Strict'), choice('6', 'Very strict', 'about twice the calls')]),
+             dict(env='N4W_DELAYED_CALLS', title='Calls on a delayed penalty', choices=[
+                 choice('', 'Never', "the cartridge's: the other team cannot be called"), choice('1', 'As at any time')]),
+         ],
+         values=[
+             val('N4W_REFEREES', C, '\tmulu.w\t#$D,d0\t\t\t\t\t;multiply d0 with 13 decimal', '\tmulu.w\t#{v},d0\t\t\t\t\t;nose4webreferees: the penalty roll\'s range'),
+             val('N4W_REFEREES', C, '\tcmp.w\t#4,d0\t\t\t\t\t;d0 = RNG(28-aggres)', '\tcmp.w\t#{m},d0\t\t\t\t\t;nose4webreferees: goalie interference',
+                 vmap={'26': '2', '17': '3', '9': '6', '6': '10'}),
+             val('N4W_DELAYED_CALLS', C, '.teamchk\t\t\t\t\t\t\t;penalty check by team\n\tbtst\t#pfteam,pflags(a3)\t\t;checks if home or away team\n',
+                 '.teamchk\t\t\t\t\t\t\t;penalty check by team\n\tbra.w\t.end\t\t\t\t\t\t;nose4webreferees: calls on a delayed penalty as at any time\n'),
+         ]),
+    dict(name='nose4webshootoutsc1', recommended=False, section='n4w-lines', title='Shootout shooters from Sc1',
+         about="A shootout's shooters come from each team's Sc1 line (the roster's, as Set Original Lines gives it), not "
+               "the NLC line. Two bytes more code, in place.",
+         credits=OPT,
+         edits=[('front/shootout94.asm', 169, 169, '#5,d0',
+                 f"{T}moveq{T}#5,d0{T}{T}{T}{T}{T};6 starters\n{T}addq.w{T}#8,a1{T}{T}{T}{T}{T};nose4webshootoutsc1: line 2, Sc1 (was line 1, NLC)")]),
+    dict(name='nose4webhitenergy', recommended=False, section='n4w-skating', title='Energy lost to hits',
+         about="With line changes on, a skater knocked down, or caught by a hold or hook, loses energy (the cartridge: "
+               "none). For leagues that want hits to wear players down. A few bytes of code, run on a knockdown or a hold.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), amounts measured by ' + MV + '; our own code.',
+         include=['n4w\\hitenergy94.asm'], files={'n4w/hitenergy94.asm': ENERGY_ASM},
+         prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[
+             dict(env='N4W_HIT_ENERGY', title='A knockdown costs', choices=[
+                 choice('', '5% of full', "a speed burst's cost"), choice('410', '10%'), choice('1365', 'A third'), choice('0', 'Nothing')]),
+             dict(env='N4W_HOLD_ENERGY', title='A hold or hook costs', choices=[
+                 choice('', '2.5% of full'), choice('204', '5%'), choice('682', 'A sixth'), choice('0', 'Nothing')]),
+         ],
+         values=[
+             val('N4W_HIT_ENERGY', 'n4w/hitenergy94.asm', '#$CC,d1', '#${h},d1'),
+             val('N4W_HOLD_ENERGY', 'n4w/hitenergy94.asm', '#$66,d1', '#${h},d1'),
+         ],
+         edits=[(C, 708, 708, '#$78,nopuck(a2)',
+                 f"{T}jsr{T}(N4WHitEnergy).l{T}{T}{T};nose4webhitenergy: a2 loses energy\n{T}move.b{T}#$78,nopuck(a2)"),
+                (C, 560, 560, '#SPAflail,d1',
+                 f"{T}jsr{T}(N4WHoldEnergy).l{T}{T}{T};nose4webhitenergy: a3 loses energy\n{T}move.w{T}#SPAflail,d1")]),
+]
+
+# ---- group B batch 3 (2026-12-11): injuries.
+def when(e, choices):
+    e['when'] = choices
+    return e
+
+
+MODS += [
+    dict(name='nose4webinjuries', recommended=False, section='n4w-checking', title='Injuries',
+         about="What a hit that would injure does: the cartridge's (the checker's Fighting rating picks the period or the "
+               "game), never an injury (just a fall), every injury for the period, every injury for the game, or the "
+               "penalty with no injury (the player lies down a while and skates on). Branches only, in place.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos (NHL94 forums) and ' + MV + '; our own code.',
+         prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[dict(env='N4W_INJURIES', title='Injuries', choices=[
+             choice('', 'As the cartridge'), choice('never', 'Never'), choice('period', 'For the period'),
+             choice('game', 'For the game'), choice('penalty', 'Penalty, no injury')])],
+         values=[
+             when(val('N4W_INJURIES', C, '\tbtst\t#gmclock,(gmode).w\t\t;check if clock running\n\tbne.w\t.22\n',
+                      '\tbtst\t#gmclock,(gmode).w\t\t;check if clock running\n\tbra.w\t.22\t\t\t\t\t\t;nose4webinjuries: never an injury\n'), ['never']),
+             when(val('N4W_INJURIES', C, '\tbne.w\t.not0\t\t\t\t\t;branch if H/F was more than 3\n',
+                      '\t\t\t\t\t\t\t\t;nose4webinjuries: every injury for the period (was bne.w .not0)\n'), ['period']),
+             when(val('N4W_INJURIES', C, '\tbne.w\t.not0\t\t\t\t\t;branch if H/F was more than 3\n',
+                      '\tbra.w\t.injurygame\t\t\t\t;nose4webinjuries: every injury for the game\n'), ['game']),
+             when(val('N4W_INJURIES', C, '\tbsr.w\tsetInjuryType\n',
+                      '\t\t\t\t\t\t\t\t;nose4webinjuries: the penalty with no injury (was bsr.w setInjuryType)\n'), ['penalty']),
+             when(val('N4W_INJURIES', C, '\tmove.w\t#4,(InjCntDown).w\n',
+                      '\t\t\t\t\t\t\t\t;nose4webinjuries: no injury box (was move.w #4,(InjCntDown).w)\n'), ['penalty']),
+         ]),
+]
+
+# ---- group B batch 4 (2026-12-11): the computer's most rested line, clutch time, choppy ice.
+CLUTCH_ASM = f""";{T}nose4webclutch (mods/nose4webclutch): clutch time. Our own code.
+;{T}In the last 2:00 of the third period with the score within a goal, everyone on the ice plays half a rating point
+;{T}better: +3 (of 0-30) to each working rating setplayer builds, but Aggression (attribute $F). setplayer runs at each
+;{T}faceoff, change on the fly and return from the box, so the bonus comes and goes there.
+;{T}In: d3 the rating (0-$1E), TempWord2 the attribute. Out: d3. Every other register kept.
+
+N4WClutch
+{T}cmpi.w{T}#2,(gsp).w{T}{T}{T}{T};the third period (not overtime)
+{T}bne.s{T}.ex
+{T}cmpi.w{T}#$78,(gameclock).w{T}{T};the last 2:00
+{T}bhi.s{T}.ex
+{T}cmpi.w{T}#$F,(TempWord2).w{T}{T};not Aggression
+{T}beq.s{T}.ex
+{T}move.w{T}d0,-(sp)
+{T}move.w{T}(tmstruct+tmscore).l,d0
+{T}sub.w{T}(awtmstruct+tmscore).l,d0
+{T}addq.w{T}#1,d0{T}{T}{T}{T}{T};-1, 0 or 1 -> 0 to 2
+{T}cmpi.w{T}#2,d0
+{T}bhi.s{T}.pop{T}{T}{T}{T}{T};not close
+{T}addq.w{T}#3,d3
+{T}cmpi.w{T}#$1E,d3
+{T}bls.s{T}.pop
+{T}moveq{T}#$1E,d3
+.pop
+{T}move.w{T}(sp)+,d0
+.ex
+{T}rts
+"""
+
+RESTED_ASM = f""";{T}nose4webrestedlines (mods/nose4webrestedlines): the computer's most rested line. Our own code.
+;{T}CompLine at even strength: tmline(a2) = whichever of lines 0-2 has the most energy (getlinee), on a tie the lower.
+;{T}a2 = the team. d0-d1 changed (CompLine saved them).
+
+N4WRestedLine
+{T}clr.w{T}-(sp){T}{T}{T}{T}{T};the best line so far
+{T}moveq{T}#0,d0
+{T}jsr{T}(getlinee).l
+{T}move.w{T}d0,d1{T}{T}{T}{T}{T};its energy
+{T}moveq{T}#1,d0
+{T}jsr{T}(getlinee).l
+{T}cmp.w{T}d1,d0
+{T}bls.s{T}.1
+{T}move.w{T}d0,d1
+{T}move.w{T}#1,(sp)
+.1{T}moveq{T}#2,d0
+{T}jsr{T}(getlinee).l
+{T}cmp.w{T}d1,d0
+{T}bls.s{T}.2
+{T}move.w{T}#2,(sp)
+.2{T}move.w{T}(sp)+,tmline(a2)
+{T}rts
+"""
+
+CHOPPY_ASM = f""";{T}nose4webchoppyice (mods/nose4webchoppyice): choppy ice. Our own code.
+;{T}The ice wears through each period: the puck on the ice slows a little more as the period goes on, up to a quarter
+;{T}more at its end, and fresh ice after each intermission. Called after updateplayers has slowed a3 by its speed >> d2.
+;{T}For the puck on the ice only: Xvel and Yvel lose (their speed >> d2) x L / 16 more, L the quarters of the period gone
+;{T}(0 to 4), rounded by the fraction of its position (so the game's random numbers are not touched). Every register kept.
+
+N4WChoppyIce
+{T}cmpa.w{T}#(puckx-M68K_RAM),a3{T};the puck
+{T}bne.s{T}.ex
+{T}tst.w{T}Zpos(a3){T}{T}{T}{T};on the ice
+{T}bne.s{T}.ex
+{T}movem.l{T}d0-d1/d3,-(sp)
+{T}move.w{T}(PerTimeTotal).w,d1{T}{T};L = (total - clock) * 4 / total
+{T}beq.s{T}.pop
+{T}move.w{T}d1,d3
+{T}sub.w{T}(gameclock).w,d3
+{T}bls.s{T}.pop
+{T}lsl.w{T}#2,d3
+{T}ext.l{T}d3
+{T}divu.w{T}d1,d3{T}{T}{T}{T}{T};d3 = L
+{T}beq.s{T}.pop
+{T}move.w{T}Xvel(a3),d0
+{T}bsr.s{T}.more
+{T}sub.w{T}d0,Xvel(a3)
+{T}move.w{T}Yvel(a3),d0
+{T}bsr.s{T}.more
+{T}sub.w{T}d0,Yvel(a3)
+.pop
+{T}movem.l{T}(sp)+,d0-d1/d3
+.ex
+{T}rts
+.more{T}{T}{T}{T}{T}{T}{T};d0 = (d0 >> d2) * L / 16, rounded by the position's fraction
+{T}asr.w{T}d2,d0
+{T}muls.w{T}d3,d0
+{T}moveq{T}#$F,d1
+{T}and.w{T}2(a3),d1{T}{T}{T}{T};(Xpos's fraction: a different 0-15 each frame the puck moves)
+{T}tst.w{T}d0
+{T}bpl.s{T}.p
+{T}neg.w{T}d1
+.p{T}add.w{T}d1,d0
+{T}asr.w{T}#4,d0
+{T}rts
+"""
+
+MODS += [
+    dict(name='nose4webrestedlines', recommended=False, section='n4w-lines', title="Computer's most rested line",
+         about="With line changes on, at even strength the computer sends out whichever of its three lines has the most "
+               "energy (on a tie the lower line), whatever the other team has on. The cartridge's home team matches the "
+               "other team's line and the visitors take Sc1, else Sc2, so the Chk line hardly plays. Power plays and "
+               "penalty kills as before. A few bytes of code, at a line change.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from a league\'s report and ' + MV + '; our own code.',
+         include=['n4w\\rested94.asm'], files={'n4w/rested94.asm': RESTED_ASM},
+         edits=[(L, 5920, 5921, 'tmstruct-M68K_RAM',
+                 f"{T}jsr{T}(N4WRestedLine).l{T}{T}{T};nose4webrestedlines: the most rested of lines 0-2\n{T}bra.w{T}.ex")]),
+    dict(name='nose4webclutch', recommended=False, section='n4w-skating', title='Clutch time',
+         about="In the last 2:00 of a close third period (within a goal) everyone on the ice plays half a rating point "
+               "better, Aggression aside. It starts and ends at the next faceoff or change. A few bytes of code, run as "
+               "a player's ratings are set.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with ' + MV + '; our own code.',
+         include=['n4w\\clutch94.asm'], files={'n4w/clutch94.asm': CLUTCH_ASM},
+         edits=[('front/crowd94.asm', 243, 244, 'andi.w',
+                 f".MaskAttribMathResult{T}{T}{T}{T};value in range\n{T}jsr{T}(N4WClutch).l{T}{T}{T};nose4webclutch: +3 in clutch time\n"
+                 f"{T}andi.w{T}#$FF,d3{T}{T}{T}{T}{T};pass only lower byte")]),
+    dict(name='nose4webchoppyice', recommended=False, section='n4w-skating', title='Choppy ice',
+         about="The ice wears through each period: the puck slows a little more as the period goes on, up to a quarter "
+               "more at its end, and the ice is fresh after each intermission. Skaters as before. A few bytes of code, "
+               "run each frame for each object on the ice.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with ' + MV + '; our own code.',
+         include=['n4w\\choppy94.asm'], files={'n4w/choppy94.asm': CHOPPY_ASM},
+         edits=[(L, 183, 183, 'Yvel slowed',
+                 f".y2{T}{T}{T}{T}{T}{T}{T}{T}{T};Yvel slowed\n{T}jsr{T}(N4WChoppyIce).l{T}{T}{T};nose4webchoppyice: the puck a little more")]),
+]
+
+# ---- group B batch 5 (2026-12-11): the real-time clock.
+MODS += [
+    dict(name='nose4webrealtime', recommended=False, section='n4w-league', title='Real-time clock',
+         about="The game clock, the penalty clocks and the shootout clock count true seconds (60 frames a second), not "
+               "the cartridge's 2.5 times as fast: a 20-minute period takes 20 minutes. Numbers only, in place.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from the NHL94 forums; our own code.',
+         edits=[('engine/video94.asm', 31, 31, '#jiffy',
+                 f"{T}subi.w{T}#$444,(gameclock+2).w{T};nose4webrealtime: 1/60 s a frame (was #jiffy, 1/24 s)"),
+                ('engine/video94.asm', 49, 49, '#$AAA',
+                 f"{T}subi.w{T}#$444,(shootoutjiffy).w{T};nose4webrealtime: 1/60 s a frame (was #$AAA)"),
+                ('engine/penalty94.asm', 774, 774, '#jps',
+                 f"{T}addi.w{T}#60,(Penaltytimer).w{T};nose4webrealtime: 60 a second (was #jps, 24)")]),
 ]
