@@ -1,6 +1,6 @@
 # Crowd bonus fix (`nose4webcrowd`)
 
-When the crowd meter passes its record, skaters are meant to get +2 Agility and Speed while it lasts. A flag the cartridge always sets gave the bonus all game. It now comes only while the crowd is past its record (about 3/4 of play). Not with Sega CD skating, which doubles the bonus. In place: no ROM space.
+When the crowd meter passes its record, skaters are meant to get +2 Agility and Speed while it lasts. A flag the cartridge always sets gave the bonus all game. It now comes only while the crowd is past its record (about 3/4 of play). With Sega CD skating its doubled bonus follows the meter too. In place: no ROM space.
 
 Credits: Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.
 
