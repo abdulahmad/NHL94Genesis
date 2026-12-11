@@ -1,9 +1,10 @@
 // nose4web values: the prebuild of the nose4web mods that change numbers (mod.json "values"). Our own code.
 // A mod's prebuild is one line, require('../nose4web/values.js')(__dirname): this reads that mod's mod.json "values", each
 //   { "env": a setting's environment variable (mod.json "settings"), "file": a file under modsrc/, "find": the text of one
-//     line that must be in it exactly once (with the mods before this one laid over src/), "to": the line's new text }
-// and, when the setting is not its default (empty: the cartridge's own), puts "to" in place of "find" with {v} the setting's
-// value, {h} it in hex and {nh} minus it as a 16-bit hex word (for a lower limit). Nothing changes when every setting is
+//     line (or lines) that must be in it exactly once, or "count" times (with the mods before this one laid over src/),
+//     "to": the new text }
+// and, when the setting is not its default (empty: the cartridge's own), puts "to" in place of every "find" with {v} the
+// setting's value, {h} it in hex, {h2} it as two hex digits and {nh} minus it as a 16-bit hex word (for a lower limit). Nothing changes when every setting is
 // the cartridge's.
 const fs = require('fs');
 const path = require('path');
@@ -24,14 +25,15 @@ module.exports = function values(dir) {
         const v = parseInt(raw, 10);
         const file = path.join(src, e.file);
         let t = fs.readFileSync(file, 'latin1');
-        const at = t.indexOf(e.find);
-        if (at < 0 || t.indexOf(e.find, at + 1) >= 0) {
-            console.error(`${name}: modsrc/${e.file}: "${e.find.trim()}" is not there exactly once (another mod changed it?)`);
+        const want = e.count || 1;
+        const parts = t.split(e.find);
+        if (parts.length - 1 !== want) {
+            console.error(`${name}: modsrc/${e.file}: "${e.find.trim()}" is there ${parts.length - 1} times, not ${want} (another mod changed it?)`);
             process.exit(1);
         }
-        const to = e.to.replace(/\{v\}/g, String(v)).replace(/\{h\}/g, v.toString(16).toUpperCase())
-            .replace(/\{nh\}/g, ((-v) & 0xFFFF).toString(16).toUpperCase());
-        t = t.slice(0, at) + to + t.slice(at + e.find.length);
+        const to = e.to.replace(/\{v\}/g, String(v)).replace(/\{h2\}/g, v.toString(16).toUpperCase().padStart(2, '0'))
+            .replace(/\{h\}/g, v.toString(16).toUpperCase()).replace(/\{nh\}/g, ((-v) & 0xFFFF).toString(16).toUpperCase());
+        t = parts.join(to);
         fs.writeFileSync(file, t, 'latin1');
         done.push(`${e.env}=${raw}`);
     }
