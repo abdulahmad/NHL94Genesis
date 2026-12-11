@@ -10,26 +10,15 @@
   "group": "nose4web",
   "cost": {
     "lowBytes": 0,
-    "codeBytes": 46,
+    "codeBytes": 30,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [
-      1,
-      3,
-      7
-    ],
-    "measured": "2026-12-08",
-    "commit": "99af593",
-    "missedPct": [
-      7.2,
-      6.2,
-      6.8
-    ],
-    "missedStockPct": [
-      7.2,
-      6.6,
-      5.7
-    ],
-    "lines": 4.6
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [7.1, 7.0],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -8.9,
+    "ownLines": 0.0
   }
 }
