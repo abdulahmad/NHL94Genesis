@@ -1,0 +1,157 @@
+{
+  "title": "Energy and skating",
+  "section": "n4w-skating",
+  "about": "With line changes on: how fast players tire on the ice and get their energy back on the bench, what a C-button speed burst costs and gives, and how sharply a skater stops and turns. Every setting's first choice is the cartridge's. Numbers only, in place: no ROM space.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "recommended": false,
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_DRAIN",
+      "title": "Tiring on the ice",
+      "choices": [
+        {
+          "value": "",
+          "title": "33",
+          "about": "the cartridge's: energy lost every 128 frames"
+        },
+        {
+          "value": "24",
+          "title": "24 (slower)"
+        },
+        {
+          "value": "48",
+          "title": "48 (faster)"
+        },
+        {
+          "value": "16",
+          "title": "16 (the least)",
+          "about": "below it a rested player's endurance bonus outgrows the loss"
+        }
+      ]
+    },
+    {
+      "env": "N4W_RECOVERY",
+      "title": "Rest on the bench",
+      "choices": [
+        {
+          "value": "",
+          "title": "9",
+          "about": "the cartridge's: energy back a frame"
+        },
+        {
+          "value": "6",
+          "title": "6 (slower)"
+        },
+        {
+          "value": "14",
+          "title": "14 (faster)"
+        }
+      ]
+    },
+    {
+      "env": "N4W_BURST_COST",
+      "title": "Speed burst costs",
+      "choices": [
+        {
+          "value": "",
+          "title": "5%",
+          "about": "the cartridge's 204 of 4096"
+        },
+        {
+          "value": "102",
+          "title": "2.5%"
+        },
+        {
+          "value": "0",
+          "title": "Nothing"
+        }
+      ]
+    },
+    {
+      "env": "N4W_BURST_PUSH",
+      "title": "Speed burst gives",
+      "choices": [
+        {
+          "value": "",
+          "title": "By energy",
+          "about": "the cartridge's: up to 32, less when tired"
+        },
+        {
+          "value": "32",
+          "title": "32, tired or not"
+        }
+      ]
+    },
+    {
+      "env": "N4W_TURN",
+      "title": "Stopping and turning",
+      "choices": [
+        {
+          "value": "",
+          "title": "150",
+          "about": "the cartridge's"
+        },
+        {
+          "value": "225",
+          "title": "225 (sharper)"
+        },
+        {
+          "value": "100",
+          "title": "100 (longer slide)"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_DRAIN",
+      "file": "engine/logic94.asm",
+      "find": "\tsubi.w\t#$21,d0",
+      "to": "\tsubi.w\t#${h},d0"
+    },
+    {
+      "env": "N4W_RECOVERY",
+      "file": "engine/hockey94.asm",
+      "find": "\taddi.w\t#9,tmpde(a2,d0.w)",
+      "to": "\taddi.w\t#{v},tmpde(a2,d0.w)"
+    },
+    {
+      "env": "N4W_BURST_COST",
+      "file": "engine/logic94.asm",
+      "find": "\tsubi.w\t#$CC,d0",
+      "to": "\tsubi.w\t#${h},d0"
+    },
+    {
+      "env": "N4W_BURST_PUSH",
+      "file": "engine/logic94.asm",
+      "find": "\tlsr.w\t#7,d0\t",
+      "to": "\tmoveq\t#${h},d0\t"
+    },
+    {
+      "env": "N4W_TURN",
+      "file": "engine/logic94.asm",
+      "find": "\taddi.w\t#$96,Xvel(a3)",
+      "to": "\taddi.w\t#${h},Xvel(a3)"
+    },
+    {
+      "env": "N4W_TURN",
+      "file": "engine/logic94.asm",
+      "find": "\tsubi.w\t#$96,Xvel(a3)",
+      "to": "\tsubi.w\t#${h},Xvel(a3)"
+    },
+    {
+      "env": "N4W_TURN",
+      "file": "engine/logic94.asm",
+      "find": "\taddi.w\t#$96,Yvel(a3)",
+      "to": "\taddi.w\t#${h},Yvel(a3)"
+    },
+    {
+      "env": "N4W_TURN",
+      "file": "engine/logic94.asm",
+      "find": "\tsubi.w\t#$96,Yvel(a3)",
+      "to": "\tsubi.w\t#${h},Yvel(a3)"
+    }
+  ],
+  "group": "nose4web"
+}

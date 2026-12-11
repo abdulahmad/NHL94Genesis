@@ -55,7 +55,7 @@ for m in MODS:
         fp = os.path.join(d, rel)
         os.makedirs(os.path.dirname(fp), exist_ok=True)
         open(fp, 'w', encoding='utf8').write(text)
-    j = {k: m[k] for k in ('title', 'section', 'about', 'credits', 'recommended', 'hidden', 'include', 'needs', 'defines', 'prebuild', 'conflicts') if k in m}
+    j = {k: m[k] for k in ('title', 'section', 'about', 'credits', 'recommended', 'hidden', 'include', 'needs', 'defines', 'prebuild', 'conflicts', 'settings', 'values') if k in m}
     j['group'] = 'nose4web'
     old = os.path.join(d, 'mod.json')
     if os.path.exists(old):

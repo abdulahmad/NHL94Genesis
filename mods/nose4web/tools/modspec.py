@@ -563,3 +563,110 @@ MODS += [
          edits=[('graphics94.asm', 130, 130, 'IceRinkHor.map.jim',
                  f"{T}incbin{T}..\\Extracted\\NHL94\\Graphics\\IceRinkHormod.map.jim{T};nose4webgreenfan")]),
 ]
+
+# ---- batch 1 (2026-12-11): NOSE4Web's number settings, as mods with settings (mod.json "settings" + "values", read by
+# mods/nose4web/values.js at build time). Each choice's value is the number put in the cartridge's instruction; the first
+# choice (empty) keeps the cartridge's own.
+VALUES_JS = "// the nose4web values prebuild (mods/nose4web/values.js): this mod's mod.json \"values\". Our own code.\nrequire('../nose4web/values.js')(__dirname);\n"
+OPT = 'An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.'
+
+
+def choice(v, title, about=''):
+    return dict(value=v, title=title, about=about) if about else dict(value=v, title=title)
+
+
+def val(env, f, find, to):
+    return dict(env=env, file=f, find=find, to=to)
+
+
+L = 'engine/logic94.asm'
+MODS += [
+    dict(name='nose4webgoalie', recommended=False, section='n4w-goalies', title='Goalie limits',
+         about="How long a goalie may hold the puck before the whistle (also after a dive catch), and how far a goalie you "
+               "control may go: to either side of the net, out of the net without the puck, and up the ice with it before "
+               "the whistle. Every setting's first choice is the cartridge's. Numbers only, in place: no ROM space.",
+         credits=OPT, prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[
+             dict(env='N4W_GOALIE_HOLD', title='Hold before the whistle', choices=[
+                 choice('', '2.3 s', "the cartridge's 140 frames"), choice('90', '1.5 s'), choice('180', '3 s'), choice('300', '5 s')]),
+             dict(env='N4W_GOALIE_DIVE', title='Hold after a dive catch', choices=[
+                 choice('', 'At once', "the cartridge's 5 frames after he is up"), choice('60', '1 s'), choice('120', '2 s')]),
+             dict(env='N4W_GOALIE_WIDTH', title='Pad goalie: to each side', choices=[
+                 choice('', '36', "the cartridge's"), choice('24', '24 (less far)'), choice('48', '48 (wider)')]),
+             dict(env='N4W_GOALIE_OUT', title='Pad goalie: out of the net', choices=[
+                 choice('', '231', "the cartridge's (from centre ice)"), choice('245', '245 (not as far)'), choice('215', '215 (farther)'), choice('200', '200 (farther still)')]),
+             dict(env='N4W_GOALIE_LINE', title='Pad goalie: carry the puck to', choices=[
+                 choice('', '170', "the cartridge's (from centre ice; past it the whistle)"), choice('200', '200 (less far)'), choice('140', '140 (farther)')]),
+         ],
+         values=[
+             val('N4W_GOALIE_HOLD', 'engine/collide94.asm', '\tmove.w\t#$8C,temp5(a2)', '\tmove.w\t#${h},temp5(a2)'),
+             val('N4W_GOALIE_DIVE', 'engine/collide94.asm', '\tmove.w\t#5,temp5(a2)', '\tmove.w\t#${h},temp5(a2)'),
+             val('N4W_GOALIE_WIDTH', L, '\tcmpi.w\t#$24,(a3)', '\tcmpi.w\t#${h},(a3)'),
+             val('N4W_GOALIE_WIDTH', L, '\tcmpi.w\t#$FFDC,(a3)', '\tcmpi.w\t#${nh},(a3)'),
+             val('N4W_GOALIE_OUT', L, '\tcmpi.w\t#$E7,Ypos(a3)', '\tcmpi.w\t#${h},Ypos(a3)'),
+             val('N4W_GOALIE_OUT', L, '\tcmpi.w\t#$FF19,Ypos(a3)', '\tcmpi.w\t#${nh},Ypos(a3)'),
+             val('N4W_GOALIE_LINE', L, '\tcmp.w\t#$AA,d1', '\tcmp.w\t#${h},d1'),
+             val('N4W_GOALIE_LINE', L, '\tcmp.w\t#$FF56,d1', '\tcmp.w\t#${nh},d1'),
+         ]),
+    dict(name='nose4webenergy', recommended=False, section='n4w-skating', title='Energy and skating',
+         about="With line changes on: how fast players tire on the ice and get their energy back on the bench, what a C-button "
+               "speed burst costs and gives, and how sharply a skater stops and turns. Every setting's first choice is the "
+               "cartridge's. Numbers only, in place: no ROM space.",
+         credits=OPT, prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[
+             dict(env='N4W_DRAIN', title='Tiring on the ice', choices=[
+                 choice('', '33', "the cartridge's: energy lost every 128 frames"), choice('24', '24 (slower)'), choice('48', '48 (faster)'), choice('16', '16 (the least)', 'below it a rested player\'s endurance bonus outgrows the loss')]),
+             dict(env='N4W_RECOVERY', title='Rest on the bench', choices=[
+                 choice('', '9', "the cartridge's: energy back a frame"), choice('6', '6 (slower)'), choice('14', '14 (faster)')]),
+             dict(env='N4W_BURST_COST', title='Speed burst costs', choices=[
+                 choice('', '5%', "the cartridge's 204 of 4096"), choice('102', '2.5%'), choice('0', 'Nothing')]),
+             dict(env='N4W_BURST_PUSH', title='Speed burst gives', choices=[
+                 choice('', 'By energy', "the cartridge's: up to 32, less when tired"), choice('32', '32, tired or not')]),
+             dict(env='N4W_TURN', title='Stopping and turning', choices=[
+                 choice('', '150', "the cartridge's"), choice('225', '225 (sharper)'), choice('100', '100 (longer slide)')]),
+         ],
+         values=[
+             val('N4W_DRAIN', L, '\tsubi.w\t#$21,d0', '\tsubi.w\t#${h},d0'),
+             val('N4W_RECOVERY', 'engine/hockey94.asm', '\taddi.w\t#9,tmpde(a2,d0.w)', '\taddi.w\t#{v},tmpde(a2,d0.w)'),
+             val('N4W_BURST_COST', L, '\tsubi.w\t#$CC,d0', '\tsubi.w\t#${h},d0'),
+             val('N4W_BURST_PUSH', L, '\tlsr.w\t#7,d0\t', '\tmoveq\t#${h},d0\t'),
+             val('N4W_TURN', L, '\taddi.w\t#$96,Xvel(a3)', '\taddi.w\t#${h},Xvel(a3)'),
+             val('N4W_TURN', L, '\tsubi.w\t#$96,Xvel(a3)', '\tsubi.w\t#${h},Xvel(a3)'),
+             val('N4W_TURN', L, '\taddi.w\t#$96,Yvel(a3)', '\taddi.w\t#${h},Yvel(a3)'),
+             val('N4W_TURN', L, '\tsubi.w\t#$96,Yvel(a3)', '\tsubi.w\t#${h},Yvel(a3)'),
+         ]),
+    dict(name='nose4webpenaltytime', recommended=False, section='n4w-penalties', title='Penalty time',
+         about="How many seconds each penalty minute keeps a player in the box, for leagues that play shorter periods. The "
+               "statistics still show the usual minutes. Number only, in place: no ROM space.",
+         credits=OPT, prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[dict(env='N4W_PENALTY_SECONDS', title='A penalty minute', choices=[
+             choice('', '60 s', "the cartridge's"), choice('45', '45 s'), choice('40', '40 s'), choice('30', '30 s'), choice('20', '20 s')])],
+         values=[val('N4W_PENALTY_SECONDS', 'engine/penalty94.asm', '\tmulu.w\t#$3C,d2', '\tmulu.w\t#${h},d2')]),
+    dict(name='nose4weblinebox', recommended=False, section='n4w-lines', title='Line change box time',
+         about="How long the line change box before a faceoff stays open, the same for both teams (the cartridge gives the "
+               "home team 10 seconds and the visitors 6). Numbers only, in place: no ROM space.",
+         credits=OPT, prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[dict(env='N4W_LINE_BOX', title='The box stays open', choices=[
+             choice('', 'Home 10 s, visitors 6 s', "the cartridge's"), choice('360', '6 s each'), choice('480', '8 s each'), choice('600', '10 s each')])],
+         values=[val('N4W_LINE_BOX', L, '\tmove.w\t#$168,temp2(a2)', '\tmove.w\t#${h},temp2(a2)'),
+                 val('N4W_LINE_BOX', L, '\tmove.w\t#$258,temp1(a2)', '\tmove.w\t#${h},temp1(a2)')]),
+    dict(name='nose4webhotcold', recommended=False, section='n4w-teams', title='Hot and cold range',
+         about="How far hot and cold swing a player's ratings each game: the cartridge rolls -9 to +8 for each. Number only, "
+               "in place: no ROM space.",
+         credits=OPT, prebuild='values.js', extra={'values.js': VALUES_JS},
+         settings=[dict(env='N4W_HOT_COLD', title='Swing', choices=[
+             choice('', '-9 to 8', "the cartridge's"), choice('6', '-6 to 5'), choice('3', '-3 to 2'), choice('1', '-1 to 0 (almost none)')])],
+         values=[val('N4W_HOT_COLD', 'front/crowd94.asm', '\tmove.w\t#9,d0\t', '\tmove.w\t#{v},d0\t')]),
+    dict(name='nose4webnoicing', recommended=False, section='n4w-league', title='No icing', conflicts=['nose4webhybridicing'],
+         about="Icing is never called. One branch changed, in place: no ROM space.",
+         credits=OPT,
+         edits=[(L, 6648, 6649, 'ifok',
+                 f"{T}btst{T}#ifok,(iflags).w{T}{T};check if icing\n{T}bra.w{T}.notice{T}{T}{T}{T}{T};nose4webnoicing: never called")]),
+    dict(name='nose4webofflinesc1', recommended=False, section='n4w-lines', title='Line changes Off: Sc1',
+         about="With line changes Off (or Auto), the teams play their Sc1 line all game, not the NLC (no line change) line. "
+               "Six bytes more code.",
+         credits=OPT,
+         edits=[('engine/setup94.asm', 700, 702, 'skip line 2',
+                 f"{T}move.l{T}8(a0),(a1)+{T}{T}{T};nose4webofflinesc1: Sc1 (line 2) in line 1's place\n"
+                 f"{T}move.l{T}12(a0),(a1)+\n{T}lea{T}16(a0),a0{T}{T}{T}{T};lines 3-8 next")]),
+]
