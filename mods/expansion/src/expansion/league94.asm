@@ -273,7 +273,13 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		asl.w	#4,d0
 		movem.l	d4-d7/a2-a3,-(sp)
 		movea.l	a2,a0
+		btst	#1,1(a3)			;header bit 1: the $7C0 tiles are the rink line's (line 0),
+		beq.s	.f7home				;never through the jersey's slot table
+		jsr	(DoDMApro).l
+		bra.s	.f7done
+.f7home
 		bsr.w	XIceDma
+.f7done
 		movem.l	(sp)+,d4-d7/a2-a3
 		move.w	d7,d0
 		mulu.w	#$20,d0
@@ -297,7 +303,7 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		rts
 XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word. a3 = header.
 		move.w	#$4000,d6			;line 2: the home jersey in CRAM
-		tst.b	1(a3)				;crowd crest: line 1, the same in every game
+		btst	#0,1(a3)			;crowd crest: line 1, the same in every game
 		beq.s	.ln
 		move.w	#$2000,d6
 .ln
@@ -309,9 +315,16 @@ XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word. a3 = 
 		bsr.w	XIceLe
 		move.w	d0,d1
 		move.w	(sp)+,d0
+		btst	#1,1(a3)			;header bit 1: cells romleague put on line 0 (the rink's
+		beq.s	.home				;colours: the red line through a crest whose jersey has no
+		move.w	d1,d2				;red) keep it
+		andi.w	#$6000,d2
+		beq.s	.kept
+.home
 		andi.w	#$9FFF,d1			;drop the cell's old line. The 24 centre cells are already
 		or.w	d6,d1				;line 2; the ring around them is line 0 (the ice). The tiles
 								;are indexed for the home palette, not the ice.
+.kept
 		move.w	d0,d2				;romleague's address uses the rink map's row, and plane B is
 		sub.w	(VmMAP2).w,d2			;only 32 rows (updatescroll puts map row y on plane row y&$1F).
 		bmi.s	.abs				;An address past the plane lands in the tiles and the sprites.
@@ -340,7 +353,7 @@ XIceDma	;a0 = crest tiles, d0 = words, d1 = vram address. Plain DMA, or through 
 		;template each put a different order in line 2 (PcsSetColors); PcsNib is that jersey's table,
 		;home or the one the selector picked. A crowd crest stays in line 1's order. a3 = the header.
 	if	PCSPR
-	tst.b	1(a3)
+	btst	#0,1(a3)
 	bne.s	.plain
 	movem.l	d0-d2/a0-a1,-(sp)
 	jsr	(PcsRomIn).l
