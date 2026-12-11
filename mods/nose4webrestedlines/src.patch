@@ -1,0 +1,15 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..23f2e8e 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -5917,8 +5917,8 @@ CompLine							;find good line for comp to switch to. a2 = team, a1 = other team
+ 	movem.l	(sp)+,d0-d2/a0
+ 	rts
+ .nopwr								;d1 = 0
+-	cmpa.w	#(tmstruct-M68K_RAM),a2	;find normal line
+-	bne.w	.away					;visitors use the other table
++	jsr	(N4WRestedLine).l			;nose4webrestedlines: the most rested of lines 0-2
++	bra.w	.ex
+ 	moveq	#2,d1
+ 	lea	.hl1(pc),a0					;a0 = row of .hl1 (7 words, indexed by the other team's line)
+ 	cmpi.w	#2,(gsp).w

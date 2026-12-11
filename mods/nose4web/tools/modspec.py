@@ -914,3 +914,130 @@ MODS += [
                       '\t\t\t\t\t\t\t\t;nose4webinjuries: no injury box (was move.w #4,(InjCntDown).w)\n'), ['penalty']),
          ]),
 ]
+
+# ---- group B batch 4 (2026-12-11): the computer's most rested line, clutch time, choppy ice.
+CLUTCH_ASM = f""";{T}nose4webclutch (mods/nose4webclutch): clutch time. Our own code.
+;{T}In the last 2:00 of the third period with the score within a goal, everyone on the ice plays half a rating point
+;{T}better: +3 (of 0-30) to each working rating setplayer builds, but Aggression (attribute $F). setplayer runs at each
+;{T}faceoff, change on the fly and return from the box, so the bonus comes and goes there.
+;{T}In: d3 the rating (0-$1E), TempWord2 the attribute. Out: d3. Every other register kept.
+
+N4WClutch
+{T}cmpi.w{T}#2,(gsp).w{T}{T}{T}{T};the third period (not overtime)
+{T}bne.s{T}.ex
+{T}cmpi.w{T}#$78,(gameclock).w{T}{T};the last 2:00
+{T}bhi.s{T}.ex
+{T}cmpi.w{T}#$F,(TempWord2).w{T}{T};not Aggression
+{T}beq.s{T}.ex
+{T}move.w{T}d0,-(sp)
+{T}move.w{T}(tmstruct+tmscore).l,d0
+{T}sub.w{T}(awtmstruct+tmscore).l,d0
+{T}addq.w{T}#1,d0{T}{T}{T}{T}{T};-1, 0 or 1 -> 0 to 2
+{T}cmpi.w{T}#2,d0
+{T}bhi.s{T}.pop{T}{T}{T}{T}{T};not close
+{T}addq.w{T}#3,d3
+{T}cmpi.w{T}#$1E,d3
+{T}bls.s{T}.pop
+{T}moveq{T}#$1E,d3
+.pop
+{T}move.w{T}(sp)+,d0
+.ex
+{T}rts
+"""
+
+RESTED_ASM = f""";{T}nose4webrestedlines (mods/nose4webrestedlines): the computer's most rested line. Our own code.
+;{T}CompLine at even strength: tmline(a2) = whichever of lines 0-2 has the most energy (getlinee), on a tie the lower.
+;{T}a2 = the team. d0-d1 changed (CompLine saved them).
+
+N4WRestedLine
+{T}clr.w{T}-(sp){T}{T}{T}{T}{T};the best line so far
+{T}moveq{T}#0,d0
+{T}jsr{T}(getlinee).l
+{T}move.w{T}d0,d1{T}{T}{T}{T}{T};its energy
+{T}moveq{T}#1,d0
+{T}jsr{T}(getlinee).l
+{T}cmp.w{T}d1,d0
+{T}bls.s{T}.1
+{T}move.w{T}d0,d1
+{T}move.w{T}#1,(sp)
+.1{T}moveq{T}#2,d0
+{T}jsr{T}(getlinee).l
+{T}cmp.w{T}d1,d0
+{T}bls.s{T}.2
+{T}move.w{T}#2,(sp)
+.2{T}move.w{T}(sp)+,tmline(a2)
+{T}rts
+"""
+
+CHOPPY_ASM = f""";{T}nose4webchoppyice (mods/nose4webchoppyice): choppy ice. Our own code.
+;{T}The ice wears through each period: the puck on the ice slows a little more as the period goes on, up to a quarter
+;{T}more at its end, and fresh ice after each intermission. Called after updateplayers has slowed a3 by its speed >> d2.
+;{T}For the puck on the ice only: Xvel and Yvel lose (their speed >> d2) x L / 16 more, L the quarters of the period gone
+;{T}(0 to 4), rounded by the fraction of its position (so the game's random numbers are not touched). Every register kept.
+
+N4WChoppyIce
+{T}cmpa.w{T}#(puckx-M68K_RAM),a3{T};the puck
+{T}bne.s{T}.ex
+{T}tst.w{T}Zpos(a3){T}{T}{T}{T};on the ice
+{T}bne.s{T}.ex
+{T}movem.l{T}d0-d1/d3,-(sp)
+{T}move.w{T}(PerTimeTotal).w,d1{T}{T};L = (total - clock) * 4 / total
+{T}beq.s{T}.pop
+{T}move.w{T}d1,d3
+{T}sub.w{T}(gameclock).w,d3
+{T}bls.s{T}.pop
+{T}lsl.w{T}#2,d3
+{T}ext.l{T}d3
+{T}divu.w{T}d1,d3{T}{T}{T}{T}{T};d3 = L
+{T}beq.s{T}.pop
+{T}move.w{T}Xvel(a3),d0
+{T}bsr.s{T}.more
+{T}sub.w{T}d0,Xvel(a3)
+{T}move.w{T}Yvel(a3),d0
+{T}bsr.s{T}.more
+{T}sub.w{T}d0,Yvel(a3)
+.pop
+{T}movem.l{T}(sp)+,d0-d1/d3
+.ex
+{T}rts
+.more{T}{T}{T}{T}{T}{T}{T};d0 = (d0 >> d2) * L / 16, rounded by the position's fraction
+{T}asr.w{T}d2,d0
+{T}muls.w{T}d3,d0
+{T}moveq{T}#$F,d1
+{T}and.w{T}2(a3),d1{T}{T}{T}{T};(Xpos's fraction: a different 0-15 each frame the puck moves)
+{T}tst.w{T}d0
+{T}bpl.s{T}.p
+{T}neg.w{T}d1
+.p{T}add.w{T}d1,d0
+{T}asr.w{T}#4,d0
+{T}rts
+"""
+
+MODS += [
+    dict(name='nose4webrestedlines', recommended=False, section='n4w-lines', title="Computer's most rested line",
+         about="With line changes on, at even strength the computer sends out whichever of its three lines has the most "
+               "energy (on a tie the lower line), whatever the other team has on. The cartridge's home team matches the "
+               "other team's line and the visitors take Sc1, else Sc2, so the Chk line hardly plays. Power plays and "
+               "penalty kills as before. A few bytes of code, at a line change.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from a league\'s report and ' + MV + '; our own code.',
+         include=['n4w\\rested94.asm'], files={'n4w/rested94.asm': RESTED_ASM},
+         edits=[(L, 5920, 5921, 'tmstruct-M68K_RAM',
+                 f"{T}jsr{T}(N4WRestedLine).l{T}{T}{T};nose4webrestedlines: the most rested of lines 0-2\n{T}bra.w{T}.ex")]),
+    dict(name='nose4webclutch', recommended=False, section='n4w-skating', title='Clutch time',
+         about="In the last 2:00 of a close third period (within a goal) everyone on the ice plays half a rating point "
+               "better, Aggression aside. It starts and ends at the next faceoff or change. A few bytes of code, run as "
+               "a player's ratings are set.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with ' + MV + '; our own code.',
+         include=['n4w\\clutch94.asm'], files={'n4w/clutch94.asm': CLUTCH_ASM},
+         edits=[('front/crowd94.asm', 243, 244, 'andi.w',
+                 f".MaskAttribMathResult{T}{T}{T}{T};value in range\n{T}jsr{T}(N4WClutch).l{T}{T}{T};nose4webclutch: +3 in clutch time\n"
+                 f"{T}andi.w{T}#$FF,d3{T}{T}{T}{T}{T};pass only lower byte")]),
+    dict(name='nose4webchoppyice', recommended=False, section='n4w-skating', title='Choppy ice',
+         about="The ice wears through each period: the puck slows a little more as the period goes on, up to a quarter "
+               "more at its end, and the ice is fresh after each intermission. Skaters as before. A few bytes of code, "
+               "run each frame for each object on the ice.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with ' + MV + '; our own code.',
+         include=['n4w\\choppy94.asm'], files={'n4w/choppy94.asm': CHOPPY_ASM},
+         edits=[(L, 183, 183, 'Yvel slowed',
+                 f".y2{T}{T}{T}{T}{T}{T}{T}{T}{T};Yvel slowed\n{T}jsr{T}(N4WChoppyIce).l{T}{T}{T};nose4webchoppyice: the puck a little more")]),
+]
