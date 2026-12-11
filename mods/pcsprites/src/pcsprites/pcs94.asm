@@ -32,18 +32,37 @@ PcsJBuf		equ	PALflag+$BE8		;String: the selector's name line (length word + 28 b
 PcsJFont	equ	$4E0				;controller setup: the white small font (line 1 colour 13, black shade)
 PcsJChars	equ	$540				;controller setup: the home skater's 15 chars, the visitors' 16 later
 PcsCrestBuf	equ	PALflag+$A60		;12 x 32 bytes: each player's crest tile (built at a frame change, sent by DMA)
-MapRomWanted	=	lognametext		;byte: how many of the main code's reads want the ROM at $200000 (an unused stock
-									;variable, cleared at Begin): VBlank code that maps the backup RAM back (organ,
-									;PcsDoDMAlist) leaves the ROM mapped while it is nonzero
+MapRomWanted	=	lognametext		;byte: how many readers want the ROM at $200000 (an unused stock variable, cleared
+									;at Begin; savemap94.asm: VBlank counts too). The save RAM is mapped only while
+									;SramWanted is set and this is 0
+SramWanted	=	lognametext+2		;byte: save RAM users at work (savemap94.asm: SramIn / SramOut)
 PcsAF2		=	lognametext+1		;byte: addframe2 has the ROM mapped (PcsFrameTable -> PcsAF2Exit)
 PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
 	include	..\output\pcs\pcsnum.inc		;PcsNumBase: the base templates (7, or 4 for a cart shared with other mods)
-PcsNumExtra	equ	12					;SSF2 templates
+;	PcsNumExtra: the SSF2 templates (pcsprites.js counts the data's 512 KB banks: 12 for a 10 MB ROM, 56 for 32 MB)
+	include	..\output\pcs\pcsextra.inc
+;	PcsSetWin source,slot: the SSF2 bank (a byte) into window 6 ($300000) or 7 ($380000). With the ssffs mod (the
+;	32 MB ROM) through SsfSetBank, which loads a bank past 8 MB from the SD card on a Mega EverDrive Pro
+PcsSetWin	macro
+	if	SSFFS
+	movem.l	d0-d1,-(sp)
+	moveq	#0,d1
+	move.b	\1,d1
+	moveq	#\2,d0
+	jsr	(SsfSetBank).l
+	movem.l	(sp)+,d0-d1
+	else
+	move.b	\1,(PcsWin\2).l
+	endif
+	endm
 
 ;	---- boot: find the SSF2 banks and say what was found
 
 PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
 	movem.l	d0-d2/a0-a1,-(sp)
+	if	SSFFS
+	jsr	(SsfInit).l				;ssffs: the SD card's ROM file on a Mega EverDrive Pro, else the plain mapper
+	endif
 	clr.l	(PcsTblH).w
 	clr.l	(PcsTblV).w
 	move.w	#8,(PcsBanks).w
@@ -74,6 +93,14 @@ PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
 	cmpi.w	#64,d1
 	blo.s	.bank
 .end
+	if	SSFFS
+	tst.w	(SsfMapMode).w			;banks past 8 MB come from the SD card: not probed (each would load), all there
+	beq.s	.e2
+	cmpi.w	#16,d1
+	bne.s	.e2
+	move.w	#8+PcsNumExtra,d1
+.e2
+	endif
 	move.w	d1,(PcsBanks).w
 .nomap
 	move.b	#7,(PcsWin7).l			;identity again
@@ -100,114 +127,15 @@ PcsBoot								;Begin, before the boot screen (bootinfo mod): detect the SSF2 ma
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-PcsCheck							;the cartridge check rows of the boot page (rows 13-23; bootinfo set the screen up)
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,13,'SSF2 MAPPER ..........'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,15,'ROM REACHABLE ........'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,17,'JERSEY TEMPLATES .....'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,19,'SPRITE SET ...........'
-	tst.w	(PcsMapOK).w
-	beq.s	.nf
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,28,13,'FOUND'
-	bra.s	.mb
-.nf	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,3,1,28,13,'NOT FOUND'
-.mb	movea.w	#(PcsBuf+2-M68K_RAM),a0	;'nn.n MB'
-	move.w	(PcsBanks).w,d0
-	lsr.w	#1,d0
-	bsr.w	PcsNum
-	move.b	#'.',(a0)+
-	move.b	#'0',(a0)+
-	btst	#0,(PcsBanks+1).w
-	beq.s	.w
-	move.b	#'5',-1(a0)
-.w	move.b	#' ',(a0)+
-	move.b	#'M',(a0)+
-	move.b	#'B',(a0)+
-	bsr.w	PcsBufEnd
-	move.w	#28,(printx).w
-	move.w	#15,(printy).w
-	move.w	#$2000,(printa).w		;palette line 1 (green), 3 (red) when the banks are not all reachable
-	bsr.w	PcsExtra
-	cmpi.w	#PcsNumExtra,d0
-	beq.s	.gr
-	move.w	#$6000,(printa).w
-.gr	jsr	(printsmall).l
-	movea.w	#(PcsBuf+2-M68K_RAM),a0
-	bsr.w	PcsExtra
-	addq.w	#PcsNumBase,d0
-	bsr.w	PcsNum
-	bsr.w	PcsBufEnd
-	move.w	#28,(printx).w
-	move.w	#17,(printy).w
-	jsr	(printsmall).l
-	bsr.w	PcsExtra
-	cmpi.w	#PcsNumExtra,d0
-	bne.s	.base
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,28,19,'FULL'
-	bra.s	.go
-.base	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,3,1,28,19,'BASE CART'
-.go	jsr	(printsmallz).l				;what the 4 MB cart holds and what only the SSF2 banks add
-	String	CC_SetMapAndPosition,0,1,5,21,'IN THE 4 MB CART .....'
-	movea.w	#(PcsBuf+2-M68K_RAM),a0
-	moveq	#PcsNumBase,d0
-	bsr.w	PcsNum
-	bsr.w	.tpl
-	move.w	#21,(printy).w
-	jsr	(printsmall).l
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,5,23,'IN THE SSF2 BANKS ....'
-	movea.w	#(PcsBuf+2-M68K_RAM),a0
-	moveq	#PcsNumExtra,d0
-	bsr.w	PcsNum
-	bsr.w	.tpl
-	move.w	#23,(printy).w
-	bsr.w	PcsExtra
-	cmpi.w	#PcsNumExtra,d0
-	beq.s	.wh
-	move.w	#$6000,(printa).w		;red: not reachable on this cart
-.wh	jsr	(printsmall).l
-	rts
-.tpl	move.b	#' ',(a0)+				;' TEMPLATES' after the number, white, at x 28
-	lea	.tpt(pc),a1
-.tc	move.b	(a1)+,(a0)+
-	bne.s	.tc
-	subq.w	#1,a0
-	bsr.w	PcsBufEnd
-	move.w	#28,(printx).w
-	move.w	#0,(printa).w
-	rts
-.tpt	dc.b	'TEMPLATES',0
-	even
+PcsCheck							;the cartridge check rows of the boot page (rows 13-23; bootinfo set the screen up): code past 2 MB
+	bsr.w	PcsRomIn
+	jsr	(PcsCheckH).l
+	bra.w	PcsRomOut
 
-PcsHelp								;bootinfo's extra page when the SSF2 banks are not all reachable
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,3,1,9,2,'SSF2 BANKS NOT REACHED'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,2,5,'THIS SYSTEM ONLY READS THE 4 MB BASE.'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,2,7,'TEAMS WITHOUT A BASE TEMPLATE WEAR'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,2,9,'THE NEAREST ONE.'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,2,1,2,12,'FOR MORE ACCURATE JERSEYS:'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,2,14,'THE 10 MB ROM, ON A SYSTEM WITH THE'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,2,16,'SEGA (SSF2) MAPPER:'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,3,18,'GENESIS PLUS GX, PICODRIVE,'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,3,20,'BLASTEM 2022+, MISTER, EVERDRIVE PRO'
-	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,3,1,2,22,'NOT: GENS, MAME, BLASTEM 0.6.2'
-	rts							;(bootinfo's BiWait prints the countdown on row 25)
+PcsHelp								;bootinfo's extra page when the SSF2 banks are not all reachable: code past 2 MB
+	bsr.w	PcsRomIn
+	jsr	(PcsHelpH).l
+	bra.w	PcsRomOut
 
 PcsExtra							;d0 = SSF2 templates reachable
 	move.w	(PcsBanks).w,d0
@@ -216,29 +144,6 @@ PcsExtra							;d0 = SSF2 templates reachable
 	bls.s	.r
 	moveq	#PcsNumExtra,d0
 .r	rts
-
-PcsNum								;d0 = 0-99 as text at (a0)+
-	ext.l	d0
-	divu.w	#10,d0
-	tst.w	d0
-	beq.s	.u
-	addi.b	#'0',d0
-	move.b	d0,(a0)+
-.u	swap	d0
-	addi.b	#'0',d0
-	move.b	d0,(a0)+
-	rts
-
-PcsBufEnd							;a0 = past the text in PcsBuf: pad and set its length, a1 = the String
-	move.l	a0,d0
-	btst	#0,d0
-	beq.s	.e
-	clr.b	(a0)+
-.e	move.l	a0,d0
-	subi.w	#(PcsBuf-M68K_RAM),d0
-	move.w	d0,(PcsBuf).w
-	movea.w	#(PcsBuf-M68K_RAM),a1
-	rts
 
 ;	---- a team's jersey: template, colours, frame table
 
@@ -314,10 +219,10 @@ PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, 
 	move.w	(HomeTeam).w,d0
 	moveq	#0,d1
 	bsr.w	PcsPick
-	move.b	#6,(PcsWin6).l
+	PcsSetWin	#6,6
 	tst.w	d2
 	beq.s	.h
-	move.b	d2,(PcsWin6).l
+	PcsSetWin	d2,6
 .h	move.l	a2,(PcsTblH).w
 	move.l	a1,(PcsLstH).w
 	bsr.w	PcsCLutOf
@@ -329,10 +234,10 @@ PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, 
 	move.w	(VisTeam).w,d0
 	moveq	#1,d1
 	bsr.w	PcsPick
-	move.b	#7,(PcsWin7).l
+	PcsSetWin	#7,7
 	tst.w	d2
 	beq.s	.v
-	move.b	d2,(PcsWin7).l
+	PcsSetWin	d2,7
 .v	move.l	a2,(PcsTblV).w
 	move.l	a1,(PcsLstV).w
 	bsr.w	PcsCLutOf
@@ -467,8 +372,8 @@ PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): 
 
 ;	---- the penalty box men (crowd frames 1Ah-1Fh side view, 39h-3Eh front view on the penalty screens): the PC-style
 ;	pictures (NHL94Genesis-C-Port mods/pc-sprite-gaps XBOX.PPV) in each team's template, the front view with the
-;	jersey's crest. Home at PcsBoxVram (side 0-7, front 8-13), visitors 14 chars later: VRAM $D000-$D37F, free
-;	under plane B (64 x 32 at $C000) on the rink screens
+;	jersey's crest. Home at PcsBoxVram (side 0-7, front 8-13), visitors 14 chars later: VRAM $D000-$D37F
+;	(chars $680-$69B), under plane B on the rink screens. The full-circle crest's copied rink tiles start at $69C.
 
 PcsBoxVram	equ	$680
 
@@ -705,6 +610,8 @@ PcsRomIn							;the ROM at $200000 for the main code (the tables may sit past 2 
 PcsRomOut							;the backup RAM back when no other reader wants the ROM. Keeps all but the flags
 	subq.b	#1,(MapRomWanted).w
 	bne.s	.r
+	tst.b	(SramWanted).w		;the save RAM back only if the main code wants it (savemap94.asm)
+	beq.s	.r
 	move.b	#1,(PcsMapper).l
 .r	rts
 
@@ -729,6 +636,8 @@ PcsSetSort							;setsortcords, in place of its first two lines (jmp): the stock
 	clr.b	(PcsAF2).w
 	subq.b	#1,(MapRomWanted).w
 	bne.s	.r
+	tst.b	(SramWanted).w		;the save RAM back only if the main code wants it (savemap94.asm)
+	beq.s	.r
 	move.b	#1,(PcsMapper).l
 .r
 	endif
@@ -741,6 +650,8 @@ PcsAF2Exit							;addframe2's end, in place of 'move.w (sp)+,attribute(a3) / rts
 	clr.b	(PcsAF2).w
 	subq.b	#1,(MapRomWanted).w		;PcsRomOut, inline
 	bne.s	.r
+	tst.b	(SramWanted).w		;the save RAM back only if the main code wants it (savemap94.asm)
+	beq.s	.r
 	move.b	#1,(PcsMapper).l
 .r	move.w	(sp)+,attribute(a3)
 	rts
@@ -750,10 +661,13 @@ PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool sits the
 	blo.s	.small
 	move	sr,-(sp)
 	move	#$2700,sr
+	addq.b	#1,(MapRomWanted).w
 	move.b	#0,(PcsMapper).l
 	jsr	(dodmalist_0).l
-	tst.b	(MapRomWanted).w		;the main code was reading past 2 MB: keep the ROM
+	subq.b	#1,(MapRomWanted).w		;the save RAM back only if the main code wants it and no other reader the ROM
 	bne.s	.k
+	tst.b	(SramWanted).w
+	beq.s	.k
 	move.b	#1,(PcsMapper).l
 .k	move	(sp)+,sr
 	rts

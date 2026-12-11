@@ -143,6 +143,15 @@ SeasonSaveEnd equ SRChecksum+2
 		inform	3,"Season save map exceeds SaveMirrorBytes; shrink the league or repack fixed SR tail"
 	ENDIF
 
+	IF LEAGUE=32
+;	A league with ties and overtime losses (SFOvertime 1): each team's regular season overtime losses (also counted in the L
+;	byte of its W,T,L record), a byte a team, past the old end of the map so saves made before stay good
+SROTLosses equ SeasonSaveEnd
+	IF SROTLosses+LeaguePlayoffTeams>SaveMirrorBytes-2
+		inform	3,"SROTLosses past the save"
+	ENDIF
+	ENDIF
+
 ;	ClearSeasonData's clear from SRSeasonHeaderSave: NHL 95's $1110 bytes with its 26 teams; a bigger league clears all its
 ;	playoff data, to SRSeasonMark
 	IF LeaguePlayoffTeams=26

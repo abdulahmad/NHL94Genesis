@@ -11,6 +11,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const lib = require('./mods.lib');
 
+require('./leagueRomIni.test.js');
+
 const quick = process.argv.includes('--quick');
 const applyOnly = process.argv.includes('--apply-only');
 const mods = lib.list();
@@ -55,10 +57,52 @@ for (const m of lib.list()) for (const st of m.settings || []) {
     say(ok, `${m.name}: setting ${st.env} (${(st.choices || []).map((x) => x.title).join(' / ')})`);
 }
 
+// every mod the menu shows sits in a section of mods/sections.json (its page in npm run mods, the native port's Game
+// page and the Studio's Build ROM page); every section has a title and a known parent
+{
+    const secs = lib.sections();
+    const ids = new Set(secs.map((x) => x.id));
+    for (const x of secs) say(!!x.title && (!x.parent || ids.has(x.parent)), `section ${x.id}: ${x.title || 'no title'}${x.parent && !ids.has(x.parent) ? ` (unknown parent ${x.parent})` : ''}`);
+    const bad = mods.filter((m) => !m.hidden && !ids.has(m.section));
+    say(!bad.length, bad.length ? `mods with no known section: ${bad.map((m) => `${m.name} (${m.section || 'none'})`).join(', ')}` : 'every mod has a section');
+}
+
+// every mod is documented in its own folder: a README.md (or docs/README.md) that says how it works, and every script
+// that makes its data (the prebuild, any .js / .py / .sh in the mod's folder or its tools/ and make/) named in its docs, so
+// anyone can make the data again (docs/MODS.md "A mod's own docs")
+for (const m of mods) {
+    const readme = ['README.md', 'docs/README.md'].map((f) => path.join(m.dir, f)).find((f) => fs.existsSync(f));
+    if (!readme) { say(false, `${m.name}: no README.md (or docs/README.md) in mods/${m.name}/`); continue; }
+    const mds = [];
+    const walkMd = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'src') walkMd(p); } else if (/\.md$/i.test(e.name)) mds.push(fs.readFileSync(p, 'utf8')); } };
+    walkMd(m.dir);
+    const text = mds.join('\n');
+    const scripts = [];
+    for (const sub of ['', 'tools', 'make']) {
+        const d = path.join(m.dir, sub);
+        if (fs.existsSync(d) && fs.statSync(d).isDirectory()) for (const f of fs.readdirSync(d)) if (/\.(js|py|sh)$/.test(f)) scripts.push(f);
+    }
+    const missing = scripts.filter((f) => !text.includes(f));
+    say(!missing.length, missing.length ? `${m.name}: its docs do not name ${missing.join(', ')} (say what each script does and its command)` : `${m.name}: documented (${path.relative(m.dir, readme)}${scripts.length ? `, ${scripts.length} scripts` : ''})`);
+}
+
 // 2. builds
 // every preset (mods/presets.json) names mods that exist and can be built together
+// with each league it may build with: a "classic" preset with the cartridge's and the Sega CD's rosters, a "modern" one
+// with a current league (expansion and the preset's modern extras)
 for (const p of lib.presets()) {
-    try { const r = lib.resolve(p.mods); lib.settingsEnv(r, p.settings || {}, {}); say(true, `preset ${p.name}: ${p.mods.join(', ') || 'no mods'}`); } catch (e) { say(false, `preset ${p.name}: ${e.message}`); }
+    const cases = p.era === 'modern' ? ['modern'] : p.era === 'classic' ? ['', lib.SEGACD_LEAGUE] : [''];
+    for (const lg of cases) {
+        const tag = `preset ${p.name}${lg === 'modern' ? ' (a current league)' : lg ? ' (Sega CD rosters)' : ''}`;
+        try {
+            const names = lg === 'modern'
+                ? [...new Set([...lib.presetMods(p.name, ''), ...((p.whenLeague || {}).modern || []), ...(p.whenModernLeague || []), 'expansion'])]
+                : lib.applyLeagueToPicks(lib.presetMods(p.name, lg), lg);
+            const r = lib.resolve(names);
+            lib.settingsEnv(r, p.settings || {}, {});
+            say(true, `${tag}: ${names.join(', ') || 'no mods'}`);
+        } catch (e) { say(false, `${tag}: ${e.message}`); }
+    }
 }
 if (applyOnly) { console.log(fails ? `${fails} failed` : `all ${mods.length} mods apply to src/`); process.exit(fails ? 1 : 0); }
 const skip = new Set();
@@ -106,8 +150,8 @@ for (const s of sets) {
     const why = (out.match(/FAILED[^\n]*\n[^\n]*/) || [''])[0].replace(/\s+/g, ' ').trim();
     // a set that is simply too big for a cartridge (past the backup RAM at $200000, or code pushing the expansion's
     // league off $100000) is a limit of that combination, not a broken mod
-    const big = r.status !== 0 && /overlaps backup RAM|past 4 MB|must start at \$100000/.test(out);
-    if (big) { tooBig.push(s.join(' + ')); console.log(`big  ${s.join(' + ')}: does not fit (${/overlaps/.test(out) ? 'code past 2 MB' : /past 4 MB/.test(out) ? 'past 4 MB' : 'first 1 MB full'})`); continue; }
+    const big = r.status !== 0 && /overlaps backup RAM|passes \$200000|past 4 MB|must start at \$100000/.test(out);
+    if (big) { tooBig.push(s.join(' + ')); console.log(`big  ${s.join(' + ')}: does not fit (${/overlaps|passes \$200000/.test(out) ? 'season code past 2 MB' : /past 4 MB/.test(out) ? 'past 4 MB' : 'first 1 MB full'})`); continue; }
     say(r.status === 0, `build ${s.join(' + ')}${r.status === 0 ? '' : `: ${why}`}`);
 }
 console.log(fails ? `${fails} failed` : `all ${mods.length} mods fit src/ and ${sets.length - tooBig.length} builds passed${tooBig.length ? `; ${tooBig.length} combinations too big for a cartridge` : ''}`);

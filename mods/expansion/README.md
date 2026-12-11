@@ -20,7 +20,15 @@ too). [leagues/README.md](../../leagues/README.md) lists every rule.
 
 Centre ice: each team's crest in the ROM is the folder's `art/ice/TEAM.png` (48 x 32, the home palette). A folder can also hold
 `art/ice/turned/TEAM.png`, the team's logo turned the way its arena paints it. Build with `LEAGUE_CREST=turned` to use those
-(teams without one keep `art/ice/`). A crest saved as an indexed PNG in the crowd's palette (`EE8 CCC 888 444 222 08C 06A 000
+(teams without one keep `art/ice/`). **`LEAGUE_CREST=full`** uses `art/ice/full/` and the split loader in `league94.asm`
+(`XLoadHomeTeamGfx`: tiles in the rink set plus VRAM `$6F0–$6FF` and `$7C0–$7DF`. The header and the map patches are little-endian. Play's 64-sprite table stays at `$DC00`, so `$6F0` is already free; rink tiles the crest overwrites are copied to char `$69C`, between the penalty-box men and the score-box logos. The tiles are the home palette; the loader draws them in that line, including the ring, which the rink map had in the ice line). See [docs/CENTRE_ICE_ROM.md](../../docs/CENTRE_ICE_ROM.md).
+Regenerate league art with NHLClassic `classic/rosters-modern/` (`icecolours.py`, `centre.py`) and
+`mods/expansion/tools/composeIceFull.py` for `art/ice/full/` (rgba + text → indexed crest;
+`python3 mods/expansion/tools/composeIceFull.py path/to/league-set --all`). To smoke-test **`LEAGUE_CREST=full`** locally,
+`mods/expansion/tools/packIceFullSmoke.sh` runs compose for every team, then `build/romleague --ice full` into a temp
+folder (`mods/expansion/tools/packIceFullSmoke.sh path/to/league-set` with the NHL 94 retail ROM in the repo folder, or pass the ROM as a second argument).
+**`LEAGUE_CREST=realistic`** is a picker label only: full-colour `art/ice/rgba` is not packed into ROMs; quantize to `art/ice/` first
+(`icecolours.py`). A crest saved as an indexed PNG in the crowd's palette (`EE8 CCC 888 444 222 08C 06A 000
 822 600 042 020 04A 006 66A 246`, the in-play palette line 1) is drawn in the crowd's colours, the same in every game, not the
 home team's: the 2027 All-Star Game's centre ice of the all-star teams. romleague marks the crest (its first byte, 1) and
 `XCrowdIce` (league94.asm, from the end of `dodmalist`) writes those rink cells again with line 1.

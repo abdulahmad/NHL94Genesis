@@ -1,20 +1,34 @@
 {
   "title": "NHL 92 score box",
+  "section": "scoreboard",
   "about": "NHL 92's score box: the cartridge's squared frame with the two teams' logos in place of their names, each team's score under its logo (visitors left, home right). Each logo is 16 x 16 in the cartridge's colours, made at build: for the cartridge's teams from the NHL's 1993-94 logos (mods/scorebox92/logos, the all-star teams from the cartridge's own), with the expansion mod from each league folder's logos (art/logos/score, else its full-colour logo). 8 VRAM tiles and about 8 KB of ROM.",
   "include": [
     "scorebox92\\scorebox92.asm"
   ],
   "prebuild": "scoreBox92.js",
   "cost": {
-    "lowBytes": -30,
-    "codeBytes": 7868,
+    "lowBytes": -28,
+    "codeBytes": 7862,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [1, 3, 7],
+    "seeds": [
+      1,
+      3,
+      7
+    ],
     "measured": "2026-12-08",
-    "commit": "8ba3ce3",
-    "missedPct": [6.5, 6.3, 6.4],
-    "missedStockPct": [7.2, 6.6, 5.7],
-    "lines": -3.0
-  }
+    "commit": "cf1786a",
+    "missedPct": [
+      6.4,
+      7.1,
+      6.9
+    ],
+    "missedStockPct": [
+      6.7,
+      6.7,
+      5.7
+    ],
+    "lines": 7.5
+  },
+  "recommended": true
 }

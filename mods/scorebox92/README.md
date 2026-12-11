@@ -26,11 +26,25 @@ Where the full-colour logos come from:
 
 The build lists, as warnings, teams that have no logo of their own.
 
+## Making the logos again
+
+The 26 files in `logos/` are made in two steps. Nothing but the 16 x 16 results is committed.
+
+| # | Command | Reads | Writes |
+| --- | --- | --- | --- |
+| 1 | `python3 mods/scorebox92/tools/fetchLogos.py OUT` (needs `pip install cairosvg pillow numpy` and network access) | nhl.com's standings of 1994-03-01 (`api-web.nhle.com`), which name each team's logo that season, and those SVGs (`assets.nhle.com`; the dark-background one where nhl.com has one in more than one colour) | `OUT/1993-94_TEAM.png`: each logo full colour, 96 x 96, clear round it (rendered 1024 wide, the trademark marks cleared, fitted into 92 x 92 at 8 times the size, averaged 8 x 8 in linear light); `OUT/svg/` caches the downloads |
+| 2 | `node mods/scorebox92/scoreBox92.js --logos OUT` | `OUT/1993-94_TEAM.png` (or `OUT/TEAM.png`; any size, transparent background) | `logos/TEAM.png`: `crestShrink` (step 1 above), opaque over black, 16 x 16 RGBA, written by `png.js` `writePng` |
+
+Checked 2026-12-08: step 1 gives the same 96 x 96 PNGs byte for byte as the ones the logos were first made from, and step 2
+gives today's 26 `logos/*.png` byte for byte. The all-star teams' logos are not in `logos/`: the build takes them from the
+cartridge's own setup screen logo (`cartLogo`, no rim).
+
 ## In the ROM
 
 - `printscores1`: after the score box's frame, `Sb92Draw` DMAs the logos of the two teams on the ice now (8 tiles) to
   VRAM tiles `$6D8`-`$6DF` ($DB00-$DBFF), then writes their map cells and the two scores in place of the names.
-  Nothing on the rink screens uses $D000-$DBFF (plane B ends at $D000, the sprite table starts at $DC00). Loading the
+  Plane B ends at $D000 and the sprite table starts at $DC00. A full-circle crest copies displaced rink tiles to
+  `$69C`-`$6D7`; the logos stay at `$6D8`, past that copy and past the penalty-box men at `$680`. Loading the
   tiles at each draw keeps a highlight from another game (`StartHL2` sets other teams) and any screen that used that
   VRAM in between right.
 - The logos are not put after the team blocks: that pushes `ExtraChars` up, and the face-off close-up already runs to

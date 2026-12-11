@@ -7,12 +7,25 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	;the cup and the awards return to the title until those screens are in
 	btst	#3,(GameFlags).w
 	beq.w	.exit
+	IF LEAGUE=32
+	btst	#2,(GameFlags).w			;a human game tied after overtime in a shootout league (SeasonOvertimeResult)?
+	beq.w	.noso
+	btst	#0,(gmode2).w				;(not yet cleared by Opening2) the shootout played?
+	beq.w	.exit						;no: it is next (GameFlags bit 5: SeasonGameStart)
+	bsr.w	SeasonShootoutOver
+.noso
+	ENDIF
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	move.w	(SaveRAM+2*SRSeasonMark).l,d0
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	tst.b	d0
 	beq.w	.0
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	clr.w	(SaveRAM+2*SRSeasonMark).l
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	jsr	(MakeSRAMChecksum).l
-	bra.w	.playoffs
+	jsr	(ReadSeasonHeader).l		;a save reopened at the season's end: the header is not in RAM yet (GamesToday reads it),
+	bra.w	.playoffs					;and .playoffs writes it back (without SeasonFlags bit 3 the playoffs read the regular schedule)
 .0
 	btst	#3,(GameFlags).w
 	beq.w	.exit
@@ -20,7 +33,9 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	beq.w	.day
 	jsr	(SeasonSetup).l
 	jsr	(ClearSeasonData).l
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	clr.w	(SaveRAM+2*SRSeasonMark).l
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	jsr	(MakeSRAMChecksum).l
 	bsr.w	PickSeasonStartDay
 	bclr	#4,(GameFlags).w
@@ -59,10 +74,14 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	clr.b	(AutoplayDay).w
 	bset	#0,(sflags11).w
 	bset	#5,(sflags12).w
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	move.w	#$64,(SaveRAM+2*SRSeasonMark).l
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	jsr	(MakeSRAMChecksum).l
 	jsr	(SeasonOptions).l
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	clr.w	(SaveRAM+2*SRSeasonMark).l
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	jsr	(MakeSRAMChecksum).l
 	bclr	#5,(sflags12).w
 	bclr	#0,(sflags11).w
@@ -118,7 +137,9 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	bclr	#1,(sflags11).w
 	btst	#0,(SimFlags).w
 	beq.w	.awards
+	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	move.w	(SaveRAM+2*SRCupWinner).l,(cupwinner).w
+	jsr	(SramOut).l			;(the ROM back; keeps the flags)
 	andi.w	#$FF,(cupwinner).w
 	jsr	(StanleyCupScreen).l
 .awards
@@ -239,6 +260,12 @@ ClearSeasonData	;New season: clear the game results, standings and the header-sa
 	move.l	#SRStandingsBytes,d1
 	lea	(M68K_RAM).l,a0
 	jsr	(WriteSRAM).l
+	IF LEAGUE=32
+	move.l	#SROTLosses,d0				;(the overtime losses: SeasonOTLCount)
+	move.l	#LeaguePlayoffTeams,d1
+	lea	(M68K_RAM).l,a0
+	jsr	(WriteSRAM).l
+	ENDIF
 	move.l	#$24,(M68K_RAM).l
 	move.w	#5,(M68K_RAM+4).l
 	move.l	#SRGoalTotal,d0
@@ -840,7 +867,11 @@ PrevSeasonDay	;SeasonDay - 1, not below 0
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-NextSeasonDay	;SeasonDay + 1; at SeasonLength set SeasonFlags bit 3. In the playoffs advance the day and round
+NextSeasonDay	;NextSeasonDay_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	NextSeasonDay_0
+	jmp	(SramOut).l		;(keeps the flags)
+NextSeasonDay_0	;SeasonDay + 1; at SeasonLength set SeasonFlags bit 3. In the playoffs advance the day and round
 	btst	#5,(SeasonFlags).w
 	bne.w	.2
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -968,7 +999,11 @@ SimDayGames	;Simulate every computer game of the day (flags bit 0 set, bit 1 cle
 	jsr	(RecordPlayoffGame).l
 	bsr.w	RecordGameResult
 	move.w	#$4B0,(PerTimeTotal).w
+	IF LEAGUE=32
+	bsr.w	SimGameStatsSO
+	ELSE
 	bsr.w	SimGameStats
+	ENDIF
 .1
 	addq.w	#5,a0
 .2
@@ -985,6 +1020,10 @@ GameSetUpSeason	;GameSetUp: a human season game skips the menu. Otherwise the me
 	jmp	(SeasonSetupMenu).l	;the menu with each Play Mode's lines (setupmenu94.asm)
 
 SeasonGameStart	;Start the human season game already stored in the option words. The saved roster stays in use
+	IF LEAGUE=32
+	btst	#2,(GameFlags).w
+	bne.w	SeasonShootoutStart
+	ENDIF
 	jsr	(ClearGameStats).l
 	jsr	(ReadNameLog).l
 	st	(demoflag).w
@@ -1047,6 +1086,9 @@ SeasonGameOver	;After a human season game, copy the score into today's list and 
 	jsr	(RecordPlayoffGame).l
 	bset	#7,(GameFlags).w
 	bsr.w	AddSeasonGoals
+	IF LEAGUE=32
+	bsr.w	SeasonOvertimeResult		;(after the goal total: a shootout's goal is not a goal scored)
+	ENDIF
 	bsr.w	WriteDayGames
 	bsr.w	RecordGameResult
 	bset	#1,(SimFlags).w
@@ -1058,7 +1100,11 @@ SeasonGameOver	;After a human season game, copy the score into today's list and 
 .exit
 	rts
 
-SaveSimGame	;Save the player lines and the team lines of the game just finished
+SaveSimGame	;SaveSimGame_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	SaveSimGame_0
+	jmp	(SramOut).l		;(keeps the flags)
+SaveSimGame_0	;Save the player lines and the team lines of the game just finished
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	(tmstruct+$28).w,(SaveRAM+2*SRCupWinner).l
 	move.w	(HmGoals).w,d7
@@ -1306,6 +1352,10 @@ AddSeasonGoals	;Add the game's goals to the season goal total and count the game
 
 RecordGameResult	;RecordTeamResult for the home and the away team, then the checksum
 	movem.l	d0-d7/a0-a6,-(sp)
+	IF LEAGUE=32
+	moveq	#1,d6						;(add the result; UnrecordGameResult: take it away)
+RecordGameResultD6
+	ENDIF
 	clr.l	d4
 	bsr.w	RecordTeamResult
 	move.w	#1,d4
@@ -1340,6 +1390,11 @@ RecordTeamResult	;Add a win, loss or tie to the team's standings record (3 bytes
 	cmp.b	d5,d3
 	beq.w	.4
 	bgt.w	.3
+	IF LEAGUE=32
+	bsr.w	SeasonOTLoss				;Z: a loss in overtime or a shootout, counted in the T byte
+	beq.w	.4
+	bsr.w	SeasonOTLCount				;(ties and overtime losses: counted in SROTLosses too)
+	ENDIF
 	addq.l	#2,d0
 	bra.w	.5
 .3
@@ -1353,7 +1408,11 @@ RecordTeamResult	;Add a win, loss or tie to the team's standings record (3 bytes
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(ReadSRAM).l
 	movem.l	(sp)+,d0-d7/a0-a6
+	IF LEAGUE=32
+	add.b	d6,(shootoutteam).w
+	ELSE
 	addq.b	#1,(shootoutteam).w
+	ENDIF
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(WriteSRAM).l
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -1584,6 +1643,9 @@ SimScore	;Simulate the score of game a0. A playoff tie gets a random winner
 	bsr.w	SimTieBreak
 .0
 	bsr.w	ScaleSimScore
+	IF LEAGUE=32
+	bsr.w	SimOvertime
+	ENDIF
 	btst	#3,(GameFlags).w
 	beq.w	.2
 	btst	#5,(SeasonFlags).w
@@ -1602,6 +1664,239 @@ SimScore	;Simulate the score of game a0. A playoff tie gets a random winner
 	move.w	(sp)+,(rosterscroll).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+
+	IF LEAGUE=32
+;	Overtime and shootouts (format.ini [season] overtime; SeasonFormat+SFOvertime 2). A human game tied after its 5:00
+;	overtime (ResetClock: SeasonOTClock) is saved as the home team's win in a shootout, then the shootout is played as
+;	its own game (Opening2 again: SeasonGameStart), and SeasonShootoutOver turns the result round if the visitors won it.
+;	So the save always holds a whole result, even when the shootout is never finished. A shootout's goal counts in the
+;	score and the standings, not in the players' or the goalies' stats (they have the tie after overtime).
+
+SeasonOTClock	;ResetClock, overtime, after tst.w (OptPlayMode).w: d0 = the overtime's length
+	bne.s	.x							;(not the regular season: the period's length)
+	move.w	#$258,d0					;10:00
+	btst	#3,(GameFlags).w
+	beq.s	.x
+	btst	#5,(SeasonFlags).w
+	bne.s	.x
+	tst.b	(SeasonFormat+SFOvertime).l
+	beq.s	.x
+	move.w	#$12C,d0					;5:00
+.x
+	rts
+
+SeasonShootRound	;CountShootoutGoals: cmp of the rounds before sudden death with (shootoutround).w (5, a season's 3)
+	btst	#2,(GameFlags).w
+	bne.s	.3
+	cmpi.w	#5,(shootoutround).w
+	rts
+.3
+	cmpi.w	#3,(shootoutround).w
+	rts
+
+SeasonOvertimeResult	;SeasonGameOver, the game a0: mark overtime; tied after it in a shootout league: the shootout next
+	tst.b	(SeasonFormat+SFOvertime).l
+	beq.s	.x
+	btst	#5,(SeasonFlags).w
+	bne.s	.x
+	btst	#1,(sflags7).w				;overtime played?
+	beq.s	.x
+	bset	#GROT,4(a0)
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l
+	bne.s	.x
+	move.b	2(a0),d0
+	cmp.b	3(a0),d0
+	bne.s	.x
+	bset	#GRSO,4(a0)
+	addq.b	#1,2(a0)					;the home team's win for now (SeasonShootoutOver)
+	bset	#2,(GameFlags).w			;the shootout next
+	bset	#5,(GameFlags).w			;(a human season game: SeasonGameStart)
+.x
+	rts
+
+SeasonShootoutStart	;SeasonGameStart with GameFlags bit 2: the shootout of the game in the option words
+	jsr	(ClearGameStats).l
+	jsr	(ReadNameLog).l
+	st	(demoflag).w
+	move.w	(Opt1Team).w,(HomeTeam).w
+	move.w	(Opt2Team).w,(VisTeam).w
+	move.w	(OptGoalie).w,-(sp)
+	move.w	(sp),(goaliemode1).w
+	move.w	(sp)+,(goaliemode2).w
+	jsr	(UpdatePlayoffLevel).l
+	move.w	(Vctrl).l,(seed).w
+	move.w	(Vctrl).l,(seed+2).w
+	bclr	#6,(sflags11).w
+	bclr	#5,(GameFlags).w
+	bset	#0,(gmode2).w				;the shootout (as SetupStart's)
+	jsr	(ClearShootout).l
+	jmp	(maketree).l
+
+SeasonShootoutOver	;SeasonMain after the shootout: the visitors won it: their win, the home team's overtime loss
+	bclr	#2,(GameFlags).w
+	move.w	(awayshootgoals).w,d0
+	cmp.w	(homeshootgoals).w,d0
+	ble.w	.x							;(the home team's, as saved)
+	movem.l	d0-d7/a0-a6,-(sp)
+	bsr.w	ReadSeasonHeader
+	bsr.w	BuildSeasonTeamList
+	move.w	(Opt1Team).w,d1
+	movea.l	#SeasonTeams+1,a0
+	clr.w	d0
+	move.b	(a0)+,d0
+	bra.w	.1
+.loop
+	cmp.b	(a0),d1
+	beq.w	.2
+	addq.w	#5,a0
+.1
+	dbf	d0,.loop
+	bra.w	.3
+.2
+	btst	#GRSO,4(a0)
+	beq.w	.3
+	bsr.w	UnrecordGameResult
+	subq.b	#1,2(a0)
+	addq.b	#1,3(a0)
+	bset	#7,(GameFlags).w
+	bsr.w	WriteDayGames
+	bsr.w	RecordGameResult
+	bclr	#7,(GameFlags).w
+	jsr	(MakeSRAMChecksum).l
+.3
+	movem.l	(sp)+,d0-d7/a0-a6
+.x
+	rts
+
+UnrecordGameResult	;RecordGameResult's opposite: take the game a0's result away from both teams' records
+	movem.l	d0-d7/a0-a6,-(sp)
+	moveq	#-1,d6
+	bra.w	RecordGameResultD6
+
+SeasonOTLoss	;RecordTeamResult on a loss: Z set when it was in overtime or a shootout in a league that counts those
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l
+	bne.s	.x
+	move.b	4(a0),d1
+	andi.b	#(1<<GROT)|(1<<GRSO),d1
+	beq.s	.n
+	cmp.b	d1,d1
+	rts
+.n
+	moveq	#1,d1
+.x
+	rts
+
+SeasonOTLCount	;RecordTeamResult on a loss (d4 0 the home team, else the away team; d6 +1 add, -1 take away): in a league of ties and
+	;overtime losses, a regular season overtime loss is counted in SROTLosses as well as the L byte
+	cmpi.b	#1,(SeasonFormat+SFOvertime).l
+	bne.s	.x
+	btst	#5,(SeasonFlags).w
+	bne.s	.x
+	btst	#GROT,4(a0)
+	beq.s	.x
+	movem.l	d0-d2/a0,-(sp)
+	clr.w	d2
+	move.b	(a0),d2
+	tst.w	d4
+	beq.s	.h
+	move.b	1(a0),d2
+.h
+	move.l	#SROTLosses,d0
+	add.l	d2,d0
+	moveq	#1,d1
+	movea.l	#OTLBuf+LeaguePlayoffTeams,a0	;(the scratch byte)
+	jsr	(ReadSRAM).l
+	add.b	d6,(a0)
+	jsr	(WriteSRAM).l
+	movem.l	(sp)+,d0-d2/a0
+.x
+	rts
+
+ReadOTLosses	;OTLBuf = each team's overtime losses in a league of ties and overtime losses (SFOvertime 1) when the standings read are
+	;the regular season's (SeasonFlags bit 5 clear); else zeros
+	btst	#5,(SeasonFlags).w
+	beq.s	ReadOTLossesRegular
+	movem.l	d0-d1/a0,-(sp)
+	bra.s	ReadOTLossesZero
+
+ReadOTLossesRegular	;ReadOTLosses, the regular season's whatever SeasonFlags says (the regular season's team stats in the playoffs)
+	movem.l	d0-d1/a0,-(sp)
+	cmpi.b	#1,(SeasonFormat+SFOvertime).l
+	bne.s	ReadOTLossesZero
+	movea.l	#OTLBuf,a0
+	move.l	#SROTLosses,d0
+	move.l	#LeaguePlayoffTeams,d1
+	jsr	(ReadSRAM).l
+	movem.l	(sp)+,d0-d1/a0
+	rts
+
+ReadOTLossesZero	;(ReadOTLosses' end: zeros, the registers it pushed taken back)
+	movea.l	#OTLBuf,a0
+	move.w	#LeaguePlayoffTeams-1,d0
+.clr
+	clr.b	(a0)+
+	dbf	d0,.clr
+	movem.l	(sp)+,d0-d1/a0
+	rts
+
+SimOvertime	;SimScore: a regular season tie in a shootout league is won in overtime (55%) or a shootout, at random; in a league of
+	;ties and overtime losses (SFOvertime 1) won in overtime 40% of the time (the NHL's 1999-2004), else a tie
+	btst	#3,(GameFlags).w
+	beq.s	.x
+	btst	#5,(SeasonFlags).w
+	bne.s	.x
+	tst.b	(SeasonFormat+SFOvertime).l
+	beq.s	.x
+	move.b	2(a0),d0
+	cmp.b	3(a0),d0
+	bne.s	.x
+	bset	#GROT,4(a0)
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l
+	beq.s	.so
+	moveq	#100,d0
+	jsr	(randomd0).l
+	cmpi.w	#40,d0
+	blt.s	.w
+	rts
+.so
+	moveq	#100,d0
+	jsr	(randomd0).l
+	cmpi.w	#55,d0
+	blt.s	.w
+	bset	#GRSO,4(a0)
+.w
+	moveq	#2,d0
+	jsr	(randomd0).l
+	tst.w	d0
+	beq.s	.h
+	addq.b	#1,3(a0)
+	rts
+.h
+	addq.b	#1,2(a0)
+.x
+	rts
+
+SimGameStatsSO	;SimDayGames: SimGameStats with a shootout's goal taken off the winner for the players' and goalies' stats
+	btst	#GRSO,4(a0)
+	beq.w	SimGameStats
+	move.l	a0,-(sp)
+	addq.w	#2,a0						;the home score
+	move.w	d0,-(sp)
+	move.b	(a0)+,d0
+	cmp.b	(a0),d0
+	ble.s	.0
+	subq.w	#1,a0						;home won: its score
+.0
+	move.w	(sp)+,d0
+	subq.b	#1,(a0)
+	move.l	a0,-(sp)
+	movea.l	4(sp),a0
+	bsr.w	SimGameStats
+	movea.l	(sp)+,a0
+	addq.b	#1,(a0)
+	movea.l	(sp)+,a0
+	rts
+	ENDIF
 
 SimTieBreak	;On a tie, adjust the home score by -1, 0 or +1
 	movea.l	#SimTieTbl,a1
@@ -1986,6 +2281,7 @@ PrintPreviousDay	;PREVIOUS DAY title
 
 DrawGamesToday	;Draw the date, the day's games and the arrows
 	movem.l	d0-d7/a0-a6,-(sp)
+	move.w	(HalfRowFirst).w,(HalfRowNext).w	;(the half-row chars again: the scores and marks, HalfRowMove)
 	cmpi.w	#2,(setupdir).w
 	beq.w	.1
 	cmpi.w	#3,(setupdir).w
@@ -2037,6 +2333,12 @@ DrawGamesToday	;Draw the date, the day's games and the arrows
 	jsr	(printz).l
 	String	-TXMAP1,$3,$8,' '
 .7
+	IF LEAGUE=32
+	btst	#5,(SeasonFlags).w
+	beq.w	.nospots
+	jsr	(PlayoffSpots).l			;(the playoffs: each team's place beside its banner, PrintSpotMark)
+.nospots
+	ENDIF
 	movea.l	#SeasonTeams,a0
 	clr.w	d1
 	move.b	1(a0),d3
@@ -2092,6 +2394,35 @@ DrawGamesToday	;Draw the date, the day's games and the arrows
 	clr.w	d1
 	move.b	1(a0,d0.w),d1
 	bsr.w	DrawGameLogo
+	IF LEAGUE=32
+	btst	#5,(SeasonFlags).w
+	beq.w	.nomarks
+	movem.l	d0-d2,-(sp)
+	move.w	#$1A,(printx).w			;(the away team's: printed on the spare row, then moved beside the middle of its banner)
+	move.w	#HalfRowScratch,(printy).w
+	jsr	(PrintSpotMark).l
+	movea.l	#GameRowsTbl1,a1
+	clr.w	d1
+	move.b	(a1,d2.w),d1
+	moveq	#$1A,d0
+	moveq	#3,d2
+	bsr.w	HalfRowMove
+	movem.l	(sp)+,d0-d2
+	move.w	#$1A,(printx).w			;(the home team's)
+	move.w	#HalfRowScratch,(printy).w
+	clr.w	d1
+	move.b	(a0,d0.w),d1
+	jsr	(PrintSpotMark).l
+	movem.l	d0-d2,-(sp)
+	movea.l	#GameRowsTbl2,a1
+	clr.w	d1
+	move.b	(a1,d2.w),d1
+	moveq	#$1A,d0
+	moveq	#3,d2
+	bsr.w	HalfRowMove
+	movem.l	(sp)+,d0-d2
+.nomarks
+	ENDIF
 	movea.l	#GameRowsTbl4,a1
 	move.b	(a1,d2.w),(printy+1).w
 	move.w	#$13,(printx).w
@@ -2120,25 +2451,156 @@ PrintGameScores	;Print both scores of a played game line
 	movem.l	d0-d7/a0-a6,-(sp)
 	clr.w	d5
 	move.b	2(a0,d0.w),d5
-	movea.l	#GameRowsTbl6,a1
+	movea.l	#GameRowsTbl2,a1			;(the home banner's rows)
 	bsr.w	PrintGameScore
 	move.b	3(a0,d0.w),d5
-	movea.l	#GameRowsTbl5,a1
+	movea.l	#GameRowsTbl1,a1			;(the away banner's)
 	bsr.w	PrintGameScore
+	move.b	4(a0,d0.w),d5			;went to overtime / a shootout: OT / SO between the two scores
+	andi.b	#(1<<GROT)|(1<<GRSO),d5
+	beq.w	.done
+	jsr	(printz).l
+	String	-TXMAP1,$1C,$0,$0
+	movea.l	#GameRowsTbl4,a1
+	move.b	(a1,d2.w),(printy+1).w
+	movea.l	#GameOTText,a1
+	btst	#GRSO,d5
+	beq.w	.ot
+	movea.l	#GameSOText,a1
+.ot
+	jsr	(print).l
+.done
 	movem.l	(sp)+,d0-d7/a0-a6
 .exit
 	rts
 
-PrintGameScore	;Print one score
+GameOTText	;OT by a played game's scores
+	String	'OT'
+
+GameSOText	;SO
+	String	'SO'
+
+PrintGameScore	;Print one score d5 beside the middle of the banner on rows (a1,d2) and +1 (HalfRowMove)
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(printz).l
-	String	-TXMAP1,$1C,$0,$0
-	move.b	(a1,d2.w),(printy+1).w
+	String	-TXMAP1,$1C,HalfRowScratch,$0
 	move.w	d5,d0
 	moveq	#2,d1
 	jsr	(PushNumberWidth).l
 	jsr	(print).l
+	clr.w	d1
+	move.b	(a1,d2.w),d1
+	moveq	#$1C,d0
+	moveq	#2,d2
+	bsr.w	HalfRowMove
 	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+HalfRowScratch equ $1E				;a row of map 1 below the screen: HalfRowMove's text is printed there first
+
+HalfRowMove	;Move the d2 cells printed on map 1's row HalfRowScratch from column d0 half a row down, onto rows d1 and
+	;d1 + 1, so the text sits on the line between the two (beside the middle of a 2-row banner; Abdul 2026-12-08:
+	;the playoff marks centred on the banners): each cell's char is cut in two new chars (from HalfRowNext): its top
+	;4 lines at the bottom of the one on row d1, its bottom 4 at the top of the one on row d1 + 1. The VDP is read
+	;back (the cell, then its char). A blank cell stays blank; with no room left the cell goes on row d1 + 1 as it is
+	movem.l	d0-d7/a0-a2,-(sp)
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
+	lea	-32(sp),sp
+	movea.l	#Vdata,a0
+	move.w	(Map1col).w,d7
+	subq.w	#1,d2
+.cell
+	move.w	#HalfRowScratch,d4		;the scratch cell
+	bsr.w	.mapaddr
+	moveq	#0,d3
+	bsr.w	HalfRowCmd
+	move.w	(a0),d5
+	move.w	#$7FF,d6
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	move.w	d6,(a0)					;(the scratch cell blanked)
+	move.w	d5,d6
+	andi.w	#$7FF,d6
+	cmpi.w	#$7FF,d6
+	beq.w	.same					;blank
+	cmpi.w	#($B400/32)-2,(HalfRowNext).w
+	bhi.w	.same					;(no room: as it is)
+	move.w	d6,d4					;read the char
+	lsl.w	#5,d4
+	moveq	#0,d3
+	bsr.w	HalfRowCmd
+	movea.l	sp,a1
+	moveq	#7,d6
+.rd
+	move.l	(a0),(a1)+
+	dbf	d6,.rd
+	move.w	(HalfRowNext).w,d6		;two new chars
+	addq.w	#2,(HalfRowNext).w
+	move.w	d6,d4
+	lsl.w	#5,d4
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	movea.l	sp,a1
+	moveq	#0,d3
+	move.l	d3,(a0)					;the top half: 4 clear lines, then the char's lines 0-3
+	move.l	d3,(a0)
+	move.l	d3,(a0)
+	move.l	d3,(a0)
+	moveq	#7,d3
+.wr									;lines 0-7 (into the top char's last 4 and the bottom char's first 4)
+	move.l	(a1)+,(a0)
+	dbf	d3,.wr
+	moveq	#0,d3
+	move.l	d3,(a0)					;the bottom half's last 4 lines clear
+	move.l	d3,(a0)
+	move.l	d3,(a0)
+	move.l	d3,(a0)
+	andi.w	#$F800,d5
+	or.w	d6,d5					;d5 = the top cell, d5 + 1 the bottom one
+	move.w	d1,d4
+	bsr.w	.mapaddr
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	move.w	d5,(a0)
+	addq.w	#1,d5
+	bra.w	.bottom
+.same								;blank (or no room): row d1 clear, the cell on row d1 + 1
+	move.w	d1,d4
+	bsr.w	.mapaddr
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	move.w	#$7FF,(a0)
+.bottom
+	move.w	d1,d4
+	addq.w	#1,d4
+	bsr.w	.mapaddr
+	move.w	#$4000,d3
+	bsr.w	HalfRowCmd
+	move.w	d5,(a0)
+	addq.w	#1,d0
+	dbf	d2,.cell
+	lea	32(sp),sp
+	move.w	(sp)+,(disflags).w
+	movem.l	(sp)+,d0-d7/a0-a2
+	rts
+.mapaddr							;d4 = row: d4 = map 1's address of column d0 on it
+	asl.w	d7,d4
+	add.w	d0,d4
+	add.w	d4,d4
+	add.w	(VmMAP1).w,d4
+	rts
+
+HalfRowCmd	;Set the VDP to read (d3 = 0) or write (d3 = $4000) VRAM at d4 (a0 = Vdata)
+	move.l	d4,-(sp)
+	andi.l	#$FFFF,d4
+	asl.l	#2,d4
+	lsr.w	#2,d4
+	or.w	d3,d4
+	swap	d4
+	andi.w	#3,d4
+	move.l	d4,Vctrl-Vdata(a0)
+	move.l	(sp)+,d4
 	rts
 
 DrawGameCursor	;Erase the cursor on the previous line and draw it on the current line
@@ -2340,6 +2802,8 @@ GamesTodayGfx	;Games today video setup and graphics
 	moveq	#0,d2					;no panel: text on the blue background (Abdul)
 	moveq	#$16,d3
 	jsr	(SeasonBackdrop).l
+	move.w	d4,(HalfRowFirst).w		;(free chars from here: HalfRowMove)
+	move.w	d4,(HalfRowNext).w
 	rts
 
 GamesTodayHelp	;Games today help line

@@ -1,0 +1,142 @@
+# pcsprites data pipeline: from NHL 95 PC's pictures to `output/pcs/`
+
+The `pcsprites` mod draws the players with NHL 95 PC's pictures on a real Genesis. Its build reads the data in
+`output/pcs/`, which the scripts in [../tools/](../tools/) make. This page gives each step in order, with its command,
+what it reads and what it writes, so anyone (or their agent) can make the data again or change how it is made. The
+scripts are code only. Everything they read comes from your own NHL 95 PC disc and NHL 94 cartridge, and everything they
+make goes into `output/` (ignored by git). None of it is ever committed.
+
+## The idea in short
+
+- The PC draws every player with one 256-colour palette. A Genesis sprite gets 16 colours: transparent, the shadow,
+  and 14 more. Each jersey is reduced to that limit one step at a time, in Abdul's order (`sub.py` `ops_for`,
+  `fam.py`): stripes go flat first, then socks and arm areas, helmet, body 3 shades to 2, pants, and skin last.
+- **Templates**: Genesis tiles can't be recoloured per team, so every jersey that shares a *template* shares its
+  tiles. A template decides which PC colour numbers share a palette slot, and each jersey then brings its own 15
+  colours for those slots. Jerseys that fit one template exactly are grouped (`group3.py`).
+- **Base and SSF2**: a 4 MB cartridge holds only a few templates (the base). With the SSF2 mapper (10 MB), there is
+  one more template in each 512 KB bank. A jersey with no template of its own **falls back** to the base template that
+  shows it best, by weighted colour error dE (`fallback2.py`). You can override the automatic pick per jersey
+  (`PCS_CHOICES`, below; the NHL9X Studio's League editor has a Cartridge jerseys tab for this).
+- The ROM data (`gen7.py` and the steps after it) is each template's tile pool and frame tables, each jersey's
+  palette and slot table, the crest tables, the penalty-box men, the face-off close-up table, the jersey selector's
+  names, alternates, and the anthem skater drawn through each template.
+
+## One command
+
+`npm run pcs:data` (`makeData.js`) makes the data for the cartridge's (and the Sega CD's) rosters in `output/pcs-93-94/`
+(3 base templates, `PCS_NBASE=3`: the pool, about 290 KB a template, must end below `$300000` after a full set's code);
+`npm run pcs:data -- current` makes it for a roster set (`PCS_ROSTERS/sets/current`) in `output/pcs-current/` (steps 1-5
+below, with the league's palettes from the native port's romleague and option B's settings). The data is per league: the
+mod's prebuild copies `output/pcs-<league>/` (93-94 for the cartridge's and the Sega CD's rosters, else the league folder's
+name) to `output/pcs/` and writes `output/pcs/SET.txt`. A preset (npm run mods) leaves pcsprites and shot block out, with a
+note, when the league's set is not there.
+
+## What you need
+
+- Python 3 with `numpy` and `pycdlib` (`pip install numpy pycdlib`).
+- Your NHL 95 PC disc image (`NHL95.iso`).
+- This repo, built once from your cartridge so that `Extracted/NHL94/Graphics` exists (`npm run build:retail`).
+- A roster-sets folder (`PCS_ROSTERS`): `sets/<set>/` with `pcjerseys.csv` (each jersey's PC colours), `colours.csv`
+  (each jersey's Genesis palette), `teams.csv` and `rosters.ini`, plus `romcrests.txt` (crest cells for Genesis-only
+  crests). The PC jerseys of every set are read; `PCS_SET=current` makes the data for `sets/current`.
+- The NHL 94 Genesis C port: `mods/pc-sprite-gaps/XGAP.PPV` and `XBOX.PPV` (PC-style pictures for frames the PC
+  never drew).
+- EA-NHL-Tools: `NHL-exclusive-sprites-PC-colors/ppv_banks/X93G.PPV` and `X94G.PPV`.
+- For a league cartridge (`PCS_SET=current`), the league's romleague output folder (`league.inc` and `league.bin`, the
+  expansion mod's `LEAGUE_DIR`). The C port makes it with `build/romleague ROM SET OUT_DIR`.
+
+Paths come from the environment (`tools/paths.py`). By default they assume the other repos sit beside this one:
+
+| Variable | Default | What |
+| --- | --- | --- |
+| `PCS_ROSTERS` | (required) | the roster-sets folder above |
+| `PCS_PALFIX` | none | optional fixes to the PC's HOMEPALS/AWAYPALS records: a C file with `{ side, team, offset, 0xVV }` lines |
+| `PCS_WORK` | `output/pcs-work` | the working files below |
+| `NHL94G_DIR` | this repo | its `Extracted/` |
+| `NHL94_CPORT` | `../NHL94Genesis-C-Port` | the C port |
+| `EA_NHL_TOOLS` | `../EA-NHL-Tools` | EA-NHL-Tools |
+| `PCS_OUT` | `output/pcs` | where the ROM data goes |
+| `PCS_LEAGUE` | `$PCS_ROSTERS/sets/current` | the league folder (`teams.csv`, `colours.csv`) for `PCS_SET=current` |
+
+## The steps, in order
+
+Run each step from `mods/pcsprites/tools`. The times are from a cloud run.
+
+| # | Command | Reads | Writes (in `PCS_WORK` unless said) | Time |
+| --- | --- | --- | --- | --- |
+| 1 | `python3 extract.py NHL95.iso ../../../output/pcs-work/pc95.pkl` | the PC disc: player frames, palette, `HOMEPALS.BIN`/`AWAYPALS.BIN` | `pc95.pkl` | 1 s |
+| 2 | `python3 group3.py` | `pc95.pkl`, every set's `pcjerseys.csv`, `tdef.json` (the part map) | `groups4.pkl`: each set's exact sub-templates at each reduction cap | 4 min |
+| 3 | `python3 fallback2.py 1.6` | `groups4.pkl` | `fallback2_1.6.pkl`: the base templates for 1.6 MB of pool and every jersey's fallback with its dE | 5 min |
+| 4 | `python3 lgpal.py LEAGUE_DIR` (only for `PCS_SET=current`) | `league.inc`, `league.bin` (the expansion mod's `LEAGUE_DIR`; the C port's `build/romleague ROM SET OUT_DIR` makes them) | `lgpal.json`: each team's cartridge home and away palettes | 1 s |
+| 5 | `python3 rom.py` | all of the above, the cartridge's graphics, the PPV banks, the league folder, `PCS_CHOICES` | `PCS_OUT`: the `pcs*` files below, plus `layout3_<MAXP>.pkl` (a cache) in the work folder | 1-2 min |
+
+Step 5 runs `gen7.py`, `box.py` and `anthem7.py` in one Python (they use gen7's templates), then `geom.py`, `lut7.py` and
+`folut6.py`. You can run those last three again on their own (each reads what gen7 wrote to `PCS_OUT`).
+
+### Step 5's settings (environment)
+
+| Variable | Option B (the league cart, 12-08) | Meaning |
+| --- | --- | --- |
+| `PCS_SET` | `current` | `93-94` = the cartridge's 26 teams and stock palettes; `current` = the league in `PCS_LEAGUE` |
+| `PCS_NBASE` | `2` | base templates (in the 4 MB cartridge); the rest go to SSF2 banks |
+| `PCS_EXTRA` | `12` (default) | SSF2 templates, one per 512 KB bank (`npm run pcs:data -- SET --banks 6,8,22,56` makes the data for the other ROM sizes in `output/pcs-SET/ssfN/`; `--reuse` runs only step 5 when steps 1-3's files are there) |
+| `PCS_TABHIGH` | `1` | the jersey tables past 2 MB, beside the pool (a league cartridge has no room below 2 MB) |
+| `MAXP` | `6` | most sprite pieces in a frame's layout |
+| `PCS_CHOICES` | a picks file (`picks.json`) | optional: `{"set", "base": [two jerseys], "choices": {"TEAM side": "template jersey"}}`; without it the base is the first `PCS_NBASE` of step 3's and each fallback is the lowest dE |
+| (league) `pcsprites.csv` | in the `PCS_ROSTERS` folder | optional: `team,jersey,base_template,ssf2_template` (Studio's Cartridge jerseys tab writes it). Each jersey's fallback on a plain cartridge (a base template) and with the SSF2 banks (any of the base and SSF2 templates); wins over `PCS_CHOICES`; a name that is not one of the ROM's templates is ignored (lowest dE) |
+| `PCS_ALIGN`, `PCS_GREYS`, `PCS_RW`, `PCS_FIT` | `1`, `1`, `80`, `1` (defaults) | template palettes in the cartridge's slot order; greys as team colours; role weight; fit on |
+
+Option B in full:
+
+```sh
+export PCS_ROSTERS=/path/to/rosters PCS_SET=current PCS_NBASE=2 PCS_TABHIGH=1 MAXP=6 PCS_CHOICES=/path/to/picks.json
+python3 lgpal.py /path/to/league-dir
+python3 rom.py
+```
+
+Then build the ROM: `npm run build -- --mods expansion,season,...,pcsprites` makes the 4 MB cartridge and the SSF2 one
+(10 MB, the banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin` does that step by hand). [README.md](README.md)
+explains what each data file is for in the ROM.
+
+### What step 5 writes
+
+| File | What |
+| --- | --- |
+| `pcspool.bin` | the base templates' tiles (4bpp), every frame piece inside one 128 KB block |
+| `pcsbanks.bin` | the SSF2 templates, one 512 KB bank each (`PCSB` header); `ssf2.js` appends them |
+| `pcstbl<n>.bin`, `pcsgeom.bin`, `pcslst.bin` | per-template frame tables, one shared geometry table, per-template tile lists |
+| `pcsteams.bin`, `pcstpl.bin`, `pcsnum.inc`, `pcsnames.inc` | each jersey's template and 16 colours, the template list, the base count, template names for the boot screen |
+| `pcslut.bin` | cartridge slot -> template slot (centre ice, banners) |
+| `pcsclut.bin`, `pcscrest.bin` | crest cell -> colour slot per jersey, crest maps per frame |
+| `pcsfold.bin`, `pcsfolut.bin` | the face-off close-up's joint home/visitor slot table |
+| `pcsbox.bin`, `pcsboxc.bin`, `pcscrowd.bin` | the penalty box men in each template, their crest map, the box men's crowd frame table |
+| `pcsalts.bin`, `pcsjname.bin`, `pcsjkeys.json` | the jersey selector: alternates per team, names ("Remix" for Hometown Remix), the jersey keys |
+| `pcsanthem.bin`, `pcsalut.bin`, `pcsacrest.bin` | the selector's anthem skater: NHL 95 PC's anthem frame 369 through each template (480 bytes each), per jersey its two halves' templates, and the frame's crest pixels (coloured per jersey from `pcsclut.bin`) |
+| `meta3.pkl` | gen7's choices, for the later steps |
+
+## Checks
+
+- With the same work files, step 5 gives the same files, byte for byte, as the data of the 2026-12-08 league
+  cartridge (CGY away + OTT away base), apart from the anthem skater, which is now drawn per template.
+- Steps 2 and 3 use today's rosters. Re-running them after roster changes gives new groups. The current set now has
+  more jerseys than on 2026-12-07 (alternates), so it makes more sub-templates. Keep the work files of a release if
+  you need to rebuild it exactly.
+
+## Files
+
+| File | Part |
+| --- | --- |
+| `paths.py` | every path (environment, defaults) |
+| `extract.py` | step 1: the PC frames from the disc |
+| `common.py`, `flat.py`, `base.py`, `tdef.json` | jersey loading (PC palettes with `PCS_PALFIX`'s fixes, every set's `pcjerseys.csv`), the part map, flat colours and Abdul's shading rule |
+| `sub.py`, `sub2.py`, `tiles.py`, `fam.py` | the reduction steps (`ops_for`, `at_level`), team colour families, slot partitions |
+| `group3.py` | step 2: exact sub-templates |
+| `fallback2.py` | step 3: base choice and fallbacks |
+| `lgpal.py`, `setcfg.py` | step 4 and the set's teams and cartridge palettes |
+| `ppv.py`, `gen.py`, `gen2.py`, `purify.py` | PPV banks, the cartridge's frames and sprite layout, slot assignment, the template palette clean-up (yoke and pants never share a slot; stripe rows) |
+| `gen7.py`, `box.py`, `anthem7.py`, `geom.py`, `lut6.py`, `lut7.py`, `folut6.py`, `names.py` | step 5 |
+| `rom.py` | runs step 5 |
+
+Still to do: read the league folder's `pcsprites-templates.csv` and `pcsprites.csv` (the NHL9X Studio's Cartridge jerseys
+tab writes them) in place of `PCS_CHOICES`.

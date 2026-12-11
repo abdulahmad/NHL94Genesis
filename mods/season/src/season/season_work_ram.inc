@@ -9,8 +9,10 @@ StandingsBufBytes equ LeaguePlayoffTeams*3
 StandingsBuf equ TeamLeaderValues+TeamLeaderValuesBytes
 StandingsRecs equ StandingsBuf
 CreatedPlayerBufMin equ $FFFFE0FA
+OTLBuf equ StandingsBuf+StandingsBufBytes	;(LEAGUE=32) each team's overtime losses (ReadOTLosses), then a scratch byte
+OTLBufBytes equ LeaguePlayoffTeams+2
 
-	IF StandingsBuf+StandingsBufBytes>CreatedPlayerBufMin
+	IF OTLBuf+OTLBufBytes>CreatedPlayerBufMin
 		inform	3,"StandingsBuf overlaps CreatedPlayerBuf; reduce LeaguePlayoffTeams or move season work RAM"
 	ENDIF
 
@@ -28,6 +30,8 @@ seasonbgchars equ $FFFFE0B0			;first char of the EA SPORTS background tiles
 seasonpanel equ $FFFFE0B2			;x, y, width, height of the panel behind the text (words); width 0 = none
 seasongap equ $FFFFE0BA				;first and last row left clear in the window plane (word -1: none)
 starterbuf equ $FFFFE0BC			;8 bytes: SeasonStarterListPtr's copy of a team's saved first line set
+HalfRowFirst equ $FFFFE0C4			;first char of the screen's half-row chars (HalfRowMove: Games Today's scores and marks)
+HalfRowNext equ $FFFFE0C6			;the next free one
 ; The league's format (LEAGUE=32): SeasonFormat (season_divisions.inc), which the native port and romleague fill from the
 ; league folder's format.ini and divisions.csv. Its bytes:
 SFTeams equ 0						;teams in the season: the first N (the playoff teams)
@@ -44,7 +48,15 @@ SFWins equ $A						;4 bytes: the wins a series needs, rounds 1 to 4 (4: best of 
 SFGroups equ $E						;6 divisions: a count byte, then 8 team bytes
 SFTitles equ $44					;6 Strings (the standings' titles, $FF,x,y,'CONFERENCE',$FF,x,y,'DIVISION'), SFTitleRoom bytes each
 SFTitleRoom equ 44
-SFBytes equ SFTitles+6*SFTitleRoom
+SFOvertime equ SFTitles+6*SFTitleRoom	;a tie after regulation: 0 a tie (10:00 overtime, the cartridge's), 2 a 5:00 overtime, then
+									;a shootout of 3 rounds; a loss in either is an overtime loss (the T byte of the W,T,L record);
+									;1 a 5:00 overtime, then a tie; a loss in it is an overtime loss, a point (the L byte and
+									;SROTLosses: ReadOTLosses)
+SFBytes equ SFOvertime+2			;(and a spare byte)
+; A season game's result flags byte (its 5th): bit 0 (inverted when saved), bit 1 played, bits 2 and 3 the native port's,
+; and for a league with SFOvertime:
+GROT equ 4							;decided in overtime (or went to it)
+GRSO equ 5							;decided in a shootout
 ; SeasonLast / SeasonCount / SeasonCmp / SeasonCmpLast Dn: the season's last team, its team count, and cmp.w of Dn with
 ; them (LEAGUE=32: the league's, SeasonFormat; else the cartridge's LeaguePlayoffTeams, the same bytes as before)
 SeasonLast MACRO

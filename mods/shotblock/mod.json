@@ -1,5 +1,6 @@
 {
   "title": "Shot block (NHL 95 PC)",
+  "section": "moves",
   "about": "NHL 95 PC's shot block, ported from the PC code: three blocks (standing for a high shot straight at the blocker, kneeling for a low one, the slide across the shot's path), picked and timed as the PC picks them, with the PC's slide speeds; a computer skater tries it where the PC does (looking for a check with nobody to check, more often short-handed and with a better defence rating); you block with the cartridge's hold button (A) when nobody is in reach to hold and a shot is coming (the PC slides then, as here). The puck bounces off a blocker (never caught, no steal from him), and a sliding blocker isn't knocked over again, as on the PC. Needs pcsprites (the blocks are the PC's pictures) and your NHL 95 PC disc (NHL95_ISO, or NHL95.iso in the repo folder) for the pictures' hot spots: without them the build stops.",
   "include": [
     "shotblock\\shotblock94.asm"
@@ -9,16 +10,15 @@
     "pcsprites"
   ],
   "prebuild": "shotblock.js",
-  "cost": {
-    "lowBytes": 30,
-    "codeBytes": 5768,
-    "highBytes": 860100,
-    "frames": 18000,
-    "seeds": [1, 3, 7],
-    "measured": "2026-12-08",
-    "commit": "8ba3ce3",
-    "missedPct": [10.9, 10.9, 8.9],
-    "missedStockPct": [7.2, 6.6, 5.7],
-    "lines": 6.8
-  }
+  "needsData": [
+    {
+      "anyOf": [
+        "$NHL95_ISO",
+        "NHL95.iso",
+        "../NHL94Genesis-C-Port/build/NHL95.iso"
+      ],
+      "what": "your NHL 95 PC disc",
+      "how": "NHL95_ISO, or NHL95.iso in the repo folder"
+    }
+  ]
 }

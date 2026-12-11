@@ -24,7 +24,7 @@ rule in the same commit as the fix that confirmed it, newest last: `- YYYY-MM-DD
 - On 2026-10-31 checks94, assign94 and input94 were folded into logic94; data94 and attract94 into setup94; the old video94 became middle94 and display94 became video94. Nothing should still use the old names.
 
 
-## Naming, source style and what `main` is (moved from SEGMENT_AGENT.md, Oct 2026)
+## Naming, source style and what `main` is (moved from the old segment-agent doc, Oct 2026)
 
 Naming lineage is 92G -> 93G -> 94G -> 95G, and the SNES ports sit beside their Genesis parents (93S from 92G/93G, 94S from 93S plus the 94G features).
 - A routine, variable or table that matches its parent takes the parent's name. 92G is the naming root.
@@ -61,3 +61,7 @@ What main is:
 - 2026-11-05 leftover split: high-ROM leftover files stay ROM-contiguous; split only at a global label into the next include. Do not move a routine into an earlier file (MATCH). `goalie94` / `title94` were named for one job but held the rest of high94_3. (Abdul: goalie94 looks like non-goalie, title94 like non-title)
 - 2026-11-05 leftover recut: Abdul's cuts are period94 (EndShootout…ManualGoalieMenu), arena94 (RunArenaAnim…RandomSongs), shootoutpath94 (ReadLineData…ShootoutShootCheck), ui94 (UnpackPicture…PlayedByAway), helpers94 (SetSflags8Bit1…EndOneTimer), title94 (TitleScreen…CreditsScrollStep), logos94 (TeamLogoPalettes…HotColdIcon), chgplayer94 (chgplayer…j_setc2player). The leftover path slice cannot be named `shootout94`: that file is already the $FC320 shootout UI. (Abdul 2026-11-05)
 - 2026-11-06 names: asstab slot $00 is `anull` (95PC debug "null" / `rtss2`). 92G left it unnamed; do not reuse `anothing` (92G `assnothing`). 93S/94S share `anull` for the same job. (Abdul)
+- 2026-12-08 mods: every ROM mod carries public docs in its own folder (how it works, every asset step's command), and the tools that make its data or its generated files live in the mod, checked to give them byte for byte; never only a private copy. check:mods enforces the README. (Abdul)
+- 2026-12-09 centre ice: a full-circle header is little-endian (`XIceLe`). `move.w` reads OTT nMain 65 as 16640 and the DMA smashes VRAM. Patch addresses use the rink map's row; plane B is 32 rows (`updatescroll` stores row `y` at `y & $1F`), so an unfolded address past `$CFFF` writes into the tiles and the sprite table. Char `$6F0` overlaps the sprite table at `$DC00`; the full-circle loader moves that table to `$D800` and copies the rink tiles past the 24-tile hole to char `$680`. (ROM faceoff, opening27 OTT)
+- 2026-12-09 centre ice palette: full-circle tiles are indexed for the home palette (indexed PNG colours 0–15, `colours.csv` home, CRAM line 2). A map patch that keeps the rink cell's palette bits draws the ring in line 0 (the ice): the 24 centre cells are line 2, the cells around them are line 0. `XIcePatch` forces line 2, or line 1 when the crowd flag is set. (opening27 OTT faceoff)
+- 2026-12-09 centre ice vram: the displaced-tile copy starts at char `$69C` ($D380). Penalty-box men are `$680`–`$69B` and the score-box logos are `$6D8`–`$6DF`. 32-column play keeps 64 sprites at `$DC00` (`$6E0`–`$6EF`), so char `$6F0` is the next tile and the sprite table stays put. (opening27 OTT faceoff with scorebox92: crest, players and logos intact. The PC-sprite box men were not in that ROM.)

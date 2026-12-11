@@ -1,10 +1,12 @@
 {
   "title": "Sega CD penalty-shot box",
+  "section": "segacd-play",
   "about": "While the PENALTY SHOT (or shootout) box is up, A is ignored and a d-pad press only shortens the box, as on the Sega CD; the cartridge passes the pad on to the player. A few bytes.",
   "include": [
     "cdmods\\psbox94.asm"
   ],
   "group": "segacd",
+  "recommended": true,
   "cost": {
     "lowBytes": -18,
     "codeBytes": 52,

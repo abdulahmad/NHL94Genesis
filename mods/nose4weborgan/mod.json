@@ -1,5 +1,6 @@
 {
   "title": "Organ music after a pause",
+  "section": "cartbugs",
   "about": "The organ carries on with its song after a pause, from where it was, instead of staying quiet until the next song starts. The pause frees every slot of the music driver and nothing started the song again. 74 bytes of RAM at PALflag+$A00, about 200 bytes after the first MB.",
   "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
   "recommended": true,
@@ -9,14 +10,26 @@
   "group": "nose4web",
   "cost": {
     "lowBytes": 0,
-    "codeBytes": 210,
+    "codeBytes": 218,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [1, 3, 7],
+    "seeds": [
+      1,
+      3,
+      7
+    ],
     "measured": "2026-12-08",
-    "commit": "8ba3ce3",
-    "missedPct": [7.2, 6.6, 5.7],
-    "missedStockPct": [7.2, 6.6, 5.7],
+    "commit": "99af593",
+    "missedPct": [
+      7.2,
+      6.6,
+      5.7
+    ],
+    "missedStockPct": [
+      7.2,
+      6.6,
+      5.7
+    ],
     "lines": 0.0
   }
 }

@@ -8,10 +8,13 @@ PcsAlts								;per team: the jersey number of its first alternate, how many alt
 PcsJName							;per jersey: its name for the controller setup's selector (length byte + 15 bytes)
 	incbin	..\output\pcs\pcsjname.bin
 	even
-PcsALut								;per jersey: 16 bytes its own Genesis palette slot -> SSF2 template slot, 16 -> base (the
-	incbin	..\output\pcs\pcsalut.bin	;anthem skater, drawn in the cartridge's slot roles)
-PcsAnthem							;the controller setup's skater: NHL 95 PC's anthem frame backported to the cartridge's
-	incbin	..\output\pcs\pcsanthem.bin	;slot roles, 3 x 4 tiles then 3 x 1 (column order)
+PcsALut								;per jersey: two words, the anthem skater of its SSF2 half's template, of its base half's
+	incbin	..\output\pcs\pcsalut.bin
+PcsAnthem							;the controller setup's skater: NHL 95 PC's anthem frame 369 in each template (TPL order),
+	incbin	..\output\pcs\pcsanthem.bin	;480 bytes: 3 x 4 tiles then 3 x 1 (column order)
+PcsACrest							;its crest pixels: nibble number word, crest cell + 1, 0 (nibble order, $FFFF ends).
+	incbin	..\output\pcs\pcsacrest.bin	;each jersey's colours come from PcsCLut as the tiles go to VRAM
+	even
 PcsTpl								;per template: its bank (0 = base)
 	incbin	..\output\pcs\pcstpl.bin
 	even

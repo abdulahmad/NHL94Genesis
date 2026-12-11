@@ -1,0 +1,15 @@
+{
+  "title": "SD card banks (ssf-fs, the 32 MB and unlimited ROMs)",
+  "about": "Built into the 32 MB and unlimited ROMs only (tools/build.js --sizes). krikzz's ssf-fs (MIT), written in 68000 for this build: on a Mega EverDrive Pro that can open its ROM file on the SD card, the 512 KB banks past 8 MB are loaded from the card into its 7 MB cache when paged in (about 100 ms each the first time); anywhere else the plain SSF2 mapper pages them as before, so emulators and other carts keep working. The PC sprites' template banks are paged only when the teams' jerseys are set (game setup, the jersey selector), never during play.",
+  "hidden": true,
+  "needs": [
+    "pcsprites"
+  ],
+  "include": [
+    "ssffs\\ssffs94.asm"
+  ],
+  "defines": {
+    "SSFFS": 1
+  },
+  "credits": "ssf-fs by krikzz, MIT licence (LICENSE-ssf-fs.txt): https://github.com/krikzz/mega-ed-pub/tree/master/ssf-fs"
+}

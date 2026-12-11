@@ -1,19 +1,9 @@
 {
   "title": "Ticker highlights from the pregame",
+  "section": "scoreboard",
   "about": "The other games on the score ticker can already be in their 3rd period when your game starts (the cartridge plays 0 to 2 of their periods before it, this plays 0 to 3), so a close one shows its highlight at the Start Game screen; and when no game is close then, one game is played on to its 3rd within a goal, so the pregame always has a highlight. The native port's Ticker highlights 'from the pregame', step for step. Changes the other games' scores. 4 bytes in the first MB.",
   "include": [
     "ticker\\ticker94.asm"
   ],
-  "cost": {
-    "lowBytes": 4,
-    "codeBytes": 226,
-    "highBytes": 0,
-    "frames": 18000,
-    "seeds": [1, 3, 7],
-    "measured": "2026-12-08",
-    "commit": "8ba3ce3",
-    "missedPct": [7.2, 6.0, 6.4],
-    "missedStockPct": [7.2, 6.6, 5.7],
-    "lines": -1.6
-  }
+  "recommended": true
 }

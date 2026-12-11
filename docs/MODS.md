@@ -9,10 +9,10 @@ build lays the mods you pick over a copy of `src/`.
 | `arenas` | The shorter rinks of 1993 for their home teams: Boston Garden, Buffalo's Memorial Auditorium and Chicago Stadium. Whole tile rows of ice are left out and play skips over them, so no game constant, tile or line moves. Not with `expansion`. About 50 KB. See "Rink" below. |
 | `bootinfo` | Not in the menu: built into every ROM with at least one mod (`"always": true`; the stock ROM never has it). A page with the ROM's name (`npm run mods` N or `--name "..."`, else MODDED ROM), the league, its team count, the build date and the mods in a grid in a small 8x8 font (with `pcsprites`, its cartridge check on the same page: mapper, ROM size, templates, how many are in the 4 MB cart and how many only in the SSF2 banks), then help pages where something is missing (pcsprites: the SSF2 banks not reached, and what runs them; msu: no Mega CD found, and what CD music needs), then a page saying the ROM is free from the NHL94.com community and that anyone who paid for it was scammed. Start skips each page. The mods grid's 8x8 font is X11 misc-fixed 5x8 (public domain; `mods/bootinfo/tools/font.py`); the rest is the game's small font. Reads `output/obj/modinfo.inc`. |
 | `bench-floor` | The floors of the benches, the penalty boxes and the timekeeper's stall in a near-black grey instead of clear (the ice colour). See "Rink" below. |
-| `colourcards` | The 144 player photos in colour (15 colours each) on the setup screen, matchups and player cards, made from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`). About 170 KB. |
+| `colourcards` | The player photos in colour (15 colours each) on the setup screen, matchups and player cards, in place of the grey ones (one set): the cartridge's 144 from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`), a league's from its `art/photos/cart`. About 45 KB more than the grey ones for the cartridge's. |
 | `cpu` | A CPU Opponent line on the game setup menu: Original (the cartridge's computer) or Human-like, the C port's smarter computer: quicker decisions and steering, good shots taken at once, no early face off jumps, a late goalie pull, and the pad player's rule values for its puck carrier and goalie. Original costs nothing measurable. [mods/cpu/docs/cpu.md](../mods/cpu/docs/cpu.md) |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_SET` (a league folder: `npm run league:new` makes one, `npm run league:check` lists every rule it breaks; [leagues/README.md](../leagues/README.md)) or `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
-| `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Who starts a fight: `FIGHT_STYLE` = NHL 93's (default), `92` (NHL 92's roll on aggression and the hit) or `hybrid`, the native port's Fighting row's choices. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
+| `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Style (`FIGHT_STYLE`): **hybrid** (default; 93's hard-hit test or 92's roll), `93`, or `92`, as the native port's Fighting row. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
 | `droppass` | NHL 95's drop pass: pull the pad back and press A, and the carrier leaves the puck behind him (to a team-mate there, or loose on the ice), with no pass sound (95 Genesis code). |
 | `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
 | `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
@@ -22,7 +22,7 @@ build lays the mods you pick over a copy of `src/`.
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
-| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 7 templates on a 4 MB cartridge, 12 more with the SSF2 mapper (`node mods/pcsprites/ssf2.js` appends the banks: 10 MB). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/` (made outside the repo from your NHL 95 PC disc: [mods/pcsprites/docs/README.md](../mods/pcsprites/docs/README.md)). |
+| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 7 templates on a 4 MB cartridge, 12 more with the SSF2 mapper. Every build with it writes the ROM sizes (see ROM sizes below): `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-10mb.bin`, `-32mb.bin` (the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
 | `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
@@ -33,7 +33,7 @@ build lays the mods you pick over a copy of `src/`.
 | `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
-Each mod's own `mod.json` has the full description. `setuplines` is not in the list: it is a part of `msu`, `fight`, `cpu` and `fourlines`
+Each mod's own `mod.json` has the full description, and its folder a README (`mods/<name>/README.md`, or `docs/README.md`) that says how it works, what it reads and, for any data it makes, every step's command ("A mod's own docs" below). `setuplines` is not in the list: it is a part of `msu`, `fight`, `cpu` and `fourlines`
 (their lines after Line Changes on the setup menu) and comes with any of them (`"hidden": true` in its `mod.json`). `moves` (the shared part of `fakeshot`, `droppass` and `shotblock`: 95's move flags and the moves' animations) is hidden the same way.
 
 ## Rink
@@ -80,20 +80,32 @@ npm run build -- --mods organ,season  the same build, straight through tools/bui
 npm run mods -- expansion --set LEAGUE_CREST=turned   a mod's setting (kept with the picks)
 ```
 
-**League.** The menu's first row picks the league the ROM is built with: the cartridge's own (the default), or a league
-folder in `leagues/` (its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos; `npm run league:new`
-makes one, leagues/README.md). Picking a folder ticks the `expansion` mod, which builds it in, and the build gets it as
-`LEAGUE_SET`; picking the cartridge's unticks it. Without the menu: `npm run mods -- season --league my-league` (a folder in
-`leagues/`, or any league folder's path; `--league cartridge` for the stock one). The pick is kept in `mods.config.json`
-(`"league": "leagues/my-league"`), and `--list` shows the leagues there are. Every modded build writes `output/obj/modinfo.inc` for the boot
-screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (the mods, a parent's name for its
-sub-mods), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
+**League.** The menu's first row picks the league the ROM is built with, in this order: **Cartridge rosters – 93–94 deadline** (the
+cartridge's own rosters, no `expansion`); when your Sega CD disc image is present (`cdbin/` or `SEGACD_DIR`, the same files
+as `npm run build -- --segacd`), **Sega CD rosters — 93–94 expansion draft** (ticks `segacd-rosters` only, not
+`expansion`; optional cache under `leagues/segacd` from `npm run league:new -- segacd --from segacd`); each NHL9X Studio
+demo set from the `studio-leagues` git submodule ([abdulahmad/nhl9xstudio](https://github.com/abdulahmad/nhl9xstudio)
+`leagues/*`, or set `STUDIO_LEAGUES` to that `leagues/` path); then your own folders in `leagues/` (`npm run league:new`,
+[leagues/README.md](../leagues/README.md)). Picking a roster-set folder ticks `expansion` and sets `LEAGUE_SET`; picking the
+cartridge or the Sega CD roster row unticks `expansion`, and any other league unticks `segacd-rosters` so roster data is not
+applied twice. NHL9X Studio's league editor saves a ROM set-up in the league's `rosters.ini`: `rom_preset`, `rom_mods`,
+`rom_size`, `rom_settings`, and optional `rom_preset_<id> = Title | MB | mod ... | ENV=value ...` lines. Choosing that
+league in the menu applies those mods and settings (`rom_preset = lg:<id>` picks a saved league preset). If `rom_mods` is
+not set, a league's `format.ini` may name a built-in preset in `[build]` or `[mods]` (`preset = recommended`, or
+`rom_preset`). Without the menu: `npm run mods -- season --league
+my-league` (a folder path, `studio-leagues/leagues/current`, `__segacd__` for Sega CD rosters, or `--league cartridge` for the
+stock one). The pick is kept in `mods.config.json` (`"league": "leagues/my-league"`), and `--list` shows the leagues there
+are. Init Studio sets once: `git submodule update --init studio-leagues`. Every modded build writes `output/obj/modinfo.inc` for the boot
+screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (one line, `X OF Y MODS INSTALLED`: hidden
+parts, parents and the boot screen not counted), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
 
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
-and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (the roster set's
-`art/ice/` crests, the default) or Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`, the logo turned the way the
-team's arena paints it). A setting is kept in `mods.config.json` with the picks and given to the build as its
-environment variable; one already set in the environment is used when nothing was saved.
+and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (`art/ice/`, the default),
+Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`), Full circle + text (`LEAGUE_CREST=full`: `art/ice/full/`, split
+VRAM loader; see `docs/CENTRE_ICE_ROM.md`), or Realistic jersey palette (picker only: quantize full-colour sources into
+`art/ice/` with NHL Classic's `icecolours.py`; `art/ice/rgba` is not packed into ROMs). A setting is kept in
+`mods.config.json` with the picks and given to the build as its environment variable; one already set in the environment is
+used when nothing was saved.
 
 The ROM is `output/nhl94-<mods>.bin`, with the mods in name order, for example `output/nhl94-organ-season.bin`.
 In the file name a mod drops its `segacd-` prefix and its dashes (`segacd-fourway-play-fix` is `fourwayplayfix`,
@@ -113,9 +125,10 @@ off (like `build:dev`) and are not verified, because there is nothing to verify 
    - the files in `mods/<name>/src/` are copied into `modsrc/` at the same paths (its new code and data);
    - `mods/<name>/src.patch`, a unified diff against `src/`, is applied (its hooks into the stock code);
    - its `prebuild` script runs (for example the organ's `organEcho.js`, which writes the echo tunes).
-3. The `include` files of every mod are added at the end of `modsrc/nhl94.asm`, after the 1 MB fill, followed by a
-   check that nothing reaches the backup RAM at `$200000`. Mods never patch `nhl94.asm` for their includes, so two
-   mods never fight over the same lines there.
+3. The `include` files of every mod are added at the end of `modsrc/nhl94.asm`, after the 1 MB fill: the `first`
+   mods, then the `saveRam` mods (savemap, season: code that runs with the save RAM mapped) with a check that they end
+   below `$200000`, then every other mod's code, then the `includeHigh` data. Mods never patch `nhl94.asm` for their
+   includes, so two mods never fight over the same lines there.
 4. The 1 MB fill only pads when there is room: the stock code fills the first megabyte almost to the byte, and the
    hooks of several mods together can pass it.
 5. `modsrc/` is assembled with the defines the mods ask for (`defines` in `mod.json`, for example `SEASON=1`).
@@ -143,13 +156,23 @@ sub-mods); each sub-mod says `"group": "<parent>"` and is shown indented under i
 parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
-`needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `settings` lists choices the build reads from the environment
+`section` names the mod's page (see Sections below).
+`needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `needsData` names files the mod's build reads that never come with the repo (`[{ "anyOf": [...] or "allOf": [...], "what", "how" }]`, paths from the repo folder or `$VAR`): pcsprites' `output/pcs/`, shotblock's NHL 95 PC disc, the Sega CD disc files, the colour faces. A preset build leaves such a mod out (and every mod that needs it) with a "Left out" line saying what is missing; picks of your own stop at the mod's prebuild instead. `settings` lists choices the build reads from the environment
 (`[{"env": "LEAGUE_CREST", "title": "Centre ice crest", "choices": [{"value": "", "title": "Upright"}, ...]}]`, the first
 choice the default): the menu, `--set`, presets (`"settings": {...}`) and the NHL9X Studio's ROM mods page offer them. A prebuild gets the build's mods in `NHL94_MODS` (a,b,...), and its output lines that start with `warning ` are always shown. `includeTop` files go before
 the stock code (expansion's `league.inc`), `first` puts the mod's include files right at `$100000`, and `relocate`
 runs a script between a first assemble and the real one with the stock listing and this build's (expansion: its
 league's pointers into the first 1 MB follow the code the other mods move). `includeHigh` files are data laid after
 every other mod's code; they may pass 2 MB (see below).
+
+## Sections
+
+`mods/sections.json` lists the pages the mods are shown on, as `{"id", "title", "parent"}` (no parent: a page on the
+first screen). Every mod.json names its page in `"section"`. `npm run mods` opens on the first screen (the league and
+the top sections); Enter or Right opens a section, Left or Esc goes back, and each section shows how many of its mods
+are on ("5 of 20"; a family's parent mod, such as nose4web, is the switch, not counted). `--list` prints the same tree.
+The native port's Game page and NHL9X Studio's Build ROM page use the same section ids, so a mod sits in the same place
+everywhere. A section with no mods in it is not shown. `npm run check:mods` fails on a mod with no known section.
 
 ## Making or changing a mod
 
@@ -159,29 +182,139 @@ every other mod's code; they may pass 2 MB (see below).
    `git diff --no-index --no-prefix a/src b/src > mods/<name>/src.patch`.
 3. Keep hooks small: one `jsr (Routine).l` into the mod's own code is the usual shape, so the stock code moves as
    little as possible and other mods' hunks still find their lines.
-4. Run `npm run check:mods`. It checks that `src/` has no mod switches, that every mod's patch applies to `src/`
-   exactly, and that every combination of mods builds (`--quick`: each alone and all together).
+4. Write or update its README (below).
+5. Run `npm run check:mods`. It checks that `src/` has no mod switches, that every mod's patch applies to `src/`
+   exactly, that every mod is documented, and that every combination of mods builds (`--quick`: each alone and all together).
 
 When `src/` changes on `main` (a renamed label, a new comment), a hunk can stop matching. The `mods` GitHub
 workflow runs `node tools/checkMods.js --apply-only` on every push and pull request, so that shows up on the
 change that caused it. Fix the hunk in `mods/<name>/src.patch` in the same pull request.
 
+## A mod's own docs
+
+Every mod's folder holds a `README.md` (or `docs/README.md`) written so that someone who has never seen the mod, or
+their agent, can build it, change it and make its data again:
+
+- what it does, and how: the routines it hooks and the code it adds (a hook table by stock file and routine);
+- what the build reads that is not in the repo (your cartridge, another game's ROM or disc, a folder from another repo),
+  and where each is looked for;
+- every script that makes data, in order, with its command, what it reads and what it writes. That covers prebuilds
+  (run by the build), generators that write files in the mod (`src.patch`, `src/`, bundled pictures) and the tools behind
+  them, which live in the mod's own folder (`tools/` or `make/`), never only in a private copy. A script that writes
+  committed files says so, and is checked to give those files byte for byte;
+- its RAM, its cost, and how it was checked.
+
+No retail data goes in a mod's folder: scripts read the games at build time and write under `Extracted/`, `output/` or
+`modsrc/`. `npm run check:mods` fails a mod with no README, or whose docs do not name every `.js`, `.py` or `.sh` in its
+folder, `tools/` or `make/`. Generators kept in the mods today:
+
+| Mod | Generator | What it writes |
+| --- | --- | --- |
+| `nose4web` | `python3 mods/nose4web/tools/mkmods.py [name ...]` (from `tools/modspec.py`), `tools/doc.py` | every `nose4web*` mod's `mod.json`, `src.patch`, `src/` and prebuild; the table in docs/NOSE4WEB.md |
+| `scorebox92` | `python3 mods/scorebox92/tools/fetchLogos.py OUT`, then `node mods/scorebox92/scoreBox92.js --logos OUT` | `logos/*.png` |
+| `segacd-rosters` | `make/genrosters.py`, `make/featured.py`, then a `git diff` | `src.patch` |
+| `bootinfo` | `python3 mods/bootinfo/tools/font.py` | `src/bootinfo/bootfont94.asm` |
+| `pcsprites` | the scripts in `mods/pcsprites/tools/` (its docs/) | `output/pcs/` (never committed) |
+
 ## What fits
 
 A cartridge maps up to 4 MB of ROM. The backup RAM sits at `$200000`, so past 2 MB the Sega mapper register `$A130F1`
 picks ROM or backup RAM there (bit 0 set: backup RAM; the way Phantasy Star IV, emulators, flash carts and MiSTer
-do it). A modded ROM over 2 MB maps the backup RAM in at the first `p_music_vblank` of `Begin`, before
-`InitSaveRAM`, and keeps it mapped like a 2 MB cartridge. So everything the game reads with the backup RAM mapped,
-which is all code and nearly all data, must stay below `$200000`; the build stops if it does not. Only
-`includeHigh` data may pass it, and the mod reads it with the ROM mapped: `organ`'s streams are read by
-`OrganTrack` (each music slot in vblank) and `OrganFirstDelay` (a song's first delay byte, interrupts off), which
-switch `$A130F1` to 0 and back to 1. On a ROM of 2 MB or less (header ROM end below `$200000`) they never touch it.
+do it). The `savemap` mod, built into every modded ROM, keeps the ROM mapped and maps the save RAM in only while the
+save code works, so mod code and data may sit anywhere up to 4 MB:
+
+- `SramIn` / `SramOut` (counter `SramWanted`) map the save RAM in and the ROM back. The stock save routines
+  (`InitSaveRAM`, `ClearSRAM`, `WriteSRAM`, `MakeSRAMChecksum`, `ReadSRAM`) are renamed `NAME_0` by `savemap.js` and
+  wrapped; the season mod's routines that read save RAM directly are wrapped the same way (`NAME` calls `NAME_0`
+  between the two), and its menu loops call them around each save RAM line.
+- Readers of ROM data past 2 MB (`pcsprites`, `organ`, `colourcards`) count in `MapRomWanted`, map the ROM, and at
+  the end map the save RAM back only if the main code wants it (`SramWanted`) and no other reader the ROM.
+- VBlank (`VBjsr` jumps to `SaveMapVB`) always runs with the ROM mapped (it counts in `MapRomWanted`) and puts back
+  the save RAM on its way out if the main code had it.
+- Code that runs with the save RAM mapped must sit below `$200000`: its mods say `"saveRam": true` (savemap, season)
+  and go right after the `first` mods; the build stops if they pass `$200000`. Season's save windows call only
+  season and stock code; a new mod whose code runs inside them must be `saveRam` too.
+
+On a ROM of 2 MB or less (header ROM end below `$200000`) nothing touches the mapper: the save RAM is always there.
 
 The stock code fills the first 1 MB almost to the byte (1,264 bytes free), and every hook a mod adds there pushes it
-further. Expansion's league must start at `$100000` (its tables point into themselves), so the hooks of all mods
-together must fit those 1,264 bytes: today season takes 922, msu 116, perf 44, organ 4 (178 left with all of them).
-Keep hooks to a `jsr` or `jmp` into the mod's own file. Every combination builds; with `expansion` and `season`,
-adding `organ` makes a 4 MB ROM. `npm run check:mods` would list a combination that does not fit as too big.
+further. Expansion's league must start at `$100000` (its tables point into themselves). With it, the build moves two
+stock pictures from the end of the first MB to after the save RAM code (`spillFirstMB` in `tools/mods.lib.js`: the
+Player Cards screen and the NHL logo, about 14 KB, only in `modsrc/graphics94.asm`; they are read through their labels,
+so the assembler repoints everything, and they stay inside one 128 KB block). Keep hooks to a `jsr` or `jmp` into the
+mod's own file.
+
+Past the code, the `includeHigh` data: the data the game reads first (organ's streams, colour cards), then
+`"highAligned"` mods' (pcsprites: its tile pool starts on a 128 KB boundary and with its tables must end below `$300000`,
+where the SSF2 cartridge pages its template banks), then `"includeBoot"` data read only at power-on before any
+window is paged (segacd-ealogo's logo and voice), then `"includeLast"` data the game never reads (expansion's league
+files for tools), which may pass `$300000`.
+
+`"includeLowGap"` files go right after the stock code (`ModsLowEnd`), in the first MB's free room: since the drops and
+the sprite trim (below) a league build has about 460 KB there. Expansion's colour photos use it: getLeague.js cuts the
+league's `league-photos.bin` into pieces of whole photos (about 32 KB, `output/obj/league-photos-N.bin`), and each piece
+goes low while it and every piece before it fit below `$100000` (`league_photos_low.asm`), the rest after the code
+(`league_photos.asm`, in `includeHigh`). The assembler decides it, so no second build is needed; relocLeague.js points
+every photo at its piece (`league-photos.json`, labels `LgPhotosN`).
+
+Recommended current (2026-12-11, colour photos): stock code and hooks to `$8DF30`, 13 photo pieces to `$F7E10`, league
+and save RAM code to `$15F900`, other code to `$16FE60`, the other 13 photo pieces and organ, the PC sprites pool at
+`$220000`, everything to `$2F4228`.
+
+## ROM sizes
+
+A build with the PC sprites (`pcsprites`) writes the same game in several sizes (Abdul, 2026-12-11). Past 4 MB the
+SSF2 mapper pages in one more jersey template per 512 KB bank, so a bigger ROM shows more jerseys in their own colours
+and fewer fall back to the nearest base template. Every size has the same game: the same code, rosters, rules and data.
+Only the jersey templates differ, so no size cuts anything that changes how the game plays.
+
+`npm run mods` (or `--sizes default`) writes 4, 7, 10 and 32 MB and unlimited: Abdul's key sizes are 4 and 7 MB (what
+most flash carts take), then 32 MB, then unlimited (2026-12-11); 10 MB costs no extra build. `--sizes extended` adds 8 and
+15 MB. A list (`--sizes 4,15,unlimited`) or `ROM_SIZES` works too. Files: `output/<name>.bin` (4 MB),
+`output/<name>-<N>mb.bin` and `output/<name>-unlimited.bin`.
+
+| Size | For | Keeps |
+| --- | --- | --- |
+| 4 MB | A plain cartridge with no mapper. | The base templates only (2 with a league, 3 with the cartridge's rosters). |
+| 7 MB | Mega EverDrive Core, X3, X5 (krikzz carts keep 1 MB for their menu). | The base templates and 6 SSF2 templates. |
+| 8 MB | Terraonion MegaSD. | The base templates and 8 SSF2 templates. |
+| 10 MB | Emulators and builds held to Genesis Plus GX's old 10 MB default. | The base templates and 12 SSF2 templates. |
+| 15 MB | EverDrive X7, and the Mega EverDrive Pro without ssf-fs. | The base templates and 22 SSF2 templates. |
+| 32 MB | Desktop emulators (RetroArch Genesis Plus GX desktop builds, BlastEm, PicoDrive, ares), and the Mega EverDrive Pro with ssf-fs. | The base templates and up to 56 SSF2 templates, plus krikzz's ssf-fs (the `ssffs` mod). |
+| Unlimited | The Mega EverDrive Pro with ssf-fs only (emulators stop at 32 MB: Genesis Plus GX won't load it). | Every template the league has (2026-27: 63 SSF2 templates, 35.5 MB), plus ssf-fs. |
+
+How many templates exist depends on the league. The 2026-27 league has 65 for its 132 jerseys, so its 32 MB ROM holds 58.
+The cartridge's rosters have 34 for their 56 jerseys, so their 32 MB ROM holds all 34 and comes out at 19.5 MB.
+
+Which templates a size keeps: the data scripts (`gen7.py`) add SSF2 templates one at a time. Each one is the template
+that most lowers the worst colour error over the league's jerseys, so every size keeps the best set for its room. Each
+size's jersey tables pick only from its own templates, so a jersey never asks for a bank its ROM doesn't have. Each size
+past 10 MB, and 7 and 8 MB, is assembled again with its own data, `output/pcs-<set>/ssf<banks>/`. Make that data with
+`npm run pcs:data -- <set> --banks 6,8,22,56,max --reuse` (`max`: the unlimited ROM's, in `ssfmax/`) (`--reuse` skips steps 1-3 when their files are there). The size
+whose banks match the set's own data (12: 10 MB) is the main build's 4 MB image with the banks appended. A size with no
+data is skipped with a warning that gives the command.
+
+The 32 MB ROM adds the hidden `ssffs` mod (mods/ssffs/README.md). On a Mega EverDrive Pro that can open its ROM file
+(firmware v26.1202 or newer for ROMs past 16 MB), a bank past 8 MB is loaded from the SD card the first time it is paged
+in, about 100 ms. The PC sprites page their banks only when the teams' jerseys are set (game setup, the jersey selector),
+never during play. Everywhere else the plain SSF2 mapper pages it. The header stays the plain one, so the save RAM stays
+the Sega mapper's (`$A130F1`) on every system. Checked in Genesis Plus GX (2026-12-11): the 32 MB Recommended current
+ROM boots with 58 templates found and plays, and the 7 MB Recommended 93/94 with 9. Not run on a Mega EverDrive Pro.
+
+## Stock data a mod replaces
+
+A mod that replaces stock art or data lists it in mod.json `"drops"` (labels, or `/regex/`). The build takes those
+blocks' bytes out of its copy of the source (modsrc/ and output/obj/teamdata94.asm; `src/` is never touched), keeping
+each label at zero size so the stock tables that name it still assemble (tools/mods.lib.js `dropStock`). With a league
+(expansion), whatever its tables still point to stays: `relocLeague.js --uses` reads them from the stock listing before
+the drop, and a pointer of the league directory's (for tools that read the ROM back) to dropped art becomes 0.
+
+| Mod | Drops |
+|---|---|
+| expansion | the 144 stock player cards, the 28 team logos, the setup screen banners (TeamBitmaps), the 28 stock team records (rosters, lines, palettes): 194 KB of the first MB with today's league |
+| segacd-ealogo | the cartridge's EA SPORTS splash map (4 KB) |
+| segacd-screens | the cartridge's title screen pictures (26 KB) |
+| pcsprites | the cartridge's player sprite tiles (260 KB): its prebuild (spriteTrim.js) keeps only the goal nets' and the puck's frames, which are not players and still draw from the cartridge's tiles; every player frame comes from the templates |
 
 ## What a mod costs
 
@@ -195,7 +328,7 @@ mod and adds up the picks; NHL9X Studio's ROM mods page shows the same numbers.
 | `ownLines` | The part of that work spent in the mod's own code (its `include` files): free of the games' noise, but it leaves out what its hooks change inside stock routines. For `speed`, whose own code replaces stock routines, it is not a cost. |
 | `missedPct`, `missedStockPct` | Game loops that took 2 frames or more, in percent, per scripted game (`seeds`), with the mod and in the stock game. |
 | `lowBytes` | Bytes it adds to the first MB (the stock code's own, 1,264 bytes free). |
-| `codeBytes` | Its code and data after the first MB (must all stay under 2 MB). |
+| `codeBytes` | Its code and data after the first MB (up to 4 MB; `saveRam` mods' under 2 MB). |
 | `highBytes` | Its `includeHigh` data, after all the code (may pass 2 MB, up to 4 MB). |
 
 The games are Genesis Plus GX playing `tools/perfprobe.py`'s scripted exhibition (18,000 frames, 5 minutes of play
@@ -211,14 +344,32 @@ perfprobe can't share a ROM).
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF` and `$A60`-`$C05`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `nose4weborgan` at `PALflag+$A00`-`$A49`. A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF` and `$A60`-`$C05`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `expansion` full-circle crest at `PALflag+$9A0`-`$9A3` (`XIceFirst`, `XIceExtra`), `nose4weborgan` at `PALflag+$A00`-`$A49`. A new mod
 takes its own range, clear of these.
 
 ## Presets
 
 `mods/presets.json` names sets of mods picked together: `npm run mods -- --preset all-mods` builds one, `npm run mods -- --list`
-lists them, and `npm run check:mods` checks that each names mods that can be built together. The NHL9X Studio's ROM mods page
+lists them, and `npm run check:mods` checks that each names mods that can be built together (a `classic` preset with the
+cartridge's and the Sega CD's rosters, a `modern` one with a league). The NHL9X Studio's ROM mods page
 reads the same file and shows a picture of what the look mods change. Add a preset there when a set of mods is asked for often.
+
+The menu's preset rows (Abdul, 2026-12-10):
+
+- **Recommended 93/94** (`recommended-classic`; `--preset recommended` still picks it): for a 1993-94 ROM. Keeps the
+  cartridge's or the Sega CD's rosters (any other league goes back to the cartridge's); arena rinks, colour photos, the Sega
+  CD's look and fixes, NOSE4Web's recommended fixes with the rocket pass fix (in place of the drop pass: they conflict),
+  shot block and the smarter CPU opponent. The Sega CD's Ron Barr script (it needs the Sega CD rosters) only with the Sega
+  CD rosters league (`whenLeague`).
+- **Recommended current** (`recommended-current`): for a ROM with today's teams. Keeps a current league, else picks the
+  NHL9X Studio's 2026-27 Current set (`"league": "studio:current"`; `git submodule update --init studio-leagues`). Adds
+  today's rink markings, faceoffs on the dots and hybrid icing; colour photos (the league's `art/photos/cart`, 2026-12-11); leaves out the bench floor (its 512 bytes before $100000 do not fit with a league and the rest: 398 bytes over) and the 1993-94 things (Sega CD rosters, script,
+  colours and photos, arena rinks).
+- Changing the league with a Recommended preset on keeps it on, and a league of the other era swaps to the other one.
+  R picks the Recommended preset for the league shown.
+
+Preset keys: `mods`, `league` ('' the cartridge's, a league name, or `studio:ID`), `era` (`classic` / `modern`: a league
+of that era is kept), `whenLeague` ({ `segacd` | `modern`: [mods] } added with such a league), `aliases`, `settings`.
 
 ## The all-mods ROM
 

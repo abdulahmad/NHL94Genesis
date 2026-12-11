@@ -24,9 +24,12 @@
         'stick_handling', 'shot_accuracy', 'endurance', 'shoot_or_pass', 'pass_accuracy', 'aggressiveness'];
     const GOALIE_COLS = ['weight', 'agility', 'speed', 'off_awareness', 'def_awareness', 'puck_control', 'unused1', 'glove_hand',
         'unused2', 'unused3', 'stick_right', 'stick_left', 'glove_right', 'glove_left'];
-    // OFF = the line that plays with Line Changes Off (the cartridge's first record); a file with no OFF row (and an L8 row)
-    // is an older one: its rows are read by position, as the native port reads them
-    const LINES = ['OFF', 'SC1', 'SC2', 'CHK', 'PP1', 'PP2', 'PK1', 'PK2', 'L8', 'F4'];
+    // lines.csv rows (the native port's docs/ROSTERS.md "lines.csv"): F1-F3 forward lines (G LW C RW X), F4 the fourth (LW C RW,
+    // played with 4 lines), D1-D3 defence pairs (LD RD), OFF (Line Changes Off), PP1 PP2 PK1 PK2. Also read: the cartridge's eight
+    // sets by name (SC1 = F1 + D1 ...) and older files (no OFF, F1 or D1 row: SC1 ... PK2 L8, one place off)
+    const LINES = ['F1', 'F2', 'F3', 'F4', 'D1', 'D2', 'D3', 'OFF', 'PP1', 'PP2', 'PK1', 'PK2', 'SC1', 'SC2', 'CHK', 'L8'];
+    const LINE_SLOTS = { F1: ['G', 'LW', 'C', 'RW', 'X'], F2: ['G', 'LW', 'C', 'RW', 'X'], F3: ['G', 'LW', 'C', 'RW', 'X'], F4: ['LW', 'C', 'RW'],
+        D1: ['LD', 'RD'], D2: ['LD', 'RD'], D3: ['LD', 'RD'] };
     const SLOTS = ['G', 'LD', 'RD', 'LW', 'C', 'RW', 'X'];
     const PALETTES = ['home', 'away', 'logo', 'matchup', 'matchup2'];
     const ALTS = ['alt1', 'alt2', 'alt3', 'alt4', 'alt5', 'alt6', 'alt7', 'alt8'];
@@ -43,6 +46,7 @@
         [/^art\/ice\/line\/[^/]+\.png$/i, null, 256, 6, 'full colour'],
         [/^art\/ice\/[^/]+\.png$/i, [48, 32]],
         [/^art\/photos\/colour\/[^/]+\.png$/i, [48, 48], 0, 0, 'full colour'],
+        [/^art\/photos\/full48\/[^/]+\.png$/i, [48, 48], 0, 0, 'full colour'],
         [/^art\/photos\/[^/]+\.png$/i, [48, 48]],
     ];
     // what the cartridge's league (the port's romleague and the expansion mod) leaves out
@@ -51,7 +55,8 @@
         [/^art\/logos\/rgba\//i, 'full-colour logos (art/logos/rgba): the cartridge shows each team\'s 16-colour logo'],
         [/^art\/logos\/dark\//i, 'full-colour score box crests (art/logos/dark): the cartridge shows each team\'s 16-colour logo'],
         [/^art\/ice\/(rgba|text|line)\//i, 'full-colour centre ice, arena text and red lines (art/ice/rgba, text, line): the cartridge shows art/ice'],
-        [/^art\/photos\/colour\//i, 'colour photos (art/photos/colour): the cartridge shows the grey ones'],
+        [/^art\/photos\/colour\//i, 'colour photos (art/photos/colour): the cartridge shows the grey ones, or art/photos/cart with the colour cards mod (colourcards)'],
+        [/^art\/photos\/full48\//i, 'full-colour photos (art/photos/full48): the cartridge shows the grey ones, or art/photos/cart with the colour cards mod (colourcards)'],
         [/^art\/game\//i, 'the shared art (art/game: title screens, rinks, sprites ...): the cartridge keeps its own, changes to it are not taken'],
     ];
     const KNOWN_FILES = /^(rosters\.ini|teams\.csv|goalies\.csv|players\.csv|lines\.csv|colours\.csv|pcjerseys\.csv|pictures\.csv|playoffs\.csv|divisions\.csv|schedule\.csv|pcsprites\.csv|pcsprites-templates\.csv|skin\.csv|format\.ini|readme[^/]*|art\/.*)$/i;
@@ -142,6 +147,9 @@
     const BRACKETS = ['fixed', 'reseed'];
     // [rules]: the league's game rules (a ROM build ticks the matching mods; off = the cartridge's own)
     const ICINGS = ['touch', 'hybrid'];
+    // [season] overtime: tie (the cartridge's: a 10:00 overtime, then a tie), tie-otl (the NHL's 1999-2005: a 5:00 overtime, then a
+    // tie; a tie or an overtime loss is a point) or shootout (a 5:00 overtime, a shootout; a loss in either is a point)
+    const OVERTIMES = ['tie', 'tie-otl', 'shootout'];
     const RULES_DEFAULT = { faceoff_dots: 0, icing: 'touch' };
     const FORMAT_LIMITS = { conferences: 2, divisionsPerConference: 3, divisionTeams: 8, divisionName: 14, conferenceName: 20, playoffTeams: 16 };
     // "Start from" presets: the NHL's formats (each era's divisions are names only: teams are put in them by divisions.csv)
@@ -157,9 +165,9 @@
             about: 'Six divisions; top 8 of each conference, the 3 division winners seeded 1 to 3, re-seeded after each round.' },
         { id: 'nhl-2013', name: '2013-today NHL', games: 82, conferences: [['Eastern', ['Atlantic', 'Metropolitan']], ['Western', ['Central', 'Pacific']]],
             playoffs: { division_spots: 3, seeding: 'division', division_winners_first: true, bracket: 'fixed', series: [7, 7, 7, 7] },
-            rules: { icing: 'hybrid' },
-            about: 'Top 3 of each division and 2 wild cards a conference; the division winner with more points plays the second wild card; a fixed bracket. 84 games from 2026-27. Hybrid icing (from 2013-14).' },
-        { id: 'top16', name: 'Top 16', games: 82, conferences: [['Eastern', ['Atlantic', 'Metropolitan']], ['Western', ['Central', 'Pacific']]],
+            overtime: 'shootout', rules: { faceoff_dots: 1, icing: 'hybrid' },
+            about: 'Top 3 of each division and 2 wild cards a conference; the division winner with more points plays the second wild card; a fixed bracket. 84 games from 2026-27. Faceoffs on the nine dots, hybrid icing (from 2013-14), overtime losses and shootouts (from 2005-06).' },
+        { id: 'top16', name: 'Top 16', games: 82, overtime: 'shootout', conferences: [['Eastern', ['Atlantic', 'Metropolitan']], ['Western', ['Central', 'Pacific']]],
             playoffs: { division_spots: 0, seeding: 'league', division_winners_first: false, bracket: 'fixed', series: [7, 7, 7, 7] },
             about: 'The 16 teams with the most points, 1 v 16 ... 8 v 9 over the whole league.' },
     ];
@@ -199,7 +207,11 @@
         const se = kv('season'), po = kv('playoffs'), ru = kv('rules');
         if (se.name) f.name = se.name.v;
         if (se.games) { if (/^\d+$/.test(se.games.v) && +se.games.v >= 1 && +se.games.v <= 120) f.games = +se.games.v; else bad('format.ini', se.games.line, `games: ${se.games.v} is not from 1 to 120`); }
-        if (se.overtime) { if (se.overtime.v.toLowerCase() === 'tie') f.overtime = 'tie'; else bad('format.ini', se.overtime.line, `overtime: ${se.overtime.v}: only tie for now (a tie after overtime, a point each)`); }
+        if (se.overtime) {
+            const o = se.overtime.v.toLowerCase();
+            if (OVERTIMES.includes(o)) f.overtime = o;
+            else bad('format.ini', se.overtime.line, `overtime: ${se.overtime.v}: tie (a tie after a 10:00 overtime, a point each), tie-otl (a 5:00 overtime, then a tie; a tie or an overtime loss is a point) or shootout (a 5:00 overtime, then a shootout; a loss in either is a point)`);
+        }
         const P = f.playoffs;
         if (po.teams) { if (po.teams.v === '16') P.teams = 16; else bad('format.ini', po.teams.line, `playoffs teams: ${po.teams.v}: 16 (the bracket's)`); }
         if (po.division_spots) { if (/^\d$/.test(po.division_spots.v)) P.division_spots = +po.division_spots.v; else bad('format.ini', po.division_spots.line, `division_spots: ${po.division_spots.v} is not from 0 to 8`); }
@@ -214,7 +226,7 @@
         if (ru.faceoff_dots) { if (/^[01]$/.test(ru.faceoff_dots.v) || /^(yes|no|on|off|true|false)$/i.test(ru.faceoff_dots.v)) f.rules.faceoff_dots = yes(ru.faceoff_dots.v) ? 1 : 0; else bad('format.ini', ru.faceoff_dots.line, `faceoff_dots: ${ru.faceoff_dots.v}: 0 (the cartridge's faceoffs) or 1 (on the nine dots: centre after a goal, the offending team's end after a penalty)`); }
         if (ru.icing) { const v = ru.icing.v.toLowerCase(); if (ICINGS.includes(v)) f.rules.icing = v; else bad('format.ini', ru.icing.line, `icing: ${ru.icing.v}: touch (the cartridge's) or hybrid (decided at the goal line by who is nearer the dots)`); }
         for (const k of Object.keys(ru)) if (!['faceoff_dots', 'icing'].includes(k)) bad('format.ini', ru[k].line, `[rules] ${k}: not read (faceoff_dots, icing)`);
-        for (const sec of Object.keys(S)) if (sec && sec !== '_lines' && !['season', 'conferences', 'playoffs', 'rules'].includes(sec)) bad('format.ini', null, `[${sec}]: not read (season, conferences, playoffs, rules)`);
+        for (const sec of Object.keys(S)) if (sec && sec !== '_lines' && !['season', 'conferences', 'playoffs', 'rules', 'build', 'mods'].includes(sec)) bad('format.ini', null, `[${sec}]: not read (season, conferences, playoffs, rules, build, mods)`);
         // the conferences and their divisions: [conferences] first, then what divisions.csv names
         const conf = (name) => { let c = f.conferences.find((x) => x.name.toLowerCase() === name.toLowerCase()); if (!c) f.conferences.push(c = { name, divisions: [] }); return c; };
         const divOf = new Map();
@@ -424,20 +436,34 @@
         let hasF4 = false;
         if (ls != null) {
             const L = csv(ls);
+            const seen = new Map();                           // team -> the rows it has
             for (const r of L.rows) {
                 const t = team('lines.csv', r);
                 if (!t) continue;
                 const ln = r.get('line').toUpperCase();
-                if (!LINES.includes(ln)) { err('lines.csv', r.line, `${t.abbr}: line ${ln || '(empty)'} is not one of ${LINES.join(' ')}`); continue; }
+                if (!LINES.includes(ln)) { err('lines.csv', r.line, `${t.abbr}: line ${ln || '(empty)'} is not one of ${LINES.slice(0, 12).join(' ')}`); continue; }
+                if (!seen.has(t.abbr)) seen.set(t.abbr, new Set());
+                const mine = seen.get(t.abbr);
+                if (mine.has(ln)) err('lines.csv', r.line, `${t.abbr}: line ${ln} twice`);
+                mine.add(ln);
                 if (ln === 'F4') hasF4 = true;
-                for (const s of (ln === 'F4' ? ['LW', 'C', 'RW'] : SLOTS)) {
+                const slots = LINE_SLOTS[ln] || SLOTS;
+                for (const s of SLOTS) {
                     const c = r.get(s.toLowerCase());
                     if (!c) continue;
+                    if (!slots.includes(s)) { err('lines.csv', r.line, `${t.abbr} ${ln} ${s}: ${ln} has only ${slots.join(' ')}`); continue; }
                     const p = player(t, c);
                     if (p === 'two') err('lines.csv', r.line, `${t.abbr} ${ln} ${s}: two players wear ${c}: name him`);
                     else if (!p) err('lines.csv', r.line, `${t.abbr} ${ln} ${s}: no ${isInt(c) ? 'number' : 'player'} ${c}`);
                 }
             }
+            const newRows = L.rows.some((r) => ['OFF', 'F1', 'D1'].includes(r.get('line').toUpperCase()));
+            for (const [ab, mine] of seen)
+                for (let k = 1; k <= 3; k++) {
+                    const f = mine.has('F' + k), d = mine.has('D' + k), sc = newRows && mine.has(['SC1', 'SC2', 'CHK'][k - 1]);
+                    if (f !== d) err('lines.csv', null, `${ab}: ${f ? 'F' : 'D'}${k} without ${f ? 'D' : 'F'}${k} (a forward line and its defence pair go together)`);
+                    if ((f || d) && sc) err('lines.csv', null, `${ab}: ${f ? 'F' : 'D'}${k} and ${['SC1', 'SC2', 'CHK'][k - 1]} both (the same line twice)`);
+                }
         }
 
         // colours.csv
@@ -660,5 +686,5 @@
         return report.map((r) => `${r.level === 'error' ? 'ERROR  ' : 'warning'} ${r.file}${r.line ? ', line ' + r.line : ''}: ${r.text}`);
     }
 
-    return { checkLeague, format, csv, csvRows, ini, pngSize, readFormat, formatRules, formatIni, FORMAT_PRESETS, FORMAT_LIMITS, SEEDINGS, BRACKETS, ICINGS, RULES_DEFAULT, CART_TEAMS, SKATER_COLS, GOALIE_COLS, LINES, SLOTS, PALETTES, ALTS, DIVISIONS, LEN };
+    return { checkLeague, format, csv, csvRows, ini, pngSize, readFormat, formatRules, formatIni, FORMAT_PRESETS, FORMAT_LIMITS, SEEDINGS, BRACKETS, ICINGS, OVERTIMES, RULES_DEFAULT, CART_TEAMS, SKATER_COLS, GOALIE_COLS, LINES, LINE_SLOTS, SLOTS, PALETTES, ALTS, DIVISIONS, LEN };
 }));

@@ -662,7 +662,11 @@ PresidentsScore	;Score: team d7, 2 * wins + ties (StandingsBuf)
 	bra.w	AwardQualifies
 	rts
 
-SelkeScore	;Score: forwards (d2 up to GetDefenseStartD7) with 10 goals per 100 games or more; the score is the
+SelkeScore	;SelkeScore_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	SelkeScore_0
+	jmp	(SramOut).l		;(keeps the flags)
+SelkeScore_0	;Score: forwards (d2 up to GetDefenseStartD7) with 10 goals per 100 games or more; the score is the
 	;goal rate high nibble plus rating byte 3 (GetRosterName)
 	move.w	d1,d0
 	ext.l	d0
@@ -721,7 +725,11 @@ PearsonScore	;Score: skaters, goals + assists
 	bra.w	AwardQualifies
 	rts
 
-JenningsScore	;Score: goalies who played half the games or more, 100 * goals against / minutes (GetGoalieAwardStats)
+JenningsScore	;JenningsScore_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	JenningsScore_0
+	jmp	(SramOut).l		;(keeps the flags)
+JenningsScore_0	;Score: goalies who played half the games or more, 100 * goals against / minutes (GetGoalieAwardStats)
 	move.w	d1,d0
 	ext.l	d0
 	divu.w	#RosterSlots,d0
@@ -766,7 +774,11 @@ ArtRossScore	;Score: skaters, goals + assists
 	beq.w	AwardNotQualified
 	bra.w	AwardQualifies
 
-VezinaScore	;Score: goalies who played a quarter of the games or more, (600 - min(100 * goals against / minutes, 600)) / 10
+VezinaScore	;VezinaScore_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	VezinaScore_0
+	jmp	(SramOut).l		;(keeps the flags)
+VezinaScore_0	;Score: goalies who played a quarter of the games or more, (600 - min(100 * goals against / minutes, 600)) / 10
 	move.w	d1,d0
 	ext.l	d0
 	divu.w	#RosterSlots,d0
@@ -803,7 +815,11 @@ VezinaScore	;Score: goalies who played a quarter of the games or more, (600 - mi
 	divu.w	#$A,d5
 	bra.w	AwardQualifies
 
-NorrisScore	;Score: defensemen, 100 * (6 - min(penalty minutes per game, 6)) + 10 * goals + assists
+NorrisScore	;NorrisScore_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	NorrisScore_0
+	jmp	(SramOut).l		;(keeps the flags)
+NorrisScore_0	;Score: defensemen, 100 * (6 - min(penalty minutes per game, 6)) + 10 * goals + assists
 	move.w	d1,d0
 	ext.l	d0
 	divu.w	#RosterSlots,d0
@@ -891,7 +907,11 @@ AwardNotQualified	;Score exit: does not qualify (d5 = -1)
 	move.w	#-1,d5
 	rts
 
-GetGoalieAwardStats	;d5 / d6 = the goalie stat words of player d1 (save RAM SRPenMin / SRGamesPlayed)
+GetGoalieAwardStats	;GetGoalieAwardStats_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	GetGoalieAwardStats_0
+	jmp	(SramOut).l		;(keeps the flags)
+GetGoalieAwardStats_0	;d5 / d6 = the goalie stat words of player d1 (save RAM SRPenMin / SRGamesPlayed)
 	movea.l	#SaveRAM+2*SRPenMin,a0
 	move.w	d1,d0
 	asl.w	#2,d0
@@ -951,7 +971,11 @@ FormatLastNameD7	;a1 = mesarea last name for player d0 on team d7
 	movem.l	(sp)+,d0-d3/d7-a0/a2
 	rts
 
-GetAwardGoals	;d5 = goals of player d1 (SRGoals or SRPOGoals with sflags11 bit 3)
+GetAwardGoals	;GetAwardGoals_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	GetAwardGoals_0
+	jmp	(SramOut).l		;(keeps the flags)
+GetAwardGoals_0	;d5 = goals of player d1 (SRGoals or SRPOGoals with sflags11 bit 3)
 	movea.l	#SaveRAM+2*SRGoals,a0
 	btst	#3,(sflags11).w
 	beq.w	.0
@@ -965,7 +989,11 @@ GetAwardGoals	;d5 = goals of player d1 (SRGoals or SRPOGoals with sflags11 bit 3
 	andi.w	#$7FFF,d5
 	rts
 
-GetAwardAssists	;d6 = assists of player d0 (SRAssists or SRPOAssists with sflags11 bit 3)
+GetAwardAssists	;GetAwardAssists_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
+	jsr	(SramIn).l
+	bsr.w	GetAwardAssists_0
+	jmp	(SramOut).l		;(keeps the flags)
+GetAwardAssists_0	;d6 = assists of player d0 (SRAssists or SRPOAssists with sflags11 bit 3)
 	movea.l	#SaveRAM+2*SRAssists,a0
 	btst	#3,(sflags11).w
 	beq.w	.0

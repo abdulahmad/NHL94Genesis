@@ -36,6 +36,7 @@ SeasonFormat
 	String	$FF,$3,$6,'EASTERN CONFERENCE',$FF,$17,$6,'METROPOLITAN  '
 	dcb.b	SFTitleRoom-40,0
 	dcb.b	2*SFTitleRoom,0
+	dc.b	0,0							;overtime (0: a tie), a spare byte
 SeasonFormatEnd
 	IF SeasonFormatEnd-SeasonFormat<>SFBytes
 		inform	3,"SeasonFormat is not SFBytes long"

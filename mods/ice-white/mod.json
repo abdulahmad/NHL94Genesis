@@ -1,19 +1,33 @@
 {
   "title": "White ice",
+  "section": "rink-ice",
   "about": "The ice near white instead of the cartridge's pale blue, with white glimmer streaks and starbursts. The Genesis has one step between its pale ice blue and pure white, so the ice takes that step and the sparkles stay visible as white on it. Two palette words of the rink picture: no ROM space, no extra VRAM, and the same in every rink mod.",
   "needs": [
     "rink-art"
   ],
   "cost": {
-    "lowBytes": 4,
-    "codeBytes": 10,
+    "lowBytes": 0,
+    "codeBytes": 0,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [1, 3, 7],
+    "seeds": [
+      1,
+      3,
+      7
+    ],
     "measured": "2026-12-08",
-    "commit": "8ba3ce3",
-    "missedPct": [6.4, 6.9, 6.7],
-    "missedStockPct": [7.2, 6.6, 5.7],
-    "lines": 2.5
-  }
+    "commit": "cf1786a",
+    "missedPct": [
+      6.6,
+      8.4,
+      6.3
+    ],
+    "missedStockPct": [
+      6.7,
+      6.7,
+      5.7
+    ],
+    "lines": 6.6
+  },
+  "recommended": true
 }

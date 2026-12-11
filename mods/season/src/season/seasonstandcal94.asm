@@ -589,6 +589,16 @@ CalendarBg	;Draw the calendar background
 	bsr.w	CalendarGrid			;and the 95 grid
 	rts
 
+	IF LEAGUE=32
+StandCol equ 3						;(the columns three places right: the playoff places beside the banners, PrintSpotMark, a cell
+	;clear each side: Abdul 2026-12-08 "no pixel space between the banner and the text ... center that column")
+StandHead equ TXMAP3				;the titles and the column heads in the window (rows 0-8), the lines on map 1 4 pixels up
+	;and the banners on map 2: the text in the middle of its banner (StandingsCentre)
+	ELSE
+StandCol equ 0
+StandHead equ TXMAP1
+	ENDIF
+
 StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; start exits
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	#ControllerBgMap,(screenarg).l
@@ -597,11 +607,25 @@ StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; st
 	bclr	#2,(disflags).w
 	jsr	(PrintStandingsHelp).l
 	jsr	(printbigz).l
-	String	-(TXPRI+TXMAP1),$8,$2,'NHL STANDINGS'
-	jsr	(printz).l
+	String	-(TXPRI+StandHead),$8,$2,'NHL STANDINGS'
 	IF LEAGUE=32						;(8 teams a division: a row higher, the help a row lower)
-	String	-(TXPRI+TXMAP1),$10,$8,'W  L  T  Pts  GP  GR',$0
+	cmpi.b	#1,(SeasonFormat+SFOvertime).l	;ties and overtime losses: both, no games remaining
+	bne.s	.notot
+	jsr	(printz).l
+	String	-(TXPRI+StandHead),$10+StandCol,$8,'W  L  T OTL Pts  GP',$0
+	bra.s	.head
+.notot
+	cmpi.b	#2,(SeasonFormat+SFOvertime).l	;a shootout league: the T column is its overtime losses
+	beq.s	.otl
+	jsr	(printz).l
+	String	-(TXPRI+StandHead),$10+StandCol,$8,'W  L  T  Pts  GP  GR',$0
+	bra.s	.head
+.otl
+	jsr	(printz).l
+	String	-(TXPRI+StandHead),$10+StandCol,$8,'W  L OT  Pts  GP  GR',$0
+.head
 	ELSE
+	jsr	(printz).l
 	String	-(TXPRI+TXMAP1),$10,$9,'W  L  T  Pts  GP  GR',$0
 	ENDIF
 	clr.w	(StandingsMode).w
@@ -799,11 +823,16 @@ SortStandings	;Sort StandingsList by points, then by fewer games played
 	bne.s	.pass
 	rts
 
-StandingsPoints	;Points and games of the playoff teams from StandingsBuf
+StandingsPoints	;Points and games of the playoff teams from StandingsBuf (LEAGUE=32: + overtime losses, ReadOTLosses)
 	move.w	#LeaguePlayoffTeams,d0
 	movea.l	#StandingsBuf,a1
 	movea.l	#CalMonth,a2
 	movea.l	#StandingsOrder,a3
+	IF LEAGUE=32
+	jsr	(ReadOTLosses).l
+	move.l	a6,-(sp)
+	movea.l	#OTLBuf,a6
+	ENDIF
 	clr.w	d2
 	bra.w	.1
 .loop
@@ -813,6 +842,9 @@ StandingsPoints	;Points and games of the playoff teams from StandingsBuf
 	move.b	(a1,d2.w),d3
 	add.b	d3,d3
 	add.b	1(a1,d2.w),d3
+	IF LEAGUE=32
+	add.b	(a6,d5.w),d3
+	ENDIF
 	move.b	d3,(a2,d5.w)
 	move.b	(a1,d2.w),d3
 	add.b	1(a1,d2.w),d3
@@ -822,6 +854,9 @@ StandingsPoints	;Points and games of the playoff teams from StandingsBuf
 	addq.w	#1,d2
 .1
 	dbf	d0,.loop
+	IF LEAGUE=32
+	movea.l	(sp)+,a6
+	ENDIF
 	rts
 
 StandingsGroups	;StandingsList = the teams of group StandingsMode
@@ -857,8 +892,13 @@ StandingsGfx	;Standings screen video set up and graphics
 	bset	#2,(disflags).w
 	bclr	#1,(disflags).w
 	move.w	#0,(VSCRLPM).w
+	IF LEAGUE=32
+	move.w	#$BC00,(VSPRITES).w		;(the window at $B000: in 40 columns its table starts on a $1000 boundary, StandingsCentre;
+	move.w	#$B000,(VmMap3).w		;as the cup screen's)
+	ELSE
 	move.w	#$B400,(VSPRITES).w
 	move.w	#$B800,(VmMap3).w
+	ENDIF
 	move.w	#5,(Map3col1).w
 	move.w	#$C000,(VmMap2).w
 	move.w	#6,(Map2col1).w
@@ -888,7 +928,26 @@ StandingsGfx	;Standings screen video set up and graphics
 	moveq	#0,d2					;no panel: text on the blue background (Abdul)
 	moveq	#$16,d3
 	jsr	(SeasonBackdrop).l
+	IF LEAGUE=32
+	bsr.w	StandingsCentre
+	ENDIF
 	rts
+
+	IF LEAGUE=32
+StandingsCentre	;LEAGUE=32: the standings' lines in the middle of their banners (Abdul 2026-12-08: "vertically align the text ... in
+	;the center of the banners"): the window over rows 0-8 holds the titles and the column heads (StandHead), map 1 (the lines,
+	;the places, the help) is scrolled 4 pixels up and the banners go on map 2 (DrawStandingsLogo). setVram puts it all back
+	move.w	(disflags).w,-(sp)
+	bset	#2,(disflags).w
+	movea.l	#Vdata,a0
+	move.w	#VDPR_WINX,Vctrl-Vdata(a0)
+	move.w	#VDPR_WINY+9,Vctrl-Vdata(a0)	;the window: rows 0-8, from the top
+	move.l	#VSRAM_W,Vctrl-Vdata(a0)		;map 1's vertical scroll (VSRAM 0)
+	move.w	#4,(a0)
+	move.w	#6,(Map3col1).w			;(the window: 64 cells a row)
+	move.w	(sp)+,(disflags).w
+	rts
+	ENDIF
 
 DrawStandings	;Draw the group title and the standings lines
 	move.w	#$28,d0
@@ -902,7 +961,26 @@ DrawStandings	;Draw the group title and the standings lines
 	move.w	(StandingsMode).w,d0
 	mulu.w	#SFTitleRoom,d0
 	adda.w	d0,a1
+	movea.l	#SpotText+8,a0				;(a copy for the window, StandHead: each $FF (map 1) a $FD (map 3))
+	move.w	(a1),d0
+	cmpi.w	#SFTitleRoom,d0
+	bls.w	.tlen
+	moveq	#SFTitleRoom,d0
+.tlen
+	move.w	d0,(a0)+
+	subq.w	#3,d0
+	addq.l	#2,a1
+.tcopy
+	move.b	(a1)+,d1
+	cmpi.b	#$FF,d1
+	bne.w	.tbyte
+	move.b	#-StandHead,d1
+.tbyte
+	move.b	d1,(a0)+
+	dbf	d0,.tcopy
+	movea.l	#SpotText+8,a1
 	jsr	(print).l
+	jsr	(SeasonRedraw).l			;(map 2 again: the last group's banners off)
 	ELSE
 	movea.l	#StandingsTitles,a1
 	move.w	(StandingsMode).w,d0
@@ -918,12 +996,22 @@ DrawStandings	;Draw the group title and the standings lines
 	ELSE
 	String	-TXMAP1,$2,$A,$0
 	ENDIF
+	IF LEAGUE=32
+	jsr	(PlayoffSpots).l			;(the playoff places beside the banners: P1, WC1, a seed)
+	ENDIF
 	bra.w	.1
 .loop
 	clr.w	d1
 	move.b	(a4,d6.w),d1
 	bsr.w	DrawStandingsLogo
 	bsr.w	PrintStandingsLine
+	IF LEAGUE=32
+	move.w	(printy).w,-(sp)
+	addq.w	#1,(printy).w
+	move.w	#$E,(printx).w			;(a cell past the banner)
+	jsr	(PrintSpotMark).l
+	move.w	(sp)+,(printy).w
+	ENDIF
 	addq.w	#2,(printy).w
 	move.w	#2,(printx).w
 	addq.w	#1,d6
@@ -947,19 +1035,23 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	movea.l	#StandingsBuf,a4
 	move.w	d2,d5
 	mulu.w	#3,d5
+	IF LEAGUE=32
+	cmpi.b	#1,(SeasonFormat+SFOvertime).l
+	beq.w	PrintStandingsLineOTL
+	ENDIF
 	clr.w	d0
 	move.w	#2,d1
 	move.b	(a4,d5.w),d0
 	jsr	(PushNumberWidth).l
-	move.w	#$F,(printx).w
+	move.w	#$F+StandCol,(printx).w
 	jsr	(print).l
 	move.b	2(a4,d5.w),d0
 	jsr	(PushNumberWidth).l
-	move.w	#$12,(printx).w
+	move.w	#$12+StandCol,(printx).w
 	jsr	(print).l
 	move.b	1(a4,d5.w),d0
 	jsr	(PushNumberWidth).l
-	move.w	#$15,(printx).w
+	move.w	#$15+StandCol,(printx).w
 	jsr	(print).l
 	clr.w	d0
 	move.b	(a4,d5.w),d0
@@ -969,7 +1061,7 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	add.w	d1,d0
 	move.w	#3,d1
 	jsr	(PushNumberWidth).l
-	move.w	#$19,(printx).w
+	move.w	#$19+StandCol,(printx).w
 	jsr	(print).l
 	clr.w	d0
 	move.b	(a4,d5.w),d0
@@ -981,7 +1073,7 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	add.w	d1,d0
 	move.w	#2,d1
 	jsr	(PushNumberWidth).l
-	move.w	#$1E,(printx).w
+	move.w	#$1E+StandCol,(printx).w
 	jsr	(print).l
 	move.w	d0,-(sp)
 	move.w	d0,d1
@@ -991,14 +1083,75 @@ PrintStandingsLine	;Print W, L, T, Pts, GP and games remaining of team d1 on lin
 	move.w	d1,d0
 	move.w	#2,d1
 	jsr	(PushNumberWidth).l
-	move.w	#$22,(printx).w
+	move.w	#$22+StandCol,(printx).w
 	jsr	(print).l
 	move.w	(sp)+,(printy).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-DrawStandingsLogo	;Draw team d1's block
+	IF LEAGUE=32
+PrintStandingsLineOTL	;PrintStandingsLine in a league of ties and overtime losses (d2 the team, a4 + d5 its W,T,L, the L byte all its
+	;losses): W, L (in regulation), T, OTL, Pts (2 a win, 1 a tie or an overtime loss), GP
+	movea.l	#OTLBuf,a3					;(StandingsPoints read it)
+	clr.w	d0
+	move.w	#2,d1
+	move.b	(a4,d5.w),d0
+	jsr	(PushNumberWidth).l
+	move.w	#$F+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	2(a4,d5.w),d0
+	sub.b	(a3,d2.w),d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$12+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	1(a4,d5.w),d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$15+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	(a3,d2.w),d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$19+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	(a4,d5.w),d0
+	add.w	d0,d0
+	clr.w	d1
+	move.b	1(a4,d5.w),d1
+	add.w	d1,d0
+	move.b	(a3,d2.w),d1
+	add.w	d1,d0
+	move.w	#3,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$1C+StandCol,(printx).w
+	jsr	(print).l
+	clr.w	d0
+	move.b	(a4,d5.w),d0
+	clr.w	d1
+	move.b	1(a4,d5.w),d1
+	add.w	d1,d0
+	move.b	2(a4,d5.w),d1
+	add.w	d1,d0
+	move.w	#2,d1
+	jsr	(PushNumberWidth).l
+	move.w	#$21+StandCol,(printx).w
+	jsr	(print).l
+	move.w	(sp)+,(printy).w
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+	ENDIF
+
+DrawStandingsLogo	;Draw team d1's block (LEAGUE=32: on map 2, StandingsCentre)
 	movem.l	d0-d7/a0-a6,-(sp)
+	IF LEAGUE=32
+	move.w	(printm).w,-(sp)
+	move.w	#(TXMAP2-1)*4,(printm).w
+	ENDIF
 	clr.w	d0
 	asl.w	#1,d1
 	move.w	(teamblocksmapptr).w,d4
@@ -1011,6 +1164,9 @@ DrawStandingsLogo	;Draw team d1's block
 	moveq	#2,d3
 	moveq	#0,d5
 	jsr	(dobitmap).l
+	IF LEAGUE=32
+	move.w	(sp)+,(printm).w
+	ENDIF
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 

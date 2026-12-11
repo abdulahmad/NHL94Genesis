@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { checkLeague, format } = require('./rules');
-const { romleague, cartridge } = require('./port');
+const { romleague, cartridge, findPort } = require('./port');
 const { findFixes, fixLeague } = require('./fix');
 
 /** a folder's files as { 'teams.csv': Buffer, 'art/logos/BOS.png': Buffer ... } */
@@ -40,12 +40,14 @@ function checkFolder(dir, opts = {}) {
     let league = null;
     if (!errors && !opts.noBuild) {                       // (the port builds it: what only a build shows)
         const exe = romleague(true), rom = cartridge();
-        if (!exe || !rom) lines.push(`note    ${!exe ? 'the native port is not beside this repository (or PORT_DIR)' : 'no NHL 94 ROM in this folder'}: the pictures' colours and the league's size are checked when the ROM is built`);
+        if (!exe || !rom) lines.push(`note    ${!exe ? (findPort() ? `the native port's build/romleague is not built (and make could not build it): make -C ${findPort()} build/romleague (MSYS2 on Windows)` : 'the native port is not beside this repository (or PORT_DIR)') : 'no NHL 94 ROM in this folder'}: the pictures' colours and the league's size are checked when the ROM is built`);
         else {
             league = opts.out || fs.mkdtempSync(path.join(os.tmpdir(), 'league-'));
             fs.mkdirSync(league, { recursive: true });
-            const crest = process.env.LEAGUE_CREST || opts.crest;   // (LEAGUE_CREST=turned: the folder's art/ice/turned crests, romleague --ice)
-            const r = spawnSync(exe, [...(crest ? ['--ice', crest] : []), rom, path.resolve(dir), league], { encoding: 'utf8' });
+            let crest = process.env.LEAGUE_CREST || opts.crest;   // (LEAGUE_CREST: romleague --ice KIND; docs/CENTRE_ICE_ROM.md)
+            if (crest === 'realistic') crest = '';                 // (same art path as upright; flag is for the mod picker only)
+            const photos = opts.photos || process.env.LEAGUE_PHOTOS;   // (cart: art/photos/cart in colour for the colourcards mod: romleague --photos cart)
+            const r = spawnSync(exe, [...(photos === 'cart' ? ['--photos', 'cart'] : []), ...(crest ? ['--ice', crest] : []), rom, path.resolve(dir), league], { encoding: 'utf8' });
             if (r.status !== 0) {
                 errors++;
                 lines.unshift(`ERROR   ${(r.stderr || r.stdout || 'romleague failed').trim().split('\n').join('\n        ')}`);

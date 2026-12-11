@@ -30,15 +30,16 @@ NHL '94 took fighting out, but its code still has the empty places 93's fight co
 The code follows `hockey93.asm` / `logic93.asm` / `collide93.asm` in
 [NHLPA93Genesis](https://github.com/abdulahmad/NHLPA93Genesis) and the C port's `mods/fight.c`.
 
-## Who starts a fight (FIGHT_STYLE)
+## Style (FIGHT_STYLE)
 
 The build setting `FIGHT_STYLE` picks how a fight starts, as the C port's Fighting row's choices (`mods/fight.c` checkfight):
 
-- unset or `93`: NHLPA 93's `SetInst` (above): a hit of 10 or more on both, the ratings against the checks so far.
+- unset or `hybrid`: NHL 93's `SetInst` when both impacts are 10 or more; if that still does not start a fight, NHL 92's
+  `FightRoll92` (fighting 2 and up only inside the roll). Default.
+- `93`: NHLPA 93's `SetInst` only: a hit of 10 or more on both, the ratings against the checks so far.
 - `92`: NHL 92's (`hockey.asm`): any hit; `FightRoll92` rolls random((40 - both aggressions) * 128) + 64 and the two
   start fighting when the roll is no more than their two impacts added. A player in a shoulder check who started it
   sends the first free teammate to the box for instigating (`FightInst92`, with penalties on).
-- `hybrid`: 93's hits of 10 and up, only between players with fighting 2 and up, then 92's roll.
 
 The fight itself (pad, punches, box) is 93's in all three. With `nose4webinstigator` the starter serves the
 instigator's minor in all three.
@@ -51,6 +52,17 @@ too, kept in the season's save (the header's pad byte after Line Changes; 0 = On
 
 RAM: `FightAvail` (`PALflag+$680`, nonzero once the setup menu has shown the line) and `FightOpt` (`PALflag+$682`,
 0 On, 1 Off). The season mod and the C port use the same two words.
+
+## Tools (`mods/fight/tools/`)
+
+| Script | Command | What it does |
+| --- | --- | --- |
+| `extractFight93.js` | (prebuild; `mod.json`) | Reads your NHLPA 93 cartridge and writes `Extracted/.../fight93.asm` (frames, tiles, ratings, `FightStyle`). |
+| `fight_ref.py` | (imported by `proof.py`) | Python copy of the native port's `checkfight` start decision (`mods/fight.c`). |
+| `fight_unicorn.py` | (imported by `proof.py`) | Runs `FightRoll92` / `FightSetInst` from a built ROM listing in Unicorn (`pip install unicorn`). |
+| `proof.py` | `python3 mods/fight/tools/proof.py --ref-only` or `npm run fight:proof` | Random cases: ref smoke always; with `--rom` and `--lst` after a fight build, compares ROM to the ref (6000 cases, `--style hybrid\|92\|93`). |
+
+Full ROM proof needs Wine/SNASM plus `NHLPA93_ROM` and the retail NHL 94 ROM (`FIGHT_STYLE=hybrid npm run build -- --mods fight`, then pass `output/nhl94.bin` and `output/obj/nhl94 .lst`). Repeat per style. `fight` + `nose4webinstigator`: build all three styles and playtest the instigator hook separately.
 
 ## Credits
 

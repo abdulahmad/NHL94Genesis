@@ -53,7 +53,7 @@ PcsJsStepH							;d1 = side (0 home, 1 visitors), d0 = +1 / -1: that side's next
 	lsl.w	#2,d0
 	move.w	2(a1,d0.w),d3
 	addq.w	#2,d3					;home, away, the alternates
-	move.w	(a3),d2					;NHL Classic's order: the side's own jersey, the alternates, the other one.
+	move.w	(a3),d2					;the selector's order: the side's own jersey, the alternates, the other one.
 	cmp.w	d1,d2					;choice -> place: own 0, alternate k (choice 2 + k) 1 + k, the other last
 	bne.s	.o1
 	moveq	#0,d2
@@ -100,50 +100,73 @@ PcsJsSide							;d1 = side (0 home, 1 visitors): its jersey's colours, skater an
 	tst.w	d7
 	beq.s	.p
 	lea	$20(a3),a3
-	move.b	#7,(PcsWin7).l
+	PcsSetWin	#7,7
 	tst.w	d2
 	beq.s	.c
-	move.b	d2,(PcsWin7).l
+	PcsSetWin	d2,7
 	bra.s	.c
-.p	move.b	#6,(PcsWin6).l
+.p
+	PcsSetWin	#6,6
 	tst.w	d2
 	beq.s	.c
-	move.b	d2,(PcsWin6).l
+	PcsSetWin	d2,6
 .c	moveq	#7,d0
 .cp	move.l	(a0)+,(a3)+
 	dbf	d0,.cp
 	move.w	d3,-(sp)				;the jersey, for its name
 	move.w	(disflags).w,-(sp)
 	bset	#dfng,(disflags).w
-;	the anthem skater (PcsAnthem: 24 x 40 in the cartridge's slot roles) through the jersey's own-palette table
-;	(PcsALut) into PcsJChars (+16 for the visitors), sprites 0-1 (home) / 2-3 of the sprite table
+;	the anthem skater: NHL 95 PC's anthem frame drawn through the jersey's template (PcsAnthem, 480 bytes a template;
+;	PcsALut: per jersey the SSF2 half's and the base half's template) into PcsJChars (+16 for the visitors), sprites
+;	0-1 (home) / 2-3 of the sprite table
+	move.w	d2,-(sp)
+	jsr	(PcsCLutOf).l				;a1 = the jersey's crest cell table for this half (d1 used)
+	movea.l	a1,a3
 	lea	PcsALut,a4
 	move.w	d3,d0
-	lsl.w	#5,d0
-	adda.w	d0,a4
+	add.w	d0,d0
+	add.w	d0,d0
+	move.w	0(a4,d0.w),d5			;the SSF2 half's template
 	tst.w	d2
 	bne.s	.fu
-	lea	16(a4),a4				;the base template's half
-.fu	move.w	#PcsJChars,d4
+	move.w	2(a4,d0.w),d5			;the base template
+.fu	mulu.w	#480,d5
+	lea	PcsAnthem,a1
+	adda.l	d5,a1
+	move.w	#PcsJChars,d4
 	tst.w	d7
 	beq.s	.ch
 	addi.w	#16,d4
 .ch	move.w	d4,d0
 	lsl.w	#5,d0
 	jsr	(Vmaddr).l				;a0 = Vdata
-	lea	PcsAnthem,a1
-	move.w	#15*16-1,d1				;15 tiles, a word (4 pixels) at a time
-.w	move.w	(a1)+,d5
-	moveq	#3,d6
-.px	rol.w	#4,d5					;each pixel, left first, into the low nibble, through the table
-	moveq	#0,d0
-	move.b	d5,d0
-	andi.w	#$F,d0
-	andi.w	#$FFF0,d5
-	or.b	0(a4,d0.w),d5
-	dbf	d6,.px
-	move.w	d5,(a0)
+	lea	PcsACrest,a2				;15 tiles, a word at a time: the crest's nibbles in the jersey's colours
+	moveq	#0,d5					;the word's first nibble
+	move.w	#15*16-1,d1
+.w	move.w	(a1)+,d0
+.pt	move.w	(a2),d6
+	sub.w	d5,d6
+	cmpi.w	#3,d6
+	bhi.s	.wo					;not in this word (the $FFFF end never is)
+	neg.w	d6
+	addq.w	#3,d6
+	lsl.w	#2,d6					;the nibble's shift
+	moveq	#15,d2
+	lsl.w	d6,d2
+	not.w	d2
+	and.w	d2,d0
+	moveq	#0,d2
+	move.b	2(a2),d2
+	move.b	0(a3,d2.w),d2
+	andi.w	#15,d2
+	lsl.w	d6,d2
+	or.w	d2,d0
+	addq.w	#4,a2
+	bra.s	.pt
+.wo	move.w	d0,(a0)
+	addq.w	#4,d5
 	dbf	d1,.w
+	move.w	(sp)+,d2
 	move.w	d7,d0					;the two sprites: slots side x 2, +1
 	lsl.w	#4,d0
 	add.w	(VSPRITES).w,d0
@@ -284,4 +307,138 @@ PcsJsName							;d7 = side, d3 = jersey: '< name >' on row 9 under the side's ba
 	move.w	d0,(PcsJBuf).w
 	movea.w	#(PcsJBuf-M68K_RAM),a1
 	jmp	(printsmall).l
+
+;	---- the boot page's cartridge check (bootinfo mod), called through PcsCheck / PcsHelp with the ROM mapped
+
+PcsCheckH							;the cartridge check rows of the boot page (rows 13-23; bootinfo set the screen up)
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,13,'SSF2 MAPPER ..........'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,15,'ROM REACHABLE ........'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,17,'JERSEY TEMPLATES .....'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,19,'SPRITE SET ...........'
+	tst.w	(PcsMapOK).w
+	beq.s	.nf
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,28,13,'FOUND'
+	bra.s	.mb
+.nf	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,28,13,'NOT FOUND'
+.mb	movea.w	#(PcsBuf+2-M68K_RAM),a0	;'nn.n MB'
+	move.w	(PcsBanks).w,d0
+	lsr.w	#1,d0
+	bsr.w	PcsNum
+	move.b	#'.',(a0)+
+	move.b	#'0',(a0)+
+	btst	#0,(PcsBanks+1).w
+	beq.s	.w
+	move.b	#'5',-1(a0)
+.w	move.b	#' ',(a0)+
+	move.b	#'M',(a0)+
+	move.b	#'B',(a0)+
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#15,(printy).w
+	move.w	#$2000,(printa).w		;palette line 1 (green), 3 (red) when the banks are not all reachable
+	jsr	(PcsExtra).l
+	cmpi.w	#PcsNumExtra,d0
+	beq.s	.gr
+	move.w	#$6000,(printa).w
+.gr	jsr	(printsmall).l
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	jsr	(PcsExtra).l
+	addq.w	#PcsNumBase,d0
+	bsr.w	PcsNum
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#17,(printy).w
+	jsr	(printsmall).l
+	jsr	(PcsExtra).l
+	cmpi.w	#PcsNumExtra,d0
+	bne.s	.base
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,28,19,'FULL'
+	bra.s	.go
+.base	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,28,19,'BASE CART'
+.go	jsr	(printsmallz).l				;what the 4 MB cart holds and what only the SSF2 banks add
+	String	CC_SetMapAndPosition,0,1,5,21,'IN THE 4 MB CART .....'
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	moveq	#PcsNumBase,d0
+	bsr.w	PcsNum
+	bsr.w	.tpl
+	move.w	#21,(printy).w
+	jsr	(printsmall).l
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,5,23,'IN THE SSF2 BANKS ....'
+	movea.w	#(PcsBuf+2-M68K_RAM),a0
+	moveq	#PcsNumExtra,d0
+	bsr.w	PcsNum
+	bsr.w	.tpl
+	move.w	#23,(printy).w
+	jsr	(PcsExtra).l
+	cmpi.w	#PcsNumExtra,d0
+	beq.s	.wh
+	move.w	#$6000,(printa).w		;red: not reachable on this cart
+.wh	jsr	(printsmall).l
+	rts
+.tpl	move.b	#' ',(a0)+				;' TEMPLATES' after the number, white, at x 28
+	lea	.tpt(pc),a1
+.tc	move.b	(a1)+,(a0)+
+	bne.s	.tc
+	subq.w	#1,a0
+	bsr.w	PcsBufEnd
+	move.w	#28,(printx).w
+	move.w	#0,(printa).w
+	rts
+.tpt	dc.b	'TEMPLATES',0
+	even
+
+PcsHelpH								;bootinfo's extra page when the SSF2 banks are not all reachable
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,9,2,'SSF2 BANKS NOT REACHED'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,5,'THIS SYSTEM ONLY READS THE 4 MB BASE.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,7,'TEAMS WITHOUT A BASE TEMPLATE WEAR'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,9,'THE NEAREST ONE.'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,2,1,2,12,'FOR MORE ACCURATE JERSEYS:'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,14,'THE 10 MB ROM, ON A SYSTEM WITH THE'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,2,16,'SEGA (SSF2) MAPPER:'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,3,18,'GENESIS PLUS GX, PICODRIVE,'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,1,1,3,20,'BLASTEM 2022+, MISTER, EVERDRIVE PRO'
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,3,1,2,22,'NOT: GENS, MAME, BLASTEM 0.6.2'
+	rts							;(bootinfo's BiWait prints the countdown on row 25)
+
+PcsNum								;d0 = 0-99 as text at (a0)+
+	ext.l	d0
+	divu.w	#10,d0
+	tst.w	d0
+	beq.s	.u
+	addi.b	#'0',d0
+	move.b	d0,(a0)+
+.u	swap	d0
+	addi.b	#'0',d0
+	move.b	d0,(a0)+
+	rts
+
+PcsBufEnd							;a0 = past the text in PcsBuf: pad and set its length, a1 = the String
+	move.l	a0,d0
+	btst	#0,d0
+	beq.s	.e
+	clr.b	(a0)+
+.e	move.l	a0,d0
+	subi.w	#(PcsBuf-M68K_RAM),d0
+	move.w	d0,(PcsBuf).w
+	movea.w	#(PcsBuf-M68K_RAM),a1
+	rts
 
