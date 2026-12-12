@@ -17,6 +17,18 @@ index 23fcff7..c1d1722 100644
  		inform	3,"TeamRatings needs one byte per team"
  	ENDIF
  	even
+diff --git a/src/engine/replay94.asm b/src/engine/replay94.asm
+--- a/src/engine/replay94.asm
++++ b/src/engine/replay94.asm
+@@ -311,7 +311,7 @@
+ .0									;normal or reverse rink tiles chosen
+ 	adda.l	jimdata(a1),a1
+ 	movea.w	#null,a2
+-	bra.w	dobitmap
++	jmp	(XIceIcon).l			;expansion: dobitmap, then a full-circle crest's displaced chars (league94.asm)
+ EraseReplayIcon						;Erase the 8 x 4 replay icon (replayicontimer timer ran out)
+ 	jsr	(printz).l					;map at the icon
+ 	String	CC_Font3Pri,2,2
 diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
 index a8ade4c..f874fd6 100644
 --- a/src/engine/scoreboard94.asm
