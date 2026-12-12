@@ -151,7 +151,10 @@ function layout(dirs, outDir) {
         const d = a.findIndex((l, i) => l !== b[i]);
         throw new Error(`${o}: league.inc differs from roster 1's: ${a[d]} / ${b[d]}`);
     }
-    return { rosters: out, bytes, photos: mergedLen, photosEach: R.map((r) => r.photos.length) };
+    // (the teams by number, from league.inc's notes: the PC sprites mod's jerseys are roster 1's, by team number)
+    const abbrs = (r) => [...r.inc.matchAll(/^;\s*team\s+\d+ (\w+):/gm)].map((m) => m[1]).join(' ');
+    const differ = R.slice(1).filter((r) => abbrs(r) !== abbrs(first)).map((r) => r.dir);
+    return { rosters: out, bytes, photos: mergedLen, photosEach: R.map((r) => r.photos.length), teamsDiffer: differ };
 }
 
 // the other rosters' SSF2 banks (getLeague.js: OBJ/rosters/K/league.bin, relocated): each one window 2 ($100000-$17FFFF) of the
