@@ -585,8 +585,8 @@ function spillFirstMB(eol) {
 // lowFill (tools/build.js): move whole mod files from after $100000 into the first MB's free room. listing = an assemble's
 // listing of modsrc/nhl94.asm as prepare() wrote it. Candidates: the mods' code ("include", not a "first" mod's) and their
 // non-aligned "includeHigh" data, i.e. the lines prepare() wrote with ";mods/NAME" after the "first" mods' code, up to
-// the PC sprites pool or the first includeWindow / includeBoot / includeLast line; each one's size = the next line's address minus its own. Biggest first while
-// the room (ModsLowEnd's gap end up to $FFF00, less a 1 KB margin: moving code can grow a branch) holds it.
+// the PC sprites pool or the first includeWindow / includeBoot / includeLast line; each one's size = the next line's address minus its own. A mod's
+// files go as one (in their order), biggest mod first while the room (ModsLowEnd's gap end up to $FFF00, less a 1 KB margin: moving code can grow a branch) holds it.
 function lowFill(listing) {
     const top = path.join(MODSRC, 'nhl94.asm');
     const main = fs.readFileSync(top, 'latin1');
@@ -621,14 +621,19 @@ function lowFill(listing) {
         if (!m || r.a < 0x100000) continue;
         if (process.env.LOWFILL_SKIP && new RegExp(process.env.LOWFILL_SKIP).test(m[1])) continue;
         const size = rows[k + 1].a - r.a;
-        if (size > 0) cands.push({ ...r, file: m[1], size });
+        if (size > 0) cands.push({ ...r, file: m[1], mod: m[2], size });
     }
     let room = 0xFFF00 - 0x400 - gapEnd;
     const total = room;
-    const take = [];
-    for (const c of cands.sort((x, y) => y.size - x.size)) if (c.size + (c.size & 1) <= room) { take.push(c); room -= c.size + (c.size & 1); }
+    // a mod's files move together, in their order (a bsr.w or bra.w from one of its files to another must stay in reach:
+    // the speed thread found one, 2026-12-12), biggest mod first while it fits
+    const groups = new Map();
+    for (const c of cands) groups.set(c.mod, [...(groups.get(c.mod) || []), c]);
+    const gsize = (g) => g.reduce((n, c) => n + c.size + (c.size & 1), 0);
+    let take = [];
+    for (const g of [...groups.values()].sort((x, y) => gsize(y) - gsize(x))) if (gsize(g) <= room) { take.push(g); room -= gsize(g); }
     if (!take.length) return { files: [], bytes: 0, room: total };
-    take.sort((x, y) => x.i - y.i);
+    take = take.sort((x, y) => x[0].i - y[0].i).flat();
     const gone = new Set(take.map((t) => t.i));
     const ins = [`;\t(tools/mods.lib.js lowFill) mod files moved from after $100000 into the first MB's free room`,
         ...take.map((t) => `${t.line}`), '\teven', '\tIF *>$FFF00', '\t\tinform\t3,"lowFill: the mod files moved into the first MB pass $FFF00"', '\tENDIF'];
