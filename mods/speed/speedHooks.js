@@ -95,7 +95,6 @@ on.addframe2 = stock('engine/video94.asm', 'addframe2', [[null, '.sloop'], ['.nn
 if (!on.checkcx) warn('checkcx is not the stock code (another mod changed it): the stock checkcx runs');
 if (!on.checkplcoll) warn('checkplcoll (or checkcx) is not the stock code: the stock checkplcoll runs');
 if (!on.checkcoll) warn('checkcoll is not the stock code: the stock checkcoll runs');
-if (on.checkcoll && !on.gethot) warn('GetHot is not the stock code: the fast checkcoll calls it instead of having it inline');
 if (!on.updatereplay) warn('updatereplay is not the stock code: the stock updatereplay runs');
 if (!on.playeracc) warn('playeracc is not the stock code (another mod changed it): the stock playeracc runs');
 
@@ -250,13 +249,22 @@ if (on.addframe2) {
     else if (avb.slice(0, 5).join('|') !== ['sub.w (Hpos).w,d0', 'tst.l (ArenaRec).w', 'bne.s .cut', 'sub.w (Vpos).w,d1', 'rts'].join('|')) why = 'ArenaView is not the arenas mod\'s as known';
     else if (code(L.find((l) => code(l) !== '') || '') !== 'btst #sfhor,(sflags).w') why = 'its first line is not the stock one';
     if (why === null) {
-        const F = L.slice();
-        F.splice(at, 2, '\tsub.w\t(Hpos).w,d0\t\t\t;speed mod: ArenaView inline on a cartridge-length rink', '\ttst.l\t(ArenaRec).w', '\tbne.w\t.av',
-            '\tsub.w\t(Vpos).w,d1', '.avd');
-        F.push('.av', '\tadd.w\t(Hpos).w,d0\t\t\t;an arena rink: as before, ArenaView does it all', '\tjsr\t(ArenaView).l', '\tbra.w\t.avd');
-        const t = [';	find3d (engine/video94.asm), whole routine: written by mods/speed/speedHooks.js from the build\'s own find3d',
-            ';	(the arenas mod\'s), with ArenaView\'s cartridge-rink path inline. The stock entry jumps here.', 'FastFind3d', ...F, ''];
-        hook(rel, 'find3d', 'FastFind3d', 1, 6);
+        const cr = L.findIndex((l, k) => k > at + 1 && code(l) !== '');
+        if (labelOf(L[cr]) !== '.crange') { why = 'its ArenaView call is not followed by .crange'; }
+    }
+    if (why === null) {
+        // only the vertical view's path (sfhor clear) jumps here, in place of the jsr: the horizontal view is untouched
+        const F = L.slice(at + 2);
+        const t = [';	find3d (engine/video94.asm) from its ArenaView call on (the vertical view): written by mods/speed/speedHooks.js',
+            ';	from the build\'s own find3d (the arenas mod\'s), with ArenaView\'s cartridge-rink path inline. find3d\'s',
+            ';	jsr (ArenaView).l / nop jumps here; an arena-length rink calls ArenaView as before.',
+            'FastFind3dV',
+            '\ttst.l\t(ArenaRec).w', '\tbne.w\t.av', '\tsub.w\t(Hpos).w,d0', '\tsub.w\t(Vpos).w,d1',
+            ...F,
+            '.av', '\tjsr\t(ArenaView).l\t\t\t;an arena rink: as before', '\tbra.w\t.crange', ''];
+        const k = r[0] + 1 + at;
+        f.mod.splice(k, 2, '\tjmp\t(FastFind3dV).l\t\t;speed mod: ArenaView inline and the rest of find3d (vertical view)', '\tnop');
+        f.changed = true;
         on.find3d = true;
         if (!DRY) fs.writeFileSync(out, t.join('\n'), 'latin1');
     } else {
@@ -269,7 +277,25 @@ if (on.addframe2) {
 {
     const p = path.join(MODSRC, 'speed', 'collide94.asm');
     let t = fs.readFileSync(p, 'latin1');
-    if (!on.gethot) t = t.replace(/^[^\n]*;@GetHot\{[\s\S]*?;@GetHot\}[^\n]*$/m, '\tmove.l\ta3,-(sp)\t\t\t;speed mod: GetHot is not the stock one here: call it\n\tjsr\t(GetHot).l');
+    // GetHot changed by another mod in one line only, to a jsr to a short routine of its own (shotblock's BlockHotList
+    // for 'movea.l #HotList,a1'): that routine is written into the inline GetHot (its a0, GetHot's object, is a3 here)
+    let hotInline = null;
+    if (!on.gethot && on.checkcoll) {
+        const f = file('engine/logic94.asm');
+        const a = body(f.stock, 'GetHot'), b = body(f.mod, 'GetHot');
+        const d = a && b && a.length === b.length ? a.map((x, i) => i).filter((i) => a[i] !== b[i]) : [];
+        const m = d.length === 1 ? /^jsr \((\w+)\)\.l$/.exec(b[d[0]]) : null;
+        const ib = m ? inlineBody(m[1], 'gh' + m[1].toLowerCase(), false) : null;
+        const tl = ib && t.split('\n').findIndex((l) => code(l) === a[d[0]]);
+        if (ib && tl >= 0 && ib.every((l) => !/\ba[124-6]\b|\(a1/.test(code(l)) || /^movea\.l #\w+(-\w+\*2)?,a1$/.test(code(l)))) {
+            hotInline = m[1];
+            const T = t.split('\n');
+            T.splice(tl, 1, `\t;${m[1]} (another mod's change to GetHot), inline`, ...ib.map((l) => l.replace(/\(a0\)/g, '(a3)')));
+            t = T.join('\n');
+        }
+    }
+    if (!on.gethot && !hotInline) t = t.replace(/^[^\n]*;@GetHot\{[\s\S]*?;@GetHot\}[^\n]*$/m, '\tmove.l\ta3,-(sp)\t\t\t;speed mod: GetHot is not the stock one here: call it\n\tjsr\t(GetHot).l');
+    if (on.checkcoll && !on.gethot && !hotInline) warn('GetHot is not the stock code: the fast checkcoll calls it instead of having it inline');
     if (!on.checkplcoll) t = t.replace(/\tbsr\.w\tFastCheckPlColl/, '\tjsr\t(checkplcoll).l');
     if (!DRY) fs.writeFileSync(p, t, 'latin1');
 }
