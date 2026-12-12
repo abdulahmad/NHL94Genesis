@@ -7,5 +7,18 @@
   "source": "Found and fixed in NOSE4Web (Tickenest)",
   "recommended": false,
   "prebuild": "goalieblade.js",
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 34,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.2, 7.3],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -5.9,
+    "ownLines": -0.0
+  }
 }

@@ -9,5 +9,18 @@
   "include": [
     "n4w\\blindring94.asm"
   ],
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 2,
+    "codeBytes": 80,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [7.2, 7.7],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 8.3,
+    "ownLines": 0.0
+  }
 }

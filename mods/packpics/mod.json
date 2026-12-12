@@ -6,6 +6,21 @@
   "about": "Packs the tiles of the title, setup, team logo, stats and season screen pictures with the tile bytecode the cartridge already unpacks (DecompressGraphics, bit 15 of a picture's tile count), so the ROM has more room below 1 MB for other mods' code and data. No new code; each packed screen takes a few frames longer to appear. Pictures the game reads in play, or reads raw, stay as they are (packPics.js lists the rule). Room only: nothing looks different. Not with a league (expansion): its tables point into the stock pictures by their bytes (relocLeague.js), and a league ROM has its room already.",
   "prebuild": "packPics.js",
   "prebuildLast": true,
-  "conflicts": ["expansion"],
-  "recommended": true
+  "conflicts": [
+    "expansion"
+  ],
+  "recommended": true,
+  "cost": {
+    "lowBytes": -49746,
+    "codeBytes": -5350,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.0, 7.6],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -2.8,
+    "ownLines": 0.0
+  }
 }

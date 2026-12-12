@@ -78,5 +78,18 @@
       "to": ".teamchk\t\t\t\t\t\t\t;penalty check by team\n\tbra.w\t.end\t\t\t\t\t\t;nose4webreferees: calls on a delayed penalty as at any time\n"
     }
   ],
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 18,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.6, 7.8],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 0.0,
+    "ownLines": 0.0
+  }
 }

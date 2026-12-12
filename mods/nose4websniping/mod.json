@@ -6,5 +6,18 @@
   "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
   "source": "Found and fixed in NOSE4Web (Tickenest)",
   "recommended": false,
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": -4,
+    "codeBytes": 34,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.3, 6.7],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 0.5,
+    "ownLines": 0.0
+  }
 }
