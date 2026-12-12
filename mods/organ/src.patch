@@ -11,14 +11,17 @@ index 15e0930..cb3de28 100644
  	lea	(fm_voice_usage_table).w,a0
  	asl.w	#VoiceShift,d2
  	adda.w	d2,a0
-@@ -392,7 +392,7 @@ p_music_vblank						;(vblank handler). Read the pads (ReadJoyData), clear the ch
+@@ -392,7 +392,8 @@ p_music_vblank						;(vblank handler). Read the pads (ReadJoyData), clear the ch
  	lea	(fm_track_slots).w,a5
  	moveq	#NumSlots-1,d7
  .loop2								;each music track
 -	bsr.w	ProcessOneMusicTrack	;run its events
-+	jsr	(OrganTrack).l	;organ mod: run its events, with the ROM past 2 MB mapped in
- 	addq.w	#SlotSize,a5
- 	dbf	d7,.loop2					;loop
+-	addq.w	#SlotSize,a5
+-	dbf	d7,.loop2					;loop
++	jsr	(OrganTracks).l	;organ mod: this loop (every track's events) with the ROM past 2 MB mapped in once
++	nop
++	nop
++	nop
  	btst	#0,(PALflag).w			;50 Hz?
 @@ -970,7 +970,7 @@ sfx_puckget_pcm						;raw PCM sample, played through the Z80 (pcm_sample_table)
  	even

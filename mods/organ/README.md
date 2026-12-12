@@ -14,7 +14,7 @@ reads them:
   patch 11. The driver has 5 FM voices: an echo note only starts when a voice is free and is keyed off when a real note
   needs its voice, so echoes never steal the tune's own notes. Channel 7 (PCM drums in some tunes) is left alone.
 
-The tunes are `includeHigh` data (they may pass 2 MB): `OrganTrack` (each music slot in vblank) and `OrganFirstDelay` (a
+The tunes are `includeHigh` data (they may pass 2 MB): `OrganTracks` (the music slots in vblank, the ROM mapped once around all of them) and `OrganFirstDelay` (a
 song's first delay byte, interrupts off) switch `$A130F1` to 0 to read them and back to 1. On a ROM of 2 MB or less they never
 touch it.
 

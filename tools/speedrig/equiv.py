@@ -152,6 +152,15 @@ class Machine:
         op = struct.unpack('>H', uc.mem_read(pc, 2))[0]
         if op in self.div_ops:
             return self._div(uc, pc, op)
+        if op == 0x4E77:                              # rtr: Unicorn raises an exception for it; done here
+            sp = uc.reg_read(K.UC_M68K_REG_A7) & 0xFFFFFFFF
+            a = sp & 0xFFFFFF
+            if a >= 0xFF0000: a |= 0xFFFF0000
+            ccr, ret = struct.unpack('>HI', uc.mem_read(a, 6))
+            uc.reg_write(K.UC_M68K_REG_A7, sp + 6)
+            uc.reg_write(K.UC_M68K_REG_SR, (uc.reg_read(K.UC_M68K_REG_SR) & 0xFFE0) | (ccr & 0x1F))
+            uc.reg_write(K.UC_M68K_REG_PC, ret & 0xFFFFFF)
+            return
         if op not in self.shift_ops:
             return
         a, ln = self._ea(op, pc)
@@ -193,6 +202,8 @@ class Machine:
         return self._next('r', base + off, size)
 
     def _wr(self, uc, off, size, value, base):
+        if 0xA13000 <= base + off < 0xA13100:      # the mapper registers (SSF2 banks, $A130F1 ROM/save RAM): not in
+            return                                  # the recordings; this replay always sees the whole ROM
         self._next('w', base + off, size, value)
 
     def run(self, rec, limit=20_000_000):
