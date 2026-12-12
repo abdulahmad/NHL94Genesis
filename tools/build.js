@@ -345,7 +345,8 @@ fs.mkdirSync(OBJ, { recursive: true });
         fs.writeFileSync(path.join(SRCDIR, 'moddefs.inc'), Object.entries(modSwitches).map(([k, v]) => `${k}\tequ\t${v}\t\t;mod.json "defines"`).join('\r\n') + '\r\n', 'latin1');
         const topAsm = path.join(SRCDIR, 'nhl94.asm');
         fs.writeFileSync(topAsm, '\tinclude\tmoddefs.inc\t\t;the mods\' switches (tools/build.js)\r\n' + fs.readFileSync(topAsm, 'latin1'), 'latin1');
-        for (const m of modList) {
+        // ("prebuildLast": after every other mod's prebuild: packpics packs the pictures the others left in place)
+        for (const m of [...modList.filter((x) => !x.prebuildLast), ...modList.filter((x) => x.prebuildLast)]) {
             if (!m.prebuild) continue;
             // (NHL94_MODS: the mods of this build, for a prebuild whose checks depend on them: the expansion's league with the season)
             const r3 = await run(process.execPath, [path.join(m.dir, m.prebuild)], { env: { ...process.env, NHL94_MODS: modList.map((x) => x.name).join(',') } });

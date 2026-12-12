@@ -2,7 +2,7 @@
 //
 // src/ is the stock ROM and nothing else. A mod lives in mods/<name>/:
 //   mod.json     {"title": "...", "about": "...", "include": ["file.asm"] (its new code: included at the end of
-//                 nhl94.asm, after the 1 MB fill), "prebuild": "x.js" (optional, run from mods/<name>/),
+//                 nhl94.asm, after the 1 MB fill), "prebuild": "x.js" (optional, run from mods/<name>/; "prebuildLast": true runs it after every other mod's),
 //                 "needs": ["other mod"] (optional), "defines": {"NAME": 1} (optional: assembler /e defines, 0 when the
 //                 mod is not picked), "includeTop": [...] (included before the stock code), "first": true (its include
 //                 files first, at $100000), "relocate": "x.js" (run between a first and the real assemble with the
@@ -626,12 +626,24 @@ function lowFill(listing) {
     let room = 0xFFF00 - 0x400 - gapEnd;
     const total = room;
     // a mod's files move together, in their order (a bsr.w or bra.w from one of its files to another must stay in reach:
-    // the speed thread found one, 2026-12-12), biggest mod first while it fits
+    // the speed thread found one, 2026-12-12): the set of mods that fills the room best (subset sum over even sizes;
+    // biggest mod first while it fits left up to a few KB unused, which a 6th PC sprites base template needed, 2026-12-12)
     const groups = new Map();
     for (const c of cands) groups.set(c.mod, [...(groups.get(c.mod) || []), c]);
     const gsize = (g) => g.reduce((n, c) => n + c.size + (c.size & 1), 0);
+    const gl = [...groups.values()].sort((x, y) => gsize(y) - gsize(x));
+    const cap = Math.max(0, room >> 1);
+    const from = new Int16Array(cap + 1).fill(-1);   // from[s]: the group that first reached s/2 words (-2: the start)
+    from[0] = -2;
+    for (let k = 0; k < gl.length; k++) {
+        const w = gsize(gl[k]) >> 1;
+        for (let t = cap; t >= w; t--) if (from[t] === -1 && from[t - w] !== -1 && from[t - w] !== k) from[t] = k;
+    }
+    let best = cap;
+    while (best > 0 && from[best] === -1) best--;
     let take = [];
-    for (const g of [...groups.values()].sort((x, y) => gsize(y) - gsize(x))) if (gsize(g) <= room) { take.push(g); room -= gsize(g); }
+    for (let t = best; t > 0;) { const g = gl[from[t]]; take.push(g); t -= gsize(g) >> 1; }
+    room -= best * 2;
     if (!take.length) return { files: [], bytes: 0, room: total };
     take = take.sort((x, y) => x[0].i - y[0].i).flat();
     const gone = new Set(take.map((t) => t.i));

@@ -31,7 +31,7 @@ cdScreens.js: the segacd-screens mod's prebuild. Takes the Sega CD's opening pag
   - the license page over the goalie: GRAPH2.BIN $DD800 (23496 bytes): $0808, the tile count, the tiles, 128 bytes of
     colours, width, height, the name table
 (NHL94Genesis-C-Port native/segacd_pics.c reads them the same way.) Writes Extracted/SegaCD/Screens/ and
-modsrc/cdmods/screensdata94.asm: per page its colours, its tiles (unpacked) and its name table.
+modsrc/cdmods/screensdata94.asm: per page its colours, its tiles (packed for DecompressGraphics) and its name table.
 ```
 
 ## Build
@@ -58,7 +58,7 @@ Nothing a step reads from a game is committed: it writes under `Extracted/`, `ou
 
 | # | Command | Reads | Writes |
 | --- | --- | --- | --- |
-| 1 | (automatic) `node mods/segacd-screens/cdScreens.js` (prebuild) | `STARTER.BIN` `$A942` (High Score Productions page, 4896 bytes), `$5BD8` (title, 18030 bytes), `$1AF0E`/`$1AF36` (credits text), `$A246` (BootFont); `GRAPH2.BIN` `$DD800` (license page, 23496 bytes) | `Extracted/SegaCD/Screens/` and `modsrc/cdmods/screensdata94.asm`: each page's colours, tiles (unpacked) and name table |
+| 1 | (automatic) `node mods/segacd-screens/cdScreens.js` (prebuild) | `STARTER.BIN` `$A942` (High Score Productions page, 4896 bytes), `$5BD8` (title, 18030 bytes), `$1AF0E`/`$1AF36` (credits text), `$A246` (BootFont); `GRAPH2.BIN` `$DD800` (license page, 23496 bytes) | `Extracted/SegaCD/Screens/` and `modsrc/cdmods/screensdata94.asm`: each page's colours, tiles (packed with EA's tile bytecode, tools/eapack.js: the cartridge's DecompressGraphics unpacks them, 43 KB -> 25 KB) and name table |
 
 ## Files
 
