@@ -56,7 +56,7 @@ index 95bf474..14efded 100644
  	andi.w	#$F0,d3					;Mask Wgt nibble
  	lsr.w	#1,d3					;shift d3 1 bit right (This is taking Wgt and mult by 8)
 diff --git a/src/engine/hockey94.asm b/src/engine/hockey94.asm
-index 61009d2..9ee25a7 100644
+index 61009d2..6a4438e 100644
 --- a/src/engine/hockey94.asm
 +++ b/src/engine/hockey94.asm
 @@ -12,8 +12,9 @@ Begin								;cold start, entered from Start. Clear RAM, init sound and menus, g
@@ -116,6 +116,15 @@ index 61009d2..9ee25a7 100644
  	move.l	#8,d0					;stanley cup assignment
  	moveq	#$B,d2					;all 12 players lose joystick control
  .t0	bclr	#pfjoycon,pflags(a3)	;pfjoycon, pflags(a3)
+@@ -367,6 +384,8 @@ clockcont_0							;End of period. Also entered from puckfaceoff
+ 	jmp	AddPenalty2
+ 
+ .eop	cmpi.w	#3,(gsp).w			;end of OT?
++	bne.w	.eop_ex
++	jsr	(SeasonPlayoffOT).l			;season mod: a season playoff game's overtime goes on until a goal (95)
+ 	bne.w	.eop_ex
+ 	tst.w	(OptPlayMode).w
+ 	beq.s	.eog					;gsp 3 with OptPlayMode 0 ends the game
 diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
 index a8ade4c..03b9ced 100644
 --- a/src/engine/scoreboard94.asm
@@ -162,7 +171,7 @@ index a8ade4c..03b9ced 100644
  .sv									;save $5BE words from gmode to M68K_RAM, then ScoreSumbytes
  	move.w	#$5BD,d0
 diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
-index cdbde75..248e03a 100644
+index cdbde75..d3bceb6 100644
 --- a/src/engine/setup94.asm
 +++ b/src/engine/setup94.asm
 @@ -690,6 +690,10 @@ InitTeamStructure					;Set up team struct a2 for team d0: store the team number
@@ -176,7 +185,16 @@ index cdbde75..248e03a 100644
  CopyTeamLines						;'Set Original lines' (line editor exit menu): copy the team data line
  									;sets to tmlines
  	tst.w	(OptLine).w				;line changes On (0)?
-@@ -783,6 +787,15 @@ PeriodOver_sp						;reset the clock, song $79, ticker scores, playoff stats at t
+@@ -744,6 +748,8 @@ PeriodOver							;what to do if period over. Branched to from puckfaceoff when t
+ 	blt.w	.0
+ 	beq.w	.1						;period 3 just ended
+ 	move.w	#3,(gsp).w				;overtime done: stay at 3
++	jsr	(SeasonPlayoffOT).l			;season mod: a season playoff game's overtime goes on (95)
++	bne.w	.1
+ 	tst.w	(OptPlayMode).w
+ 	bne.w	.1						;playoffs: overtime goes on
+ 	move.w	#4,(gsp).w				;regular season: game over after overtime
+@@ -783,6 +789,15 @@ PeriodOver_sp						;reset the clock, song $79, ticker scores, playoff stats at t
  	jmp	(StartPer).w
  GameOver							;EncodePW (save the password), then in playoff mode PlayoffStatsScreen
  									;(the playoff stats) and the playoff screen. Falls into ExitToOpening
@@ -192,7 +210,7 @@ index cdbde75..248e03a 100644
  	bsr.w	EncodePW
  	tst.w	(OptPlayMode).w			;playoff mode?
  	beq.w	.po						;regular season
-@@ -801,6 +814,8 @@ Opening								;title screen (TitleScreen), then into Opening2. Jumped to from B
+@@ -801,6 +816,8 @@ Opening								;title screen (TitleScreen), then into Opening2. Jumped to from B
  Opening2							;reset the stack and clear the variables, then options (GameSetUp,
  									;UserNameEntry), playoff screen and (not in a shootout) ScoutingReport,
  									;then StartGame
@@ -201,7 +219,7 @@ index cdbde75..248e03a 100644
  	bsr.w	KillCrowd				;stop the crowd sound
  	move	#$2700,sr				;interrupts off
  	movea.w	#(Stack-M68K_RAM),sp
-@@ -810,6 +825,7 @@ Opening2							;reset the stack and clear the variables, then options (GameSetUp
+@@ -810,6 +827,7 @@ Opening2							;reset the stack and clear the variables, then options (GameSetUp
  	cmpa.w	#(varend-M68K_RAM),a0	;clear from VSCRLPM up to it
  	blt.s	.0
  	jsr	(GameSetUp).l
@@ -209,7 +227,7 @@ index cdbde75..248e03a 100644
  	jsr	(UserNameEntry).l
  Opening3	bsr.w	PlayoffScreen	;playoff tree (returns at once outside playoff mode)
  	btst	#0,(gmode2).w			;shootout?
-@@ -1294,6 +1310,15 @@ UpdateScoutingDisplay				;Text player for ScoutingReport: prints the ScoutingRep
+@@ -1294,6 +1312,15 @@ UpdateScoutingDisplay				;Text player for ScoutingReport: prints the ScoutingRep
  .24									;team struct chosen
  	move.w	tmgoalie(a1),d1
  .roster								;roster of team a1
@@ -225,7 +243,7 @@ index cdbde75..248e03a 100644
  	movea.l	tmdata(a1),a1
  	adda.w	(a1),a1
  	bra.w	.26
-@@ -1396,6 +1421,8 @@ UpdatePlayoffLevel					;Set pojoy from the number of players for play modes 2 an
+@@ -1396,6 +1423,8 @@ UpdatePlayoffLevel					;Set pojoy from the number of players for play modes 2 an
  	blt.w	rtss2
  	cmpi.w	#4,(OptPlayMode).w		;mode 4?
  	beq.w	rtss2
@@ -234,7 +252,7 @@ index cdbde75..248e03a 100644
  	moveq	#7,d0					;8 pad layouts
  	tst.w	(FourWayPlay).w			;4-way play?
  	beq.w	.set
-@@ -1409,6 +1436,8 @@ TeamIcons							;draw the visitor and home team bitmaps and set colors.
+@@ -1409,6 +1438,8 @@ TeamIcons							;draw the visitor and home team bitmaps and set colors.
  	movem.l	d0-d7/a0-a2,-(sp)
  	cmpi.w	#4,(OptPlayMode).w		;mode 4?
  	beq.w	.opt
@@ -243,7 +261,7 @@ index cdbde75..248e03a 100644
  	tst.w	(OptPlayMode).w			;regular season?
  	bne.w	.draw
  .opt	move.w	(Opt1team).w,(HomeTeam).w	;league / exhibition setup: the menu teams play
-@@ -1700,6 +1729,8 @@ FigureJoy							;Set contteams appropriately: cont1team ... cont4team (3 and 4 f
+@@ -1700,6 +1731,8 @@ FigureJoy							;Set contteams appropriately: cont1team ... cont4team (3 and 4 f
  	beq.w	.init					;demo ran
  	tst.w	(OptPlayMode).w
  	beq.w	.fjnpo					;regular season
@@ -252,7 +270,7 @@ index cdbde75..248e03a 100644
  	btst	#0,(gmode2).w
  	bne.w	.fjnpo
  	bsr.w	GetShifter				;d1 = last game
-@@ -2695,21 +2726,22 @@ GetPlayerName						;but that is the same symbol as getplayername (SNASM symbols
+@@ -2695,21 +2728,22 @@ GetPlayerName						;but that is the same symbol as getplayername (SNASM symbols
  getname								;gets player number and name, appends to string: a1 = mesarea "NN First
  									;Last" for player d0 (roster offset) of team struct a2. The number is the
  									;bcd byte after the name
@@ -279,7 +297,7 @@ index cdbde75..248e03a 100644
  	rts
  GetPlayerNumInitial					;a1 = mesarea "NN F. Last" (FormatPlayerNumInitial) for player
  									;TempPlOffset (bit 15 set: away team). Called from ShowInjuryBox
-@@ -2725,12 +2757,13 @@ GetPlayerNumInitial					;a1 = mesarea "NN F. Last" (FormatPlayerNumInitial) for
+@@ -2725,12 +2759,13 @@ GetPlayerNumInitial					;a1 = mesarea "NN F. Last" (FormatPlayerNumInitial) for
  	rts
  FormatPlayerNumInitial				;a1 = mesarea string "NN F. Last" for player d0 of team a2, built in
  									;TextBuffer. Called from PenaltyShotBox and others
@@ -296,7 +314,7 @@ index cdbde75..248e03a 100644
  	bsr.w	ConvertByteToDigits
  	move.b	#$20,(a1)+
  	movea.l	(sp)+,a0
-@@ -2746,16 +2779,17 @@ FormatPlayerNumInitial				;a1 = mesarea string "NN F. Last" for player d0 of tea
+@@ -2746,16 +2781,17 @@ FormatPlayerNumInitial				;a1 = mesarea string "NN F. Last" for player d0 of tea
  	cmpa.l	a0,a2					;end of the name?
  	bne.s	.copy
  	bsr.w	FinalizeTextBuffer
@@ -318,7 +336,7 @@ index cdbde75..248e03a 100644
  	bsr.w	ConvertByteToDigits
  	move.b	#$20,(a1)+
  	movea.l	(sp)+,a0
-@@ -2769,7 +2803,7 @@ FormatPlayerName					;a1 = mesarea string "NN Last" for player d0 of team a2, bu
+@@ -2769,7 +2805,7 @@ FormatPlayerName					;a1 = mesarea string "NN Last" for player d0 of team a2, bu
  	cmpa.l	a0,a2					;end of the name?
  	bne.s	.copy
  	bsr.w	FinalizeTextBuffer
@@ -327,7 +345,7 @@ index cdbde75..248e03a 100644
  	rts
  FormatPlayerNameLast				;FormatPlayerNameShort without the leading space ("Last", space padded).
  									;Branches into FormatLastName
-@@ -2820,6 +2854,12 @@ FinalizeTextBuffer					;mesarea length word = a1 - mesarea, with a 0 pad byte wh
+@@ -2820,6 +2856,12 @@ FinalizeTextBuffer					;mesarea length word = a1 - mesarea, with a 0 pad byte wh
  GetPlayerNamePointer				;loops through team roster to get to d0 player: a0 = name string of player
  									;d0 (roster offset) of team struct a2. Each record is a length word String
  									;and 8 more bytes

@@ -1848,6 +1848,13 @@ SimScore	;Simulate the score of game a0. A playoff tie gets a random winner
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
+SeasonPlayoffOT	;clockcont_0 .eop, the end of an overtime: ne = a season playoff game (GameFlags bit 3, SeasonFlags bit 5),
+	;whose overtime goes on until a goal as in 95 (its human games run as OptPlayMode 0, which ends a tied game)
+	btst	#3,(GameFlags).w
+	beq.s	.x
+	btst	#5,(SeasonFlags).w
+.x	rts
+
 	IF LEAGUE=32
 ;	Overtime and shootouts (format.ini [season] overtime; SeasonFormat+SFOvertime 2). A human game tied after its 5:00
 ;	overtime (ResetClock: SeasonOTClock) is saved as the home team's win in a shootout, then the shootout is played as
