@@ -23,10 +23,19 @@ CcUnpack							;UnpackPicture a2: a colour photo for it? ne: made in picturebuf,
 	move	sr,-(sp)
 	move	#$2700,sr
 	bsr.w	CcMapRom
+	cmpi.l	#'CCLZ',-8(a2)			;a packed one (tools/photopack.js: every colour photo the build makes)
+	beq.s	.lz
 	cmpi.l	#'CCLR',-8(a2)			;a photo in colour itself (the build's: colourCards.js, romleague --photos cart):
 	bne.s	.tab					;"CCLR", a 0 long, then its colours where a grey one has its tiles
 	movea.l	a2,a0
 	bra.s	.hit
+.lz	movea.l	a2,a0					;"CCLZ": the same head ($24 after the colours), then the packed tiles
+	move.l	a0,(CcLast).w
+	movea.l	#picturebuf,a1
+	move.w	30(a0),(a1)+
+	lea	32(a0),a0
+	bsr.w	CcInflate
+	bra.s	.done
 .tab	lea	(CcTable).l,a0			;else a grey picture with a colour one (CcTable)
 .find	move.l	(a0)+,d0
 	beq.s	.none
@@ -41,7 +50,7 @@ CcUnpack							;UnpackPicture a2: a colour photo for it? ne: made in picturebuf,
 	move.w	#(2+36*32)/2-1,d1
 .copy	move.w	(a0)+,(a1)+
 	dbf	d1,.copy
-	bsr.w	CcMapRam
+.done	bsr.w	CcMapRam
 	move	(sp)+,sr
 	movea.l	#PicturePalette,a0		;the caller's map (a1): the plain 6 x 6 one, tiles 0-35 in order, as the colour
 	adda.l	jimdata(a0),a0			;tiles are; a grey picture's own map reuses tiles (blanks, repeats)
@@ -53,6 +62,105 @@ CcUnpack							;UnpackPicture a2: a colour photo for it? ne: made in picturebuf,
 	moveq	#0,d0					;eq
 .x	movem.l	(sp)+,d0-d1/a0-a1
 	rts
+
+CcInflate							;a "CCLZ" photo's packed tiles (a0, word aligned) -> 1,152 bytes at a1 in tile order
+								;(tools/photopack.js: screen order, LZ77, the shared Huffman codes in photopack.inc).
+								;d7 = bit buffer, d6 = bits left in it, d5 = screen byte, a2 = PzMap (screen byte ->
+								;its place in the tiles); about 15 ms a photo
+	movem.l	d0-d7/a0-a5,-(sp)
+	lea	(PzMap).l,a2
+	moveq	#0,d5
+	moveq	#0,d6
+.next	cmpi.w	#1152,d5
+	bhs.w	.out
+	lea	(PzLitCnt).l,a3
+	lea	(PzLitSym).l,a4
+	bsr.w	.sym
+	cmpi.w	#256,d0
+	bhs.w	.match
+	move.w	d5,d4					;a byte
+	add.w	d4,d4
+	move.w	(a2,d4.w),d4
+	move.b	d0,(a1,d4.w)
+	addq.w	#1,d5
+	bra.w	.next
+.match	subi.w	#256,d0					;a length code: its base + extra bits
+	move.w	d0,d3
+	lea	(PzLenExtra).l,a5
+	moveq	#0,d4
+	move.b	(a5,d3.w),d4
+	bsr.w	.bits
+	add.w	d3,d3
+	lea	(PzLenBase).l,a5
+	add.w	(a5,d3.w),d1
+	move.w	d1,-(sp)
+	lea	(PzDistCnt).l,a3			;then a distance code: its base + extra bits
+	lea	(PzDistSym).l,a4
+	bsr.w	.sym
+	move.w	d0,d3
+	lea	(PzDistExtra).l,a5
+	moveq	#0,d4
+	move.b	(a5,d3.w),d4
+	bsr.w	.bits
+	add.w	d3,d3
+	lea	(PzDistBase).l,a5
+	add.w	(a5,d3.w),d1			;d1 = distance
+	move.w	(sp)+,d2				;d2 = length
+	move.w	d5,d3
+	sub.w	d1,d3
+	add.w	d3,d3					;d3 = 2 x the byte it copies
+	move.w	d5,d4
+	add.w	d4,d4					;d4 = 2 x the byte it writes
+	subq.w	#1,d2
+.cp	move.w	(a2,d3.w),d0
+	move.b	(a1,d0.w),d1
+	move.w	(a2,d4.w),d0
+	move.b	d1,(a1,d0.w)
+	addq.w	#2,d3
+	addq.w	#2,d4
+	dbf	d2,.cp
+	lsr.w	#1,d4
+	move.w	d4,d5
+	bra.w	.next
+.out	movem.l	(sp)+,d0-d7/a0-a5
+	rts
+.sym								;a canonical Huffman code (a3: counts a length, 1-15; a4: its symbols) -> d0
+	moveq	#0,d1					;d1 = the code so far, d2 = the first code of this length, d3 = its symbols' index
+	moveq	#0,d2
+	moveq	#0,d3
+	lea	1(a3),a5
+.sl	bsr.s	.bit
+	addx.w	d1,d1
+	moveq	#0,d0
+	move.b	(a5)+,d0
+	move.w	d1,d4
+	sub.w	d2,d4
+	cmp.w	d0,d4
+	blo.s	.sf
+	add.w	d0,d3
+	add.w	d0,d2
+	add.w	d2,d2
+	bra.s	.sl
+.sf	add.w	d4,d3
+	add.w	d3,d3
+	move.w	(a4,d3.w),d0
+	rts
+.bits								;d4 bits -> d1 (first bit highest)
+	moveq	#0,d1
+	subq.w	#1,d4
+	bmi.s	.bx
+.bl	bsr.s	.bit
+	addx.w	d1,d1
+	dbf	d4,.bl
+.bx	rts
+.bit								;the next bit -> X (and C)
+	dbf	d6,.b1
+	move.w	(a0)+,d7
+	moveq	#15,d6
+.b1	add.w	d7,d7
+	rts
+
+	include	colour\photopack.inc
 
 CcMapRom							;the ROM past 2 MB in (interrupts off around it: the caller's). MapRomWanted +
 									;1 (savemap94.asm: the save RAM stays out until the last ROM reader is done).

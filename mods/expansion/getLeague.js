@@ -48,25 +48,38 @@ for (const f of ['league.inc', 'league.bin', 'league.rel']) if (fs.existsSync(pa
 {   // the photos in colour (romleague --photos cart), else none. Cut into pieces of whole photos (~32 KB): the build lays
     // as many as fit in the first MB's free room (league_photos_low.asm, mod.json "includeLowGap"), the rest after the
     // PC sprites pool (league_photos_win.asm, "includeWindow"; grey ones after the code: league_photos.asm); relocLeague.js points each photo at its piece (league-photos.json)
-    const pf = path.join(dir, 'league-photos.bin'), data = fs.existsSync(pf) ? fs.readFileSync(pf) : Buffer.alloc(0);
+    const pf = path.join(dir, 'league-photos.bin'), raw = fs.existsSync(pf) ? fs.readFileSync(pf) : Buffer.alloc(0);
+    // each colour photo packed (tools/photopack.js, a "CCLZ" record: about 55% of its size; colourcards' CcInflate reads
+    // it); league-photos-map.json: [offset in league-photos.bin, offset here] a record, for relocLeague.js
+    const parts = [], recMap = [];
+    for (let o = 0, n = 0; o < raw.length; ) {
+        const cclr = raw.toString('latin1', o, o + 4) === 'CCLR';
+        const len = cclr ? 8 + 30 + 2 + 36 * 32 : 8 + 2 + 36 * 24;
+        if (o + len > raw.length) { console.error(`league-photos.bin: no photo at offset ${o}`); process.exit(1); }
+        const rec = cclr ? require('../../tools/photopack').packRecord(raw.subarray(o, o + len)) : raw.subarray(o, o + len);
+        recMap.push([o, n]); parts.push(rec); o += len; n += rec.length;
+    }
+    const data = Buffer.concat(parts);
+    const recLen = new Map(recMap.map(([, n], k) => [n, parts[k].length]));   // (a packed record's length, by its offset here)
     for (const f of fs.readdirSync(obj)) if (/^league-photos/.test(f)) fs.rmSync(path.join(obj, f), { force: true });
     // (a piece holds colour (CCLR) records only or grey ones only: a grey one is read by the game's own UnpackPicture,
     // so it stays below the SSF2 windows; colourcards' reader pages the windows home, so colour pieces may go there)
     const pieces = [], colourPiece = [];
     for (let o = 0, start = 0, kind = null; o <= data.length; ) {
-        const cclr = o < data.length && data.toString('latin1', o, o + 4) === 'CCLR';
+        const cclr = o < data.length && data.toString('latin1', o, o + 4) === 'CCLZ';
         if (o === data.length || o - start >= 0x8000 || (o > start && cclr !== kind)) {
             if (o > start) { pieces.push([start, o - start]); colourPiece.push(kind); fs.writeFileSync(path.join(obj, `league-photos-${pieces.length - 1}.bin`), data.subarray(start, o)); }
             start = o;
             if (o === data.length) break;
         }
         kind = cclr;
-        const len = cclr ? 8 + 30 + 2 + 36 * 32
+        const len = cclr ? (recLen.get(o) || 0)
             : data.subarray(o, o + 8).every((x) => !x) && data.readUInt16BE(o + 8) === 0x24 ? 8 + 2 + 36 * 24 : 0;
         if (!len || o + len > data.length) { console.error(`league-photos.bin: no photo at offset ${o}`); process.exit(1); }
         o += len;
     }
     fs.writeFileSync(path.join(obj, 'league-photos.json'), JSON.stringify(pieces));
+    fs.writeFileSync(path.join(obj, 'league-photos-map.json'), JSON.stringify(recMap));
     const exp = path.join(ROOT, 'modsrc', 'expansion'), crlf = (l) => l.join('\r\n') + '\r\n';
     fs.mkdirSync(exp, { recursive: true });
     // low: piece k while it and every piece before it fit below $100000 (a 256 byte margin, so no pass of the assembler

@@ -49,9 +49,17 @@ let zeroed = 0;
 // the photos in colour (romleague --photos cart): in league-photos.bin at LgPhotoBase, laid by the build in pieces
 // (getLeague.js: league-photos.json [offset, bytes], piece k at label LgPhotosK, in the first MB or after the code)
 const PHOTO_BASE = 0xE00000, photoPieces = fs.existsSync(path.join(dir, 'league-photos.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'league-photos.json'), 'utf8')) : [];
+// (getLeague.js packs the colour photos: league-photos-map.json [offset in league-photos.bin, offset in the pieces] a record)
+const recMapFile = path.join(dir, 'league-photos-map.json'), recMap = fs.existsSync(recMapFile) ? JSON.parse(fs.readFileSync(recMapFile, 'utf8')) : null;
+const packed = (off) => {
+    if (!recMap) return off;
+    let lo = 0, hi = recMap.length - 1, k = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (recMap[mid][0] <= off) { k = mid; lo = mid + 1; } else hi = mid - 1; }
+    return k < 0 ? off : recMap[k][1] + (off - recMap[k][0]);   // (a pointer is inside a record's unchanged 40-byte head)
+};
 function map(p, where = -1) {
     if (p >= PHOTO_BASE && p < PHOTO_BASE + 0x200000) {
-        const off = p - PHOTO_BASE, k = photoPieces.findIndex(([o, n]) => off >= o && off < o + n);
+        const off = packed(p - PHOTO_BASE), k = photoPieces.findIndex(([o, n]) => off >= o && off < o + n);
         const at = k < 0 ? undefined : B.get(`LgPhotos${k}`);
         if (at === undefined) throw new Error(`$${p.toString(16)}: a photo of league-photos.bin, but the build has no piece for it (LgPhotosK)`);
         return at + (off - photoPieces[k][0]);

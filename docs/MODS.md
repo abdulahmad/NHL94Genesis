@@ -340,8 +340,9 @@ Since #444 (4 base templates): 60 and 10. Since lowFill (5 base templates): 4 / 
 The 4 MB file has no SSF2 banks to page, so its pool and tables may pass `$300000` (`PCS4MB=1` turns those checks off).
 `npm run pcs:data -- <set> --reuse --base4 N` makes its own data with N base templates in `output/pcs-<set>/base4/`;
 when that is there, the build makes the 4 MB file again from it (`PCS_SIZE=4`, `-4mb.bin`, then put in place of the
-plain one; the bigger sizes still come from the main build's base templates). 2026-12-12: Recommended current `--base4 6`
-(6 templates, ROM to `$3F0AD0`), Recommended 93/94 `--base4 7` (every base pick the tools make, ROM to `$380D0C`).
+plain one; the bigger sizes still come from the main build's base templates). 2026-12-12: Recommended current `--base4 7`
+(7 templates with the packed colour photos, ROM to `$3D49F8`; 6 before), Recommended 93/94 `--base4 7` (every base pick the
+tools make; its pool at `$160000` since the cartridge's colour photos are packed).
 
 Genesis Plus GX 1.7.4 (2022, still in some RetroArch and Linux packages) puts `$200000-$3FFFFF` back to the plain ROM
 when the save RAM goes out (`$A130F1` = 0), which drops windows 6 and 7. Newer versions and the hardware keep them.

@@ -17,6 +17,9 @@ const OUTDIR = path.join(ROOT, 'Extracted', 'ColourCards');
 const tries = [process.env.COLORED_FACES_DIR, path.join(ROOT, '..', 'EA-NHL-Tools', 'NHL94-colored-faces'),
     path.join(ROOT, '..', '..', 'EA-NHL-Tools', 'NHL94-colored-faces')].filter(Boolean);
 const league = (process.env.NHL94_MODS || '').split(',').includes('expansion');
+// the packing tables CcInflate reads (tools/photopack.js): every colour photo is a packed "CCLZ" record
+const photopack = require('../../tools/photopack');
+photopack.writeInc(MODSRC);
 if (league) {   // a league: its own photos come in colour from romleague --photos cart (mods/expansion getLeague.js), not these
     fs.mkdirSync(path.join(MODSRC, 'colour'), { recursive: true });
     fs.writeFileSync(path.join(MODSRC, 'colour', 'colourcardsdata94.asm'), ';\tmods/colourcards: none (a league: its photos are in colour in league_photos.asm)\n', 'latin1');
@@ -96,7 +99,7 @@ for (const f of faces) {
         const sx = (t % 6) * 8 + x, sy = Math.floor(t / 6) * 8 + y;
         out[8 + 32 + t * 32 + y * 4 + x / 2] = (idx[sy * 48 + sx] << 4) | idx[sy * 48 + sx + 1];
     }
-    fs.writeFileSync(path.join(OUTDIR, `${card}.bin`), out);
+    fs.writeFileSync(path.join(OUTDIR, `${card}.bin`), photopack.packRecord(out));   // (packed: "CCLZ")
     const re = new RegExp(`(^${card}\\b[^\\n]*\\n(?:[ \\t]*;[^\\n]*\\n)*[ \\t]+incbin[ \\t]+)[^\\s;]+`, 'm');
     if (!re.test(asm)) throw new Error(`colourcards: no incbin after ${card} in modsrc/graphics94.asm`);
     asm = asm.replace(re, `$1..\\Extracted\\ColourCards\\${card}.bin`);

@@ -9,6 +9,17 @@ The ROM holds one photo per player, never a grey one and a colour one (Abdul, 20
 photo is 874). `CcUnpack` sees the `"CCLR"` 8 bytes before the picture it is given and unpacks it in colour; any other
 picture is grey as before.
 
+Packed (2026-12-12, Abdul "explore compression"): the build packs every colour photo into a "CCLZ" record
+(`tools/photopack.js`): the same 40-byte head with `"CCLZ"`, then the 1,152 tile bytes read in screen order (48 rows of
+24 bytes), LZ77 (deflate's length and distance codes) and two canonical Huffman codes (at most 15 bits) that every photo
+shares: `photopack.json`, trained on the 2026-27 Current league's 699 photos, so a photo carries no table and the 68000
+builds none. About 627 bytes a photo instead of 1,192 (Recommended current: 833 KB -> 447 KB). `CcInflate` reads it
+straight into `picturebuf` (tables `modsrc/colour/photopack.inc`, written by colourCards.js; a 2.3 KB screen-to-tile map
+saves the reorder), about a frame a photo with interrupts off (as the copy was). The build checks every photo decodes back
+(photopack.js `decode`, the same steps in JavaScript); the 68000 reader was checked on all 699 league and 144 cartridge
+photos in a 68000 emulator (NHL9XStudio lib/audio/m68k-cpu.js) against it. getLeague.js writes `league-photos-map.json`
+(old offset -> packed offset a record) for relocLeague.js. Grey records stay as they are.
+
 - The cartridge's rosters: `colourCards.js` writes each face as `Extracted/ColourCards/CardNNN.bin` and points the
   `CardNNN` incbin of the build's `modsrc/graphics94.asm` at it (src/ is untouched). The cards without a face stay grey.
 - A league (expansion): the native port's `romleague --photos cart` writes each player that has
