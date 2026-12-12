@@ -8,3 +8,4 @@
 		inform	3,"league.bin is not where league.inc says"
 	ENDIF
 	include	expansion\league94.asm		;the code for a league of more teams
+	include	expansion\rosters94.asm		;several rosters: the boot screen's pick (tools/league/multi.js)

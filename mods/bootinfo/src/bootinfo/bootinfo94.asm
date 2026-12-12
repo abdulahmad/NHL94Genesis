@@ -10,6 +10,9 @@ BiPages		equ	PALflag+$990		;2 x ('PAGE', routine): extra pages after page 1 (pcs
 
 BootInfo							;Begin: the two pages
 	movem.l	d0-d7/a0-a6,-(sp)
+	IF EXPANSION
+	jsr	(LgRosterPick).l		;expansion with several rosters: which one to play (mods/expansion rosters94.asm)
+	ENDIF
 	bsr.w	BiSetup
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,3,1,'NHL HOCKEY 94'

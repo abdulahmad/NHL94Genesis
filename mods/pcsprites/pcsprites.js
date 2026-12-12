@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
 const out = path.join(__dirname, '..', '..', 'output');
 const dir = path.join(out, 'pcs');
 const need = ['pcspool.bin', 'pcsteams.bin', 'pcstpl.bin', 'pcslut.bin', 'pcsgeom.bin', 'pcslst.bin', 'pcsclut.bin', 'pcscrest.bin', 'pcsfolut.bin', 'pcsnum.inc', 'pcsalts.bin', 'pcsjname.bin', 'pcsalut.bin', 'pcsanthem.bin', 'pcsacrest.bin'];
-const set = process.env.LEAGUE_SET && (process.env.NHL94_MODS || 'expansion').split(',').includes('expansion') ? path.basename(path.resolve(process.env.LEAGUE_SET)) : '93-94';
+const set = process.env.LEAGUE_SET && (process.env.NHL94_MODS || 'expansion').split(',').includes('expansion') ? path.basename(path.resolve(process.env.LEAGUE_SET.split(';')[0].trim())) : '93-94';
 // PCS_SIZE (tools/build.js, a ROM size in MB past 4): the data made for that many SSF2 banks ((size - 4) x 2, one
 // template a bank), output/pcs-<set>/ssf<banks>/ (npm run pcs:data -- <set> --banks <banks>), unless the set's own data
 // has that many; its jersey tables pick from those templates only
