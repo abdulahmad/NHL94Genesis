@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // mods.js: pick the ROM mods in mods/ and build them (npm run mods). docs/MODS.md has the details.
+//   npm run mods -- --web            the picker in your web browser (tools/modsweb.js: previews, about, cost; --no-open, --port N)
 //   npm run mods                     text menu, in pages (mods/sections.json, as the native port's Game page): Up/Down move,
 //                                    Enter/Right open a section or tick a mod, Left/Esc back, Space ticks, B builds, S saves only, Q quits
 //   npm run mods -- organ perf       no menu: build these (and save them as the picks)
@@ -15,6 +16,8 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 const readline = require('readline');
 const lib = require('./mods.lib');
+// --web: the same picker in your web browser (tools/modsweb.js)
+if (process.argv.includes('--web')) { require('./modsweb').main(); return; }
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
