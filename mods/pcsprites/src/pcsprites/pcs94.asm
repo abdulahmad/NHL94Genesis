@@ -384,48 +384,586 @@ PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first
 	movem.l	(sp)+,d0-d1/a1
 	bra.w	PcsRomOut
 
-;	---- the benches. The cartridge draws both from one set of rink tiles (home in line 2, visitors in line 3); with the
-;	rink-art mod's pcsprites step (rinkArt.js) the visitors' bench has its own copy of the 12 bench tiles (RinkBench.asm),
-;	so each bench goes through its own jersey's slot table (PcsLut: each stock team colour to the nearest colour of the
-;	jersey's template, as the centre ice crest) and keeps the cartridge's look in its team's PC colours. (A fold by role,
-;	as the sprites', does not fit the bench art: the cartridge paints the benches with other slots than the players.)
+;	---- the benches: NHL 95 PC's seated men (as NHL Classic's benches and the PC's own), the box man's side view picture
+;	(PcsBox, the template's first 8 chars, facing left) in each team's own template, nine of them 8 rows apart down each
+;	bench (the cartridge's spacing), the lower one in front, mirrored on the forward rink to face the ice. The rink-art
+;	mod's pcsprites step (rinkArt.js) clears the cartridge's painted men from the bench tiles and gives each bench its
+;	own 13 (RinkBench.asm: tile, bench y, bench x); here each is built once at rink load: a man's pixel, else the
+;	cleared tile's (the floor, the seat, the boards' edge) through the team's slot table (PcsLut). Nothing per frame.
 ;	The box doors (267, wood only) stay shared: through the pair's joint table.
 
 PcsBenchFix							;called before the crest, right after the rink tiles load (PcsHomeGfx)
-	movem.l	d0-d6/a0-a4,-(sp)
+	movem.l	d0-d7/a0-a5,-(sp)
 	moveq	#0,d6					;no crest hold copies
 	bra.s	PcsBenchGo
 PcsBenchFixHold						;the same for the full-circle crest (expansion XLoadHomeTeamGfx), after XIceFree: a
-	movem.l	d0-d6/a0-a4,-(sp)		;bench tile the crest overwrites lives on at its copy at char XIceHold
+	movem.l	d0-d7/a0-a5,-(sp)		;bench tile the crest overwrites lives on at its copy at char XIceHold
 	moveq	#1,d6
 PcsBenchGo
-	lea	-16(sp),sp					;two 8 byte nibble tables
+	move.w	#'BN',(PcsBnOK).w		;the benches' tiles are in VRAM: PcsBenchAnim may run, nobody moving yet
+	move.w	d6,(PcsBnHold).w
+	clr.b	(PcsBn+BnLive).w
+	clr.b	(PcsBn+BnSize+BnLive).w
+	clr.w	(PcsBn+BnChar).w
+	clr.w	(PcsBn+BnSize+BnChar).w
+	move.w	#50,(PcsBn+BnTimer).w	;(the PC's first waits: random 0-99)
+	move.w	#80,(PcsBn+BnSize+BnTimer).w
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
 	movea.l	#Rinktiles+2,a2
-	lea	PcsBenchN(pc),a3
-	lea	RinkBenchV(pc),a4
+	lea	RinkBenchH(pc),a3
+	moveq	#-1,d7					;forward rink: the men mirrored (x from the right)
 	btst	#4,(sflags4).w			;reverse angle replay: the reverse rink's tiles
 	beq.s	.t
 	movea.l	#RevRinkTiles+2,a2
-	lea	PcsBenchR(pc),a3
-	lea	RinkBenchVR(pc),a4
+	lea	RinkBenchHR(pc),a3
+	moveq	#1,d7
 .t	move.w	(HomeTeam).w,d0
 	moveq	#0,d1
-	movea.l	sp,a1
-	bsr.w	PcsNib
+	bsr.w	PcsLutOf
+	bsr.w	PcsBoxOf
+	bsr.w	PcsBenchComp			;home, then the visitors' list right after it
 	move.w	(VisTeam).w,d0
 	moveq	#1,d1
-	lea	8(sp),a1
-	bsr.w	PcsNib
-	movea.l	sp,a1					;home bench: its own fold
-	bsr.s	PcsBenchRun
-	movea.l	a4,a3					;visitors' copies (none: -1 at once, rink-art without the split)
-	lea	8(sp),a1
-	bsr.s	PcsBenchRun
+	bsr.w	PcsLutOf
+	bsr.w	PcsBoxOf
+	bsr.w	PcsBenchComp
 	bsr.w	PcsFoTab				;the box doors: the pair's joint table
 	lea	PcsBenchD(pc),a3
-	bsr.s	PcsBenchRun
-	lea	16(sp),sp
-	movem.l	(sp)+,d0-d6/a0-a4
+	bsr.w	PcsBenchRun
+	move.w	(sp)+,(disflags).w
+	movem.l	(sp)+,d0-d7/a0-a5
+	rts
+
+PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it), a2 = the rink's tiles,
+									;a4 = slot table, a5 = man chars, d7 = -1 mirrored / 1, d6 = 1: XIceHold copies
+	lea	-32(sp),sp
+.e	move.w	(a3)+,d2
+	bmi.w	.x
+	movea.l	a2,a0					;a0 = the cleared tile
+	move.w	d2,d0
+	lsl.w	#5,d0
+	adda.w	d0,a0
+	add.w	(rinkvrcset).w,d2
+	if	EXPANSION
+	tst.w	d6
+	beq.s	.v
+	move.w	d2,d0
+	sub.w	(XIceFirst).w,d0
+	bcs.s	.v
+	cmp.w	(XIceExtra).w,d0
+	bcc.s	.v
+	addi.w	#XIceHold,d0
+	move.w	d0,d2
+.v
+	endif
+	move.w	d2,-(sp)				;the char
+	move.w	(a3)+,d2				;bench y
+	move.w	(a3)+,d3				;bench x -> man x
+	tst.w	d7
+	bpl.s	.m
+	neg.w	d3
+	addi.w	#15,d3
+.m	move.w	d3,d0
+	swap	d3
+	move.w	d0,d3					;(the row's first man x in the high word)
+	lea	2(sp),a1
+.row	swap	d3
+	move.w	d3,d0
+	swap	d3
+	move.w	d0,d3
+	moveq	#0,d5
+	moveq	#7,d4
+.pix	move.w	d2,d1					;k = the lowest man here (by / 8, at most 8)
+	lsr.w	#3,d1
+	cmpi.w	#8,d1
+	bls.s	.k
+	moveq	#8,d1
+.k	move.w	d1,d0					;man y = by - 8k
+	lsl.w	#3,d0
+	neg.w	d0
+	add.w	d2,d0
+	cmpi.w	#32,d0
+	bhs.s	.bg						;(above this man: so are all higher ones)
+	move.w	d1,-(sp)
+	lsl.w	#2,d0					;man y * 4 + (x & 8) * 16 + (x & 7) / 2: his chars go down, then across
+	move.w	d3,d1
+	andi.w	#8,d1
+	lsl.w	#4,d1
+	add.w	d1,d0
+	move.w	d3,d1
+	andi.w	#7,d1
+	lsr.w	#1,d1
+	add.w	d1,d0
+	move.b	0(a5,d0.w),d0
+	btst	#0,d3
+	bne.s	.lo
+	lsr.b	#4,d0
+.lo	andi.w	#15,d0
+	move.w	(sp)+,d1
+	tst.w	d0
+	bne.s	.got
+	subq.w	#1,d1
+	bpl.s	.k
+.bg	moveq	#7,d0					;no man: the cleared tile's pixel through the slot table
+	sub.w	d4,d0
+	move.w	d0,d1
+	lsr.w	#1,d1
+	move.b	0(a0,d1.w),d1
+	btst	#0,d0
+	bne.s	.bl
+	lsr.b	#4,d1
+.bl	andi.w	#15,d1
+	move.b	0(a4,d1.w),d0
+	andi.w	#15,d0
+.got	lsl.l	#4,d5
+	or.b	d0,d5
+	add.w	d7,d3
+	dbf	d4,.pix
+	move.l	d5,(a1)+
+	addq.w	#4,a0
+	addq.w	#1,d2
+	move.l	a1,d0
+	sub.l	sp,d0
+	cmpi.w	#34,d0
+	bne.w	.row
+	moveq	#0,d0
+	move.w	(sp)+,d0
+	lsl.l	#5,d0
+	jsr	(Vmaddr).l				;a0 = Vdata
+	movea.l	sp,a1
+	moveq	#7,d0
+.w	move.l	(a1)+,(a0)
+	dbf	d0,.w
+	bra.w	.e
+.x	lea	32(sp),sp
+	rts
+
+;	---- the benches' men move (as NHL 95 PC's and NHL Classic's: DecayCrowdLevel's bench objects): every PC tick (two
+;	frames) each bench waits, then one of 17: nothing for 6 steps, a drink (the last man: 6 steps), a head turned back or
+;	lowered (one of men 0-4 or the last: 3 steps), a sip (4); a step is 12 PC ticks, then a wait of 0-124. Only the start
+;	and the end change a picture: the man's one tile (his head's, or the bottle's beside it) is read from VRAM, patched
+;	and sent by the frame's DMA list, then the saved tile sent back. Run from setvideo (a5 = the DMA list) on the vertical
+;	rink after PcsBenchFix; a stopped instant replay holds still. Rows 0-4 and 8 of a bench have their own tiles
+;	(rinkArt.js), so one man moves alone.
+
+PcsBnRam	equ	PALflag+$C90		;168 bytes (to $D37): the benches' men
+PcsBnRnd	equ	PcsBnRam			;long: the benches' own random numbers
+PcsBnOK		equ	PcsBnRam+4			;word: 'BN' once PcsBenchFix built the benches
+PcsBnHold	equ	PcsBnRam+6			;word: 1 = they were built at the full crest's XIceHold copies
+PcsBn		equ	PcsBnRam+8			;two benches (home, visitors) of BnSize:
+BnTimer		equ	0					;word: PC ticks to the next step
+BnLive		equ	2					;byte: nonzero = an object runs
+BnStep		equ	3					;byte
+BnLen		equ	4					;byte
+BnKind		equ	5					;byte: 0 still, 1 drink, 2 head back, 3 head down
+BnMan		equ	6					;byte
+BnTick		equ	7					;byte: bit 0 flips every frame (bench 0's only)
+BnChar		equ	8					;word: the VRAM char changed (0 = none)
+BnOrig		equ	16					;32 bytes: that char as it was
+BnWork		equ	48					;32 bytes: as it is now
+BnSize		equ	80
+
+PcsBnMen	dc.b	1,1,2,3,4,8,2		;the man of each head turn (the PC's 7, by their row on its bench)
+	even
+
+PcsBenchAnim						;setvideo: a5 = the DMA list (advanced past what this adds)
+	cmpi.w	#'BN',(PcsBnOK).w
+	bne.s	.r
+	btst	#sfhor,(sflags).w		;the vertical rink only
+	bne.s	.r
+	btst	#sf2replay,(sflags2).w	;an instant replay stopped: still
+	beq.s	.g
+	btst	#sf3rmplay,(sflags3).w
+	beq.s	.r
+.g	bchg	#0,(PcsBn+BnTick).w		;a PC tick every two frames
+	beq.s	.r
+	movem.l	d0-d7/a0-a4/a6,-(sp)
+	bsr.w	PcsRomIn
+	movea.w	#(PcsBn-M68K_RAM),a6
+	moveq	#0,d7
+	bsr.s	.bench
+	lea	BnSize(a6),a6
+	moveq	#1,d7
+	bsr.s	.bench
+	bsr.w	PcsRomOut
+	movem.l	(sp)+,d0-d7/a0-a4/a6
+.r	rts
+.bench								;a6 = its state, d7 = 0 home / 1 visitors
+	subq.w	#1,BnTimer(a6)
+	bpl.s	.x
+	tst.b	BnLive(a6)
+	bne.s	.live
+	moveq	#$11,d1					;a new object (the PC's randomd0(11h))
+	bsr.w	PcsBnRand
+	moveq	#6,d1
+	moveq	#0,d2					;still
+	moveq	#-1,d3
+	tst.w	d0
+	beq.s	.set
+	moveq	#1,d2					;the drink: the last man
+	moveq	#8,d3
+	cmpi.w	#1,d0
+	beq.s	.set
+	moveq	#4,d1					;the sip (16): the same picture, shorter
+	cmpi.w	#16,d0
+	beq.s	.set
+	moveq	#3,d1
+	moveq	#2,d2					;2-8 head back, 9-15 head down
+	subq.w	#2,d0
+	cmpi.w	#7,d0
+	blo.s	.m
+	moveq	#3,d2
+	subq.w	#7,d0
+.m	lea	PcsBnMen(pc),a0
+	move.b	0(a0,d0.w),d3
+.set	move.b	d1,BnLen(a6)
+	move.b	d2,BnKind(a6)
+	move.b	d3,BnMan(a6)
+	move.b	#1,BnStep(a6)
+	move.b	#1,BnLive(a6)
+	move.w	#$C,BnTimer(a6)
+	tst.b	d2
+	bne.w	PcsBnShow
+.x	rts
+.live	move.b	BnStep(a6),d0
+	cmp.b	BnLen(a6),d0
+	bhs.s	.end
+	addq.b	#1,BnStep(a6)
+	move.w	#$C,BnTimer(a6)
+	rts								;(each object shows one picture all its steps)
+.end	clr.b	BnLive(a6)
+	moveq	#$7D,d1					;the wait: Crowdlevel's (3E8h / 8)
+	bsr.s	PcsBnRand
+	move.w	d0,BnTimer(a6)
+	move.w	BnChar(a6),d0			;the saved tile back
+	beq.s	.x
+	clr.w	BnChar(a6)
+	lea	BnOrig(a6),a0
+	bra.w	PcsBnSend
+
+PcsBnRand							;d1 = n -> d0.w = 0 ... n-1 (xorshift 13 / 17 / 5). Uses d2-d3
+	move.l	(PcsBnRnd).w,d0
+	bne.s	.s
+	move.l	#$5EEDBE7C,d0
+.s	move.l	d0,d2
+	moveq	#13,d3
+	lsl.l	d3,d2
+	eor.l	d2,d0
+	move.l	d0,d2
+	moveq	#17,d3
+	lsr.l	d3,d2
+	eor.l	d2,d0
+	move.l	d0,d2
+	lsl.l	#5,d2
+	eor.l	d2,d0
+	move.l	d0,(PcsBnRnd).w
+	swap	d0
+	andi.l	#$FFFF,d0
+	mulu.w	d1,d0
+	clr.w	d0
+	swap	d0
+	rts
+
+PcsBnSend							;a0 = 32 bytes in RAM, d0 = char: onto the frame's DMA list (a5)
+	move.l	a0,(a5)+
+	move.w	#16,(a5)+
+	lsl.w	#5,d0
+	move.w	d0,(a5)+
+	rts
+
+PcsBnShow							;a6 = bench, d7 = 0 / 1: the object's picture. Finds the tile (by the man's row and the
+									;column: his head's, or for the drink the bottle's), saves it, patches it, sends it
+	moveq	#0,d4
+	move.b	BnMan(a6),d4
+	lsl.w	#3,d4					;bench y = man * 8
+	moveq	#0,d5					;column: the head's is the one away from the ice (0 forward, 1 reverse)
+	btst	#4,(sflags4).w
+	sne	d6						;d6 = $FF reverse
+	beq.s	.c
+	moveq	#8,d5
+.c	cmpi.b	#1,BnKind(a6)
+	bne.s	.f
+	eori.w	#8,d5					;the bottle: the ice's column
+.f	movea.l	#Rinktiles+2,a2
+	lea	RinkBenchH(pc),a3
+	tst.b	d6
+	beq.s	.l
+	movea.l	#RevRinkTiles+2,a2
+	lea	RinkBenchHR(pc),a3
+.l	tst.w	d7						;the visitors' list follows the home one
+	beq.s	.find
+.sk	tst.w	(a3)+
+	bmi.s	.find
+	addq.w	#4,a3
+	bra.s	.sk
+.find	move.w	(a3)+,d2
+	bmi.w	.no
+	movem.w	(a3)+,d0-d1
+	cmp.w	d0,d4
+	bne.s	.find
+	cmp.w	d1,d5
+	bne.s	.find
+	movea.l	a2,a1					;a1 = the cleared rink tile
+	move.w	d2,d0
+	lsl.w	#5,d0
+	adda.w	d0,a1
+	add.w	(rinkvrcset).w,d2		;its char
+	if	EXPANSION
+	tst.w	(PcsBnHold).w
+	beq.s	.v
+	move.w	d2,d0
+	sub.w	(XIceFirst).w,d0
+	bcs.s	.v
+	cmp.w	(XIceExtra).w,d0
+	bcc.s	.v
+	addi.w	#XIceHold,d0
+	move.w	d0,d2
+.v
+	endif
+	move.w	d2,BnChar(a6)
+	move.w	d2,d0					;read it from VRAM
+	lsl.w	#5,d0
+	moveq	#0,d1
+	move.w	d0,d1
+	andi.w	#$3FFF,d1
+	swap	d1
+	rol.w	#2,d0
+	andi.w	#3,d0
+	move.w	d0,d1					;VRAM read command
+	lea	BnOrig(a6),a0
+	move	sr,-(sp)
+	move	#$2700,sr
+	move.l	d1,(Vctrl).l
+	moveq	#15,d0
+.rd	move.w	(Vdata).l,(a0)+
+	dbf	d0,.rd
+	move	(sp)+,sr
+	lea	BnOrig(a6),a0			;the work copy
+	lea	BnWork(a6),a4
+	moveq	#7,d0
+.cp	move.l	(a0)+,(a4)+
+	dbf	d0,.cp
+	move.w	(HomeTeam).w,d0			;this team's man and slot table
+	tst.w	d7
+	beq.s	.t
+	move.w	(VisTeam).w,d0
+.t	move.w	d7,d1
+	move.l	a5,-(sp)
+	bsr.w	PcsLutOf				;a4 = slot table
+	bsr.w	PcsBoxOf				;a5 = man chars
+	movea.l	a5,a3
+	movea.l	(sp)+,a5
+	lea	BnWork(a6),a0
+	move.b	BnKind(a6),d0
+	cmpi.b	#1,d0
+	beq.w	PcsBnBottle
+	cmpi.b	#2,d0
+	beq.w	PcsBnBack
+	bra.w	PcsBnDown
+.no	clr.w	BnChar(a6)
+	rts
+
+;	the man's pixels: PcsBnPx d0 = column, d1 = row of his picture -> d0.w = colour (0 clear); a3 = his chars. Uses d1
+PcsBnPx
+	cmpi.w	#32,d1
+	bhs.s	.z
+	lsl.w	#2,d1
+	move.w	d0,-(sp)
+	andi.w	#8,d0
+	lsl.w	#4,d0
+	add.w	d0,d1
+	move.w	(sp),d0
+	andi.w	#7,d0
+	lsr.w	#1,d0
+	add.w	d0,d1
+	move.b	0(a3,d1.w),d1
+	btst	#0,1(sp)
+	bne.s	.lo
+	lsr.b	#4,d1
+.lo	addq.w	#2,sp
+	moveq	#15,d0
+	and.w	d1,d0
+	rts
+.z	moveq	#0,d0
+	rts
+;	PcsBnPut: d0 = colour, d2 = x, d3 = y in the work tile (a0). Uses d1
+PcsBnPut
+	move.w	d3,d1
+	lsl.w	#2,d1
+	move.w	d2,-(sp)
+	lsr.w	#1,d2
+	add.w	d2,d1
+	move.w	(sp)+,d2
+	btst	#0,d2
+	bne.s	.lo
+	andi.b	#$0F,0(a0,d1.w)
+	lsl.b	#4,d0
+	or.b	d0,0(a0,d1.w)
+	lsr.b	#4,d0
+	rts
+.lo	andi.b	#$F0,0(a0,d1.w)
+	or.b	d0,0(a0,d1.w)
+	rts
+;	PcsBnTx: d0 = his picture's column -> d2 = x in his head's tile (forward: mirrored, 15 - c; reverse: c - 8)
+PcsBnTx
+	move.w	d0,d2
+	tst.b	d6
+	bne.s	.r
+	neg.w	d2
+	addi.w	#15,d2
+	rts
+.r	subq.w	#8,d2
+	rts
+
+PcsBnBack							;the head turned back (the PC's 101): his head (rows 2-7, columns 8-12) mirrored in place
+	moveq	#2,d3
+.y	moveq	#8,d5
+.x	moveq	#20,d0
+	sub.w	d5,d0
+	move.w	d3,d1
+	bsr.w	PcsBnPx
+	tst.w	d0
+	beq.s	.n
+	move.w	d0,d4
+	move.w	d5,d0
+	bsr.w	PcsBnTx
+	move.w	d4,d0
+	bsr.s	PcsBnPut
+.n	addq.w	#1,d5
+	cmpi.w	#13,d5
+	bne.s	.x
+	addq.w	#1,d3
+	cmpi.w	#8,d3
+	bne.s	.y
+	bra.w	PcsBnGo
+
+PcsBnDown							;the head lowered (the PC's 102): rows 3-7 from 2-6; what it leaves open shows what is
+	moveq	#7,d3					;behind (the men above him, else the bench); the top man keeps his first row
+.y	moveq	#8,d5
+.x	move.w	d5,d0
+	move.w	d3,d1
+	subq.w	#1,d1
+	bsr.w	PcsBnPx					;the new pixel
+	move.w	d0,d4
+	bne.s	.put
+	move.w	d5,d0
+	move.w	d3,d1
+	bsr.w	PcsBnPx					;open where he was: behind him
+	tst.w	d0
+	beq.s	.n
+	cmpi.w	#2,d3
+	bne.s	.b
+	tst.b	BnMan(a6)
+	beq.s	.n						;(the top man: his first row stays)
+.b	bsr.w	PcsBnBehind
+.put	move.w	d5,d0
+	bsr.w	PcsBnTx
+	move.w	d4,d0
+	bsr.w	PcsBnPut
+.n	addq.w	#1,d5
+	cmpi.w	#13,d5
+	bne.s	.x
+	subq.w	#1,d3
+	cmpi.w	#2,d3
+	bhs.s	.y
+	bra.w	PcsBnGo
+PcsBnBehind							;d5 = column, d3 = row of his picture -> d4 = the colour behind: the men above (their
+	moveq	#0,d4					;rows 8, 16, 24 lower), else the cleared rink tile (a1) through the slot table (a4)
+	move.b	BnMan(a6),d4
+	moveq	#8,d1
+.m	subq.w	#1,d4
+	bmi.s	.bg
+	move.w	d5,d0
+	move.w	d1,-(sp)
+	add.w	d3,d1
+	bsr.w	PcsBnPx
+	move.w	(sp)+,d1
+	addq.w	#8,d1
+	tst.w	d0
+	beq.s	.m
+	move.w	d0,d4
+	rts
+.bg	move.w	d5,d0
+	bsr.w	PcsBnTx					;the rink tile's pixel at x d2, y d3
+	move.w	d3,d1
+	lsl.w	#2,d1
+	move.w	d2,d0
+	lsr.w	#1,d0
+	add.w	d0,d1
+	move.b	0(a1,d1.w),d1
+	btst	#0,d2
+	bne.s	.lo
+	lsr.b	#4,d1
+.lo	andi.w	#15,d1
+	move.b	0(a4,d1.w),d4
+	andi.w	#15,d4
+	rts
+
+PcsBnBottle							;the drink (the PC's 103, the bottle at his mouth): its pixels beside his head in the
+	lea	PcsBnBot(pc),a2			;team's lightest colour
+	movea.w	#(palfadenew+$40-M68K_RAM),a3
+	tst.w	d7
+	beq.s	.p
+	lea	32(a3),a3
+.p	moveq	#2,d0					;the lightest slot (words: slot * 2)
+	moveq	#-1,d4
+	moveq	#0,d5
+.c	move.w	0(a3,d0.w),d1			;(words: slot * 2)
+	move.w	d1,d2
+	andi.w	#$E,d2
+	move.w	d1,d3
+	lsr.w	#4,d3
+	andi.w	#$E,d3
+	add.w	d3,d2
+	lsr.w	#8,d1
+	andi.w	#$E,d1
+	add.w	d1,d2
+	cmp.w	d5,d2
+	blo.s	.nx
+	move.w	d2,d5
+	move.w	d0,d4
+.nx	addq.w	#2,d0
+	cmpi.w	#32,d0
+	blo.s	.c
+	lsr.w	#1,d4
+.b	move.b	(a2)+,d0				;the bottle's pixels: column, row of his picture
+	bmi.s	PcsBnGo
+	move.b	(a2)+,d3
+	ext.w	d0
+	ext.w	d3
+	move.w	d0,d2					;x in the ice's tile: forward c - 8, reverse 15 - c
+	subq.w	#8,d2
+	tst.b	d6
+	beq.s	.k
+	moveq	#15,d2
+	sub.w	d0,d2
+.k	move.w	d4,d0
+	bsr.w	PcsBnPut
+	bra.s	.b
+PcsBnBot	dc.b	13,3,14,3,11,4,12,4,13,4,14,4,8,5,11,5,12,5,14,5,8,6,9,6,9,7,10,7,-1
+	even
+
+PcsBnGo								;the work tile onto the DMA list
+	lea	BnWork(a6),a0
+	move.w	BnChar(a6),d0
+	bra.w	PcsBnSend
+
+PcsBoxOf							;d0 = team, d1 = 0 home / 1 away -> a5 = its template's box men (side view first)
+	movem.l	d0-d3/a0-a2,-(sp)
+	bsr.w	PcsPick					;d2 = bank (0 = base template), d3 = jersey
+	lea	PcsTeams,a1
+	move.w	d3,d1
+	mulu.w	#68,d1
+	adda.l	d1,a1
+	tst.w	d2
+	bne.s	.f
+	lea	34(a1),a1				;the base template's word
+.f	move.w	(a1),d1					;template number
+	mulu.w	#14*32,d1
+	movea.l	#PcsBox,a5
+	adda.l	d1,a5
+	movem.l	(sp)+,d0-d3/a0-a2
 	rts
 
 PcsBenchRun							;a3 = tile list (-1 ends), a2 = the rink's tiles, a1 = nibble table, d6 = 1: chars the
@@ -455,8 +993,6 @@ PcsBenchRun							;a3 = tile list (-1 ends), a2 = the rink's tiles, a1 = nibble 
 	bra.s	.l
 .x	rts
 
-PcsBenchN	dc.w	257,258,259,260,261,262,263,268,269,270,271,274,-1
-PcsBenchR	dc.w	257,258,259,260,261,262,263,268,269,270,271,277,-1
 PcsBenchD	dc.w	267,-1
 	include	..\Extracted\NHL94\Graphics\RinkBench.asm
 

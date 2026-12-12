@@ -53,11 +53,17 @@ template. In play the home team's bank sits in window 6 ($300000), the visitors'
 
 Face-off close-up: one copy of its tiles serves both teams (no VRAM for a second), recoloured through a joint table per home/visitor pair (pcsfolut.bin). Bench doors still use the stock slot order.
 
-Benches: the cartridge draws both benches from one set of rink tiles (home in palette line 2, visitors in line 3). This mod
-needs `rink-art`, whose `rinkArt.js` gives the visitors' bench its own copy of the 12 bench tiles (before the centre ice
-crest's 24; `Extracted/NHL94/Graphics/RinkBench.asm` names them). PcsBenchFix sends the home bench and the visitors' copy
-through each jersey's own slot table (PcsLut: each cartridge team colour to the nearest colour of the template, as the
-centre ice crest), so each bench looks like the cartridge's in its team's PC colours. A full-circle centre ice (expansion)
+Benches: NHL 95 PC's seated men, as on the PC: the box man's side-view picture (pcsbox.bin, the template's first 8 chars)
+in each team's own template, nine of them 8 rows apart down each bench (the cartridge's spacing), the lower one in front,
+mirrored on the forward rink to face the ice. This mod needs `rink-art`, whose `rinkArt.js` clears the cartridge's painted
+men from the bench tiles (the seat's tan end and the boards' edge stay) and gives each bench its own 13 tiles by row class
+(rows 0, 1, 2, the repeating middle 3-8, 9, 10, 11 and column; `Extracted/NHL94/Graphics/RinkBench.asm` lists tile, bench
+y, bench x). PcsBenchFix builds each tile once at rink load (PcsBenchComp: a man's pixel, else the cleared tile's through the
+team's PcsLut). The men move as NHL 95 PC's (PcsBenchAnim, from setvideo, on the vertical rink; a stopped replay holds
+still): every PC tick (two frames) each bench waits, then picks one of the PC's 17 objects (nothing, a drink or sip by the
+last man with a bottle in the team's lightest colour, a head turned back or lowered for men 0-4 or the last); only its start
+and end change a picture: that man's one tile read from VRAM, patched and sent by the frame's DMA list, then sent back.
+Rows 0-4 and 8 have their own tiles (19 a bench), so one man moves alone. RAM `PALflag+$C90`-`$D37`. A full-circle centre ice (expansion)
 that overwrites a copy has it redone at its XIceHold copy (PcsBenchFixHold, after XIceFree). Shot blocks are in the data, no game code
 uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.
 

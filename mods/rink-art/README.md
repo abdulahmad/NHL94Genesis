@@ -47,9 +47,10 @@ loaded. New tiles first take the place of tiles the redrawn rink no longer uses;
 
 Hidden: not in the `npm run mods` menu. It comes with `arenas`, `bench-floor`, `ice-white`, `rink-modern`, `rink-solid`, `pcsprites`.
 
-With `pcsprites`, the visitors' bench (the line 3 cells of the 12 bench tiles; the box door 267 stays shared) gets its own
-copy of those tiles, laid before the crest's 24 (12 more VRAM tiles), and `RinkBench.asm` lists them for pcsprites'
-PcsBenchFix, which colours each bench in its own team's jersey.
+With `pcsprites`, the benches' painted men are cleared from their tiles (seat end and boards' edge kept) and each bench
+gets its own tile per row class (rows 0-4, the repeating middle 5-7, 8, 9, 10, 11; 19 a bench, the home bench keeping
+the cartridge's where it can: 26 more VRAM tiles), laid before the crest's 24; `RinkBench.asm` lists them (tile, bench y,
+bench x) for pcsprites' PcsBenchFix, which puts NHL 95 PC's seated men on them in each team's template.
 
 What the build reads:
 
