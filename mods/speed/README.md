@@ -5,7 +5,7 @@ result as the stock code, register for register and RAM byte for RAM byte; only 
 
 | Routine | What changes | Cycles (Genesis Plus GX) |
 | --- | --- | --- |
-| addframe2 sprite loop (`speedpieces94.asm`, `speed94.asm`) | A frame that has not changed since the last call (the usual case) writes its sprite table entries in `SpeedFast`: no per-piece pushes, flips tested once per frame. | addframe2 33 -> 13 lines a frame |
+| addframe2 sprite loop (`speedpieces94.asm`) | A frame that has not changed since the last call (the usual case) writes its sprite table entries in `SpeedFast`: no per-piece pushes, flips tested once per frame. | addframe2 33 -> 13 lines a frame |
 | updatereplay (`replay94.asm`) | Each replay slot's long is built in a register and written once. | 5429 -> 4544 a call |
 | checkcx (`collide94.asm`) | The x and distance tests run before the 12-register push; most calls end there. | 422 -> 310 a call |
 | checkplcoll | The x test of each neighbour before calling checkcx. | collisions together: |

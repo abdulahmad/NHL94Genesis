@@ -18,7 +18,7 @@ build lays the mods you pick over a copy of `src/`.
 | `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
 | `ice-white` | The ice near white instead of pale blue, with white glimmer and starbursts. Two palette words. See "Rink" below. |
 | `nose4web` | Fixes for the cartridge's own bugs that NOSE4Web (Tickenest) brought to NHL 94 ROMs, mostly found by the NHL94 Match Viewer project: each is a mod of its own (`nose4web...`), marked recommended or not; the parent ticks the recommended ones. Our own code, credits in each mod. [docs/NOSE4WEB.md](NOSE4WEB.md) |
-| `msu` | Sega CD music through MSU-MD (MegaSD and others), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
+| `msu` | Sega CD music through MegaSD MD+ or MSU-MD (one ROM finds which at boot), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
@@ -102,9 +102,9 @@ parts, parents and the boot screen not counted), `ModMods` (one line a mod for t
 
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
 and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (`art/ice/`, the default),
-Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`), Full circle + text (`LEAGUE_CREST=full`: `art/ice/full/`, split
-VRAM loader; see `docs/CENTRE_ICE_ROM.md`), or Realistic jersey palette (picker only: quantize full-colour sources into
-`art/ice/` with NHL Classic's `icecolours.py`; `art/ice/rgba` is not packed into ROMs). A setting is kept in
+Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`), Realistic (`LEAGUE_CREST=realistic`: `art/ice/realistic/`, the
+real logo in the cartridge's ring) or Realistic + text (`LEAGUE_CREST=full`: `art/ice/full/`, logo, ring and arena text);
+the last two are whole-circle pictures from Studio's centre ice converter, laid by the split VRAM loader (`docs/CENTRE_ICE_ROM.md`). A setting is kept in
 `mods.config.json` with the picks and given to the build as its environment variable; one already set in the environment is
 used when nothing was saved.
 
@@ -355,8 +355,9 @@ Since #444 (4 base templates): 60 and 10. Since lowFill (5 base templates): 4 / 
 The 4 MB file has no SSF2 banks to page, so its pool and tables may pass `$300000` (`PCS4MB=1` turns those checks off).
 `npm run pcs:data -- <set> --reuse --base4 N` makes its own data with N base templates in `output/pcs-<set>/base4/`;
 when that is there, the build makes the 4 MB file again from it (`PCS_SIZE=4`, `-4mb.bin`, then put in place of the
-plain one; the bigger sizes still come from the main build's base templates). 2026-12-12: Recommended current `--base4 6`
-(6 templates, ROM to `$3F0AD0`), Recommended 93/94 `--base4 7` (every base pick the tools make, ROM to `$380D0C`).
+plain one; the bigger sizes still come from the main build's base templates). 2026-12-12: Recommended current `--base4 7`
+(7 templates with the packed colour photos, ROM to `$3D49F8`; 6 before), Recommended 93/94 `--base4 7` (every base pick the
+tools make; its pool at `$160000` since the cartridge's colour photos are packed).
 
 Genesis Plus GX 1.7.4 (2022, still in some RetroArch and Linux packages) puts `$200000-$3FFFFF` back to the plain ROM
 when the save RAM goes out (`$A130F1` = 0), which drops windows 6 and 7. Newer versions and the hardware keep them.
