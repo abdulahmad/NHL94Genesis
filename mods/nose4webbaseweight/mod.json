@@ -40,5 +40,18 @@
       "to": "\taddi.w\t#${h},d0\t\t\t\t\t;nose4webbaseweight: the lightest weight"
     }
   ],
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 20,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.6, 7.8],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 0.0,
+    "ownLines": 0.0
+  }
 }

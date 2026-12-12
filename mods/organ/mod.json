@@ -17,16 +17,16 @@
     "sound\\organ94.asm"
   ],
   "cost": {
-    "lowBytes": 4,
-    "codeBytes": 104,
+    "lowBytes": -25922,
+    "codeBytes": -5234,
     "highBytes": 192246,
     "frames": 18000,
     "seeds": [1, 7],
-    "measured": "2026-12-11",
-    "commit": "f3d6456",
-    "missedPct": [6.4, 6.7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.7, 6.0],
     "missedStockPct": [6.6, 7.8],
-    "lines": -2.9,
+    "lines": -7.1,
     "ownLines": 0.8
   },
   "recommended": true

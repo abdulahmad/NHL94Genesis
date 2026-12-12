@@ -17,16 +17,16 @@
   },
   "cost": {
     "lowBytes": -260034,
-    "codeBytes": 92974,
-    "highBytes": 942158,
+    "codeBytes": -5350,
+    "highBytes": 908892,
     "frames": 18000,
     "seeds": [1, 7],
-    "measured": "2026-12-11",
-    "commit": "f3d6456",
-    "missedPct": [8.7, 9.6],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [9.5, 9.1],
     "missedStockPct": [6.6, 7.8],
-    "lines": 21.9,
-    "ownLines": 10.6
+    "lines": 3.6,
+    "ownLines": 10.3
   },
   "recommended": true,
   "needsData": [

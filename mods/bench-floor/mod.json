@@ -8,16 +8,16 @@
     "rink-art"
   ],
   "cost": {
-    "lowBytes": 516,
-    "codeBytes": 0,
+    "lowBytes": 132,
+    "codeBytes": 30,
     "highBytes": 0,
     "frames": 18000,
     "seeds": [1, 7],
-    "measured": "2026-12-11",
-    "commit": "f3d6456",
-    "missedPct": [5.6, 5.7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.5, 6.2],
     "missedStockPct": [6.6, 7.8],
-    "lines": -4.0,
+    "lines": -5.3,
     "ownLines": -0.0
   },
   "recommended": true
