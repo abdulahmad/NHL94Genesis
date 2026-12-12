@@ -77,6 +77,13 @@ const GOALIE = [
     '.. .. .. .. .. 08 08 08 08 08 08 .. .. .. .. ..',
     '.. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..'
 ].map((r) => r.split(' '));
+// (the goalie is the pcsprites mod's last seated man: without that mod this mod is only the coaches, coach94.asm)
+if (process.env.NHL94_MODS && !process.env.NHL94_MODS.split(',').includes('pcsprites')) { console.log('benchstaff: no PC sprites, no backup goalie'); process.exit(0); }
+// (mods run their prebuilds in name order, so this one comes before pcsprites.js, which puts the league's PC sprite set in
+// output/pcs/, emptying it first: run it now for the box man, and write the goalie to output/obj/, which it leaves alone)
+if (process.env.NHL94_MODS) {
+    try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'pcsprites', 'pcsprites.js')], { stdio: 'inherit' }); } catch { process.exit(1); }
+}
 const file = path.join(dir, 'pcsbox.bin');
 if (!fs.existsSync(file)) { console.error('benchstaff: no output/pcs/pcsbox.bin (the pcsprites mod\'s data: mods/pcsprites/docs/PIPELINE.md)'); process.exit(1); }
 const box = fs.readFileSync(file), n = box.length / (14 * 32);
@@ -99,5 +106,7 @@ for (let t = 0; t < n; t++) {
         out[t * 256 + at(x, y)] |= x & 1 ? s : s << 4;
     }
 }
-fs.writeFileSync(path.join(dir, 'pcsgoal.bin'), out);
-console.log(`benchstaff: the backup goalie in ${n} templates -> output/pcs/pcsgoal.bin`);
+const obj = path.join(dir, '..', 'obj');
+fs.mkdirSync(obj, { recursive: true });
+fs.writeFileSync(path.join(obj, 'pcsgoal.bin'), out);
+console.log(`benchstaff: the backup goalie in ${n} templates -> output/obj/pcsgoal.bin`);
