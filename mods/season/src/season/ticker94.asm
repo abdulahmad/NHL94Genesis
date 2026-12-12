@@ -19,17 +19,21 @@ SeasonTicker						;After maketree for a human season game (SeasonGameStart): up 
 	movem.l	d0-d5/a0-a1,-(sp)
 	clr.b	(HLQCount).w			;(no highlight result queued yet)
 	jsr	(BuildSeasonTeamList).l
-	movea.l	#SeasonTeams+1,a1		;d3 = the day's human games (H), d4 = those played (this one's number)
-	clr.w	d1
-	move.b	(a1)+,d1
-	moveq	#0,d3
+	movea.l	#SeasonTeams+1,a1		;d3 = the day's human games (H), d4 = this one's number: the human games before
+	clr.w	d1						;the first one not played (its place in the day, not a count of those played: a
+	move.b	(a1)+,d1				;league copy's games played elsewhere are marked played ahead, so each computer's
+	moveq	#0,d3					;game keeps its own highlights)
 	moveq	#0,d4
+	moveq	#0,d0					;(d0 = the game to play found)
 	bra.s	.hn
 .hl
 	btst	#0,4(a1)
 	bne.s	.hc						;(a computer game)
 	addq.w	#1,d3
+	tst.b	d0
+	bne.s	.hc
 	btst	#1,4(a1)
+	seq	d0						;(not played: this one)
 	beq.s	.hc
 	addq.w	#1,d4
 .hc
