@@ -1093,11 +1093,195 @@ SeasonGameOver	;After a human season game, copy the score into today's list and 
 	bsr.w	RecordGameResult
 	bset	#1,(SimFlags).w
 	jsr	(SaveSimGame).l
+	bsr.w	SeasonHLApply				;(the highlights this game played that changed another game's winner)
 	bclr	#7,(GameFlags).w
 	jsr	(MakeSRAMChecksum).l
 .3
 	movem.l	(sp)+,d0-d7/a0-a6
 .exit
+	rts
+
+SeasonHLApply	;After the human game is saved: each result HLQueue holds (a highlight won by the side the simulation
+	;had losing, ticker94.asm) becomes the game's saved result: the standings (UnrecordGameResult, then
+	;RecordGameResult on the new score, the OT / SO flags kept), the playoff series, the day's results, and the
+	;goal in the stats (HLMoveGoal)
+	moveq	#0,d7
+	move.b	(HLQCount).w,d7
+	beq.w	.x
+	clr.b	(HLQCount).w
+	movem.l	d0-d7/a0-a6,-(sp)
+	movea.l	#HLQueue,a2
+	subq.w	#1,d7
+.entry
+	movea.l	#SeasonTeams+1,a0
+	clr.w	d0
+	move.b	(a0)+,d0
+	bra.s	.f1
+.find
+	move.b	(a0),d1
+	cmp.b	(a2),d1
+	bne.s	.f0
+	move.b	1(a0),d1
+	cmp.b	1(a2),d1
+	bne.s	.f0
+	move.b	4(a0),d1
+	andi.b	#3,d1
+	cmpi.b	#3,d1						;a played computer game
+	beq.s	.found
+.f0
+	addq.w	#5,a0
+.f1
+	dbf	d0,.find
+	bra.w	.next
+.found
+	moveq	#0,d4						;d4 = the old winner, d5 = the new one (teams)
+	moveq	#0,d5
+	move.b	(a0),d4
+	move.b	1(a0),d5
+	move.b	2(a0),d1
+	cmp.b	3(a0),d1
+	bhi.s	.home
+	exg	d4,d5
+.home
+	move.b	2(a2),d1
+	cmp.b	3(a2),d1
+	bhi.s	.hhome						;the highlight's home team won
+	cmp.b	(a0),d4
+	bne.w	.next						;(it is the simulated winner: no change)
+	bra.s	.flip
+.hhome
+	cmp.b	(a0),d5
+	bne.w	.next
+.flip
+	bsr.w	UnrecordGameResult
+	jsr	(UnrecordPlayoffGame).l
+	move.b	2(a2),2(a0)
+	move.b	3(a2),3(a0)
+	jsr	(RecordPlayoffGame).l
+	bsr.w	RecordGameResult
+	moveq	#0,d2
+	move.b	4(a2),d2					;the highlight's scorer
+	move.b	5(a2),d1					;(his side: bit 7 an away goal)
+	move.b	2(a2),d3
+	cmp.b	3(a2),d3
+	shi	d3							;d3 = $FF: the home side won
+	eor.b	d3,d1
+	bmi.s	.scorer						;(home won, a home goal / away won, an away goal: bit 7 differs from d3)
+	moveq	#-1,d2						;(not the winner's goal: none)
+.scorer
+	bsr.w	HLMoveGoal
+.next
+	addq.w	#HLQSize,a2
+	dbf	d7,.entry
+	bsr.w	WriteDayGames
+	movem.l	(sp)+,d0-d7/a0-a6
+.x
+	rts
+
+HLMoveGoal	;A goal moves from team d4 (the old winner, now one goal fewer) to team d5 (the new winner, one more):
+	;each team's GF / GA; a skater of d4's with the most goals loses one, d5's scorer d2 (a roster place; -1
+	;none: d5's skater with the most goals) gets one; d4's first goalie one goal more against, d5's one less
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.w	d2,d7						;(the scorer)
+	move.l	#SRTeamStats,d6
+	btst	#5,(SeasonFlags).w
+	beq.s	.t0
+	move.l	#SRPOTeamStats,d6
+.t0
+	move.w	d4,d0						;team stats: +0 goals for, +2 against
+	moveq	#-1,d1
+	bsr.w	.team
+	move.w	d5,d0
+	moveq	#1,d1
+	bsr.w	.team
+	move.l	#SRGoals,d6
+	btst	#5,(SeasonFlags).w
+	beq.s	.g0
+	move.l	#SRPOGoals,d6
+.g0
+	move.w	d4,d0						;the old winner: a scorer -1, the goalie +1 against
+	moveq	#-1,d1
+	moveq	#-1,d2
+	bsr.w	.player
+	move.w	d5,d0
+	moveq	#1,d1
+	move.w	d7,d2
+	ext.l	d2
+	bsr.w	.player
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+.team									;team d0's goals for +d1, against -d1
+	movem.l	d0-d7/a0-a6,-(sp)
+	mulu.w	#$A,d0
+	add.l	d6,d0
+	moveq	#$A,d1
+	movea.l	#StatBuf,a0
+	movem.l	d0-d1/a0,-(sp)
+	jsr	(ReadSRAM).l
+	movem.l	(sp)+,d0-d1/a0
+	move.l	4(sp),d2					;(d1 as called)
+	add.w	d2,(a0)
+	sub.w	d2,2(a0)
+	jsr	(WriteSRAM).l
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+.player									;team d0: skater d2 (-1: the one with the most goals) goals +d1, goalie 0 against -d1
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.w	d1,d3
+	move.w	d0,d7
+	jsr	(GetGoalieCountD7).l
+	move.w	d0,d4						;d4 = goalies (the first skater's place)
+	move.w	d7,d0
+	move.w	d2,d5
+	move.l	d6,d2
+	bsr.w	ReadStatBlock				;a0 = StatBuf, d0 = 0, d7 = $19
+	tst.w	d5
+	bmi.s	.top
+	cmp.w	d4,d5
+	blo.s	.top						;(not a skater's place)
+	cmpi.w	#$19,d5
+	bls.s	.add
+.top									;d5 = the skater with the most goals (at least one when taking one away)
+	moveq	#-1,d5
+	moveq	#0,d6
+	move.w	d4,d0
+.t1
+	cmpi.w	#$19,d0
+	bhi.s	.t3
+	move.w	d0,d1
+	add.w	d1,d1
+	move.w	(a0,d1.w),d1
+	andi.w	#$7FFF,d1
+	cmp.w	d6,d1
+	bls.s	.t2
+	move.w	d1,d6
+	move.w	d0,d5
+.t2
+	addq.w	#1,d0
+	bra.s	.t1
+.t3
+	tst.w	d5
+	bpl.s	.add
+	tst.w	d3
+	bmi.s	.goalie						;(no goals to take away)
+	move.w	d4,d5						;(none scored yet: the first skater)
+.add
+	add.w	d5,d5
+	add.w	d3,(a0,d5.w)
+.goalie
+	tst.w	d4
+	beq.s	.w							;(no goalie)
+	move.w	(a0),d1						;the first goalie: goals against -d3 (bit 15 kept)
+	move.w	d1,d2
+	andi.w	#$7FFF,d2
+	sub.w	d3,d2
+	bmi.s	.w
+	andi.w	#$8000,d1
+	or.w	d2,d1
+	move.w	d1,(a0)
+.w
+	bsr.w	WriteStatBlock
+	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
 SaveSimGame	;SaveSimGame_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
@@ -1352,10 +1536,8 @@ AddSeasonGoals	;Add the game's goals to the season goal total and count the game
 
 RecordGameResult	;RecordTeamResult for the home and the away team, then the checksum
 	movem.l	d0-d7/a0-a6,-(sp)
-	IF LEAGUE=32
 	moveq	#1,d6						;(add the result; UnrecordGameResult: take it away)
 RecordGameResultD6
-	ENDIF
 	clr.l	d4
 	bsr.w	RecordTeamResult
 	move.w	#1,d4
@@ -1364,7 +1546,12 @@ RecordGameResultD6
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-RecordTeamResult	;Add a win, loss or tie to the team's standings record (3 bytes a team)
+UnrecordGameResult	;RecordGameResult's opposite: take the game a0's result away from both teams' records
+	movem.l	d0-d7/a0-a6,-(sp)
+	moveq	#-1,d6
+	bra.w	RecordGameResultD6
+
+RecordTeamResult	;Add (d6 = 1) or take away (-1) a win, loss or tie to the team's standings record (3 bytes a team)
 	movem.l	a0,-(sp)
 	clr.w	d2
 	move.b	(a0),d2
@@ -1408,11 +1595,7 @@ RecordTeamResult	;Add a win, loss or tie to the team's standings record (3 bytes
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(ReadSRAM).l
 	movem.l	(sp)+,d0-d7/a0-a6
-	IF LEAGUE=32
 	add.b	d6,(shootoutteam).w
-	ELSE
-	addq.b	#1,(shootoutteam).w
-	ENDIF
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(WriteSRAM).l
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -1767,11 +1950,6 @@ SeasonShootoutOver	;SeasonMain after the shootout: the visitors won it: their wi
 	movem.l	(sp)+,d0-d7/a0-a6
 .x
 	rts
-
-UnrecordGameResult	;RecordGameResult's opposite: take the game a0's result away from both teams' records
-	movem.l	d0-d7/a0-a6,-(sp)
-	moveq	#-1,d6
-	bra.w	RecordGameResultD6
 
 SeasonOTLoss	;RecordTeamResult on a loss: Z set when it was in overtime or a shootout in a league that counts those
 	cmpi.b	#2,(SeasonFormat+SFOvertime).l

@@ -32,6 +32,17 @@ seasongap equ $FFFFE0BA				;first and last row left clear in the window plane (w
 starterbuf equ $FFFFE0BC			;8 bytes: SeasonStarterListPtr's copy of a team's saved first line set
 HalfRowFirst equ $FFFFE0C4			;first char of the screen's half-row chars (HalfRowMove: Games Today's scores and marks)
 HalfRowNext equ $FFFFE0C6			;the next free one
+; The highlight decides (ticker94.asm): a highlight whose winner is not the simulated one, queued for SeasonHLApply after
+; the human game (the queue lives through the game: this block is past Opening2's clear)
+HLQCount equ $FFFFE0C8				;byte: entries queued (SeasonTicker clears it)
+HLQueue equ $FFFFE0CA				;HLQMax entries of HLQSize bytes: home, away, home goals, away goals, the scorer, his
+HLQSize equ 6						;ScoreSum flags byte (bit 7 an away goal)
+HLQMax equ 8
+	IF HLQueue+HLQMax*HLQSize>CreatedPlayerBufMin
+		inform	3,"HLQueue overlaps CreatedPlayerBuf"
+	ENDIF
+; gsflags of a season game's ticker slot (SeasonTicker): bit 7 a real game, 4 / 5 its GROT / GRSO, and
+GSNoHL equ 6						;no highlight: final at the end of its 3rd (a human game, or another human game's highlight)
 ; The league's format (LEAGUE=32): SeasonFormat (season_divisions.inc), which the native port and romleague fill from the
 ; league folder's format.ini and divisions.csv. Its bytes:
 SFTeams equ 0						;teams in the season: the first N (the playoff teams)
