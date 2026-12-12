@@ -230,6 +230,19 @@ function fastUpdatePlayers() {
         const bm = /^bsr(?:\.[sw])? ([A-Za-z_]\w*)$/.exec(c);
         if (bm) L[i] = `\tjsr\t(${bm[1]}).l\t\t\t${com}`;
     }
+    // 6. arenas: ArenaMoveY's cartridge-rink path inline (muls, add to Ypos); an arena rink still calls it
+    {
+        const ap = path.join(MODSRC, 'engine', 'arenas94.asm');
+        const at = L.findIndex((l) => code(l) === 'jsr (ArenaMoveY).l');
+        if (at >= 0 && fs.existsSync(ap)) {
+            const A = fs.readFileSync(ap, 'latin1').split(/\r?\n/);
+            const b = body(A, 'ArenaMoveY') || [];
+            if (b.slice(1, 6).join('|') === ['muls.w d4,d0', 'tst.l (ArenaRec).w', 'bne.s .cut', 'add.l d0,Ypos(a3)', 'rts'].join('|')) {
+                L.splice(at, 1, '\ttst.l\t(ArenaRec).w\t\t\t;speed mod: ArenaMoveY inline on a cartridge-length rink', '\tbne.s\t.amy',
+                    '\tmuls.w\td4,d0', '\tadd.l\td0,Ypos(a3)', '\tbra.s\t.amyd', '.amy\tjsr\t(ArenaMoveY).l', '.amyd');
+            } else says.push('ArenaMoveY is not the arenas mod\'s as known: it is called');
+        }
+    }
     for (const s of says) warn(`updateplayers: ${s}`);
     return [
         ';	updateplayers (engine/logic94.asm), whole routine: written by mods/speed/speedHooks.js from the',
