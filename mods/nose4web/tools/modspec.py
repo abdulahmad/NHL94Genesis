@@ -1297,6 +1297,94 @@ MODS += [
                  f"{T}subq.w{T}#1,d1{T}{T}{T}{T}{T};roster index 0-based\n{T}jsr{T}(N4WSoHealthy).l{T}{T}{T};nose4webshootoutinj: an injured skater gives way")]),
 ]
 
+# ---- group B batch 8 (2026-12-11): overtime skaters and length.
+OT_ASM = f""";{T}nose4webovertime (mods/nose4webovertime): overtime 4 on 4 or 3 on 3. Our own code.
+;{T}The mod's values hook these in only with N4W_OT_SKATERS set. A team's skaters in overtime: the fewer, less one for
+;{T}each of its players in the box, never below 3 (the cartridge's floor): a penalty in 3 on 3 sends him off with no
+;{T}power play. A player out of the box comes back on only while his team is under that count.
+
+N4WOtSkaters{T}equ{T}0{T}{T}{T}{T}{T}{T};N4W_OT_SKATERS: skaters fewer in overtime (1: 4 on 4, 2: 3 on 3)
+
+N4WOtTarget{T}{T}{T}{T}{T}{T}{T};d1 = team a2's players on the ice in overtime (goalie too): 6 - N4WOtSkaters - its players
+{T}{T}{T}{T}{T}{T}{T}{T}{T};in the box (as InProgress_ap counts them), at least 4. Uses d0, d2
+{T}moveq{T}#6-N4WOtSkaters,d1
+{T}moveq{T}#(maxros-1)*2,d0
+.l{T}move.w{T}tmpdst(a2,d0.w),d2
+{T}ble.s{T}.n{T}{T}{T}{T}{T}{T};not in the box
+{T}btst{T}#14,d2{T}{T}{T}{T}{T}{T};coincidental
+{T}bne.s{T}.n
+{T}btst{T}#12,d2
+{T}bne.s{T}.n
+{T}subq.w{T}#1,d1
+.n{T}subq.w{T}#2,d0
+{T}bpl.s{T}.l
+{T}cmpi.w{T}#4,d1
+{T}bge.s{T}.x
+{T}moveq{T}#4,d1
+.x{T}rts
+
+N4WOtStart{T}{T}{T}{T}{T}{T}{T};StartPer, overtime: both teams' tmap from N4WOtTarget. Every register kept
+{T}movem.l{T}d0-d2/a2,-(sp)
+{T}movea.w{T}#(tmstruct-M68K_RAM),a2
+{T}bsr.s{T}N4WOtTarget
+{T}move.w{T}d1,tmap(a2)
+{T}adda.w{T}#tmsize,a2
+{T}bsr.s{T}N4WOtTarget
+{T}move.w{T}d1,tmap(a2)
+{T}movem.l{T}(sp)+,d0-d2/a2
+{T}rts
+
+N4WOtAp{T}{T}{T}{T}{T}{T}{T}{T};InProgress_ap's end: tmap(a2) = d1, in overtime N4WOtTarget's count
+{T}cmpi.w{T}#3,(gsp).w
+{T}bne.s{T}.s
+{T}movem.l{T}d0/d2,-(sp)
+{T}bsr.s{T}N4WOtTarget
+{T}movem.l{T}(sp)+,d0/d2
+.s{T}move.w{T}d1,tmap(a2)
+{T}rts
+
+N4WOtRelease{T}{T}{T}{T}{T}{T}{T};releasepl, a2 = the team: tmap + 1 and Z clear; in overtime only while under N4WOtTarget's
+{T}{T}{T}{T}{T}{T}{T}{T}{T};count, else Z set: he stays off (on the bench). Every register kept
+{T}cmpi.w{T}#3,(gsp).w
+{T}bne.s{T}.add
+{T}movem.l{T}d0-d2,-(sp)
+{T}bsr.s{T}N4WOtTarget
+{T}cmp.w{T}tmap(a2),d1
+{T}movem.l{T}(sp)+,d0-d2{T}{T}{T}{T};(the flags kept)
+{T}bgt.s{T}.add
+{T}cmp.w{T}d0,d0{T}{T}{T}{T}{T}{T};Z set
+{T}rts
+.add{T}addq.w{T}#1,tmap(a2){T}{T}{T}{T};Z clear
+{T}rts
+"""
+MODS += [
+    dict(name='nose4webovertime', recommended=False, section='n4w-league', title='Overtime',
+         about="Overtime with fewer skaters (4 on 4 or 3 on 3; a penalty takes one more off, never below 3) and how long a "
+               "regular season overtime lasts (the cartridge's 10:00; playoff overtime stays a full period). Every "
+               "setting's first choice is the cartridge's, and nothing changes then.",
+         credits='Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         prebuild='values.js', extra={'values.js': VALUES_JS},
+         include=['n4w\\overtime94.asm'], files={'n4w/overtime94.asm': OT_ASM},
+         settings=[
+             dict(env='N4W_OT_SKATERS', title='Overtime skaters', choices=[
+                 choice('', '5 on 5', "the cartridge's"), choice('4', '4 on 4'), choice('3', '3 on 3', 'a penalty gives no power play: 3 is the fewest')]),
+             dict(env='N4W_OT_LENGTH', title='Regular season overtime', choices=[
+                 choice('', '10:00', "the cartridge's"), choice('300', '5:00'), choice('180', '3:00'), choice('1200', '20:00')]),
+         ],
+         values=[
+             val('N4W_OT_SKATERS', 'n4w/overtime94.asm', 'N4WOtSkaters\tequ\t0', 'N4WOtSkaters\tequ\t{m}', vmap={'4': 1, '3': 2}),
+             val('N4W_OT_SKATERS', 'engine/hockey94.asm', '\tbset\t#1,(sflags7).w\t\t\t;overtime\n',
+                 '\tbset\t#1,(sflags7).w\t\t\t;overtime\n\tjsr\t(N4WOtStart).l\t\t\t;nose4webovertime: fewer skaters\n'),
+             val('N4W_OT_SKATERS', 'engine/penalty94.asm', '\tmove.w\td1,tmap(a2)\t\t\t\t;tmap\n\trts\n',
+                 '\tjmp\t(N4WOtAp).l\t\t\t\t;nose4webovertime: tmap, in overtime fewer\n'),
+             val('N4W_OT_SKATERS', 'engine/penalty94.asm', '\taddq.w\t#1,tmap(a2)\t\t\t\t;one more on the ice\n',
+                 '\tjsr\t(N4WOtRelease).l\t\t\t;nose4webovertime: one more on the ice, in overtime only under the count\n\tbeq.w\t.n4wx\n'),
+             val('N4W_OT_SKATERS', 'engine/penalty94.asm', '\tmovem.l\t(sp)+,d0-d3/a0-a3\n\trts\nGetLowestPen',
+                 '.n4wx\n\tmovem.l\t(sp)+,d0-d3/a0-a3\n\trts\nGetLowestPen'),
+             val('N4W_OT_LENGTH', 'engine/hockey94.asm', '\tmove.w\t#$258,d0', '\tmove.w\t#${h},d0'),
+         ]),
+]
+
 # ---- menu sections and the one-line "source" each row shows (the mod build flow, 2026-12-11): set here for every mod.
 MV1 = 'Found by the NHL94 Match Viewer project; brought to ROMs by NOSE4Web (Tickenest)'
 OPT1 = 'Option in NOSE4Web (Tickenest)'
@@ -1310,7 +1398,7 @@ PLACE = {
     'n4w-teams': ['powerplay', 'hotcold', 'baseweight'],
     'n4w-goalies': ['goalie', 'goalieturn', 'goalieblade', 'blindring'],
     'n4w-lines': ['linebox', 'offlinesc1', 'shootoutsc1', 'restedlines'],
-    'n4w-league': ['noicing', 'realtime'],
+    'n4w-league': ['noicing', 'realtime', 'overtime'],
     'n4w-looks': ['greenfan'],
     'rosterpack': ['fodots', 'hybridicing'],
     'fighting': ['instigator', 'fightrules'],
