@@ -14,6 +14,7 @@
     "mods:web": "node tools/modsweb.js",
     "check:mods": "node tools/checkMods.js",
     "catalog": "node tools/catalog.js",
+    "mods:preview": "node tools/modpreview.js",
     "fight:proof": "python3 mods/fight/tools/proof.py --ref-only",
     "league:new": "node tools/league/new.js",
     "league:check": "node tools/league/check.js",
