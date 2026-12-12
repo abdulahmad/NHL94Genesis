@@ -1,0 +1,12 @@
+diff --git a/src/front/shootout94.asm b/src/front/shootout94.asm
+index d7c65ba..30ad2ed 100644
+--- a/src/front/shootout94.asm
++++ b/src/front/shootout94.asm
+@@ -171,6 +171,7 @@ InitShooters						;Shootout: the 6 starters of the home (shootoutteam 0) or away
+ 	clr.w	d1
+ 	move.b	(a1)+,d1
+ 	subq.w	#1,d1					;roster index 0-based
++	jsr	(N4WSoHealthy).l			;nose4webshootoutinj: an injured skater gives way
+ 	move.w	d1,-(a0)				;store the roster index
+ 	dbf	d0,.loop
+ 	rts

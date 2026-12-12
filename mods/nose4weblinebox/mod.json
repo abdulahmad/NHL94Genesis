@@ -3,6 +3,7 @@
   "section": "n4w-lines",
   "about": "How long the line change box before a faceoff stays open, the same for both teams (the cartridge gives the home team 10 seconds and the visitors 6). Numbers only, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "prebuild": "values.js",
   "settings": [
