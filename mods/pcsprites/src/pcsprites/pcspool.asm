@@ -5,7 +5,7 @@
 PcsPool
 	incbin	..\output\pcs\pcspool.bin
 	even
-	if	*>$300000
+	if	(*>$300000)&(MEASURE=0)	;(not in tools/build.js lowFill's measuring assemble)
 	inform	3,"pcsprites: the tile pool passes $300000 (the SSF2 windows): fewer base templates (PCS_NBASE)"
 	endif
 	include	pcsprites\pcsjs.asm		;the jersey selector's code (called with the ROM mapped)
@@ -17,7 +17,7 @@ PcsBoxC								;the front view's crest map: crest cell + 1 a pixel (0 = the temp
 	even
 	if	PcsTabHigh				;the jersey tables past the pool (a league cartridge: room below 2 MB is short)
 	include	pcsprites\pcstables.asm
-	if	*>$300000
+	if	(*>$300000)&(MEASURE=0)	;(not in tools/build.js lowFill's measuring assemble)
 	inform	3,"pcsprites: the jersey tables pass $300000 (the SSF2 windows): fewer base templates (PCS_NBASE)"
 	endif
 	endif
