@@ -8,8 +8,10 @@ This document is for the **real Genesis cartridge** built with the expansion mod
 | --- | --- | --- |
 | *(empty)* Upright | `art/ice/TEAM.png` (48×32, home jersey palette) | Stock layout: 24 tiles before `EASNcset` |
 | `turned` | `art/ice/turned/TEAM.png` where present, else `art/ice/` | Same 24-tile layout, turned crest |
-| `full` | `art/ice/full/TEAM.png` | **Full circle** (logo colours + arena text): split loader — tiles in the rink set plus VRAM `$6F0–$6FF` and `$7C0–$7DF`, with per-team map patches (see format below) |
-| `realistic` | *(not supported)* | Full-colour `art/ice/rgba` is never packed into a ROM. To approximate on cartridge, pre-quantize to the home palette (same rules as `icecolours.py` in NHL Classic) into `art/ice/` and build upright or turned. |
+| `realistic` | `art/ice/realistic/TEAM.png` (128×96) | **Realistic**: the team's real centre ice logo (home palette, anti-aliased) inside the cartridge's own ring, red line and dot. Same split loader as `full` |
+| `full` | `art/ice/full/TEAM.png` (128×96) | **Realistic + text** (full circle: logo, ring and arena text): split loader — tiles in the rink set plus VRAM `$6F0–$6FF` and `$7C0–$7DF`, with per-team map patches (see format below) |
+
+Both whole-circle pictures come from the Studio centre ice converter (NHL9XStudio `node tools/ice-full.js LEAGUE` for `full`, `--realistic` for `realistic`). A team with no picture of the kind keeps its 24-tile `art/ice/` crest.
 
 Build:
 

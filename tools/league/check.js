@@ -45,7 +45,6 @@ function checkFolder(dir, opts = {}) {
             league = opts.out || fs.mkdtempSync(path.join(os.tmpdir(), 'league-'));
             fs.mkdirSync(league, { recursive: true });
             let crest = process.env.LEAGUE_CREST || opts.crest;   // (LEAGUE_CREST: romleague --ice KIND; docs/CENTRE_ICE_ROM.md)
-            if (crest === 'realistic') crest = '';                 // (same art path as upright; flag is for the mod picker only)
             const photos = opts.photos || process.env.LEAGUE_PHOTOS;   // (cart: art/photos/cart in colour for the colourcards mod: romleague --photos cart)
             const r = spawnSync(exe, [...(photos === 'cart' ? ['--photos', 'cart'] : []), ...(crest ? ['--ice', crest] : []), rom, path.resolve(dir), league], { encoding: 'utf8' });
             if (r.status !== 0) {
