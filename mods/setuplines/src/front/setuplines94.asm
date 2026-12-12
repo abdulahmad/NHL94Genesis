@@ -7,7 +7,7 @@
 ;	Music, CPU Opponent, Lines. Menu line d7 -> the line's own number (SXReal): Line Changes stays $10, CD Music $12, Fighting
 ;	$12+2*MSU, so the option variables, SXLines and the cartridge's code keep their numbers.
 
-SXCount	equ	MSU+FIGHT+CPU+FOURLINES	;the extra lines
+SXCount	equ	MSU+FIGHT+CPU+FOURLINES+ROSTERS	;the extra lines (ROSTERS: the rosters mod's Roster line, last)
 SXEnd	equ	$12+2*SXCount			;the line after the last
 SXFirstMax	equ	3+SXCount			;setupfirstline's most (6 lines shown)
 SXFight	equ	$12+2*MSU				;Fighting's own number
@@ -36,6 +36,9 @@ SXLines								;each extra line from $12: its handler (ChangeOption: d7 the line
 	ENDIF
 	IF FOURLINES
 	dc.l	L4ChangeOption,L4Opt,L4Values
+	ENDIF
+	IF ROSTERS
+	dc.l	LgRosterChange,LgRosterNow,LgRosterStrings
 	ENDIF
 
 SXReal								;d0 = the own number of menu line d7 (Fighting moved up below Penalties)

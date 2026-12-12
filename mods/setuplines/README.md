@@ -8,7 +8,7 @@ Hidden: the game setup menu's lines after Line Changes, one for each mod that ad
 `fourlines` tick it). `optsetup94.asm`'s hooks call `setuplines94.asm`; each line's value is a word printed from its Strings
 list, and its mod's handler changes it. The mods' defines (`MSU`, `FIGHT`, `CPU`, `FOURLINES`: 1 when picked, 0 when not)
 pick the lines, so a build has only the lines of its mods. Menu order: ..., Penalties, Fighting, Line Changes, CD Music,
-CPU Opponent, Lines. Line Changes keeps its own number (`$10`), so the option variables and the cartridge's code keep theirs.
+CPU Opponent, Lines, Roster (the `rosters` mod: several rosters in one ROM). Line Changes keeps its own number (`$10`), so the option variables and the cartridge's code keep theirs.
 
 From `src/front/setuplines94.asm`:
 
@@ -25,7 +25,7 @@ $12+2*MSU, so the option variables, SXLines and the cartridge's code keep their 
 
 ## Build
 
-Hidden: not in the `npm run mods` menu. It comes with `cpu`, `fight`, `fourlines`, `msu`.
+Hidden: not in the `npm run mods` menu. It comes with `cpu`, `fight`, `fourlines`, `msu`, `rosters`.
 
 - Its code goes after the 1 MB fill: `front/setuplines94.asm`.
 

@@ -1,0 +1,300 @@
+;	rosters mod: several rosters in one ROM (LEAGUE_SET=A;B;..., with the expansion mod; tools/build.js ticks it). Every
+;	roster's league is laid out alike (tools/league/multi.js): roster 1 at $100000 (SSF2 window 2), each other one in an
+;	SSF2 bank of its own, the whole of window 2 with that roster's league in place of roster 1's. This code is in window 2
+;	too ("saveRam": right after the league), the same in every bank, so it runs on through a swap ($A130F5).
+;	The game setup menu's Roster line (setuplines) swaps the roster. The save belongs to one roster (LgSaveRoster: $A5 and
+;	the roster, inside the checksum); the game boots on that roster. Another roster plays without the save's lines and
+;	playoffs and never writes them, and before it starts anything that writes the save (User Records On, the playoffs,
+;	the season's modes) a page asks: A erase the save's season, playoffs, lines and player records and make the save this
+;	roster's, B back to the menu. Team records, crowd records and the name log stay. ROM only (Abdul 2026-12-12): the
+;	native port keeps a save file per roster.
+
+LgRosterNow	equ	PALflag+$C80		;word: the roster in window 2 (0 = the first): the Roster line's value
+LgRosterSave	equ	PALflag+$C82		;word: the save's roster
+LgSaveRoster	equ	SaveMirrorBytes-4	;save RAM: LgSaveMagic, then the roster
+LgSaveMagic	equ	$A5
+	IF NumTeams>CartTeams
+LgXPlayers	equ	XCrowdRecBase+(NumTeams-CartTeams)*CrowdRecBytes	;the players' records of the teams past the 28
+	ELSE
+LgXPlayers	equ	XCrowdRecBase
+	ENDIF
+	IF LineDataBase+$100>LgSaveRoster
+		inform	3,"rosters: the line data runs into the save's roster bytes"
+	ENDIF
+	IF SEASON
+	IF SeasonSaveEnd>LgSaveRoster
+		inform	3,"rosters: the season save runs into the save's roster bytes"
+	ENDIF
+	IF LEAGUE=32
+	IF SROTLosses+LeaguePlayoffTeams>LgSaveRoster
+		inform	3,"rosters: the overtime losses run into the save's roster bytes"
+	ENDIF
+	ENDIF
+	ENDIF
+
+	even
+LgRosterTab	dc.b	'LGROSTER'			;(multi.js finds the table by this)
+LgRosterN	dc.w	0					;rosters past the first that this file has (0: one roster)
+LgRosterBanks	dcb.b	16,0			;their SSF2 banks
+LgRosterFix	dc.w	0					;(multi.js: the word sum of the 4 MB stays what fixrom made it)
+
+LgRosterLast						;d0 = the last roster's number (the rosters this file has)
+	move.w	LgRosterN(pc),d0
+	cmpi.w	#LgRostersBuilt-1,d0
+	bls.s	.x
+	move.w	#LgRostersBuilt-1,d0
+.x	rts
+
+LgRosterPage						;roster d0's bank into window 2 (roster 1: bank 2). Keeps every register
+	movem.l	d0/a0,-(sp)
+	tst.w	d0
+	bne.s	.b
+	moveq	#2,d0
+	bra.s	.w
+.b	lea	LgRosterBanks(pc),a0
+	move.b	-1(a0,d0.w),d0
+.w	move.b	d0,($A130F5).l			;(the next instruction comes from that bank: the same code)
+	movem.l	(sp)+,d0/a0
+	rts
+
+LgSramDone							;as ReadLineData after the SRAM routines (they leave these set)
+	bclr	#sfwrap,(sflags).w
+	move.w	#$FFFF,(lastsfx).w
+	move.l	#M68K_RAM,(recbpr).w
+	rts
+
+LgRosterBoot						;Begin, after InitSaveRAM: the save's roster in window 2
+	movem.l	d0-d2/a0-a1,-(sp)
+	clr.l	-(sp)
+	movea.l	sp,a0
+	move.l	#LgSaveRoster,d0
+	moveq	#2,d1
+	jsr	(ReadSRAM).l
+	bsr.s	LgSramDone
+	moveq	#0,d2
+	cmpi.b	#LgSaveMagic,(sp)
+	bne.s	.r
+	move.b	1(sp),d2
+	bsr.s	LgRosterLast
+	cmp.w	d0,d2
+	bls.s	.r
+	moveq	#0,d2					;(a roster this file does not have: the first)
+.r	addq.l	#4,sp
+	move.w	d2,(LgRosterSave).w
+	move.w	d2,(LgRosterNow).w
+	move.w	d2,d0
+	bsr.s	LgRosterPage
+	movem.l	(sp)+,d0-d2/a0-a1
+	rts
+
+LgRosterMine						;eq: the roster in window 2 is the save's. Keeps every register
+	move.w	d0,-(sp)
+	move.w	(LgRosterNow).w,d0
+	cmp.w	(LgRosterSave).w,d0
+	movem.w	(sp)+,d0				;(keeps the flags)
+	rts
+
+LgLinesRead							;ReadLineData, after its read: another roster than the save's plays without the
+									;save's lines and playoffs (zeros: a new save's). Keeps every register
+	bsr.s	LgRosterMine
+	beq.s	.x
+	movem.l	d0/a0,-(sp)
+	movea.l	#databuffer,a0
+	moveq	#($100/4)-1,d0
+.z	clr.l	(a0)+
+	dbf	d0,.z
+	movem.l	(sp)+,d0/a0
+.x	rts
+
+LgRosterChange						;setuplines: the Roster line, d2 = the step (0: keep it in range). Keeps every
+									;register
+	movem.l	d0-d1,-(sp)
+	bsr.w	LgRosterLast
+	move.w	d0,d1					;d1 = the last
+	move.w	(LgRosterNow).w,d0
+	add.w	d2,d0
+	bpl.s	.lo
+	move.w	d1,d0					;left of the first: the last
+.lo	cmp.w	d1,d0
+	bls.s	.in
+	moveq	#0,d0					;right of the last: the first
+.in	cmp.w	(LgRosterNow).w,d0
+	beq.s	.x
+	bsr.s	LgRosterSet
+.x	movem.l	(sp)+,d0-d1
+	rts
+
+LgRosterSet							;play roster d0: its bank, the lines and playoffs it may use, and the team
+									;blocks drawn again (setuphome / setupvis -1)
+	movem.l	d0-d7/a0-a6,-(sp)
+	bsr.w	LgRosterPage
+	move.w	d0,(LgRosterNow).w
+	jsr	(ReadLineData).l
+	movea.l	#passbits,a3
+	jsr	(ReadPassBits).l
+	cmpi.w	#1,(OptPlayMode).w		;Continue Playoffs: this roster's tree
+	bne.s	.t
+	jsr	(ContinuePlayoffs).l
+.t	move.w	#-1,(setuphome).w
+	move.w	#-1,(setupvis).w
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+LgSaveNeeded						;ne: the game about to start writes the save (User Records On, the playoffs,
+									;the season's modes)
+	move.w	d0,-(sp)
+	move.w	(OptPlayMode).w,d0
+	beq.s	.rec
+	cmp.w	#4,d0					;Shootout: nothing saved
+	beq.s	.no
+	bra.s	.yes					;the playoffs (1-3), the season's modes (5 on)
+.rec	tst.w	(OptUserRec).w			;0 = On
+	bne.s	.no
+	tst.w	(ValidSRAM).w
+	bmi.s	.no
+.yes	move.w	(sp)+,d0
+	andi	#$FB,ccr				;ne
+	rts
+.no	move.w	(sp)+,d0
+	ori	#4,ccr					;eq
+	rts
+
+LgSaveAsk							;SetupStart, first: with another roster than the save's, before a game that
+									;writes the save, the page: A erase and start, B back to the menu
+	bsr.w	LgRosterMine
+	beq.s	.x
+	bsr.s	LgSaveNeeded
+	beq.s	.x
+	movem.l	d0-d7/a0-a6,-(sp)
+	move	sr,-(sp)
+	move	#$2500,sr
+	jsr	(forceblack).l
+	moveq	#$18,d0
+	jsr	(waitx).l
+	bsr.w	LgAskPage
+.lp	moveq	#4,d0
+	jsr	(waitx).l
+	btst	#abut,d1
+	bne.s	.a
+	btst	#bbut,d1
+	beq.s	.lp
+	jsr	(forceblack).l			;B: back to the menu, as it was
+	moveq	#$18,d0
+	jsr	(waitx).l
+	move	(sp)+,sr
+	movem.l	(sp)+,d0-d7/a0-a6
+	addq.l	#4,sp					;(SetupStart was branched to from GameSetUp's loop: its caller's return is next)
+	move.w	(OptLine).w,(TmpOptLine2).w	;(GameSetUp puts these back)
+	move.w	(OptPlayMode).w,(TempOptPlayMode).w
+	jmp	(GameSetUp).l
+.a	jsr	(forceblack).l
+	moveq	#$18,d0
+	jsr	(waitx).l
+	bsr.w	LgSaveErase
+	jsr	(setoptions).l			;the setup screen's set-up again (still black) for what comes next
+	move	(sp)+,sr
+	movem.l	(sp)+,d0-d7/a0-a6
+.x	rts
+
+LgAskPage							;the page (bootinfo's screen): whose save it is, what starting erases, A / B
+	jsr	(BiSetup).l
+	lea	.t0(pc),a0
+	moveq	#4,d2
+	move.w	#$4000,d3				;yellow
+	bsr.w	.line
+	moveq	#0,d3
+	lea	.t1(pc),a0
+	moveq	#7,d2
+	bsr.w	.line
+	move.w	(LgRosterSave).w,d0
+	moveq	#9,d2
+	move.w	#$2000,d3				;green
+	bsr.w	.name
+	moveq	#0,d3
+	lea	.t2(pc),a0
+	moveq	#12,d2
+	bsr.w	.line
+	move.w	(LgRosterNow).w,d0
+	moveq	#14,d2
+	move.w	#$2000,d3
+	bsr.w	.name
+	moveq	#0,d3
+	lea	.t3(pc),a0
+	moveq	#17,d2
+	bsr.w	.line
+	lea	.t4(pc),a0
+	moveq	#19,d2
+	bsr.w	.line
+	lea	.t5(pc),a0
+	moveq	#21,d2
+	bsr.w	.line
+	move.w	#$4000,d3
+	lea	.t6(pc),a0
+	moveq	#24,d2
+	bsr.w	.line
+	moveq	#0,d3
+	lea	.t7(pc),a0
+	moveq	#26,d2
+	bsr.w	.line
+	move.w	#$18,(palcount).w		;fade in
+	rts
+.line	moveq	#38,d0
+	moveq	#1,d1
+	jmp	(BiText).l
+.name	lea	LgRosterNames,a0		;roster d0's name (d0 >= 0)
+	bra.s	.n1
+.n0	tst.b	(a0)+
+	bne.s	.n0
+.n1	dbf	d0,.n0
+	moveq	#36,d0
+	moveq	#3,d1
+	jmp	(BiText).l
+.t0	dc.b	'THE SAVE BELONGS TO ANOTHER ROSTER',0
+.t1	dc.b	'THE SAVE',$27,'S ROSTER',0
+.t2	dc.b	'THIS GAME',$27,'S ROSTER',0
+.t3	dc.b	'STARTING ERASES THE SAVED SEASON,',0
+.t4	dc.b	'PLAYOFFS, LINES AND PLAYER RECORDS.',0
+.t5	dc.b	'TEAM AND USER RECORDS STAY.',0
+.t6	dc.b	'A   ERASE THE SAVE AND START',0
+.t7	dc.b	'B   BACK',0
+	even
+
+LgSaveErase							;the save becomes this roster's: its player records, lines, playoffs and season
+									;cleared (as a new save: ClearSRAM's, the season's defaults with it), team and
+									;crowd records and the name log kept. Then this roster's lines read
+	movem.l	d0-d7/a0-a6,-(sp)
+	lea	(M68K_RAM).l,a0
+	moveq	#0,d0
+	move.l	#SaveMirrorBytes,d1
+	jsr	(ReadSRAM).l
+	lea	(M68K_RAM).l,a0			;the players' records of the cartridge's 28 teams
+	move.w	#CrowdRecBase-1,d0
+.z1	clr.b	(a0)+
+	dbf	d0,.z1
+	lea	(M68K_RAM+LgXPlayers).l,a0	;the rest's players' records, the lines, the playoffs, the season
+	move.w	#LgSaveRoster-LgXPlayers-1,d0
+.z2	clr.b	(a0)+
+	dbf	d0,.z2
+	IF SEASON
+	jsr	(DefaultRosters).l
+	jsr	(DefaultLineData).l
+	jsr	(ClearCreatedPlayers).l
+	ELSE
+	move.b	#1,(M68K_RAM+1).l		;(ClearSRAM's save RAM byte 1)
+	ENDIF
+	move.b	#LgSaveMagic,(M68K_RAM+LgSaveRoster).l
+	move.b	(LgRosterNow+1).w,(M68K_RAM+LgSaveRoster+1).l
+	lea	(M68K_RAM).l,a0
+	moveq	#0,d0
+	move.l	#SaveMirrorBytes,d1
+	jsr	(WriteSRAM).l
+	jsr	(MakeSRAMChecksum).l
+	bsr.w	LgSramDone
+	move.w	(LgRosterNow).w,(LgRosterSave).w
+	jsr	(ReadLineData).l
+	movea.l	#passbits,a3
+	jsr	(ReadPassBits).l
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+	include	expansion\league_rosters.asm	;LgRostersBuilt, LgRosterNames, LgRosterStrings (getLeague.js)

@@ -296,7 +296,7 @@ function leagues(env = process.env) {
             out.push(leagueEntry('leagues/' + d.name, dir, leagueTitle(dir), 'custom'));
         }
     }
-    const set = env.LEAGUE_SET;
+    const set = firstSet(env);
     if (set && fs.existsSync(path.join(set, 'teams.csv')) && !out.some((l) => l.dir && path.resolve(l.dir) === path.resolve(set))) {
         out.push(leagueEntry(set, path.resolve(set), leagueTitle(set), 'custom'));
     }
@@ -321,10 +321,12 @@ function league(name, env = process.env) {
 }
 // the league's rules (format.ini [rules], tools/league/rules.js readFormat) that are mods: a league folder built in with
 // the expansion mod (LEAGUE_SET) ticks them. faceoff_dots = 1 -> nose4webfodots, icing = hybrid -> nose4webhybridicing,
+// LEAGUE_SET's first roster (several: A;B;..., the expansion mod's multi-roster ROM; roster 1's rules and name lead)
+const firstSet = (env = process.env) => (env.LEAGUE_SET || '').split(';').map((x) => x.trim()).filter(Boolean)[0] || '';
 // rink = modern / solid -> rink-modern / rink-solid, arenas = 1 -> arenas, lines = 4 -> fourlines
 function leagueRuleMods(mods, env = process.env) {
     if (!mods.some((m) => m.name === 'expansion') || !env.LEAGUE_SET) return [];
-    const fi = path.join(env.LEAGUE_SET, 'format.ini');
+    const fi = path.join(firstSet(env), 'format.ini');
     if (!fs.existsSync(fi)) return [];
     let r;
     try { r = require('./league/rules').readFormat({ 'format.ini': fs.readFileSync(fi) }).rules || {}; } catch (e) { return []; }
@@ -372,9 +374,9 @@ function modInfo(mods, env = process.env, date = new Date()) {
     const exp = mods.some((m) => m.name === 'expansion');
     let name = 'NHL 94', teams = 28;
     if (exp && env.LEAGUE_SET) {
-        name = leagueTitle(env.LEAGUE_SET);
+        name = leagueTitle(firstSet(env));
         try {
-            const rows = fs.readFileSync(path.join(env.LEAGUE_SET, 'teams.csv'), 'latin1').replace(/\r/g, '').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+            const rows = fs.readFileSync(path.join(firstSet(env), 'teams.csv'), 'latin1').replace(/\r/g, '').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
             teams = Math.max(0, rows.length - 1);
         } catch (e) { teams = 0; }
     } else if (exp && env.LEAGUE_DIR) { name = path.basename(env.LEAGUE_DIR); teams = 0; }

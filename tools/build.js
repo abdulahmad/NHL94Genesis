@@ -71,6 +71,10 @@ if (childSize >= 32 && modList.some((m) => m.name === 'pcsprites')) {
     const ruleMods = modsLib.leagueRuleMods(modList);
     if (ruleMods.length) { modList = modsLib.resolve([...modList.map((m) => m.name), ...ruleMods]); console.log(`league rules (format.ini): ${ruleMods.join(', ')}`); }
 }
+// several rosters (LEAGUE_SET=A;B;...): the rosters mod (the setup menu's Roster line, the save's roster)
+if (modList.some((m) => m.name === 'expansion') && String(env('LEAGUE_SET') || '').split(';').filter((s) => s.trim()).length > 1 && !modList.some((m) => m.name === 'rosters')) {
+    try { modList = modsLib.resolve([...modList.map((m) => m.name), 'rosters']); } catch (e) { console.error(e.message); process.exit(1); }
+}
 const modded = modList.length > 0;
 // the assembler defines the chosen mods ask for (mod.json "defines"), e.g. season's SEASON=1
 const modDefines = Object.assign({}, ...modsLib.list().map((m) => Object.fromEntries(Object.keys(m.defines || {}).filter((k) => k !== 'LEAGUE').map((k) => [k, 0]))),
@@ -561,8 +565,26 @@ fs.mkdirSync(OBJ, { recursive: true });
     // pcsprites: the ROM sizes (--sizes). This build's 4 MB image is the plain cartridge (base templates); a size
     // whose bank count is this data's gets its banks appended here; the others are built again after this one.
     let both = '';
+    // several rosters (expansion, LEAGUE_SET=A;B;...): each other roster takes an SSF2 bank (tools/league/multi.js), in
+    // place of a PC sprites template bank, so a size stays its size; a build without pcsprites gets them past its 4 MB
+    const multi = require('./league/multi'), nRosters = modList.some((x) => x.name === 'expansion') ? multi.rosterCount(BUILD) : 0;
+    if (nRosters && !modList.some((x) => x.name === 'pcsprites')) {
+        try {
+            const s = multi.appendRosters(fs.readFileSync(mod), BUILD);
+            fs.writeFileSync(mod, s.rom);
+            both = `\n${rel(mod)}: ${s.rosters + 1} rosters (${(s.rom.length / 0x100000).toFixed(1)} MB, ${s.rosters} SSF2 banks)`;
+        } catch (e) { fail('fixrom', 'the rosters\' SSF2 banks', e.message); }
+    }
     if (modList.some((x) => x.name === 'pcsprites')) {
-        const { ssf2 } = require(path.join(ROOT, 'mods', 'pcsprites', 'ssf2.js'));
+        const { ssf2: ssf2t } = require(path.join(ROOT, 'mods', 'pcsprites', 'ssf2.js'));
+        const ssf2 = (rom) => {   // (the template banks, the last nRosters of them given to the other rosters)
+            if (!nRosters) return ssf2t(rom);
+            const have = fs.existsSync(path.join(OUT, 'pcs', 'pcsbanks.bin')) ? fs.statSync(path.join(OUT, 'pcs', 'pcsbanks.bin')).size / 0x80000 : 0;
+            const keep = have - nRosters;
+            const t = keep > 0 ? ssf2t(rom, keep) : { rom, banks: 0 };
+            const r = multi.appendRosters(t.rom, BUILD);
+            return { rom: r.rom, banks: t.banks, rosters: r.rosters };
+        };
         const have = fs.existsSync(path.join(OUT, 'pcs', 'pcsbanks.bin')) ? fs.statSync(path.join(OUT, 'pcs', 'pcsbanks.bin')).size / 0x80000 : 0;
         if (childSize === 4) {
             both = `\n4 MB cartridge ${rel(mod)} (its own base templates, output/pcs-<set>/base4/)`;
@@ -570,7 +592,7 @@ fs.mkdirSync(OBJ, { recursive: true });
             try {
                 const s = ssf2(fs.readFileSync(mod));
                 fs.writeFileSync(mod, s.rom);
-                both = `\n${sizeLabel(childSize)} cartridge ${rel(mod)} (${(s.rom.length / 0x100000).toFixed(1)} MB, ${s.banks} template banks${modList.some((x) => x.name === 'ssffs') ? ', ssf-fs' : ''})`;
+                both = `\n${sizeLabel(childSize)} cartridge ${rel(mod)} (${(s.rom.length / 0x100000).toFixed(1)} MB, ${s.banks} template banks${s.rosters ? `, ${s.rosters + 1} rosters` : ''}${modList.some((x) => x.name === 'ssffs') ? ', ssf-fs' : ''})`;
             } catch (e) { fail('fixrom', `the ${sizeLabel(childSize)} cartridge`, e.message); }
         } else {
             for (const f of fs.readdirSync(OUT)) if (f.startsWith(final.replace(/\.bin$/, '-')) && /-(\d+mb|ssf2)\.bin$/.test(f)) fs.unlinkSync(path.join(OUT, f));
@@ -584,7 +606,7 @@ fs.mkdirSync(OBJ, { recursive: true });
                     try {
                         const s = ssf2(fs.readFileSync(mod));
                         fs.writeFileSync(out, s.rom);
-                        lines.push(`${mb} MB cartridge ${rel(out)} (${s.banks} template banks)`);
+                        lines.push(`${mb} MB cartridge ${rel(out)} (${s.banks} template banks${s.rosters ? `, ${s.rosters + 1} rosters` : ''})`);
                     } catch (e) { lines.push(`warning pcsprites: no ${mb} MB cartridge (${e.message})`); }
                 } else sizeJobs.push(mb);
             }

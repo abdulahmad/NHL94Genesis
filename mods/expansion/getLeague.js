@@ -10,13 +10,16 @@
 //   LEAGUE_CREST=full: art/ice/full/ (Realistic + text: whole circle with arena text; romleague --ice full).
 //   LEAGUE_CREST=realistic: art/ice/realistic/ (Realistic: the logo alone in the stock ring; romleague --ice realistic).
 //                       Both are whole-circle pictures laid by the split loader (docs/CENTRE_ICE_ROM.md).
+//   LEAGUE_SET=A;B;...  several rosters in one ROM (the same team count each): tools/league/multi.js lays them out alike;
+//                       roster 1 is the ROM's own, the others go in SSF2 banks the boot screen pages in (a 7 MB ROM or bigger).
 //   LEAGUE_FILES=none   leave the league folder's own text files out of the ROM (they go in by default: tools/league/files.js,
 //                       so the native port and NHL9XStudio can open the built ROM again as this league).
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const obj = path.join(ROOT, 'output', 'obj');
-const set = process.env.LEAGUE_SET || process.env.league_set;
+const sets = (process.env.LEAGUE_SET || process.env.league_set || '').split(';').map((x) => x.trim()).filter(Boolean);
+const set = sets[0];
 let dir = process.env.LEAGUE_DIR || process.env.league_dir;
 const season = (process.env.NHL94_MODS || '').split(',').includes('season');
 const fourlines = (process.env.NHL94_MODS || '').split(',').includes('fourlines');
@@ -28,19 +31,44 @@ const colour = (process.env.NHL94_MODS || '').split(',').includes('colourcards')
 const photoSet = process.env.LEAGUE_PHOTO_SET || '';
 const starters = photoSet === 'starters' || (photoSet !== 'all' && Number(process.env.PCS_SIZE || 0) !== 999);
 
+const rostersDir = path.join(obj, 'rosters');
+fs.rmSync(rostersDir, { recursive: true, force: true });
+const rosterNames = [];
 if (set) {
     const { checkFolder } = require('../../tools/league/check');
-    const out = path.join(ROOT, 'output', 'league-build');
-    fs.rmSync(out, { recursive: true, force: true });
-    const r = checkFolder(set, { season, fourlines, out, photos: colour ? 'cart' : '', starters });
-    for (const l of r.lines) console.log(l);
-    if (r.errors) {
-        console.error(`\n${set}: ${r.errors} rule${r.errors === 1 ? '' : 's'} broken for the cartridge${season ? ' with the season' : ''} (above). ` +
-            'Fix them in the league folder (or NHL9XStudio\'s League editor) and build again.');
-        process.exit(1);
+    const outs = [];
+    sets.forEach((one, k) => {
+        const out = path.join(ROOT, 'output', k ? `league-build-${k + 1}` : 'league-build');
+        fs.rmSync(out, { recursive: true, force: true });
+        const r = checkFolder(one, { season, fourlines, out, photos: colour ? 'cart' : '', starters });
+        for (const l of r.lines) console.log(l);
+        if (r.errors) {
+            console.error(`\n${one}: ${r.errors} rule${r.errors === 1 ? '' : 's'} broken for the cartridge${season ? ' with the season' : ''} (above). ` +
+                'Fix them in the league folder (or NHL9XStudio\'s League editor) and build again.');
+            process.exit(1);
+        }
+        if (!r.league) { console.error('the native port (beside this repository, or PORT_DIR) with its build/romleague, and your NHL 94 ROM, are needed to build a league folder (the note above says which is missing)'); process.exit(1); }
+        outs.push(r.league);
+        const nm = (fs.readFileSync(path.join(r.league, 'league.inc'), 'latin1').match(/^;\s*The league of the roster set (.*?) \(/m) || [])[1];
+        rosterNames.push(nm || path.basename(path.resolve(one)));
+    });
+    dir = outs[0];
+    if (outs.length > 1) {   // (several rosters: one layout; roster 1 is the ROM's own, the others' league.bin/rel in output/obj/rosters/K)
+        const { layout } = require('../../tools/league/multi');
+        const lay = path.join(ROOT, 'output', 'league-multi');
+        fs.rmSync(lay, { recursive: true, force: true });
+        let r;
+        try { r = layout(outs, lay); } catch (e) { console.error(`LEAGUE_SET: ${e.message}`); process.exit(1); }
+        console.log(`${outs.length} rosters, each ${r.bytes} bytes at $100000 (one SSF2 bank each past the first); their photos ${r.photos} bytes (${r.photosEach.reduce((a, b) => a + b, 0)} without sharing)`);
+        if (r.teamsDiffer.length && (process.env.NHL94_MODS || '').split(',').includes('pcsprites'))
+            console.log(`warning pcsprites: the PC jerseys are roster 1's, by team number; ${r.teamsDiffer.map((d) => path.basename(d)).join(', ')} list other teams or another order, whose players wear roster 1's jerseys of that number`);
+        dir = r.rosters[0];
+        r.rosters.slice(1).forEach((d, k) => {
+            const o = path.join(rostersDir, String(k + 2));
+            fs.mkdirSync(o, { recursive: true });
+            for (const f of ['league.bin', 'league.rel']) fs.copyFileSync(path.join(d, f), path.join(o, f));
+        });
     }
-    if (!r.league) { console.error('the native port (beside this repository, or PORT_DIR) with its build/romleague, and your NHL 94 ROM, are needed to build a league folder (the note above says which is missing)'); process.exit(1); }
-    dir = r.league;
 }
 if (!dir || !['league.inc', 'league.bin'].every((f) => fs.existsSync(path.join(dir, f)))) {
     console.error('the expansion mod needs LEAGUE_SET: a league folder (npm run league:new -- FOLDER makes one from your ROM),\n' +
@@ -108,6 +136,16 @@ for (const f of ['league.inc', 'league.bin', 'league.rel']) if (fs.existsSync(pa
     else if (colour) console.log('warning colourcards: the league has no colour photos (art/photos/cart): its photos stay grey');
 }
 console.log(`league from ${dir}: ${fs.statSync(path.join(obj, 'league.bin')).size} bytes`);
+{   // the rosters' names (mods/rosters rosters94.asm): the save page's (small font, upper case) and the setup menu's
+    // Roster line values (20 characters: a long name's season "2026-27" as "26-27")
+    const names = rosterNames.length ? rosterNames : [path.basename(path.resolve(dir))];
+    const txt = (n) => n.toUpperCase().replace(/[^A-Z0-9 .\-]/g, ' ').slice(0, 34);   // (the small font's characters)
+    const short = (n) => { let s = n.replace(/[^A-Za-z0-9 .\-]/g, ' ').replace(/\s+/g, ' ').trim(); if (s.length > 20) s = s.replace(/\b(?:19|20)(\d\d)-(\d\d)\b/, '$1-$2'); return s.slice(0, 20).padEnd(20); };
+    fs.writeFileSync(path.join(ROOT, 'modsrc', 'expansion', 'league_rosters.asm'), [
+        ';\tmods/expansion: the rosters of this ROM (getLeague.js, LEAGUE_SET=A;B;...)',
+        `LgRostersBuilt\tequ\t${names.length}`, 'LgRosterNames', ...names.map((n) => `\tdc.b\t'${txt(n)}',0`), '\teven',
+        'LgRosterStrings', ...names.map((n) => `\tString\t'${short(n)}'`), '\teven', ''].join('\r\n'), 'latin1');
+}
 const keep = set && (process.env.LEAGUE_FILES || process.env.league_files || '') !== 'none';
 const files = require('../../tools/league/files').block(keep ? set : null);
 fs.writeFileSync(path.join(obj, 'league-files.bin'), files);

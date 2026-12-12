@@ -76,18 +76,22 @@ function map(p, where = -1) {
     if (!MOD_DATA.has(pairs[k][2]) && !rb.subarray(p, p + 16).equals(bb.subarray(q, q + 16))) throw new Error(`$${p.toString(16)} (${pairs[k][2]}+${p - pairs[k][0]}) is not the same bytes at $${q.toString(16)} in the build`);
     return q;
 }
-const lb = fs.readFileSync(path.join(dir, 'league.bin'));
 const base = 0x100000;
 let moved = 0;
-for (const line of fs.readFileSync(path.join(dir, 'league.rel'), 'latin1').split(/\r?\n/)) {
-    const r = line.match(/^(abs|rel) ([0-9A-F]+)$/);
-    if (!r) continue;
-    const off = parseInt(r[2], 16);
-    const v = lb.readUInt32BE(off);
-    if (r[1] === 'abs') { const q = map(v, base + off); if (q !== v) moved++; lb.writeUInt32BE(q, off); }
-    else { const at = base + off, p = (at + (v | 0)) >>> 0, q = map(p, at); if (q !== p) moved++; lb.writeUInt32BE((q - at) >>> 0, off); }
+// league.bin, and with several rosters (getLeague.js) each other one's in rosters/K: laid out alike, moved alike
+const rosterDirs = [dir, ...(fs.existsSync(path.join(dir, 'rosters')) ? fs.readdirSync(path.join(dir, 'rosters')).map((k) => path.join(dir, 'rosters', k)) : [])];
+for (const rd of rosterDirs) {
+    const lb = fs.readFileSync(path.join(rd, 'league.bin'));
+    for (const line of fs.readFileSync(path.join(rd, 'league.rel'), 'latin1').split(/\r?\n/)) {
+        const r = line.match(/^(abs|rel) ([0-9A-F]+)$/);
+        if (!r) continue;
+        const off = parseInt(r[2], 16);
+        const v = lb.readUInt32BE(off);
+        if (r[1] === 'abs') { const q = map(v, base + off); if (q !== v) moved++; lb.writeUInt32BE(q, off); }
+        else { const at = base + off, p = (at + (v | 0)) >>> 0, q = map(p, at); if (q !== p) moved++; lb.writeUInt32BE((q - at) >>> 0, off); }
+    }
+    fs.writeFileSync(path.join(rd, 'league.bin'), lb);
 }
-fs.writeFileSync(path.join(dir, 'league.bin'), lb);
 // league.inc: a table or picture of the cartridge's own (an address below $100000, not 0)
 const inc = fs.readFileSync(path.join(dir, 'league.inc'), 'latin1').split(/\r?\n/).map((line) => {
     const r = line.match(/^(Lg[A-Za-z0-9_]+) equ \$([0-9A-F]+)$/);

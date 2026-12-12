@@ -14,7 +14,12 @@
 ;	Continue Playoffs' teams, Team 2 in new playoffs (Team 1's frame holds both).
 
 SMRows	equ	6							;menu rows on the screen
+	IF ROSTERS
+SMRoster	equ	$12+2*(MSU+FIGHT+CPU+FOURLINES)	;the rosters mod's Roster line (setuplines' last), in every Play Mode
+SMLast	equ	SMRoster
+	ELSE
 SMLast	equ	$10+2*(MSU+FIGHT+CPU)		;the last line's d7 (Line Changes, or the last extra line)
+	ENDIF
 
 SeasonSetupMenu						;GameSetUpMenu with the shown lines. Jumped to from GameSetUpSeason
 	jsr	(ReadLineData).l
@@ -152,6 +157,14 @@ SMShown								;d0 = 1 when line d7 is in the menu in this Play Mode, else 0
 	beq.w	.yes					;Play Mode
 	cmp.w	#2,d7
 	beq.w	.no						;Players
+	IF ROSTERS
+	cmp.w	#SMRoster,d7
+	beq.w	.yes					;Roster: every Play Mode
+	IF FOURLINES
+	cmp.w	#SMRoster-2,d7
+	beq.w	.no						;(Lines: not in this menu, as before the Roster line)
+	ENDIF
+	ENDIF
 	cmp.w	#SMLast,d7
 	bgt.w	.no
 	move.w	(OptPlayMode).w,d0
