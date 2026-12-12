@@ -54,7 +54,8 @@ template. In play the home team's bank sits in window 6 ($300000), the visitors'
 Face-off close-up: one copy of its tiles serves both teams (no VRAM for a second), recoloured through a joint table per home/visitor pair (pcsfolut.bin). Bench doors still use the stock slot order.
 
 Benches: NHL 95 PC's seated men, as on the PC: the box man's side-view picture (pcsbox.bin, the template's first 8 chars)
-in each team's own template, nine of them 8 rows apart down each bench (the cartridge's spacing), the lower one in front,
+in each team's own template, holding his stick as the PC's seated man 382 does (box.py adds it: up in front of him,
+leaning back, so the penalty box men hold one too), nine of them 8 rows apart down each bench (the cartridge's spacing), the lower one in front,
 mirrored on the forward rink to face the ice. This mod needs `rink-art`, whose `rinkArt.js` clears the cartridge's painted
 men from the bench tiles (the seat's tan end and the boards' edge stay) and gives each bench its own 13 tiles by row class
 (rows 0, 1, 2, the repeating middle 3-8, 9, 10, 11 and column; `Extracted/NHL94/Graphics/RinkBench.asm` lists tile, bench
