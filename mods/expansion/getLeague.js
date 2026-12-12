@@ -23,12 +23,16 @@ const fourlines = (process.env.NHL94_MODS || '').split(',').includes('fourlines'
 // with the colourcards mod the league's photos are its art/photos/cart ones in colour (romleague --photos cart), laid by
 // the build in the first MB's free room and after the PC sprites pool (league_photos_low.asm, league_photos_win.asm)
 const colour = (process.env.NHL94_MODS || '').split(',').includes('colourcards');
+// photos for each team's first line only (romleague --starters; the rest show the cartridge's stand-ins, NoPicSkater/
+// NoPicGoalie by hand) on every size but the unlimited one (PCS_SIZE 999), unless LEAGUE_PHOTO_SET says
+const photoSet = process.env.LEAGUE_PHOTO_SET || '';
+const starters = photoSet === 'starters' || (photoSet !== 'all' && Number(process.env.PCS_SIZE || 0) !== 999);
 
 if (set) {
     const { checkFolder } = require('../../tools/league/check');
     const out = path.join(ROOT, 'output', 'league-build');
     fs.rmSync(out, { recursive: true, force: true });
-    const r = checkFolder(set, { season, fourlines, out, photos: colour ? 'cart' : '' });
+    const r = checkFolder(set, { season, fourlines, out, photos: colour ? 'cart' : '', starters });
     for (const l of r.lines) console.log(l);
     if (r.errors) {
         console.error(`\n${set}: ${r.errors} rule${r.errors === 1 ? '' : 's'} broken for the cartridge${season ? ' with the season' : ''} (above). ` +

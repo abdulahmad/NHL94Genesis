@@ -110,6 +110,27 @@
           "about": "Only the game's tables and pictures: a tool reading the ROM gets the league back from them, without what they don't keep (positions, conferences, PC jerseys, the schedule's dates)."
         }
       ]
+    },
+    {
+      "env": "LEAGUE_PHOTO_SET",
+      "title": "Player photos",
+      "choices": [
+        {
+          "value": "",
+          "title": "Starters (all on unlimited)",
+          "about": "Each team's first line (goalie and five skaters) gets its own photo; everyone else shows the cartridge's own stand-in photos (NoPicSkater/NoPicGoalie, by hand), as NHL 94 does for a player without a card. The unlimited ROM keeps every photo."
+        },
+        {
+          "value": "starters",
+          "title": "Starters",
+          "about": "Each team's first line gets its own photo on every ROM size, the unlimited one too; everyone else shows the cartridge's stand-ins."
+        },
+        {
+          "value": "all",
+          "title": "Every player",
+          "about": "Every player with a photo in the league folder gets it, on every ROM size (about 0.85 KB a grey photo, 0.6 KB a packed colour one)."
+        }
+      ]
     }
   ],
   "cost": {
