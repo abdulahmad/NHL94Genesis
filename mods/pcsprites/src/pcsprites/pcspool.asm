@@ -1,6 +1,9 @@
 ;	pcsprites mod: the tile pool (4bpp, 32 bytes a tile) every template's frame table points into. Data only, laid
 ;	after every other mod, so it may pass 2 MB: VBlank's dma list reads it with the ROM mapped (PcsDoDMAlist).
 ;	Aligned to 128 KB: the pool's maker keeps every frame piece inside one 128 KB block, which a VDP DMA cannot cross.
+	if	PcsTabHigh				;the jersey tables that fit in the room the alignment leaves (pcsprites.js)
+	include	..\output\pcs\pcstabs1.asm
+	endif
 	cnop	0,$20000
 PcsPool
 	incbin	..\output\pcs\pcspool.bin
@@ -16,7 +19,7 @@ PcsBoxC								;the front view's crest map: crest cell + 1 a pixel (0 = the temp
 	incbin	..\output\pcs\pcsboxc.bin
 	even
 	if	PcsTabHigh				;the jersey tables past the pool (a league cartridge: room below 2 MB is short)
-	include	pcsprites\pcstables.asm
+	include	..\output\pcs\pcstabs2.asm
 	if	(*>$300000)&(MEASURE=0)&(PCS4MB=0)	;(not in tools/build.js lowFill's measuring assemble)
 	inform	3,"pcsprites: the jersey tables pass $300000 (the SSF2 windows): fewer base templates (PCS_NBASE)"
 	endif

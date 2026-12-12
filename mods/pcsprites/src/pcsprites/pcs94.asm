@@ -431,11 +431,14 @@ PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 
 .hf	move.w	(HomeTeam).w,d0
 	mulu.w	#PcsNumTeams,d0
 	add.w	(VisTeam).w,d0
-	lsl.w	#2,d0
-	add.w	d3,d0
-	lsl.w	#3,d0
 	movea.l	#PcsFoLut,a1
-	adda.l	d0,a1
+	moveq	#0,d1
+	move.b	(a1,d0.w),d1			;the pair's group
+	lsl.w	#2,d1
+	add.w	d3,d1
+	lsl.w	#3,d1
+	movea.l	#PcsFoGrp,a1
+	adda.w	d1,a1
 	movem.l	(sp)+,d0-d3/a0/a2
 	rts
 

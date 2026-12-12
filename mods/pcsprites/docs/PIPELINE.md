@@ -80,9 +80,9 @@ Step 5 runs `gen7.py`, `box.py` and `anthem7.py` in one Python (they use gen7's 
 | Variable | Option B (the league cart, 12-08) | Meaning |
 | --- | --- | --- |
 | `PCS_SET` | `current` | `93-94` = the cartridge's 26 teams and stock palettes; `current` = the league in `PCS_LEAGUE` |
-| `PCS_NBASE` | `5` (npm run pcs:data; `--base4 N`: the 4 MB file's own data, N base templates, `output/pcs-<set>/base4/`) | base templates (in the 4 MB cartridge); the rest go to SSF2 banks |
+| `PCS_NBASE` | `5` for 93-94, `6` for a league set (npm run pcs:data; `--base4 N`: the 4 MB file's own data, N base templates, `output/pcs-<set>/base4/`) | base templates (in the 4 MB cartridge); the rest go to SSF2 banks |
 | `PCS_EXTRA` | `12` (default) | SSF2 templates, one per 512 KB bank (`npm run pcs:data -- SET --banks 6,8,22,56` makes the data for the other ROM sizes in `output/pcs-SET/ssfN/`; `--reuse` runs only step 5 when steps 1-3's files are there) |
-| `PCS_TABHIGH` | `1` | the jersey tables past 2 MB, beside the pool (a league cartridge has no room below 2 MB) |
+| `PCS_TABHIGH` | `1` | the jersey tables past 2 MB, beside the pool (a league cartridge has no room below 2 MB). The prebuild splits them (`output/pcs/pcstabs1.asm`, `pcstabs2.asm`): each table that fits goes in the room the pool's 128 KB alignment leaves before it, the rest after the pool |
 | `MAXP` | `6` | most sprite pieces in a frame's layout |
 | `PCS_CHOICES` | a picks file (`picks.json`) | optional: `{"set", "base": [two jerseys], "choices": {"TEAM side": "template jersey"}}`; without it the base is the first `PCS_NBASE` of step 3's and each fallback is the lowest dE |
 | (league) `pcsprites.csv` | in the `PCS_ROSTERS` folder | optional: `team,jersey,base_template,ssf2_template` (Studio's Cartridge jerseys tab writes it). Each jersey's fallback on a plain cartridge (a base template) and with the SSF2 banks (any of the base and SSF2 templates); wins over `PCS_CHOICES`; a name that is not one of the ROM's templates is ignored (lowest dE) |
@@ -110,7 +110,7 @@ explains what each data file is for in the ROM.
 | `pcsteams.bin`, `pcstpl.bin`, `pcsnum.inc`, `pcsnames.inc` | each jersey's template and 16 colours, the template list, the base count, template names for the boot screen |
 | `pcslut.bin` | cartridge slot -> template slot (centre ice, banners) |
 | `pcsclut.bin`, `pcscrest.bin` | crest cell -> colour slot per jersey, crest maps per frame |
-| `pcsfold.bin`, `pcsfolut.bin` | the face-off close-up's joint home/visitor slot table |
+| `pcsfold.bin`, `pcsfolut.bin` | the face-off close-up's joint home/visitor slot table (the prebuild indexes it as `pcsfoix.bin`: a byte per team pair naming one of the distinct 32-byte groups; 2026-27 Current 43,808 -> 5,626 bytes) |
 | `pcsbox.bin`, `pcsboxc.bin`, `pcscrowd.bin` | the penalty box men in each template, their crest map, the box men's crowd frame table |
 | `pcsalts.bin`, `pcsjname.bin`, `pcsjkeys.json` | the jersey selector: alternates per team, names ("Remix" for Hometown Remix), the jersey keys |
 | `pcsanthem.bin`, `pcsalut.bin`, `pcsacrest.bin` | the selector's anthem skater: NHL 95 PC's anthem frame 369 through each template (480 bytes each), per jersey its two halves' templates, and the frame's crest pixels (coloured per jersey from `pcsclut.bin`) |

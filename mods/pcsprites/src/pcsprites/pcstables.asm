@@ -21,8 +21,9 @@ PcsTpl								;per template: its bank (0 = base)
 PcsLut								;per jersey: 16 bytes stock slot -> SSF2 template slot, 16 -> base template slot
 	incbin	..\output\pcs\pcslut.bin
 	even
-PcsFoLut							;home team x visitors x (home SSF2/base, visitors SSF2/base): 8 byte nibble remap table
-	incbin	..\output\pcs\pcsfolut.bin
+PcsFoLut							;a byte per home team x visitors (padded even): its group in PcsFoGrp (pcsprites.js, from pcsfolut.bin)
+	incbin	..\output\pcs\pcsfoix.bin
+PcsFoGrp	equ	PcsFoLut+((PcsNumTeams*PcsNumTeams+1)&$FFFE)	;32 bytes a group: (home SSF2/base, visitors SSF2/base) 8 byte nibble remap tables
 PcsCLut								;per jersey: 32 bytes crest cell + 1 -> SSF2 template slot, 32 -> base template slot
 	incbin	..\output\pcs\pcsclut.bin
 	even

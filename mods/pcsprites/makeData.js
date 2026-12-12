@@ -6,8 +6,10 @@
 //   sets (PCS_ROSTERS, else ../NHLClassic or ../nhl-classic classic/rosters-modern), the native port (beside this repo:
 //   its PC-style gap pictures, and build/romleague for a league's palettes), EA-NHL-Tools (beside this repo) and
 //   Extracted/ (npm run build:retail first). Python 3 with numpy and pycdlib. About 10 minutes a set.
-//   93-94 and a league set: PCS_NBASE=5 (the pool must end below $300000: a league's colour photos go past it, mod.json
-//   "includeWindow", and the build's lowFill puts the mods' code in the first MB, so the pool starts at $140000). A league set also PCS_TABHIGH=1 MAXP=6; its pcsprites.csv picks apply.
+//   93-94: PCS_NBASE=5; a league set: PCS_NBASE=6 (the pool must end below $300000: a league's colour photos go past it, mod.json
+//   "includeWindow", and the build's lowFill puts the mods' code in the first MB, so the pool starts at $140000; the jersey
+//   tables that fit go before it, in the room its 128 KB alignment leaves, and the face-off tables are indexed: 2026-12-12,
+//   Recommended current ends at $2FBF9C). A league set also PCS_TABHIGH=1 MAXP=6; its pcsprites.csv picks apply.
 const fs = require('fs'), path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
@@ -47,7 +49,7 @@ for (const set of sets) {
         const { checkFolder } = require('../../tools/league/check');
         const r = checkFolder(lg, { season: true, fourlines: true, out: path.join(work, 'league') });
         if (r.errors || !r.league) die(`the ${set} league could not be made (${r.errors ? r.errors + ' errors' : 'the native port\'s romleague or the NHL 94 ROM is missing'})`);
-        Object.assign(env, { PCS_LEAGUE: lg, PCS_NBASE: process.env.PCS_NBASE || '5', PCS_TABHIGH: '1', MAXP: '6' });
+        Object.assign(env, { PCS_LEAGUE: lg, PCS_NBASE: process.env.PCS_NBASE || '6', PCS_TABHIGH: '1', MAXP: '6' });
         fs.mkdirSync(work, { recursive: true });
         console.log(`pcs:data ${set}: ${lg}`);
         run(['lgpal.py', r.league], env);
