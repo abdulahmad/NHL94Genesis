@@ -503,6 +503,65 @@ XIceRows	;after dodmalist, for a full-circle crest (a2 = its header). The scroll
 .patched
 	rts
 
+XIceIcon	;ShowReplayIcon's end (it jumps here for its dobitmap): the replay icon is the rink map's 8 x 4 cells at
+		;column $20, row $55, drawn at printx/printy 2,2. A full-circle crest overwrote some of the chars
+		;those cells name: name the copies at XIceHold instead (the native port: mods/icefull.c ice_full_icon)
+	jsr	(dobitmap).l
+	movem.l	d0-d7/a0-a2,-(sp)
+	tst.w	(XIceExtra).w
+	beq.w	.out
+	movea.l	#TeamGfxList,a2
+	move.w	(HomeTeam).w,d0
+	asl.w	#2,d0
+	movea.l	0(a2,d0.w),a2
+	cmpi.b	#2,(a2)					;XIceExtra is only this game's when the home crest is a full circle
+	bne.w	.out
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
+	move.w	(printy).w,-(sp)
+	movea.l	#Rinktilelist,a1
+	btst	#4,(sflags4).w			;the same map ShowReplayIcon drew from
+	beq.s	.0
+	movea.l	#RevRinkTilelist,a1
+.0
+	adda.l	jimdata(a1),a1
+	move.w	(printa).w,d5
+	andi.w	#$F800,d5
+	moveq	#$55,d6
+	moveq	#3,d2
+.row
+	jsr	(xyVmMap).l
+	move.w	d6,d0
+	mulu.w	(a1),d0
+	addi.w	#$20,d0
+	add.w	d0,d0
+	moveq	#7,d1
+.c
+	move.w	4(a1,d0.w),d3
+	add.w	(rinkvrcset).w,d3
+	move.w	d3,d4
+	andi.w	#$7FF,d4
+	sub.w	(XIceFirst).w,d4
+	bmi.s	.k
+	cmp.w	(XIceExtra).w,d4
+	bcc.s	.k
+	addi.w	#XIceHold,d4
+	andi.w	#$F800,d3
+	or.w	d4,d3
+.k
+	eor.w	d5,d3
+	move.w	d3,(a0)
+	addq.w	#2,d0
+	dbf	d1,.c
+	addq.w	#1,(printy).w
+	addq.w	#1,d6
+	dbf	d2,.row
+	move.w	(sp)+,(printy).w
+	move.w	(sp)+,(disflags).w
+.out
+	movem.l	(sp)+,d0-d7/a0-a2
+	rts
+
 XIceFree	;make the crest's VRAM actually spare. d4 = EASNcset, d5 = nMain, d6 = n6F0. Keeps d3-d7/a2-a3/d4/d5.
 		;Play is 32 columns, so the sprite table is 64 entries: $DC00 through $DDFF. Char $6F0
 		;($DE00) is the next tile, and the crest's 16 tiles fill $DE00-$DFFF up to plane A.
@@ -522,6 +581,10 @@ XIceFree	;make the crest's VRAM actually spare. d4 = EASNcset, d5 = nMain, d6 = 
 	move.w	d0,(XIceExtra).w
 	mulu.w	#$20,d2
 	movea.l	#Rinktiles+2,a0
+	btst	#4,(sflags4).w			;a reverse-angle replay's rink: its own tiles (setupice loaded those)
+	beq.s	.f
+	movea.l	#RevRinkTiles+2,a0
+.f
 	adda.l	d2,a0
 	move.w	#XIceHold,d1
 	asl.w	#5,d1				;char XIceHold

@@ -84,6 +84,12 @@ The tiles are indexed for the home palette (an indexed PNG's own colours 0–15,
 
 **VRAM:** Play is 32 columns, so the sprite table is 64 entries at `$DC00`–`$DDFF` (chars `$6E0`–`$6EF`). Char `$6F0` (`$DE00`) is the next tile; the crest's 16 tiles fill `$DE00`–`$DFFF`, up to plane A at `$E000`. The table stays at `$DC00`. `$7C0–$7DF` is the gap between the window and hscroll. Tiles past the rink's own 24-tile hole are still on the rink map, so they are copied to char `$69C` (`$D380`, at most 60) before the crest DMA. That is the gap between the penalty-box men (`pcsprites`, chars `$680`–`$69B`) and the score-box logos (`scorebox92`, chars `$6D8`–`$6DF`). Crest tiles themselves stay at `$6F0` and `$7C0`. `XIceFirst` / `XIceExtra` are `PALflag+$9A0` and `+$9A2`.
 
+**Reverse angle:** `ReloadRinkGraphics` loads `RevRinkTiles` (2 tiles fewer than `Rinktiles`) and then `LoadHomeTeamGfx`, so in a reverse-angle replay the crest loads 2 chars lower than `EASNcset` and the reverse map's own patches apply (romleague writes them after the forward ones; the reverse map is the forward one turned round, both flips set). `XIceFree` copies the displaced chars from the tiles actually loaded (`RevRinkTiles` when `sflags4` bit 4 is set), and `XIceFirst` comes from the load, never from `EASNcset`. Before 2026-12-12 romleague wrote 0 reverse patches and the copy came from the forward tiles: the reverse angle showed garbage at centre ice.
+
+**Replay icon:** `ShowReplayIcon` draws the icon (8 x 4 cells at map column `$20`, row `$55`) straight from the rink map with `dobitmap`, not through the DMA list, so `XIceRows` never sees it. The expansion's `src.patch` ends it with `jmp XIceIcon`, which runs `dobitmap` and then points the icon's cells that name a displaced char at the copy at `$69C`.
+
+The native port draws the same data the same way (NHL94Genesis-C-Port `mods/icefull.c`, the Game page's **Centre ice crest** row).
+
 ## Regenerating league art (private sets)
 
 Regeneration uses the **NHLClassic** `classic/rosters-modern/` scripts and reference pictures (public arena references and nhl.com SVGs; Abdul 2026-12-09: fine to use for ROM work).
@@ -97,4 +103,4 @@ One-team trial: add a single `art/ice/full/TEAM.png` (indexed, home palette, cir
 
 ## Emulator check
 
-With a built expansion ROM and `LEAGUE_CREST=full`, start an exhibition game as the home team that has `art/ice/full/`. Confirm centre ice at opening faceoff, after pause, after instant replay, and after a stats screen (all paths that reload rink graphics). Capture before/after shots for largest-tile teams (OTT) when the full set is available.
+With a built expansion ROM and `LEAGUE_CREST=full`, start an exhibition game as the home team that has `art/ice/full/`. Confirm centre ice at opening faceoff, after pause, after instant replay (the icon at the top left too), in the reverse angle, and after a stats screen (all paths that reload rink graphics). Capture before/after shots for largest-tile teams (OTT) when the full set is available.
