@@ -2449,6 +2449,13 @@ PrintGameScores	;Print both scores of a played game line
 	btst	#1,4(a0,d0.w)
 	beq.w	.exit
 	movem.l	d0-d7/a0-a6,-(sp)
+	moveq	#$1C,d3					;d3 = the scores' column
+	IF LEAGUE=32
+	btst	#5,(SeasonFlags).w
+	beq.w	.col
+	moveq	#$1E,d3					;(playoffs: right of the playoff marks)
+.col
+	ENDIF
 	clr.w	d5
 	move.b	2(a0,d0.w),d5
 	movea.l	#GameRowsTbl2,a1			;(the home banner's rows)
@@ -2461,6 +2468,7 @@ PrintGameScores	;Print both scores of a played game line
 	beq.w	.done
 	jsr	(printz).l
 	String	-TXMAP1,$1C,$0,$0
+	move.w	d3,(printx).w
 	movea.l	#GameRowsTbl4,a1
 	move.b	(a1,d2.w),(printy+1).w
 	movea.l	#GameOTText,a1
@@ -2480,17 +2488,20 @@ GameOTText	;OT by a played game's scores
 GameSOText	;SO
 	String	'SO'
 
-PrintGameScore	;Print one score d5 beside the middle of the banner on rows (a1,d2) and +1 (HalfRowMove)
+PrintGameScore	;Print one score d5 in column d3 beside the middle of the banner on rows (a1,d2) and +1 (HalfRowMove)
 	movem.l	d0-d7/a0-a6,-(sp)
 	jsr	(printz).l
 	String	-TXMAP1,$1C,HalfRowScratch,$0
+	move.w	d3,(printx).w
+	clr.w	d1
+	move.b	(a1,d2.w),d1			;(the banner's top row: before PushNumberWidth, which points a1 at its digits)
+	move.w	d1,-(sp)
 	move.w	d5,d0
 	moveq	#2,d1
 	jsr	(PushNumberWidth).l
 	jsr	(print).l
-	clr.w	d1
-	move.b	(a1,d2.w),d1
-	moveq	#$1C,d0
+	move.w	(sp)+,d1
+	move.w	d3,d0
 	moveq	#2,d2
 	bsr.w	HalfRowMove
 	movem.l	(sp)+,d0-d7/a0-a6
