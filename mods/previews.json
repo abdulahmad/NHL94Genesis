@@ -26,7 +26,41 @@
     },
     "pcsprites": {
       "about": "The opening faceoff: the players"
+    },
+    "bench-floor": {
+      "about": "The opening faceoff, then the centre skating right to the penalty boxes: their floors",
+      "input": "1200:START,1206:,1320:START,1326:,1800:START+A+C,1812:,2400:START,2406:,2600:RIGHT,2800:",
+      "frame": 2760,
+      "native": {
+        "args": [
+          "--pc-bench-floor"
+        ]
+      },
+      "rom": {
+        "frame": 2850
+      }
+    },
+    "arenas": {
+      "about": "Chicago Stadium at home, the opening faceoff: the shorter neutral zone",
+      "setup": {
+        "moves": "1290:DOWN,1296:,1310:DOWN,1316:,1340:LEFT,1346:,1360:LEFT,1366:,1380:LEFT,1386:,1400:LEFT,1406:,1420:LEFT,1426:,1440:LEFT,1446:,1460:LEFT,1466:",
+        "delay": 180
+      },
+      "native": {
+        "rule": "arena_rinks=1"
+      }
+    },
+    "segacd-colours": {
+      "about": "Hartford at home, the opening faceoff: the Sega CD's uniform colours",
+      "setup": {
+        "moves": "1290:DOWN,1296:,1310:DOWN,1316:,1340:LEFT,1346:,1360:LEFT,1366:",
+        "delay": 180
+      },
+      "native": {
+        "rule": "cd_colours=1"
+      }
     }
   },
-  "later": "Not pictured yet: bench-floor (the camera never reaches the benches before play diverges), arenas (needs a BOS, BUF or CHI home game), segacd-colours (needs HFD or OTW): each needs its own input script, ticker (scores scroll in later play, after the runs part ways)."
+  "later": "Not pictured yet: ticker (the other games' scores scroll in later play, after the ROM and native runs part ways).",
+  "setup_about": "setup: presses on the setup screen (Team 1, the home team: two DOWNs, then LEFT a team at a time from Montreal: 2 Hartford, 7 Chicago, 10 Boston) put in before the script's Start at setup.at (default 1320); every later press and the frame move on by setup.delay frames. native.args: the port's own switches for the after picture. input: the presses written out (FRAME:BUTTONS, comma separated) in place of script. rom.frame: the ROM pictures' own frame (its camera is later; the players may differ between the two pictures by then)."
 }

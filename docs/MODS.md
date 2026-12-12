@@ -319,6 +319,12 @@ native pictures: the C port's `build/nhl94` headless (`NATIVE_EXE`). Out: `outpu
 that comes out the same is dropped and reported (the mod needs data you don't have here, or the frame misses it).
 `--mods a,b`, `--rom-only`, `--native-only`, `--force` (make again).
 
+A mod can also say (previews.json `setup_about`): `setup` (presses on the setup screen, such as the home team: arenas plays
+at Chicago Stadium, segacd-colours with Hartford at home; the game's Start and every later press move on by `delay`),
+`input` (the presses written out in place of a script: bench-floor skates the centre right to the penalty boxes),
+`rom.frame` (the ROM's own frame where its camera gets there later; the players may differ between the two ROM
+pictures by then) and `native.args` (the port's own switches for the after picture, as `--pc-bench-floor`).
+
 ## ROM sizes
 
 A build with the PC sprites (`pcsprites`) writes the same game in several sizes (Abdul, 2026-12-11). Past 4 MB the
