@@ -18,9 +18,15 @@ def _tiles(px,lut,crest=False):
                     elif crest and v in _CVS: idx[y,x]=0; m[y,x]=((v-0xC0)>>4)*5+(v&15)+1
             out+=tilebytes(idx); cm+=bytes(m.flatten())
     return out,cm
+# the side view man holds his stick (as the PC's seated man 382 does: up in front of him, leaning back, colour 88h), one
+# pixel a row where he is clear: rows 6-7 column 2, 8-11 column 3, 12-16 column 4 (the benches seat this man too)
+_SV=_XB[26][0].copy()
+for _y in range(6,17):
+    _x=2+(_y>=8)+(_y>=12)
+    if _SV[_y,_x]==0xFF: _SV[_y,_x]=0x88
 _box=b''
 for T in TPL:
-    a,_=_tiles(_XB[26][0],T['lut']); b,cmap=_tiles(_XB[57][0],T['lut'],True)
+    a,_=_tiles(_SV,T['lut']); b,cmap=_tiles(_XB[57][0],T['lut'],True)
     assert len(a)==8*32 and len(b)==6*32
     _box+=a+b
 open(f'{OUT}/pcsbox.bin','wb').write(_box); open(f'{OUT}/pcsboxc.bin','wb').write(cmap)
