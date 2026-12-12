@@ -73,6 +73,7 @@ def main():
     ap.add_argument('stock'); ap.add_argument('stock_lst'); ap.add_argument('fast'); ap.add_argument('caps', nargs='+')
     ap.add_argument('--set', action='append', default=[])
     ap.add_argument('--struct', default='')
+    ap.add_argument('--field', action='append', default=[], help='REG.NAME:size:values: a field (an equate) of the object a register points at')
     ap.add_argument('--regs', action='append', default=[])
     ap.add_argument('--per', type=int, default=4)
     ap.add_argument('--max', type=int, default=400)
@@ -121,6 +122,13 @@ def main():
                 for k, vals in regs:
                     if rnd.random() < 0.5:
                         rg[k] = (rg[k] & 0xFFFF0000) | rnd.choice(vals)
+                for fl in a.field:
+                    p = fl.split(':')
+                    r, nm = p[0].split('.')
+                    if rnd.random() < 0.5:
+                        o = (rg[REGN.index(r)] + syms[nm]) & 0xFFFF
+                        v = rnd.choice([int(x, 0) for x in p[2].split(',')])
+                        ram[o:o + int(p[1])] = v.to_bytes(int(p[1]), 'big')
                 if sreg:
                     base = rg[REGN.index(sreg)] & 0xFFFF
                     for _ in range(3):
