@@ -95,6 +95,19 @@
       "file": "engine/hockey94.asm",
       "find": "\tmove.w\t#$258,d0",
       "to": "\tmove.w\t#${h},d0"
+    },
+    {
+      "env": "N4W_OT_LEAGUE",
+      "file": "n4w/overtime94.asm",
+      "find": "N4WOtLeague\tequ\t0",
+      "to": "N4WOtLeague\tequ\t1"
+    },
+    {
+      "env": "N4W_OT_SKATERS",
+      "file": "engine/logic94.asm",
+      "find": "\tbtst\t#pfalock,pflags(a3)\t\t;check if anim lock\n\tbne.w\trtss2\t\t\t\t\t;exit if so\n\tbsr.w\tcheck4bench\n",
+      "to": "\tbtst\t#pfalock,pflags(a3)\t\t;check if anim lock\n\tbne.w\trtss21\t\t\t\t\t;exit if so (nose4webovertime: rtss2 is out of reach)\n\tbsr.w\tcheck4bench\n",
+      "optional": true
     }
   ],
   "group": "nose4web",

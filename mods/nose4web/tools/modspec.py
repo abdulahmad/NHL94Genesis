@@ -575,8 +575,9 @@ def choice(v, title, about=''):
     return dict(value=v, title=title, about=about) if about else dict(value=v, title=title)
 
 
-def val(env, f, find, to, count=1, vmap=None):
-    return dict(env=env, file=f, find=find, to=to, **({'count': count} if count > 1 else {}), **({'map': vmap} if vmap else {}))
+def val(env, f, find, to, count=1, vmap=None, optional=False):
+    return dict(env=env, file=f, find=find, to=to, **({'count': count} if count > 1 else {}), **({'map': vmap} if vmap else {}),
+                **({'optional': True} if optional else {}))
 
 
 L = 'engine/logic94.asm'
@@ -1304,10 +1305,37 @@ OT_ASM = f""";{T}nose4webovertime (mods/nose4webovertime): overtime 4 on 4 or 3 
 ;{T}power play. A player out of the box comes back on only while his team is under that count.
 
 N4WOtSkaters{T}equ{T}0{T}{T}{T}{T}{T}{T};N4W_OT_SKATERS: skaters fewer in overtime (1: 4 on 4, 2: 3 on 3)
+N4WOtLeague{T}equ{T}0{T}{T}{T}{T}{T}{T};N4W_OT_LEAGUE (tools/build.js: format.ini [rules] overtime_skaters): only a regular season's
+{T}{T}{T}{T}{T}{T}{T}{T}{T};overtime has fewer (the playoffs' stays 5 on 5); several rosters: each roster's own (LgRuleOT)
+
+{T}IF{T}N4WOtLeague
+N4WOtFewer{T}{T}{T}{T}{T}{T}{T};d1 = 6 less the skaters fewer this overtime: none in the playoffs (OptPlayMode 1-3, a season's
+{T}{T}{T}{T}{T}{T}{T}{T}{T};playoffs: SeasonFlags bit 5), else the league's. Keeps every other register
+{T}moveq{T}#6,d1
+{T}tst.w{T}(OptPlayMode).w
+{T}bne.s{T}.x
+{T}IF{T}SEASON
+{T}btst{T}#3,(GameFlags).w
+{T}beq.s{T}.r
+{T}btst{T}#5,(SeasonFlags).w
+{T}bne.s{T}.x
+.r
+{T}ENDIF
+{T}IF{T}ROSTERS
+{T}sub.b{T}(LgRuleOT).l,d1
+{T}ELSE
+{T}subq.w{T}#N4WOtSkaters,d1
+{T}ENDIF
+.x{T}rts
+{T}ENDIF
 
 N4WOtTarget{T}{T}{T}{T}{T}{T}{T};d1 = team a2's players on the ice in overtime (goalie too): 6 - N4WOtSkaters - its players
 {T}{T}{T}{T}{T}{T}{T}{T}{T};in the box (as InProgress_ap counts them), at least 4. Uses d0, d2
+{T}IF{T}N4WOtLeague
+{T}bsr.s{T}N4WOtFewer
+{T}ELSE
 {T}moveq{T}#6-N4WOtSkaters,d1
+{T}ENDIF
 {T}moveq{T}#(maxros-1)*2,d0
 .l{T}move.w{T}tmpdst(a2,d0.w),d2
 {T}ble.s{T}.n{T}{T}{T}{T}{T}{T};not in the box
@@ -1382,6 +1410,11 @@ MODS += [
              val('N4W_OT_SKATERS', 'engine/penalty94.asm', '\tmovem.l\t(sp)+,d0-d3/a0-a3\n\trts\nGetLowestPen',
                  '.n4wx\n\tmovem.l\t(sp)+,d0-d3/a0-a3\n\trts\nGetLowestPen'),
              val('N4W_OT_LENGTH', 'engine/hockey94.asm', '\tmove.w\t#$258,d0', '\tmove.w\t#${h},d0'),
+             val('N4W_OT_LEAGUE', 'n4w/overtime94.asm', 'N4WOtLeague\tequ\t0', 'N4WOtLeague\tequ\t1'),
+             # (the release hook's 6 bytes put assignment's rtss2 out of a .w branch's reach with the season and expansion mods:
+             # the rts at rtss21, as the fight mod does; left alone when the fight mod has done it)
+             val('N4W_OT_SKATERS', 'engine/logic94.asm', '\tbtst\t#pfalock,pflags(a3)\t\t;check if anim lock\n\tbne.w\trtss2\t\t\t\t\t;exit if so\n\tbsr.w\tcheck4bench\n',
+                 '\tbtst\t#pfalock,pflags(a3)\t\t;check if anim lock\n\tbne.w\trtss21\t\t\t\t\t;exit if so (nose4webovertime: rtss2 is out of reach)\n\tbsr.w\tcheck4bench\n', optional=True),
          ]),
 ]
 
