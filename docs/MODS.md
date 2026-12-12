@@ -347,7 +347,7 @@ tools make; its pool at `$160000` since the cartridge's colour photos are packed
 Genesis Plus GX 1.7.4 (2022, still in some RetroArch and Linux packages) puts `$200000-$3FFFFF` back to the plain ROM
 when the save RAM goes out (`$A130F1` = 0), which drops windows 6 and 7. Newer versions and the hardware keep them.
 So every place that maps the ROM back sets the two windows again: pcsprites' `PcsMapRom`, and `PcsWinRe` in savemap's
-`SramOut` / `SaveMapVB` and organ's `OrganTrack` / `OrganFirstDelay`. Without it a jersey in an SSF2 bank read the
+`SramOut` / `SaveMapVB` and organ's `OrganTracks` / `OrganFirstDelay`. Without it a jersey in an SSF2 bank read the
 colour photos laid there and crashed at the opening face-off (Utah, Detroit or Edmonton at home, 10 MB and 32 MB).
 
 ## Stock data a mod replaces

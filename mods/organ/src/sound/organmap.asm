@@ -16,19 +16,25 @@ OrganMapBack	;the end of a read: MapRomWanted - 1, and the save RAM back if the 
 	beq.s	.r
 	move.b	#1,(OrganMapper).l
 .r	rts
-OrganTrack	;ProcessOneMusicTrack (slot a5, track d7) with the ROM mapped at $200000. Called from p_music_vblank
+OrganTracks	;p_music_vblank's track loop (a5 = the first slot, d7 = NumSlots-1): ProcessOneMusicTrack for each slot,
+		;with the ROM mapped at $200000 once around the loop (it was once per track: 8 mappings a frame)
 	cmpi.l	#$200000,(OrganRomEnd).w
-	blo.s	.small				;ROM of 2 MB or less: no mapper
+	blo.s	.loop				;ROM of 2 MB or less: no mapper
 	addq.b	#1,(MapRomWanted).w
 	move.b	#0,(OrganMapper).l	;ROM at $200000-$3FFFFF
 	if	PCSPR
 	jsr	(PcsWinRe).l		;the SSF2 windows again (pcs94.asm PcsMapRom: Genesis Plus GX 1.7.4)
 	endif
+.mloop
 	jsr	(ProcessOneMusicTrack).l
-	bsr.s	OrganMapBack
+	addq.w	#SlotSize,a5
+	dbf	d7,.mloop
+	bra.s	OrganMapBack
+.loop
+	jsr	(ProcessOneMusicTrack).l
+	addq.w	#SlotSize,a5
+	dbf	d7,.loop
 	rts
-.small
-	jmp	(ProcessOneMusicTrack).l
 OrganFirstDelay	;move.b (a0),sl_delaybyte(a2) for play_sfx_or_music_track: the first delay of stream a0, read with
 		;the ROM mapped and no interrupts
 	cmpi.l	#$200000,(OrganRomEnd).w
