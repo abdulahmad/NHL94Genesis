@@ -62,7 +62,7 @@ Header for value `2` (little-endian counts, tile data uncompressed 4bpp interlea
 
 ```
 +0   u8   kind = 2
-+1   u8   crowd flag (0 or 1, same as kind 0/1 pictures)
++1   u8   flags: bit 0 crowd (same as kind 0/1 pictures); bit 1 rink-line cells (below)
 +2   u16  nMain   tiles loaded at EASNcset - nMain (little-endian)
 +4   u16  n6F0    tiles at VRAM char $6F0 (max 16)
 +6   u16  n7C0    tiles at VRAM char $7C0 (max 32)
@@ -77,6 +77,8 @@ The vram address is `VmMAP2 + 2 * (map_y * 64 + map_x)` (`art_ice_make_full`). P
 **Runtime:** `LoadHomeTeamGfx` (expansion build) jumps to `XLoadHomeTeamGfx` when kind = 2. The counts and the patch words are read a byte at a time (`XIceLe`); `move.w` would swap them (OTT nMain 65 becomes 16640) and the DMA runs through VRAM. Reload paths are unchanged (`setupice`, `ReloadRinkGraphics`, scoreboard paths that already call `LoadHomeTeamGfx`). After every rink-row DMA, `XIceRows` (from `XCrowdIce`) writes the patches again, because `updatescroll` copies the ROM map over them, and retargets nametable cells whose tile the crest overwrote.
 
 The tiles are indexed for the home palette (an indexed PNG's own colours 0–15, the same order as `colours.csv` home, which `setplayercolors` copies into CRAM line 2). `art_ice_make_full` keeps each rink cell's old palette bits. The 24 centre cells are already line 2; every cell of the ring around them is line 0 (the ice). `XIcePatch` forces line 2, or line 1 when the crowd flag is set. With the PC-sprites mod the line 2 order is the selected jersey's template (base or SSF2), not the stock order, so the same load runs the tiles through that jersey's slot table (`PcsNib`).
+
+**Rink-line cells (bit 1):** a picture indexed in 32 colours (NHL9XStudio `tools/ice-full.js`, the Centre ice tab's Apply) has the home jersey's line in 0-15 and the rink's line 0 in 16-31, a cell all of one. Where the jersey has no red, the red line's cells over the ice are the rink's own line tiles, so the line stays red. romleague puts those cells' map words on line 0 and their tiles only in the `$7C0` band, and sets bit 1. `XIcePatch` then keeps a line 0 patch on line 0 (the others go to line 2, or 1 for a crowd crest), and the `$7C0` band goes to VRAM without the PC sprites' slot table (it is the rink's palette, not the jersey's).
 
 **VRAM:** Play is 32 columns, so the sprite table is 64 entries at `$DC00`–`$DDFF` (chars `$6E0`–`$6EF`). Char `$6F0` (`$DE00`) is the next tile; the crest's 16 tiles fill `$DE00`–`$DFFF`, up to plane A at `$E000`. The table stays at `$DC00`. `$7C0–$7DF` is the gap between the window and hscroll. Tiles past the rink's own 24-tile hole are still on the rink map, so they are copied to char `$69C` (`$D380`, at most 60) before the crest DMA. That is the gap between the penalty-box men (`pcsprites`, chars `$680`–`$69B`) and the score-box logos (`scorebox92`, chars `$6D8`–`$6DF`). Crest tiles themselves stay at `$6F0` and `$7C0`. `XIceFirst` / `XIceExtra` are `PALflag+$9A0` and `+$9A2`.
 
