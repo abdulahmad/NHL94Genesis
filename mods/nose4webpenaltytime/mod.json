@@ -1,5 +1,6 @@
 {
   "title": "Penalty time",
+  "code": "NPENTIME",
   "section": "n4w-penalties",
   "about": "How many seconds each penalty minute keeps a player in the box, for leagues that play shorter periods. The statistics still show the usual minutes. Number only, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",

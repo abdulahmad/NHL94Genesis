@@ -1,5 +1,6 @@
 {
   "title": "No icing",
+  "code": "NNOICING",
   "section": "n4w-league",
   "about": "Icing is never called. One branch changed, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",

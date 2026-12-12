@@ -1,5 +1,6 @@
 {
   "title": "NHL 92 score box",
+  "code": "SCORBX92",
   "section": "scoreboard",
   "source": "From NHL Hockey (NHL 92, EA 1991)",
   "about": "NHL 92's score box: the cartridge's squared frame with the two teams' logos in place of their names, each team's score under its logo (visitors left, home right). Each logo is 16 x 16 in the cartridge's colours, made at build: for the cartridge's teams from the NHL's 1993-94 logos (mods/scorebox92/logos, the all-star teams from the cartridge's own), with the expansion mod from each league folder's logos (art/logos/score, else its full-colour logo). 8 VRAM tiles and about 8 KB of ROM.",

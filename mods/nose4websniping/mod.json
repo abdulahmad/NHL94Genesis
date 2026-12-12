@@ -1,5 +1,6 @@
 {
   "title": "Pulled-goalie sniping fix",
+  "code": "NSNIPE",
   "section": "n4w-scoring",
   "about": "With a team's own goalie off the ice (a delayed penalty, or pulled late in the game), its shots from close in were always dead on target. They now take the usual accuracy roll. Some leagues like the sniping, so it is off in every preset. One instruction removed, in place: no ROM space.",
   "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",

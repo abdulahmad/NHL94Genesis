@@ -1,5 +1,6 @@
 {
   "title": "4-way play bug fix",
+  "code": "4WAYFIX",
   "section": "segacd-fixes",
   "source": "Fixed on NHL '94 Sega CD (EA, 1994)",
   "recommended": true,

@@ -1,5 +1,6 @@
 {
   "title": "Shootout shooters from Sc1",
+  "code": "NSOSC1",
   "section": "n4w-lines",
   "about": "A shootout's shooters come from each team's Sc1 line (the roster's, as Set Original Lines gives it), not the NLC line. Two bytes more code, in place.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",

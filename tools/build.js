@@ -453,7 +453,7 @@ fs.mkdirSync(OBJ, { recursive: true });
         const lst = () => { const a = path.join(BUILD, `${oname}.lst`), b = path.join(BUILD, `${oname} .lst`); if (fs.existsSync(a)) fs.renameSync(a, b); };
         return Promise.resolve(r).then((x) => { lst(); return x; });
     };
-    const defs = { CHECKSUM: checksum, LEAGUE: league };   // the mods' own switches are in modsrc/moddefs.inc
+    const defs = { CHECKSUM: checksum, LEAGUE: league, MEASURE: 0 };   // the mods' own switches are in modsrc/moddefs.inc; MEASURE 1 = lowFill's measuring assemble (past the room checks)
     // a mod with "relocate" (expansion: the league's pointers into the first 1 MB) gets the stock and this build's
     // listings when the other mods move that megabyte: the stock src/ is assembled, this build once, the mod's script
     // moves its pointers, then the real assemble
@@ -487,6 +487,17 @@ fs.mkdirSync(OBJ, { recursive: true });
         const d = modsLib.dropStock(modList, files, keep);
         fs.writeFileSync(path.join(BUILD, 'dropped.txt'), d.dropped.join('\n') + '\n', 'latin1');
         detail(`${d.dropped.length} stock blocks dropped (mod.json "drops")${d.notes.length ? ': ' + d.notes.join('; ') : ''}`, true);
+    }
+    // lowFill: the first MB's free room (after ModsLowEnd, below $FFF00) takes whole mod files from after $100000 (mods'
+    // code and "includeHigh" data, biggest first, while they fit), so everything after them, the PC sprites pool too,
+    // moves down: more base templates below $300000 (Abdul 2026-12-11 "as many templates as possible in the base ROM").
+    // Measured from an assemble's listing (before a relocate mod's, which reads the addresses of the final layout); the
+    // moved files end with a check that they stay below $FFF00.
+    if (modded && process.env.LOWFILL !== '0') {
+        if (!fs.existsSync(bin)) { const b = await assemble(name, SRCDIR, { ...defs, MEASURE: 1 }); if (!fs.existsSync(bin)) fail('assemble', 'the measuring assemble (lowFill)', b.out.split(/\r?\n/).filter((l) => /error/i.test(l)).slice(0, 8).join('\n')); }
+        const n = modsLib.lowFill(fs.readFileSync(lst, 'latin1'));
+        fs.rmSync(bin, { force: true });   // (the next assemble lays the moved files)
+        if (n.files.length) detail(`lowFill: ${n.files.length} mod files, ${Math.round(n.bytes / 1024)} KB, moved into the first MB's free room (${Math.round(n.room / 1024)} KB): ${n.files.join(', ')}`, true);
     }
     for (const m of modList.filter((x) => x.relocate)) {
         await stockref();

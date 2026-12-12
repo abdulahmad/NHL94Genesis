@@ -1,5 +1,6 @@
 {
   "title": "Sega CD sound choices",
+  "code": "CDSOUNDS",
   "section": "segacd-sound",
   "source": "From NHL '94 on Sega CD (EA, 1994)",
   "about": "The disc's sound ids: the breakaway \"ding\" is SFXbeep2 (not SFXbeep1) in breakaway, asspuckc and assnearest, and a pass always plays SFXpass (not one of four by the puck's height). No ROM space. Not recommended (Abdul 2026-12-07: the disc's sound choices are inferior to the cartridge's); kept for completeness, off unless you pick it, and not ticked by the segacd mod.",

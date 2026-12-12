@@ -6,8 +6,8 @@
 //   sets (PCS_ROSTERS, else ../NHLClassic or ../nhl-classic classic/rosters-modern), the native port (beside this repo:
 //   its PC-style gap pictures, and build/romleague for a league's palettes), EA-NHL-Tools (beside this repo) and
 //   Extracted/ (npm run build:retail first). Python 3 with numpy and pycdlib. About 10 minutes a set.
-//   93-94 and a league set: PCS_NBASE=4 (the pool must end below $300000: a league's colour photos go past it, mod.json
-//   "includeWindow"). A league set also PCS_TABHIGH=1 MAXP=6; its pcsprites.csv picks apply.
+//   93-94 and a league set: PCS_NBASE=5 (the pool must end below $300000: a league's colour photos go past it, mod.json
+//   "includeWindow", and the build's lowFill puts the mods' code in the first MB, so the pool starts at $140000). A league set also PCS_TABHIGH=1 MAXP=6; its pcsprites.csv picks apply.
 const fs = require('fs'), path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
@@ -43,14 +43,14 @@ for (const set of sets) {
         const { checkFolder } = require('../../tools/league/check');
         const r = checkFolder(lg, { season: true, fourlines: true, out: path.join(work, 'league') });
         if (r.errors || !r.league) die(`the ${set} league could not be made (${r.errors ? r.errors + ' errors' : 'the native port\'s romleague or the NHL 94 ROM is missing'})`);
-        Object.assign(env, { PCS_LEAGUE: lg, PCS_NBASE: process.env.PCS_NBASE || '4', PCS_TABHIGH: '1', MAXP: '6' });
+        Object.assign(env, { PCS_LEAGUE: lg, PCS_NBASE: process.env.PCS_NBASE || '5', PCS_TABHIGH: '1', MAXP: '6' });
         fs.mkdirSync(work, { recursive: true });
         console.log(`pcs:data ${set}: ${lg}`);
         run(['lgpal.py', r.league], env);
     } else {
         // 4 base templates: the pool (about 300 KB a template) must end below $300000 (the SSF2 windows) after a full
         // set's code (Recommended 93/94: $1C0000 to $2E1BA0); 7 (the tools' default) is 2 MB and passes it in every build
-        Object.assign(env, { PCS_NBASE: process.env.PCS_NBASE || '4' });
+        Object.assign(env, { PCS_NBASE: process.env.PCS_NBASE || '5' });
         fs.mkdirSync(work, { recursive: true }); console.log('pcs:data 93-94');
     }
     const done = reuse && ['pc95.pkl', 'groups4.pkl', 'fallback2_1.6.pkl'].every((f) => fs.existsSync(path.join(work, f)));

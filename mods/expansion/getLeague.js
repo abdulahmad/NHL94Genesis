@@ -77,7 +77,10 @@ for (const f of ['league.inc', 'league.bin', 'league.rel']) if (fs.existsSync(pa
     const win = [';\tmods/expansion: the league\'s colour photos that did not fit in the first MB (getLeague.js; read by colourcards\'',
         ';\tCcUnpack with SSF2 windows 6 and 7 paged home)'];
     pieces.forEach(([, n], k) => {
-        low.push(`\tIF LgPhLow&((*+${n})<=$FFF00)`, `LgPhotos${k}`, `\tincbin\t..\\output\\obj\\league-photos-${k}.bin`, '\tELSE', 'LgPhLow\tset\t0', '\tENDIF', `LgPhLow${k}\tequ\tLgPhLow`);
+        // (a colour piece never goes low: they all fit the window area, and the first MB's room goes to the mods' code
+        // and data instead (tools/build.js lowFill), which moves the PC sprites pool down: more base templates)
+        if (colourPiece[k]) low.push(`LgPhLow${k}\tequ\t0`);
+        else low.push(`\tIF LgPhLow&((*+${n})<=$FFF00)`, `LgPhotos${k}`, `\tincbin\t..\\output\\obj\\league-photos-${k}.bin`, '\tELSE', 'LgPhLow\tset\t0', '\tENDIF', `LgPhLow${k}\tequ\tLgPhLow`);
         (colourPiece[k] ? win : high).push(`\tIF LgPhLow${k}=0`, `LgPhotos${k}`, `\tincbin\t..\\output\\obj\\league-photos-${k}.bin`, '\tENDIF');
     });
     fs.writeFileSync(path.join(exp, 'league_photos_low.asm'), crlf(low), 'latin1');

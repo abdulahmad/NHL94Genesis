@@ -1,5 +1,6 @@
 {
   "title": "Overtime",
+  "code": "NOVERTIM",
   "section": "n4w-league",
   "about": "Overtime with fewer skaters (4 on 4 or 3 on 3; a penalty takes one more off, never below 3) and how long a regular season overtime lasts (the cartridge's 10:00; playoff overtime stays a full period). Every setting's first choice is the cartridge's, and nothing changes then.",
   "credits": "Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",

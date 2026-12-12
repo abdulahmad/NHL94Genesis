@@ -1,5 +1,6 @@
 {
   "title": "Sega CD Ron Barr script (text)",
+  "code": "CDSCRIPT",
   "section": "segacd-look",
   "source": "From NHL '94 on Sega CD (EA, 1994)",
   "about": "The MATCHUPS screen types the Sega CD's own Ron Barr script in place of the cartridge's: the arena's welcome, \"Let's take a look at tonight's matchups\", a paragraph on each team, then one on each position's player, home then visitors, with the matchup page turning to that position as on the disc. Text only: the disc's voice (52 MB) does not fit a cartridge. The script is written for the disc's rosters, so this brings in segacd-rosters. Needs GRAPH2.BIN from your own disc in cdbin/ (or SEGACD_DIR). About 60 KB.",

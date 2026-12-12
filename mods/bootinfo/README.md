@@ -11,8 +11,10 @@ then the notice that the ROM is free from the NHL94.com community. Start skips e
 
 The text comes from `output/obj/modinfo.inc`, which every modded build writes (`tools/mods.lib.js` `modInfo`):
 `ModName`, `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (one line, `X OF Y MODS
-INSTALLED`: mods ticked of all mods, hidden parts, a parent and the boot screen not counted), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper case, and `ModTeams equ N`.
-The mods grid uses its own 8x8 font (X11 misc-fixed 5x8, public domain) at VRAM tiles `$420`-`$47E` (`$400` + the ASCII
+INSTALLED`: mods ticked of all mods, hidden parts, a parent and the boot screen not counted), `ModMods` (the list A opens: one line a mod, its mod.json `code` then its title) and `ModModsN`, `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper case, and `ModTeams equ N`.
+Page 1 says PRESS A TO SEE THE MODS: A opens the list (`BiList`, 22 rows, Up/Down a line, held repeats, Left/Right a
+page, Start or B goes on to the next page).
+The mods line and list use their own 8x8 font (X11 misc-fixed 5x8, public domain) at VRAM tiles `$420`-`$47E` (`$400` + the ASCII
 code); the rest is the game's small font.
 
 From `src/bootinfo/bootinfo94.asm`:

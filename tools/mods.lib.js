@@ -351,6 +351,18 @@ function modCount(mods) {
     const real = (m) => !m.hidden && !m.always && !m.parent;
     return `${mods.filter(real).length} OF ${list().filter(real).length} MODS INSTALLED`;
 }
+// the boot page's mods list (press A): one line a mod this ROM has, its code then its title (40 columns of the 8x8
+// font: code in 8, a space, the title cut to 30), in the menu's order; ModMods = the lines (each 0-ended), ModModsN = how many
+function modLines(mods) {
+    const real = mods.filter((m) => !m.hidden && !m.always && !m.parent);
+    const safe = (t) => String(t).replace(/[^ -~]|['"]/g, '').replace(/\s+/g, ' ').trim();
+    const lines = real.map((m) => {
+        let t = safe(m.title || m.name);
+        if (t.length > 28) t = t.slice(0, 29).replace(/\s+\S*$/, '');
+        return `\tdc.b\t'${safe(m.code || romLabel(m.name).toUpperCase().slice(0, 8)).padEnd(8)} ${t}',0`;
+    });
+    return ['ModMods', ...lines, '\teven', `ModModsN\tequ\t${real.length}`];
+}
 function modInfo(mods, env = process.env, date = new Date()) {
     const txt = (s, n = 64) => String(s).toUpperCase().replace(/[^ -~]|['"]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
     const exp = mods.some((m) => m.name === 'expansion');
@@ -367,6 +379,7 @@ function modInfo(mods, env = process.env, date = new Date()) {
         `ModLeague\tdc.b\t'${txt(name) || 'LEAGUE'}',0`, '\teven',
         `ModList\tdc.b\t'${modCount(mods)}',0`, '\teven',   // ("X OF Y INSTALLED": too many mods for the page, Abdul 2026-12-10)
         `ModDate\tdc.b\t'${d}',0`, '\teven',
+        ...modLines(mods),
         `ModName\tdc.b\t'${txt(env.ROM_NAME || '', 24) || 'MODDED ROM'}',0`, '\teven',
         `ModTeams\tequ\t${teams}`, ''].join('\r\n');
 }
@@ -511,7 +524,7 @@ function prepare(mods) {
     // "includeLowGap": data that goes in the first MB's free room when it fits (expansion's colour photos, in pieces
     // that decide for themselves: the rest goes in its "includeHigh")
     const gap = mods.flatMap((m) => (m.includeLowGap || []).map((f) => `${eol}\tinclude\t${f}\t\t;mods/${m.name} (in the first MB's free room)`)).join('');
-    main = main.replace(fill, (l, ws) => `ModsLowEnd${gap}${eol}${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);
+    main = main.replace(fill, (l, ws) => `ModsLowEnd${gap}${eol}ModsGapEnd${eol}${ws}IF *<$100000${eol}${l}${eol}${ws}ENDIF`);   // (ModsGapEnd: lowFill's measure)
     const lines = [];
     // "first": its code right at $100000; then "saveRam" mods (code that runs with the save RAM mapped in at $200000:
     // savemap, season), which must end below $200000; then every other mod's code, anywhere up to 4 MB (savemap keeps
@@ -531,7 +544,7 @@ function prepare(mods) {
         main = main.slice(0, at) + topInc.join(eol) + eol + main.slice(at);
     }
     // ModsCodeEnd: where the mods' code ends (tools/modcost.py); "includeHigh" data after it, up to the cartridge's 4 MB
-    lines.push('ModsCodeEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' code is past 4 MB, the most a cartridge maps"', '\tENDIF');
+    lines.push('ModsCodeEnd', '\tIF ($400000<*)&(MEASURE=0)', '\t\tinform\t3,"The mods\' code is past 4 MB, the most a cartridge maps"', '\tENDIF');
     // the data the game reads first, then a mod whose data starts on a 128 KB boundary ("highAligned": pcsprites' tile
     // pool, which must end below the SSF2 windows at $300000), so the other data does not leave a gap before it; then
     // "includeBoot", data read only at power-on before any SSF2 window is paged (segacd-ealogo), then
@@ -542,7 +555,7 @@ function prepare(mods) {
     for (const m of order) for (const f of m.includeWindow || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (read with SSF2 windows 6 and 7 home: may pass $300000)`);
     for (const m of order) for (const f of m.includeBoot || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (read only at power-on, SSF2 windows as on the cartridge: may pass $300000)`);
     for (const m of order) for (const f of m.includeLast || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (never read by the game: may pass $300000)`);
-    lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
+    lines.push('ModsRomEnd', '\tIF ($400000<*)&(MEASURE=0)', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
     fs.writeFileSync(top, main + lines.join(eol) + eol, 'latin1');
     return notes;
 }
@@ -568,6 +581,60 @@ function spillFirstMB(eol) {
     fs.writeFileSync(f, [...src.slice(0, start), ...src.slice(end + 1)].join(eol), 'latin1');
     return [`;\t(tools/mods.lib.js) stock pictures moved from the end of the first MB: ${SPILL.join(', ')}, ${size} bytes`,
         `\tIF ((*+${size}-1)>>17)<>(*>>17)`, '\t\tcnop\t0,$20000', '\tENDIF', ...block];
+}
+// lowFill (tools/build.js): move whole mod files from after $100000 into the first MB's free room. listing = an assemble's
+// listing of modsrc/nhl94.asm as prepare() wrote it. Candidates: the mods' code ("include", not a "first" mod's) and their
+// non-aligned "includeHigh" data, i.e. the lines prepare() wrote with ";mods/NAME" after the "first" mods' code, up to
+// the PC sprites pool or the first includeWindow / includeBoot / includeLast line; each one's size = the next line's address minus its own. Biggest first while
+// the room (ModsLowEnd's gap end up to $FFF00, less a 1 KB margin: moving code can grow a branch) holds it.
+function lowFill(listing) {
+    const top = path.join(MODSRC, 'nhl94.asm');
+    const main = fs.readFileSync(top, 'latin1');
+    const eol = /\r\n/.test(main) ? '\r\n' : '\n';
+    const src = main.split(/\r?\n/);
+    const lst = listing.split(/\r?\n/);
+    const addrOf = (line, from) => {   // the listing line whose source is this line (searched forward)
+        for (let i = from; i < lst.length; i++) if (lst[i].endsWith(line) && /^[0-9A-F]{8}/.test(lst[i])) return [parseInt(lst[i].slice(0, 8), 16), i];
+        return [null, from];
+    };
+    const fillIf = src.indexOf('ModsGapEnd');
+    // (from the first mod file that is not a "first" mod's: the save RAM code may go low too, it only must stay below $200000)
+    const firsts = new Set(list().filter((m) => m.first).map((m) => m.name));
+    const first = src.findIndex((l) => { const m = l.match(/^\s+include\s+\S+\s+;mods\/(\S+)/); return m && !firsts.has(m[1]); });
+    if (fillIf < 0 || first < 0) return { files: [], bytes: 0, room: 0 };
+    let [gapEnd, at] = addrOf(src[fillIf], 0);
+    if (gapEnd == null) return { files: [], bytes: 0, room: 0 };
+    // the top-level lines after the save RAM check, in order, with addresses
+    const rows = [];
+    for (let i = first; i < src.length; i++) {
+        if (!src[i].trim()) continue;
+        const [a, j] = addrOf(src[i], at);
+        if (a == null) continue;
+        at = j + 1;
+        rows.push({ i, a, line: src[i] });
+    }
+    const stop = rows.findIndex((r) => /;mods\/\S+ \(read with SSF2|;mods\/\S+ \(read only at power-on|;mods\/\S+ \(never read/.test(r.line) || /^\s+include\s+pcsprites\\pcspool/.test(r.line));
+    const cands = [];
+    for (let k = 0; k < (stop < 0 ? rows.length - 1 : stop); k++) {
+        const r = rows[k];
+        const m = r.line.match(/^\s+include\s+(\S+)\s+;mods\/(\S+)/);
+        if (!m || r.a < 0x100000) continue;
+        if (process.env.LOWFILL_SKIP && new RegExp(process.env.LOWFILL_SKIP).test(m[1])) continue;
+        const size = rows[k + 1].a - r.a;
+        if (size > 0) cands.push({ ...r, file: m[1], size });
+    }
+    let room = 0xFFF00 - 0x400 - gapEnd;
+    const total = room;
+    const take = [];
+    for (const c of cands.sort((x, y) => y.size - x.size)) if (c.size + (c.size & 1) <= room) { take.push(c); room -= c.size + (c.size & 1); }
+    if (!take.length) return { files: [], bytes: 0, room: total };
+    take.sort((x, y) => x.i - y.i);
+    const gone = new Set(take.map((t) => t.i));
+    const ins = [`;\t(tools/mods.lib.js lowFill) mod files moved from after $100000 into the first MB's free room`,
+        ...take.map((t) => `${t.line}`), '\teven', '\tIF *>$FFF00', '\t\tinform\t3,"lowFill: the mod files moved into the first MB pass $FFF00"', '\tENDIF'];
+    const out = [...src.slice(0, fillIf), ...ins, ...src.slice(fillIf).filter((_, k) => !gone.has(k + fillIf))];
+    fs.writeFileSync(top, out.join(eol), 'latin1');
+    return { files: take.map((t) => t.file), bytes: take.reduce((n, t) => n + t.size, 0), room: total };
 }
 function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); }
 
@@ -709,4 +776,4 @@ function dropStock(mods, files, keep = new Set()) {
     return { dropped, kept, notes };
 }
 
-module.exports = { eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { lowFill, eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

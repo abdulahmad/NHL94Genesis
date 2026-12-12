@@ -67,6 +67,18 @@ for (const m of lib.list()) for (const st of m.settings || []) {
     say(!bad.length, bad.length ? `mods with no known section: ${bad.map((m) => `${m.name} (${m.section || 'none'})`).join(', ')}` : 'every mod has a section');
 }
 
+// every mod the boot page lists has its own code: 1-8 characters, A-Z and 0-9, no two the same (the boot page's mods
+// list, Abdul 2026-12-11: "every mod gets an 8-char code name")
+{
+    const real = mods.filter((m) => !m.hidden && !m.always && !m.parent);
+    const bad = real.filter((m) => !/^[A-Z0-9]{1,8}$/.test(m.code || ''));
+    say(!bad.length, bad.length ? `mods with no code (1-8 of A-Z 0-9): ${bad.map((m) => m.name).join(', ')}` : 'every mod has a code');
+    const seen = new Map();
+    for (const m of real) if (m.code) seen.set(m.code, [...(seen.get(m.code) || []), m.name]);
+    const dup = [...seen].filter(([, n]) => n.length > 1);
+    say(!dup.length, dup.length ? `codes used twice: ${dup.map(([c, n]) => `${c} (${n.join(', ')})`).join('; ')}` : 'every code is different');
+}
+
 // the catalog's rules (tools/catalog.js, the one mod list every menu follows): every mod the menus show has a one-line
 // "source" (or credits), and no page holds more than 9 mods (Abdul 2026-12-11: past that, split it into sub-sections)
 {

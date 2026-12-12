@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // catalog.js: output/catalog.json, the one list every mod menu follows (npm run catalog; not kept in git, so parallel
 // changes to mods never clash over it: anything that needs it runs this, or require('./catalog').catalog()). npm run
-// check:mods checks its rules (problems()). It holds the menu tree (mods/sections.json), every mod the menus show (its name, title, section, source,
+// check:mods checks its rules (problems()). It holds the menu tree (mods/sections.json), every mod the menus show (its name, title, code, section, source,
 // credits, whether it is recommended, its family, what it needs and clashes with, its settings) and the presets
 // (mods/presets.json, with their settings). The NHL9X Studio copies it; the native port and NHL Classic check their Mods
 // rows against it (same ids, titles, sections and preset values). Hidden mods (parts built in with others) and a
@@ -18,6 +18,7 @@ function catalog() {
     const row = (m) => {
         const o = { name: m.name, title: m.title || m.name, section: m.section };
         o.source = m.source || null;
+        if (m.code) o.code = m.code;   // (the boot page mods list's 8-character code)
         if (m.credits) o.credits = m.credits;
         if (m.recommended) o.recommended = true;
         if (m.group) o.group = m.group;

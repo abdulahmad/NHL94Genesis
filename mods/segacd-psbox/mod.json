@@ -1,5 +1,6 @@
 {
   "title": "Sega CD penalty-shot box",
+  "code": "CDPSBOX",
   "section": "segacd-play",
   "source": "From NHL '94 on Sega CD (EA, 1994)",
   "about": "While the PENALTY SHOT (or shootout) box is up, A is ignored and a d-pad press only shortens the box, as on the Sega CD; the cartridge passes the pad on to the player. A few bytes.",

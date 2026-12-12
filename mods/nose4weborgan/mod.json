@@ -1,5 +1,6 @@
 {
   "title": "Organ music after a pause",
+  "code": "NORGAN",
   "section": "n4w-sound",
   "about": "The organ carries on with its song after a pause, from where it was, instead of staying quiet until the next song starts. The pause frees every slot of the music driver and nothing started the song again. 74 bytes of RAM at PALflag+$A00, about 200 bytes after the first MB.",
   "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",

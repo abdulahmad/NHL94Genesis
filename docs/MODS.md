@@ -22,7 +22,7 @@ build lays the mods you pick over a copy of `src/`.
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
-| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 4 base templates on a 4 MB cartridge, more with the SSF2 mapper. Every build with it writes the ROM sizes (see ROM sizes below): `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-10mb.bin`, `-32mb.bin` (the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
+| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 5 base templates on a 4 MB cartridge, more with the SSF2 mapper. Every build with it writes the ROM sizes (see ROM sizes below): `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-10mb.bin`, `-32mb.bin` (the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
 | `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
@@ -97,7 +97,8 @@ my-league` (a folder path, `studio-leagues/leagues/current`, `__segacd__` for Se
 stock one). The pick is kept in `mods.config.json` (`"league": "leagues/my-league"`), and `--list` shows the leagues there
 are. Init Studio sets once: `git submodule update --init studio-leagues`. Every modded build writes `output/obj/modinfo.inc` for the boot
 screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (one line, `X OF Y MODS INSTALLED`: hidden
-parts, parents and the boot screen not counted), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
+parts, parents and the boot screen not counted), `ModMods` (one line a mod for the list A opens on the boot page: its
+`code`, then its title, cut to 28 at a word) and `ModModsN`, `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
 
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
 and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (`art/ice/`, the default),
@@ -142,6 +143,7 @@ A patch hunk is found by its own lines: if an earlier mod moved them, the hunk s
 ```json
 {
   "title": "Realistic organ",
+  "code": "ORGAN",
   "about": "One paragraph: what the mod does, what it needs, what it costs.",
   "include": ["sound\\organmap.asm"],
   "includeHigh": ["sound\\organ94.asm"],
@@ -150,6 +152,9 @@ A patch hunk is found by its own lines: if an earlier mod moved them, the hunk s
   "needs": ["other mod"]
 }
 ```
+
+`code`: every mod the menu shows has one, 1-8 characters of A-Z and 0-9, no two the same (`check:mods` checks): the
+boot page's mods list (press A) shows it before the title. NOSE4Web fixes start with N, Sega CD ones with CD.
 
 `title`, `about`, `section` and `source` are required (`source` may be left out when `credits` says it). `source` is one
 line of at most 100 characters, with no links, that every menu shows beside the mod: where it comes from and who found
@@ -266,10 +271,10 @@ window is paged (segacd-ealogo's logo and voice), then `"includeLast"` data the 
 files for tools), which may pass `$300000`.
 
 `"includeLowGap"` files go right after the stock code (`ModsLowEnd`), in the first MB's free room: since the drops and
-the sprite trim (below) a league build has about 460 KB there. Expansion's colour photos use it: getLeague.js cuts the
-league's `league-photos.bin` into pieces of whole photos (about 32 KB, `output/obj/league-photos-N.bin`), and each piece
-goes low while it and every piece before it fit below `$100000` (`league_photos_low.asm`). The rest go after the
-PC sprites pool (`league_photos_win.asm`, in `"includeWindow"`), or after the code for pieces of grey photos
+the sprite trim (below) a league build has about 460 KB there. getLeague.js cuts the league's `league-photos.bin` into pieces of whole photos (about 32 KB,
+`output/obj/league-photos-N.bin`); a grey piece goes low while it and every piece before it fit below `$100000`
+(`league_photos_low.asm`). Colour pieces never go low: they go after the PC sprites pool (`league_photos_win.asm`,
+in `"includeWindow"`), and the room goes to lowFill (below). Grey pieces that do not fit go after the code
 (`league_photos.asm`, in `includeHigh`: the game's own UnpackPicture reads those). The assembler decides it, so no
 second build is needed; relocLeague.js points every photo at its piece (`league-photos.json`, labels `LgPhotosN`).
 
@@ -279,9 +284,17 @@ second build is needed; relocLeague.js points every photo at its piece (`league-
 `PcsSetWin` set, kept in `PcsWinNow6/7`). With the colour photos there, the pool starts 512 KB lower, which is room for
 two more base templates.
 
-Recommended current (2026-12-11, colour photos past the pool): stock code and hooks to `$8DF30`, 13 photo pieces to
-`$F7E10`, league and save RAM code to `$15F900`, other code to `$16FEE8`, organ and the other high data, the PC sprites
-pool at `$1A0000` (4 base templates), the other 12 photo pieces from about `$2EC000`, everything to about `$36C000`.
+lowFill (tools/build.js, `tools/mods.lib.js` `lowFill`): after a measuring assemble (`MEASURE=1`: the room checks are
+off in it), whole mod files from after `$100000` (the mods' code, save RAM code too, and their non-aligned
+`"includeHigh"` data; not a `"first"` mod's, not the PC sprites pool or anything after it) move into the first MB's free
+room, biggest first while they fit (1 KB margin, and an assembler check that they end below `$FFF00`). Everything after
+them moves down, the PC sprites pool too: room for one more base template. It runs before a relocate mod's assemble
+(expansion's relocLeague.js reads the final addresses).
+
+Recommended current (2026-12-12, lowFill): stock code and hooks to `$8DF30`, 44 mod files (446 KB: season, savemap,
+the other mods' code, organ's data) to `$FD5C4`, the league at `$100000` to `$12C6C6`, the PC sprites pool at `$140000`
+(5 base templates) to about `$29F500`, its tables, the 25 colour photo pieces from about `$2CDCDA`, everything to about
+`$3B8000`.
 
 ## ROM sizes
 
@@ -322,7 +335,7 @@ in, about 100 ms. The PC sprites page their banks only when the teams' jerseys a
 never during play. Everywhere else the plain SSF2 mapper pages it. The header stays the plain one, so the save RAM stays
 the Sega mapper's (`$A130F1`) on every system. Checked in Genesis Plus GX (2026-12-11): the 32 MB Recommended current
 ROM boots with 58 templates found and plays, and the 7 MB Recommended 93/94 with 9. Not run on a Mega EverDrive Pro.
-Since #444 (4 base templates): 60 and 10.
+Since #444 (4 base templates): 60 and 10. Since lowFill (5 base templates): 4 / 10 / 32 MB Recommended current = 5 / 17 / 61.
 
 Genesis Plus GX 1.7.4 (2022, still in some RetroArch and Linux packages) puts `$200000-$3FFFFF` back to the plain ROM
 when the save RAM goes out (`$A130F1` = 0), which drops windows 6 and 7. Newer versions and the hardware keep them.
