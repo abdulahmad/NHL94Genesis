@@ -21,7 +21,8 @@ so none of the save rules below apply there (Abdul 2026-12-12).
   season's modes) `SetupStart` shows a pop-up over the setup screen (a `Framer` box filled with the setup font's blank cells, the menu
   panel's look): **A** erases the save's player records, lines, playoffs and season (as a new
   save: the season's default rosters and lines for this roster) and makes the save this roster's, then starts; **B** goes
-  back to the menu. Team records, crowd records and the name log stay.
+  back to the menu; in a Regular Game, where only User Records would write the save, **C** plays it with User Records
+  Off and leaves the save alone. Team records, crowd records and the name log stay.
 
 | Piece | Where |
 | --- | --- |

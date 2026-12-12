@@ -169,11 +169,22 @@ LgSaveAsk							;SetupStart, first: with another roster than the save's, before 
 	movem.l	d0-d7/a0-a6,-(sp)
 	move	sr,-(sp)
 	move	#$2500,sr
-	bsr.w	LgPopup
+	moveq	#0,d5					;d5 1: only User Records would write the save (Regular Game): C plays without
+	tst.w	(OptPlayMode).w			;them (Abdul 2026-12-12)
+	bne.s	.pop
+	moveq	#1,d5
+.pop	bsr.w	LgPopup
 .lp	moveq	#4,d0
 	jsr	(waitx).l
 	btst	#abut,d1
 	bne.s	.a
+	tst.w	d5
+	beq.s	.b
+	btst	#cbut,d1
+	beq.s	.b
+	move.w	#1,(OptUserRec).w		;C: User Records Off, the save left as it is
+	bra.s	.go
+.b
 	btst	#bbut,d1
 	beq.s	.lp
 	jsr	(forceblack).l			;B: back to the menu
@@ -186,7 +197,7 @@ LgSaveAsk							;SetupStart, first: with another roster than the save's, before 
 	move.w	(OptPlayMode).w,(TempOptPlayMode).w
 	jmp	(GameSetUp).l
 .a	bsr.w	LgSaveErase
-	move	(sp)+,sr
+.go	move	(sp)+,sr
 	movem.l	(sp)+,d0-d7/a0-a6
 .x	rts
 
@@ -195,7 +206,7 @@ LgPopY	equ	6
 LgPopW	equ	38
 LgPopH	equ	19
 
-LgPopup								;the pop-up: a framed box (the menu's frame) filled with the setup font's
+LgPopup								;(d5 1: the C line too) the pop-up: a framed box (the menu's frame) filled with the setup font's
 									;background, its lines in the setup font (the menu's look)
 	jsr	(printz).l
 	String	CC_Font1,LgPopX,LgPopY
@@ -221,21 +232,27 @@ LgPopup								;the pop-up: a framed box (the menu's frame) filled with the setu
 	moveq	#LgPopY+9,d2
 	bsr.w	LgPopName
 	lea	.t2(pc),a0
-	moveq	#LgPopY+12,d2
+	moveq	#LgPopY+11,d2
 	bsr.w	LgPopText
 	lea	.t3(pc),a0
-	moveq	#LgPopY+14,d2
+	moveq	#LgPopY+13,d2
 	bsr.w	LgPopText
 	lea	.t4(pc),a0
-	moveq	#LgPopY+16,d2
+	moveq	#LgPopY+15,d2
 	bsr.w	LgPopText
-	rts
+	tst.w	d5
+	beq.s	.x
+	lea	.t5(pc),a0
+	moveq	#LgPopY+17,d2
+	bsr.w	LgPopText
+.x	rts
 .blank	dc.b	'                                    ',0
 .t0	dc.b	' The save is for',0
 .t1	dc.b	' Playing this roster',0
 .t2	dc.b	' erases the saved season, playoffs,',0
 .t3	dc.b	' lines and player records.',0
 .t4	dc.b	' A  Erase and start        B  Back',0
+.t5	dc.b	' C  Play without User Records',0
 	even
 
 LgPopName							;roster d0's title on row d2, indented
