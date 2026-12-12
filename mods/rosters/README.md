@@ -11,21 +11,22 @@ so none of the save rules below apply there (Abdul 2026-12-12).
   SSF2 bank past the 4 MB: the whole of window 2 with that roster's `league.bin` in place of roster 1's
   (`appendRosters`, which also fills the `LGROSTER` table: the count and the bank numbers). The rosters must have the same
   teams count, playoff teams and first team; PC jerseys, 93 fight data and score box logos are roster 1's.
-- **Roster line**: the game setup menu's last line (`setuplines`, `ROSTERS`), also in the season mod's menu in every Play
-  Mode. Left / right writes the roster's bank to `$A130F5`, reads the lines and playoffs it may use and redraws the team
+- **Roster line**: in the season mod's menu (the Recommended presets) right above Team 1, in every Play Mode (`SMKey`
+  orders it; Abdul 2026-12-12); in the cartridge's own menu (no season mod) the last line (`setuplines`, `ROSTERS`). Left / right writes the roster's bank to `$A130F5`, reads the lines and playoffs it may use and redraws the team
   blocks.
 - **The save's roster**: two bytes before the save checksum (`SaveMirrorBytes-4`: `$A5`, the roster). The game boots on it
   (`LgRosterBoot`, after `InitSaveRAM`); an old save or a new one is roster 1's.
 - **Another roster than the save's** plays without the save's lines and playoffs (`ReadLineData` gives zeros, a new save's)
   and never writes them (`WriteLineData` skips). Before a game that writes the save (User Records On, the playoffs, the
-  season's modes) `SetupStart` shows a page: **A** erases the save's player records, lines, playoffs and season (as a new
+  season's modes) `SetupStart` shows a pop-up over the setup screen (a `Framer` box filled with the setup font's blank cells, the menu
+  panel's look): **A** erases the save's player records, lines, playoffs and season (as a new
   save: the season's default rosters and lines for this roster) and makes the save this roster's, then starts; **B** goes
   back to the menu. Team records, crowd records and the name log stay.
 
 | Piece | Where |
 | --- | --- |
 | `LgRosterBoot`, `LgRosterChange`, `LgSaveAsk`, `LgSaveErase`, the `LGROSTER` table | `src/rosters/rosters94.asm` |
-| `LgRostersBuilt`, `LgRosterNames`, `LgRosterStrings` (20-character line values) | `modsrc/expansion/league_rosters.asm` (`mods/expansion/getLeague.js`) |
+| `LgRostersBuilt`, `LgRosterNames`, `LgRosterStrings` (20-character line values), `LgRosterTitles` (the pop-up's) | `modsrc/expansion/league_rosters.asm` (`mods/expansion/getLeague.js`) |
 | Hooks: `Begin` after `InitSaveRAM`, `ReadLineData`, `WriteLineData`, `SetupStart` | `src.patch` |
 
 RAM: `LgRosterNow` `PALflag+$C80` (word, the Roster line's value), `LgRosterSave` `PALflag+$C82`.

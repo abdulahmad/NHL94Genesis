@@ -160,25 +160,23 @@ LgSaveNeeded						;ne: the game about to start writes the save (User Records On,
 	rts
 
 LgSaveAsk							;SetupStart, first: with another roster than the save's, before a game that
-									;writes the save, the page: A erase and start, B back to the menu
+									;writes the save, a pop-up over the setup screen: A erase and start, B back to
+									;the menu
 	bsr.w	LgRosterMine
 	beq.s	.x
-	bsr.s	LgSaveNeeded
+	bsr.w	LgSaveNeeded
 	beq.s	.x
 	movem.l	d0-d7/a0-a6,-(sp)
 	move	sr,-(sp)
 	move	#$2500,sr
-	jsr	(forceblack).l
-	moveq	#$18,d0
-	jsr	(waitx).l
-	bsr.w	LgAskPage
+	bsr.w	LgPopup
 .lp	moveq	#4,d0
 	jsr	(waitx).l
 	btst	#abut,d1
 	bne.s	.a
 	btst	#bbut,d1
 	beq.s	.lp
-	jsr	(forceblack).l			;B: back to the menu, as it was
+	jsr	(forceblack).l			;B: back to the menu
 	moveq	#$18,d0
 	jsr	(waitx).l
 	move	(sp)+,sr
@@ -187,77 +185,93 @@ LgSaveAsk							;SetupStart, first: with another roster than the save's, before 
 	move.w	(OptLine).w,(TmpOptLine2).w	;(GameSetUp puts these back)
 	move.w	(OptPlayMode).w,(TempOptPlayMode).w
 	jmp	(GameSetUp).l
-.a	jsr	(forceblack).l
-	moveq	#$18,d0
-	jsr	(waitx).l
-	bsr.w	LgSaveErase
-	jsr	(setoptions).l			;the setup screen's set-up again (still black) for what comes next
+.a	bsr.w	LgSaveErase
 	move	(sp)+,sr
 	movem.l	(sp)+,d0-d7/a0-a6
 .x	rts
 
-LgAskPage							;the page (bootinfo's screen): whose save it is, what starting erases, A / B
-	jsr	(BiSetup).l
+LgPopX	equ	1						;the pop-up: a framed box over the screen's middle (Framer and printsmall: map 1)
+LgPopY	equ	6
+LgPopW	equ	38
+LgPopH	equ	19
+
+LgPopup								;the pop-up: a framed box (the menu's frame) filled with the setup font's
+									;background, its lines in the setup font (the menu's look)
+	jsr	(printz).l
+	String	CC_Font1,LgPopX,LgPopY
+	moveq	#LgPopW,d0
+	moveq	#LgPopH,d1
+	jsr	(Framer).l
+	moveq	#LgPopY+1,d2			;the inside: the setup font's blank cells (the menu panel's hatching)
+.cl	lea	.blank(pc),a0
+	bsr.w	LgPopText
+	addq.w	#1,d2
+	cmp.w	#LgPopY+LgPopH-1,d2
+	blt.s	.cl
 	lea	.t0(pc),a0
-	moveq	#4,d2
-	move.w	#$4000,d3				;yellow
-	bsr.w	.line
-	moveq	#0,d3
-	lea	.t1(pc),a0
-	moveq	#7,d2
-	bsr.w	.line
+	moveq	#LgPopY+2,d2
+	bsr.w	LgPopText
 	move.w	(LgRosterSave).w,d0
-	moveq	#9,d2
-	move.w	#$2000,d3				;green
-	bsr.w	.name
-	moveq	#0,d3
-	lea	.t2(pc),a0
-	moveq	#12,d2
-	bsr.w	.line
+	moveq	#LgPopY+4,d2
+	bsr.w	LgPopName
+	lea	.t1(pc),a0
+	moveq	#LgPopY+7,d2
+	bsr.w	LgPopText
 	move.w	(LgRosterNow).w,d0
-	moveq	#14,d2
-	move.w	#$2000,d3
-	bsr.w	.name
-	moveq	#0,d3
+	moveq	#LgPopY+9,d2
+	bsr.w	LgPopName
+	lea	.t2(pc),a0
+	moveq	#LgPopY+12,d2
+	bsr.w	LgPopText
 	lea	.t3(pc),a0
-	moveq	#17,d2
-	bsr.w	.line
+	moveq	#LgPopY+14,d2
+	bsr.w	LgPopText
 	lea	.t4(pc),a0
-	moveq	#19,d2
-	bsr.w	.line
-	lea	.t5(pc),a0
-	moveq	#21,d2
-	bsr.w	.line
-	move.w	#$4000,d3
-	lea	.t6(pc),a0
-	moveq	#24,d2
-	bsr.w	.line
-	moveq	#0,d3
-	lea	.t7(pc),a0
-	moveq	#26,d2
-	bsr.w	.line
-	move.w	#$18,(palcount).w		;fade in
+	moveq	#LgPopY+16,d2
+	bsr.w	LgPopText
 	rts
-.line	moveq	#38,d0
-	moveq	#1,d1
-	jmp	(BiText).l
-.name	lea	LgRosterNames,a0		;roster d0's name (d0 >= 0)
+.blank	dc.b	'                                    ',0
+.t0	dc.b	' The save is for',0
+.t1	dc.b	' Playing this roster',0
+.t2	dc.b	' erases the saved season, playoffs,',0
+.t3	dc.b	' lines and player records.',0
+.t4	dc.b	' A  Erase and start        B  Back',0
+	even
+
+LgPopName							;roster d0's title on row d2, indented
+	lea	LgRosterTitles,a0
 	bra.s	.n1
 .n0	tst.b	(a0)+
 	bne.s	.n0
 .n1	dbf	d0,.n0
-	moveq	#36,d0
-	moveq	#3,d1
-	jmp	(BiText).l
-.t0	dc.b	'THE SAVE BELONGS TO ANOTHER ROSTER',0
-.t1	dc.b	'THE SAVE',$27,'S ROSTER',0
-.t2	dc.b	'THIS GAME',$27,'S ROSTER',0
-.t3	dc.b	'STARTING ERASES THE SAVED SEASON,',0
-.t4	dc.b	'PLAYOFFS, LINES AND PLAYER RECORDS.',0
-.t5	dc.b	'TEAM AND USER RECORDS STAY.',0
-.t6	dc.b	'A   ERASE THE SAVE AND START',0
-.t7	dc.b	'B   BACK',0
-	even
+	movem.l	a0,-(sp)
+	lea	(BiBuf+2).w,a1
+	move.l	#'    ',(a1)+
+	bra.s	LgPopCopy
+LgPopText							;text a0 (0 ends it) on row d2 inside the box, in the setup font (the menu's names' map)
+	movem.l	a0,-(sp)
+	lea	(BiBuf+2).w,a1
+LgPopCopy
+	move.b	(a0)+,(a1)+
+	bne.s	LgPopCopy
+	subq.w	#1,a1
+	move.l	a1,d0
+	btst	#0,d0
+	beq.s	.ev
+	clr.b	(a1)+					;(even)
+.ev	move.l	a1,d0
+	sub.l	#BiBuf,d0
+	move.w	d0,(BiBuf).w			;String: its length word (with itself)
+	move.w	#LgPopX+1,(printx).w
+	move.w	d2,(printy).w
+	clr.w	(printa).w
+	clr.w	(printm).w
+	bset	#3,(sflags6).w			;the setup font
+	lea	(BiBuf).w,a1
+	jsr	(printsmall).l
+	bclr	#3,(sflags6).w
+	movem.l	(sp)+,a0
+	rts
 
 LgSaveErase							;the save becomes this roster's: its player records, lines, playoffs and season
 									;cleared (as a new save: ClearSRAM's, the season's defaults with it), team and
@@ -297,4 +311,4 @@ LgSaveErase							;the save becomes this roster's: its player records, lines, pl
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-	include	expansion\league_rosters.asm	;LgRostersBuilt, LgRosterNames, LgRosterStrings (getLeague.js)
+	include	expansion\league_rosters.asm	;LgRostersBuilt, LgRosterNames, LgRosterStrings, LgRosterTitles (getLeague.js)

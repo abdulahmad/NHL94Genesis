@@ -307,7 +307,8 @@ function leagues(env = process.env) {
 function league(name, env = process.env) {
     if (!name || /^(cartridge|stock|nhl94)$/i.test(name)) return leagues(env)[0];
     const all = leagues(env);
-    let hit = all.find((l) => l.name === name) || all.find((l) => l.name === 'leagues/' + name)
+    const sid = /^studio:(.+)$/.exec(name);   // ("studio:ID": an NHL9X Studio league, as Studio's Build page writes it)
+    let hit = (sid && all.find((l) => l.kind === 'studio' && l.dir && path.basename(l.dir) === sid[1])) || all.find((l) => l.name === name) || all.find((l) => l.name === 'leagues/' + name)
         || (fs.existsSync(path.join(name, 'teams.csv')) ? leagueEntry(name, path.resolve(name), leagueTitle(name), 'custom') : null);
     if (!hit && (name === SEGACD_LEAGUE || /^segacd$/i.test(name))) {
         hit = all.find((l) => l.kind === 'segacd');

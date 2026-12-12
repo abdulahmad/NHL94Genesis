@@ -15,7 +15,8 @@
 
 SMRows	equ	6							;menu rows on the screen
 	IF ROSTERS
-SMRoster	equ	$12+2*(MSU+FIGHT+CPU+FOURLINES)	;the rosters mod's Roster line (setuplines' last), in every Play Mode
+SMRoster	equ	$12+2*(MSU+FIGHT+CPU+FOURLINES)	;the rosters mod's Roster line (setuplines' last), in every Play Mode,
+									;shown above Team 1 (SMKey)
 SMLast	equ	SMRoster
 	ELSE
 SMLast	equ	$10+2*(MSU+FIGHT+CPU)		;the last line's d7 (Line Changes, or the last extra line)
@@ -233,21 +234,73 @@ SMSelectable						;d0 = 1 when the cursor can stop on line d7: shown, and not Co
 	moveq	#0,d0
 .x	rts
 
-SMPos								;d0 = line d7's row in the whole menu: the shown lines before it
+SMKey								;d0 = line d7's place in the menu's order: its number, the Roster line's 3
+	move.w	d7,d0					;(rosters mod: above Team 1, Abdul 2026-12-12)
+	IF ROSTERS
+	cmp.w	#SMRoster,d0
+	bne.s	.x
+	moveq	#3,d0
+	ENDIF
+.x	rts
+
+SMPos								;d0 = line d7's row in the whole menu: the shown lines before it (SMKey)
 	movem.l	d1-d2/d7,-(sp)
-	move.w	d7,d1
+	bsr.s	SMKey
+	move.w	d0,d1
 	moveq	#0,d2
 	moveq	#0,d7
 .loop
-	cmp.w	d1,d7
-	bge.s	.x
+	cmp.w	#SMLast,d7
+	bgt.s	.x
+	bsr.s	SMKey
+	cmp.w	d1,d0
+	bge.s	.n
 	bsr.w	SMShown
 	add.w	d0,d2
-	addq.w	#2,d7
+.n	addq.w	#2,d7
 	bra.s	.loop
 .x
 	move.w	d2,d0
 	movem.l	(sp)+,d1-d2/d7
+	rts
+
+SMNext								;d7 = the next line the cursor can stop on from line d7, down (d4 > 0) or up,
+									;in SMKey's order; none: d7 stays
+	movem.l	d0-d3/d6,-(sp)
+	move.w	d7,d6
+	bsr.s	SMKey
+	move.w	d0,d1					;d1 = the line's place
+	moveq	#-1,d2					;d2 = the best line, d3 its place
+	moveq	#0,d7
+.l	bsr.w	SMSelectable
+	tst.w	d0
+	beq.s	.n
+	bsr.s	SMKey
+	tst.w	d4
+	bmi.s	.up
+	cmp.w	d1,d0
+	ble.s	.n
+	tst.w	d2
+	bmi.s	.take
+	cmp.w	d3,d0
+	bge.s	.n
+	bra.s	.take
+.up	cmp.w	d1,d0
+	bge.s	.n
+	tst.w	d2
+	bmi.s	.take
+	cmp.w	d3,d0
+	ble.s	.n
+.take	move.w	d7,d2
+	move.w	d0,d3
+.n	addq.w	#2,d7
+	cmp.w	#SMLast,d7
+	ble.s	.l
+	move.w	d6,d7
+	tst.w	d2
+	bmi.s	.x
+	move.w	d2,d7
+.x	movem.l	(sp)+,d0-d3/d6
 	rts
 
 SMMaxFirst							;d0 = setupfirstline's most: the shown lines - SMRows, at least 0
@@ -270,17 +323,7 @@ SMMove								;Move the cursor from line d7 by d0 (2 down, -2 up, 0 stay) to the
 	beq.w	.view
 	move.w	d0,d4
 	move.w	d7,d5
-.next
-	add.w	d4,d5
-	bmi.w	.view					;nothing above
-	cmp.w	#SMLast,d5
-	bgt.w	.view					;nothing below
-	exg	d5,d7
-	bsr.w	SMSelectable
-	exg	d5,d7
-	tst.w	d0
-	beq.s	.next
-	move.w	d5,d7
+	bsr.w	SMNext					;(none above or below: it stays)
 .view								;first line: the row shows, at most SMMaxFirst
 	bsr.w	SMPos
 	cmp.w	(setupfirstline).w,d0
