@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Face-off close-up part mapper</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="A pixel painting tool for mapping hockey jersey parts onto the face-off close-up player sprites. Pick a part from the reference skater, paint it on the larger sprite frames, and preview the result in a chosen jersey's colours.">
+<style>
+:root { --bg:#15171c; --panel:#1e2128; --line:#2d323c; --text:#e7e9ed; --dim:#9aa1ad; --acc:#4da3ff; }
+* { box-sizing:border-box; } body { margin:0; font:13px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+header { display:flex; gap:12px; align-items:center; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+header h1 { font-size:14px; margin:0 6px 0 0; } select, button { background:#0f1115; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 8px; font:inherit; cursor:pointer; }
+button.on { background:var(--acc); border-color:var(--acc); color:#fff; } button.save { background:#4cc38a; color:#06140c; border:0; font-weight:600; margin-left:auto; }
+main { display:grid; grid-template-columns:220px auto auto 1fr; gap:14px; padding:12px; align-items:start; }
+#parts div { display:flex; align-items:center; gap:6px; padding:2px 6px; border-radius:4px; cursor:pointer; } #parts div.on { background:#2a3140; outline:1px solid var(--acc); }
+#parts i { width:14px; height:14px; border:1px solid #000; display:inline-block; } #parts b { font-weight:400; flex:1; } #parts small { color:var(--dim); }
+canvas { image-rendering:pixelated; border:1px solid var(--line); background:#c8e6ec; } .cap { color:var(--dim); font-size:12px; margin:4px 0; }
+.tabs button { margin-right:3px; } .row { display:flex; gap:6px; align-items:center; margin:6px 0; flex-wrap:wrap; }
+#strip canvas { margin-right:4px; }
+</style></head><body>
+<header>
+  <h1>Face-off close-up: PC jersey parts</h1>
+  <label>Jersey <select id="jersey"></select></label>
+  <label>Logo <select id="logo"></select></label>
+  <span class="tabs" id="tabs"></span>
+  <button id="mPaint" class="on">Paint</button><button id="mFill">Fill</button>
+  <label>Shade <select id="shade"><option value="-1">keep</option><option value="0">light</option><option value="1">mid</option><option value="2">dark</option></select></label>
+  <button id="undo">Undo</button>
+  <label>Copy from <select id="copyFrom"></select></label><button id="copy">Copy</button>
+  <label><input type="checkbox" id="showParts" checked> Part colours</label>
+  <button class="save" id="save">Save</button>
+</header>
+<main>
+  <div><div class="cap">Parts (click one, or click a pixel of the PC skater)</div><div id="parts"></div></div>
+  <div><div class="cap">NHL 95 PC anthem skater</div><canvas id="pc"></canvas></div>
+  <div><div class="cap">Close-up frame: left button paints, right button picks</div><canvas id="ed"></canvas><div class="cap" id="info"></div></div>
+  <div><div class="cap">Preview: 3x, then 4:3 (frame, the other frames, the anthem skater)</div><canvas id="pv"></canvas><div id="strip"></div></div>
+</main>
+<script>
+const PARTCOL = { helmet:'#ff3030', yolk1:'#ffb000', yolk2:'#ffe070', yolk3:'#c08000', yolkCorner:'#a06000', shoulderPatch:'#ff70ff', jersey:'#f0f0f0',
+  armUpper:'#60c0ff', forearm:'#2080ff', armStripe1:'#00e000', armStripe2:'#80ff80', armStripe3:'#008000', waist1:'#0000ff', waist2:'#8080ff', waist3:'#000080',
+  pants:'#8b5a2b', pantsStripe1:'#d09060', pantsStripe2:'#603010', socks:'#ff80c0', socksStripe1:'#ff00ff', socksStripe2:'#a000a0', crest:'#ffff00', goalieMask:'#888', none:'#404040' };
+let DB = null, D, frame = '1', part = 'jersey', mode = 'paint', L = {}, hist = [], jer = 0, logo = null, logoImg = null;
+const $ = (id) => document.getElementById(id);
+const key = (x, y) => x + ',' + y;
+const hex = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+const snap = (c) => c.map((v) => Math.min(252, Math.round(v / 36) * 36));
+const lum = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+async function load() {
+  D = window.EMBED || await fetch('/data').then((r) => r.json());
+  if (window.EMBED) { try { const s = JSON.parse(localStorage.getItem('fomap-labels') || 'null'); if (s && s.frames) D.labels = s; } catch (e) {} }
+  if (window.EMBED && window.claude) {          // (the published page: the labels are kept in its db, where Claude reads them)
+    claude.use('db').then(async (db) => {
+      if (!db) return; DB = db;
+      try {
+        const fr = {}; let any = false;
+        for (const f of '123456') { const s = await db.doc('frames/f' + f).get(); if (s.exists) { fr[f] = JSON.parse(s.data().px); any = true; } }
+        if (any) { for (const f of '123456') if (fr[f]) { L[f] = new Map(); for (const [x, y, p, s] of fr[f]) L[f].set(key(x, y), [p, s]); } draw(); $('info').textContent = 'Loaded your saved parts.'; }
+      } catch (e) {}
+    });
+  }
+  for (const f of '123456') { L[f] = new Map(); for (const [x, y, p, s] of (D.labels.frames || {})[f] || []) L[f].set(key(x, y), [p, s]); }
+  $('jersey').innerHTML = D.jerseys.map((j, i) => '<option value="' + i + '">' + j.name + '</option>').join('');
+  $('logo').innerHTML = '<option value="">(none)</option>' + D.logos.map((t) => '<option>' + t + '</option>').join('');
+  $('tabs').innerHTML = [...'123456'].map((f) => '<button data-f="' + f + '">Frame ' + f + '</button>').join('');
+  $('copyFrom').innerHTML = [...'123456'].map((f) => '<option>' + f + '</option>').join('');
+  const parts = [...Object.keys(D.parts).filter((p) => p !== 'goalieMask'), 'crest', 'none'];
+  $('parts').innerHTML = parts.map((p) => '<div data-p="' + p + '"><i style="background:' + PARTCOL[p] + '"></i><b>' + p + '</b><small></small></div>').join('');
+  pickJersey(0); draw();
+}
+function pickJersey(i) {
+  jer = i; const j = D.jerseys[i];
+  const t = j.name.replace(/^95PC /, '').split(' ')[0]; if (D.logos.includes(t)) { $('logo').value = t; setLogo(t); }
+  draw();
+}
+function setLogo(t) { logo = t; if (!t) { logoImg = null; draw(); return; } const im = new Image(); im.onload = () => { logoImg = im; draw(); }; im.src = window.EMBED ? D.logoData[t] : '/logo/' + t; }
+function partColour(p, s) {           // the jersey's colour for a part at a shade (its PC values, lightest first)
+  const j = D.jerseys[jer], vs = (D.parts[p] || []).map((v) => j.col[v]).filter(Boolean).sort((a, b) => lum(b) - lum(a));
+  if (!vs.length) return null; return snap(vs[Math.min(s, vs.length - 1)]);
+}
+function bounds(px) { let x0 = 99, y0 = 99, x1 = -99, y1 = -99; for (const [x, y] of px) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; }
+// the frame in the jersey: parts coloured, the rest in the cartridge's colours, the crest's logo over the crest pixels
+function shade(f) {
+  const px = D.frames[f], out = new Map(), lab = L[f];
+  for (const [x, y, c] of px) {
+    const l = lab.get(key(x, y));
+    let col = D.stock[c];
+    if (l && l[0] !== 'none' && l[0] !== 'crest') col = partColour(l[0], l[1]) || col;
+    if (l && l[0] === 'crest') col = partColour('jersey', l[1]) || col;
+    out.set(key(x, y), col);
+  }
+  const cr = px.filter(([x, y]) => (lab.get(key(x, y)) || [])[0] === 'crest');
+  if (cr.length && logoImg) {
+    const b = bounds(cr), w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1;
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.drawImage(logoImg, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data;
+    for (const [x, y] of cr) {
+      const i = ((y - b.y0) * w + (x - b.x0)) * 4, a = d[i + 3] / 255; if (a < 0.25) continue;
+      const base = out.get(key(x, y)), edge = !cr.some(([X, Y]) => Math.abs(X - x) + Math.abs(Y - y) === 1 && false);
+      out.set(key(x, y), snap([0, 1, 2].map((k) => d[i + k] * a + base[k] * (1 - a))));
+    }
+  }
+  return out;
+}
+function draw() {
+  if (!D) return;
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.f === frame));
+  document.querySelectorAll('#parts div').forEach((d) => { d.classList.toggle('on', d.dataset.p === part); const c = partColour(d.dataset.p, 0); d.querySelector('small').textContent = ''; d.title = c ? hex(c) : ''; });
+  // PC skater
+  const j = D.jerseys[jer], S = 10, pc = $('pc'); pc.width = 26 * S; pc.height = 40 * S; let g = pc.getContext('2d'); g.fillStyle = '#c8e6ec'; g.fillRect(0, 0, pc.width, pc.height);
+  for (const [x, y, v] of D.pc) { const c = j.col[v]; if (!c) continue; g.fillStyle = hex(snap(c)); g.fillRect((x + 3) * S, (y + 2) * S, S, S); }
+  // editor
+  const px = D.frames[frame], b = bounds(px), E = 13, ed = $('ed'); ed.width = (b.x1 - b.x0 + 3) * E; ed.height = (b.y1 - b.y0 + 3) * E; g = ed.getContext('2d');
+  g.fillStyle = '#c8e6ec'; g.fillRect(0, 0, ed.width, ed.height); ed.dataset.x0 = b.x0 - 1; ed.dataset.y0 = b.y0 - 1;
+  const sh = shade(frame), showP = $('showParts').checked;
+  for (const [x, y, c] of px) {
+    const l = L[frame].get(key(x, y)), X = (x - b.x0 + 1) * E, Y = (y - b.y0 + 1) * E;
+    g.fillStyle = hex(sh.get(key(x, y))); g.fillRect(X, Y, E, E);
+    if (showP && l) { g.fillStyle = PARTCOL[l[0]]; g.fillRect(X + 3, Y + 3, E - 6, E - 6); }
+  }
+  // preview: 3x then 4:3 (x 8/7)
+  const pv = $('pv'), P3 = 3, W = Math.round(56 * P3 * 8 / 7); pv.width = W * 2 + 20; pv.height = 56 * P3; g = pv.getContext('2d'); g.fillStyle = '#c8e6ec'; g.fillRect(0, 0, pv.width, pv.height);
+  const one = (f, ox) => { const s = shade(f); for (const [x, y] of D.frames[f]) { g.fillStyle = hex(s.get(key(x, y))); g.fillRect(ox + Math.floor((x + 48) * P3 * 8 / 7), (y + 52) * P3, Math.ceil(P3 * 8 / 7), P3); } };
+  one(frame, 0);
+  for (const [x, y, v] of D.pc) { const c = j.col[v]; if (!c) continue; g.fillStyle = hex(snap(c)); g.fillRect(W + 20 + Math.floor((x + 10) * P3 * 8 / 7), (y + 14) * P3, Math.ceil(P3 * 8 / 7), P3); }
+  $('strip').innerHTML = '';
+  for (const f of '123456') { const c = document.createElement('canvas'); c.width = 70; c.height = 62; const q = c.getContext('2d'); q.fillStyle = '#c8e6ec'; q.fillRect(0, 0, 70, 62); const s = shade(f); for (const [x, y] of D.frames[f]) { q.fillStyle = hex(s.get(key(x, y))); q.fillRect(x + 54, y + 56, 1, 1); } c.style.width = '140px'; c.title = 'Frame ' + f; c.onclick = () => { frame = f; draw(); }; $('strip').appendChild(c); }
+}
+function at(e) { const ed = $('ed'), r = ed.getBoundingClientRect(), E = 13; return [Math.floor((e.clientX - r.left) / E) + +ed.dataset.x0, Math.floor((e.clientY - r.top) / E) + +ed.dataset.y0]; }
+function stockAt(x, y) { const p = D.frames[frame].find((q) => q[0] === x && q[1] === y); return p ? p[2] : null; }
+function defaultShade(c) { return ({ 12: 0, 10: 0, 11: 1, 13: 2, 5: 0, 4: 1, 3: 2, 9: 0, 8: 2 })[c] ?? 1; }
+function setPx(x, y) {
+  const c = stockAt(x, y); if (c == null) return;
+  const s = +$('shade').value, old = L[frame].get(key(x, y));
+  const nv = part === 'none' ? null : [part, s >= 0 ? s : old ? old[1] : defaultShade(c)];
+  hist[hist.length - 1].push([frame, key(x, y), old]);
+  if (nv) L[frame].set(key(x, y), nv); else L[frame].delete(key(x, y));
+}
+function fill(x, y) {
+  const c = stockAt(x, y); if (c == null) return; const seen = new Set([key(x, y)]), q = [[x, y]];
+  while (q.length) { const [a, b] = q.pop(); setPx(a, b); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(a + dx, b + dy); if (!seen.has(k) && stockAt(a + dx, b + dy) === c) { seen.add(k); q.push([a + dx, b + dy]); } } }
+}
+let down = false;
+$('ed').addEventListener('contextmenu', (e) => e.preventDefault());
+$('ed').addEventListener('mousedown', (e) => {
+  const [x, y] = at(e);
+  if (e.button === 2) { const l = L[frame].get(key(x, y)); part = l ? l[0] : 'none'; draw(); return; }
+  hist.push([]); down = true; if (mode === 'fill') { fill(x, y); down = false; } else setPx(x, y); draw();
+});
+$('ed').addEventListener('mousemove', (e) => { const [x, y] = at(e); const l = L[frame].get(key(x, y)); $('info').textContent = x + ', ' + y + '  cartridge colour ' + stockAt(x, y) + '  part ' + (l ? l[0] + ' (' + ['light', 'mid', 'dark'][l[1]] + ')' : '-'); if (down) { setPx(x, y); draw(); } });
+addEventListener('mouseup', () => { down = false; });
+$('pc').addEventListener('click', (e) => {
+  const r = $('pc').getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / 10) - 3, y = Math.floor((e.clientY - r.top) / 10) - 2;
+  const p = D.pc.find((q) => q[0] === x && q[1] === y); if (!p) return;
+  for (const [n, vs] of Object.entries(D.parts)) if (vs.includes(p[2])) { part = n; const k = vs.indexOf(p[2]); $('shade').value = String(Math.min(k, 2)); draw(); return; }
+  if (p[2] >= 0xC0) { part = 'crest'; draw(); }
+});
+$('parts').addEventListener('click', (e) => { const d = e.target.closest('[data-p]'); if (d) { part = d.dataset.p; draw(); } });
+$('tabs').addEventListener('click', (e) => { if (e.target.dataset.f) { frame = e.target.dataset.f; draw(); } });
+$('jersey').onchange = (e) => pickJersey(+e.target.value);
+$('logo').onchange = (e) => setLogo(e.target.value);
+$('showParts').onchange = draw;
+$('mPaint').onclick = () => { mode = 'paint'; $('mPaint').classList.add('on'); $('mFill').classList.remove('on'); };
+$('mFill').onclick = () => { mode = 'fill'; $('mFill').classList.add('on'); $('mPaint').classList.remove('on'); };
+$('undo').onclick = () => { const h = hist.pop(); if (!h) return; for (const [f, k, old] of h.reverse()) { if (old) L[f].set(k, old); else L[f].delete(k); } draw(); };
+$('copy').onclick = () => { const s = $('copyFrom').value; if (s === frame) return; hist.push([]); for (const [x, y] of D.frames[frame]) { const k = key(x, y); hist[hist.length - 1].push([frame, k, L[frame].get(k)]); const v = L[s].get(k); if (v) L[frame].set(k, v); else L[frame].delete(k); } draw(); };
+$('save').onclick = async () => {
+  const frames = {}; for (const f of '123456') frames[f] = [...L[f]].map(([k, v]) => [...k.split(',').map(Number), v[0], v[1]]);
+  if (window.EMBED) {          // (the page on its own: kept in this browser, and in the page's db when it has one)
+    try { localStorage.setItem('fomap-labels', JSON.stringify({ frames })); } catch (e) {}
+    let ok = true;
+    if (DB) { for (const f of '123456') { try { await DB.doc('frames/f' + f).set({ px: JSON.stringify(frames[f]) }); } catch (e) { ok = false; } } }
+    $('save').textContent = DB ? (ok ? 'Saved' : 'Not saved: try again') : 'Saved in this browser only'; setTimeout(() => ($('save').textContent = 'Save'), 2500); return;
+  }
+  const r = await fetch('/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ frames }) }).then((r) => r.json());
+  $('save').textContent = r.ok ? 'Saved' : 'Not saved'; setTimeout(() => ($('save').textContent = 'Save'), 1500);
+};
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'z') $('undo').click(); });
+load();
+</script></body></html>

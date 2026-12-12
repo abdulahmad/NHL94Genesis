@@ -141,3 +141,12 @@ explains what each data file is for in the ROM.
 
 Still to do: read the league folder's `pcsprites-templates.csv` and `pcsprites.csv` (the NHL9X Studio's Cartridge jerseys
 tab writes them) in place of `PCS_CHOICES`.
+
+## The face-off close-up's jersey parts (being made)
+
+`python3 mods/pcsprites/tools/fomap.py` opens a page for painting which PC jersey part (helmet, yoke, sleeves, arm /
+waist / sock stripes, socks, pants, crest) each pixel of the close-up players is (FaceOff.anim frames 1-6), with NHL 95 PC's
+anthem skater beside it to pick parts from and a 3x, 4:3 preview in any jersey. Save writes
+`mods/pcsprites/faceoff-parts.json` (our own labels, no game pixels). `--html OUT.html` writes the page on its own, data
+inside. `mods/pcsprites/tools/eapack.py` is the EA packed-art decoder fomap.py imports to unpack FaceOff.anim's tiles
+(a module, not run on its own). The close-up drawn from these parts in each jersey's colours comes next (native port first, then the ROM).
