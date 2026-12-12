@@ -35,14 +35,15 @@ same template: cap on, pads on, legs out in front, no stick.
 The picture is AdamCatalyst's backup goalie from his NHL 94 2024 Edition rink (after slapshot67's original), pixel for
 pixel, recoloured in NHL 95 PC's sprite colours so every jersey template colours him like its other bench men: jersey
 A5 with shades A6 / A7, shoulders A3, skin 85 / 87, cap 92 with a B2 peak, pants B1 / B4 with a B2 stripe, pads 97 / 9B
-/ 9A with 92, 9C and B4 stripes, blade 08.
+/ 9A with 92, 9C and B4 stripes. His skate blade takes palette slot 15 of the template, the cartridge's light blue
+($A84 in every team's PC palette, as the stock bench man's blade): `benchGoalie.js` checks it.
 
 | What | Where |
 | --- | --- |
 | The goalie's picture and the seated man's (text grids of PC colours, facing left as stored) | `benchGoalie.js` (`GOALIE`, `MAN`) |
-| Prebuild: the goalie in every template, 8 chars a template | `node mods/benchstaff/benchGoalie.js` runs pcsprites' prebuild first (prebuilds run in name order, and that one empties `output/pcs/`), reads `output/pcs/pcsbox.bin`, writes `output/obj/pcsgoal.bin`; without the pcsprites mod it does nothing |
+| Prebuild: the goalie in every template, 16 chars a template (pads pose A, then pose B) | `node mods/benchstaff/benchGoalie.js` runs pcsprites' prebuild first (prebuilds run in name order, and that one empties `output/pcs/`), reads `output/pcs/pcsbox.bin`, writes `output/obj/pcsgoal.bin`; without the pcsprites mod it does nothing |
 | The data in the ROM | `src/benchstaff/goalie94.asm` (`PcsGoal`, includeHigh) |
-| The switch | `if BENCHSTAFF` in pcsprites' `PcsBenchComp` (man 8 reads `PcsGoal`, found from the man's own template: `(a5 - PcsBox) / 448 * 256`) and `PcsBnMen` (the goalie's head does not turn: man 3 turns in his place; he still drinks) |
+| The switch | `if BENCHSTAFF` in pcsprites' `PcsBenchComp` (man 8 reads `PcsGoal`, found from the man's own template: `(a5 - PcsBox) / 448 * 512`) and `PcsBnMen` (the goalie's head does not turn: man 3 turns in his place; he still drinks) |
 
 `benchGoalie.js` needs no colour table: every colour the goalie uses is one the seated man already has, so each goalie
 pixel takes the palette slot the man's pixel of the same PC colour has in that template's `pcsbox.bin`. It stops if a
@@ -51,11 +52,20 @@ picture 26 plus the stick `mods/pcsprites/tools/box.py` gives him; data made bef
 
 Nothing here is read from a game: the build reads only `output/pcs/` (never committed).
 
-RAM: none. VRAM: none (the bench's own tiles). ROM: 256 bytes a template (about 4 KB). Frame time: none (the benches are
-built once at rink load).
+## Pads shuffle
+
+AdamCatalyst's goalie fidgets: his pads sprite flips between two poses over a cycle of 10 frames of 10 game frames
+(frames 0, 3 and 8 one pose, the rest the other). Ours does the same with the goalie's own tiles: pose B is pose A with
+the pads (from 17 rows down) and everything from row 22 down moved 2 pixels toward the ice and 1 down (`POSE_B` in
+`benchGoalie.js`). `PcsBenchComp` builds the bench in pose A and keeps each tile of his pads (bench y 80 on, 3 a
+bench) in RAM in both poses; `PcsGkAnim` (from `PcsBenchAnim`, every PC tick) sends them by the frame's DMA list when
+the pose changes. Both benches move together; a stopped instant replay holds still.
+
+RAM: `PALflag+$D50`-`$EF3` (`PcsGkRam`: pose, cycle, up to 6 tiles of 68 bytes). VRAM: none (the bench's own tiles).
+ROM: 512 bytes a template (about 8 KB). Frame time: the benches are built once at rink load; a pose change queues 6
+tiles (192 bytes) of DMA.
 
 Checked in Genesis Plus GX (2026-12-12): `--mods benchstaff,bench-floor,rink-solid,ice-white` (coaches, cartridge men) and `--mods benchstaff,bench-floor,rink-solid,ice-white,pcsprites` (coaches, PC men, goalie): a random look on each bench at the opening face-off.
-(2026-12-12).
 
 ## Credits
 

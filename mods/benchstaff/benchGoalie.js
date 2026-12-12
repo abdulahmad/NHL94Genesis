@@ -1,5 +1,9 @@
-// benchstaff prebuild: the backup goalie's picture in every jersey template -> output/pcs/pcsgoal.bin (8 chars a template,
-// laid out as the side-view box man's in pcsbox.bin: 2 chars across, 4 down, the chars going down then across).
+// benchstaff prebuild: the backup goalie's two pictures in every jersey template -> output/pcs/pcsgoal.bin (16 chars a template:
+// pose A, then pose B, each laid out as the side-view box man's in pcsbox.bin: 2 chars across, 4 down, down then across).
+// Pose B is AdamCatalyst's pads shuffle (his bench animation's second pads sprite): the pads and skates (the pad colours from
+// row 17 down, everything from row 22 down) moved 2 pixels toward the ice and 1 down; the bench shows A on 3 of every 10
+// steps (pcs94.asm PcsGkAnim). The skate blade (08) is drawn in slot 15, the cartridge's light blue skate blades, which is
+// $A84 in every jersey's palette (checked below).
 //
 // The goalie is AdamCatalyst's backup goalie (his NHL 94 2024 Edition rink: cap, pads, legs out in front), pixel for
 // pixel, facing left as the box man is stored, in NHL 95 PC's sprite colours as our seated man wears them: jersey A5 with
@@ -89,7 +93,26 @@ if (!fs.existsSync(file)) { console.error('benchstaff: no output/pcs/pcsbox.bin 
 const box = fs.readFileSync(file), n = box.length / (14 * 32);
 if (!Number.isInteger(n)) { console.error('benchstaff: output/pcs/pcsbox.bin is not 14 chars a template'); process.exit(1); }
 const at = (x, y) => y * 4 + (x & 8) * 16 + ((x & 7) >> 1);
-const out = Buffer.alloc(n * 8 * 32);
+// pose B: AdamCatalyst's second pads sprite (stored facing left: toward the ice is x - 2)
+const PAD = new Set(['97', '9B', '9A', '9C', '92']);
+const POSE_B = GOALIE.map((r) => r.map(() => '..'));
+for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
+    const v = GOALIE[y][x], moves = v !== '..' && ((y >= 17 && PAD.has(v)) || y >= 22);
+    if (!moves) { if (v !== '..') POSE_B[y][x] = v; continue; }
+}
+for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
+    const v = GOALIE[y][x], moves = v !== '..' && ((y >= 17 && PAD.has(v)) || y >= 22);
+    if (moves && y + 1 < 32 && x - 2 >= 0) POSE_B[y + 1][x - 2] = v;
+}
+const teams = path.join(dir, 'pcsteams.bin');
+if (fs.existsSync(teams)) {
+    const t = fs.readFileSync(teams);
+    for (let j = 0; j + 68 <= t.length; j += 68)
+        if (t.readUInt16BE(j + 32) !== 0xA84 || t.readUInt16BE(j + 66) !== 0xA84) {
+            console.error('benchstaff: a jersey in output/pcs/pcsteams.bin has no $A84 light blue in slot 15 (the goalie\'s skate blade)'); process.exit(1);
+        }
+}
+const out = Buffer.alloc(n * 16 * 32);
 for (let t = 0; t < n; t++) {
     const slot = { '..': 0 };
     for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
@@ -101,12 +124,15 @@ for (let t = 0; t < n; t++) {
         }
         slot[v] = s;
     }
-    for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
-        const s = slot[GOALIE[y][x]];
-        out[t * 256 + at(x, y)] |= x & 1 ? s : s << 4;
-    }
+    slot['08'] = 15;                                   // (the skate blade: the cartridge's light blue)
+    [GOALIE, POSE_B].forEach((pic, p) => {
+        for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
+            const s = slot[pic[y][x]];
+            out[t * 512 + p * 256 + at(x, y)] |= x & 1 ? s : s << 4;
+        }
+    });
 }
 const obj = path.join(dir, '..', 'obj');
 fs.mkdirSync(obj, { recursive: true });
 fs.writeFileSync(path.join(obj, 'pcsgoal.bin'), out);
-console.log(`benchstaff: the backup goalie in ${n} templates -> output/obj/pcsgoal.bin`);
+console.log(`benchstaff: the backup goalie (two pads poses) in ${n} templates -> output/obj/pcsgoal.bin`);
