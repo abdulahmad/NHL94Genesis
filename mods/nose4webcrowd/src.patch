@@ -1,0 +1,13 @@
+diff --git a/src/helpers94.asm b/src/helpers94.asm
+index d6752da..fd9d2eb 100644
+--- a/src/helpers94.asm
++++ b/src/helpers94.asm
+@@ -4,7 +4,7 @@
+ 
+ SetSflags8Bit1						;Always sets sflags8 bit 1 (the bclr is skipped).
+ 									;Called from updateplayers
+-	bra.w	.set					;(the bclr below is always skipped)
++	;nose4webcrowd: the bclr below runs (was bra.w .set): the bonus follows the crowd meter
+ 	bclr	#1,(sflags8).w
+ 	bra.w	.ex
+ .set								;set bit 1 of sflags8

@@ -3,6 +3,7 @@
   "section": "n4w-goalies",
   "about": "How long a goalie may hold the puck before the whistle (also after a dive catch), and how far a goalie you control may go: to either side of the net, out of the net without the puck, and up the ice with it before the whistle. Every setting's first choice is the cartridge's. Numbers only, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "prebuild": "values.js",
   "settings": [
@@ -108,6 +109,33 @@
           "title": "140 (farther)"
         }
       ]
+    },
+    {
+      "env": "N4W_GOALIE_DELAY",
+      "title": "Hold B to take the goalie",
+      "choices": [
+        {
+          "value": "",
+          "title": "17",
+          "about": "the cartridge's count"
+        },
+        {
+          "value": "8",
+          "title": "8 (sooner)"
+        },
+        {
+          "value": "12",
+          "title": "12"
+        },
+        {
+          "value": "24",
+          "title": "24"
+        },
+        {
+          "value": "34",
+          "title": "34 (later)"
+        }
+      ]
     }
   ],
   "values": [
@@ -158,7 +186,34 @@
       "file": "engine/logic94.asm",
       "find": "\tcmp.w\t#$FF56,d1",
       "to": "\tcmp.w\t#${nh},d1"
+    },
+    {
+      "env": "N4W_GOALIE_DELAY",
+      "file": "engine/logic94.asm",
+      "find": "\tmove.w\t#$1111,(bholdtimer",
+      "to": "\tmove.w\t#${h2}{h2},(bholdtimer",
+      "count": 2
+    },
+    {
+      "env": "N4W_GOALIE_DELAY",
+      "file": "engine/logic94.asm",
+      "find": "\tmove.b\t#$11,(bholdtimer",
+      "to": "\tmove.b\t#${h2},(bholdtimer",
+      "count": 6
     }
   ],
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 0,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.6, 7.8],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 0.0,
+    "ownLines": 0.0
+  }
 }

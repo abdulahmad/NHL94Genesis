@@ -3,6 +3,20 @@
   "section": "n4w-lines",
   "about": "With line changes Off (or Auto), the teams play their Sc1 line all game, not the NLC (no line change) line. Six bytes more code.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 6,
+    "codeBytes": 0,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.3, 5.8],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -8.5,
+    "ownLines": -0.0
+  }
 }

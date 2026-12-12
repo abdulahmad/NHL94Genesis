@@ -3,6 +3,7 @@
   "section": "n4w-teams",
   "about": "How far hot and cold swing a player's ratings each game: the cartridge rolls -9 to +8 for each. Number only, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "prebuild": "values.js",
   "settings": [
@@ -38,5 +39,18 @@
       "to": "\tmove.w\t#{v},d0\t"
     }
   ],
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 0,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.6, 7.8],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 0.0,
+    "ownLines": 0.0
+  }
 }

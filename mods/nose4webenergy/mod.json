@@ -1,8 +1,9 @@
 {
   "title": "Energy and skating",
-  "section": "n4w-skating",
+  "section": "n4w-energy",
   "about": "With line changes on: how fast players tire on the ice and get their energy back on the bench, what a C-button speed burst costs and gives, and how sharply a skater stops and turns. Every setting's first choice is the cartridge's. Numbers only, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "prebuild": "values.js",
   "settings": [
@@ -101,6 +102,38 @@
           "title": "100 (longer slide)"
         }
       ]
+    },
+    {
+      "env": "N4W_STAMINA",
+      "title": "Unlimited stamina",
+      "choices": [
+        {
+          "value": "",
+          "title": "Off",
+          "about": "the cartridge's"
+        },
+        {
+          "value": "1",
+          "title": "On",
+          "about": "no energy is ever lost: skating, hits and holds"
+        }
+      ]
+    },
+    {
+      "env": "N4W_SKATE_DRAIN",
+      "title": "Skating costs energy",
+      "choices": [
+        {
+          "value": "",
+          "title": "Yes",
+          "about": "the cartridge's"
+        },
+        {
+          "value": "0",
+          "title": "No",
+          "about": "hits, holds and bursts still cost energy"
+        }
+      ]
     }
   ],
   "values": [
@@ -151,7 +184,32 @@
       "file": "engine/logic94.asm",
       "find": "\tsubi.w\t#$96,Yvel(a3)",
       "to": "\tsubi.w\t#${h},Yvel(a3)"
+    },
+    {
+      "env": "N4W_STAMINA",
+      "file": "engine/collide94.asm",
+      "find": "\tmove.w\td0,tmpde(a2,d1.w)\n",
+      "to": "\t;nose4webenergy N4W_STAMINA: the new energy is not kept (was move.w d0,tmpde(a2,d1.w))\n"
+    },
+    {
+      "env": "N4W_SKATE_DRAIN",
+      "file": "engine/logic94.asm",
+      "find": "\ttst.w\t(OptLine).w\n\tbne.w\trtss2\n\tmove.w\t(HVcount).l,d0",
+      "to": "\ttst.w\t(OptLine).w\n\tbra.w\trtss2\t\t\t\t\t;nose4webenergy N4W_SKATE_DRAIN: skating costs nothing (was bne.w)\n\tmove.w\t(HVcount).l,d0"
     }
   ],
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 0,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.6, 7.8],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 0.0,
+    "ownLines": 0.0
+  }
 }

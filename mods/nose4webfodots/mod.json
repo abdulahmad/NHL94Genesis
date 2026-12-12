@@ -1,11 +1,25 @@
 {
   "title": "Faceoffs on the dots",
-  "section": "cartbugs",
+  "section": "rosterpack",
   "about": "Every faceoff on one of the nine dots, as in today's NHL: centre ice after a goal, the penalised team's end after a penalty, and otherwise the nearest of the four neutral zone dots or the four end zone dots (the cartridge drops the puck near where play stopped). A league rule: a league folder's format.ini [rules] faceoff_dots = 1 ticks it.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "include": [
     "n4w\\fodots94.asm"
   ],
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": -2,
+    "codeBytes": 108,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [7.1, 6.7],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -2.5,
+    "ownLines": 0.0
+  }
 }

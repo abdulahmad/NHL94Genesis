@@ -1,0 +1,46 @@
+{
+  "title": "Puck friction",
+  "section": "n4w-skating",
+  "about": "How fast the puck slows on the ice: it loses 1/512 of its speed a frame in the cartridge (a pass receiver and a sliding skater the same). Nothing in the air. Number only, in place: no ROM space.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos's forum post; our own code.",
+  "source": "Option in NOSE4Web (Tickenest), from chaos (NHL94 forums)",
+  "recommended": false,
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_PUCK_FRICTION",
+      "title": "The puck slides",
+      "choices": [
+        {
+          "value": "",
+          "title": "As the cartridge",
+          "about": "1/512 of its speed lost a frame"
+        },
+        {
+          "value": "8",
+          "title": "Less far",
+          "about": "1/256 a frame"
+        },
+        {
+          "value": "10",
+          "title": "Farther",
+          "about": "1/1024 a frame"
+        },
+        {
+          "value": "11",
+          "title": "Much farther",
+          "about": "1/2048 a frame"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_PUCK_FRICTION",
+      "file": "engine/logic94.asm",
+      "find": "\tmoveq\t#9,d2\t\t\t\t\t;this value used when player receiving pass",
+      "to": "\tmoveq\t#{v},d2\t\t\t\t\t;this value used when player receiving pass"
+    }
+  ],
+  "group": "nose4web"
+}

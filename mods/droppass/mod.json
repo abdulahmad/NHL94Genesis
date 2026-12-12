@@ -11,5 +11,18 @@
   "conflicts": [
     "nose4webrocketpass"
   ],
-  "recommended": true
+  "recommended": true,
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 1718,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [7.3, 7.1],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -1.2,
+    "ownLines": 1.5
+  }
 }

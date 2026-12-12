@@ -9,23 +9,28 @@ core=Core(str(CORE)); core.load(rom)
 import random; rng=random.Random(SEED)
 B=0xFFDEF2+0x640
 def line(r): return r if r<=0xEA else r-0xE5+235
-L=[]; lastn=None; seen=0; presses=[900+SEED+600*k for k in range(6)]
-T0=presses[-1]+600
-for f in range(T0+N):
-    if f in presses and not (f==presses[-1] and f-seen<30): core.set_buttons(0,['START'])
+# START every 600 frames through the boot pages and menus until the game is on (a game loop ended in the last 30
+# frames: perfprobe's counter moved), up to 10 presses; the measured part starts 600 frames after the first loop
+L=[]; lastn=None; seen=None; presses=[900+SEED+600*k for k in range(10)]
+T0=presses[-1]+600; f=0
+while f<T0+N:
+    if f in presses and seen is None: core.set_buttons(0,['START'])
     if f-10 in presses: core.set_buttons(0,[])
     if f>=T0 and SEED and (f-T0)%20==0:                            # a different game per seed: player 1 skates about, passes and shoots
         k=rng.random()
         core.set_buttons(0,[rng.choice(['UP','DOWN','LEFT','RIGHT','UP','DOWN'])]+(['C'] if k<.08 else ['B'] if k<.2 else []))
     core.run()
     n=core.ram_w(B+6)
-    if n!=lastn: seen=f
+    if n!=lastn and lastn is not None:
+        if seen is None: T0=f+600
+        seen=f
     if f>=T0 and n!=lastn and lastn is not None:
         w=[core.ram_w(B+o) for o in range(0,18,2)]
         vs,ve,he,_,hs,_,_,vb,hb=w
         L.append(dict(f=f,vs=vs,vb=vb,ve=ve,ls=line(hs>>8),lb=line(hb>>8),le=line(he>>8)))
     lastn=n
     if f>=T0 and (f-T0)%6000==0: core.screenshot(f'{out}/f{f}.png')
+    f+=1
 for a,b in zip(L,L[1:]): a['gap']=(b['vs']-a['vs'])&0xFFFF
 L=[x for x in L[:-1] if x['gap']<5 and (x['ve']-x['vs'])&0xFFFF<5]
 for x in L:

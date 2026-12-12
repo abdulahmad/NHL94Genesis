@@ -1,0 +1,35 @@
+diff --git a/src/engine/penalty94.asm b/src/engine/penalty94.asm
+index 842569f..0932c30 100644
+--- a/src/engine/penalty94.asm
++++ b/src/engine/penalty94.asm
+@@ -771,7 +771,7 @@ updatepentime						;update the time remaining on all penalized players, once a s
+ 	bne.w	rtss2
+ 	sub.w	d7,(Penaltytimer).w
+ 	bpl.w	rtss2
+-	addi.w	#jps,(Penaltytimer).w	;jps
++	addi.w	#60,(Penaltytimer).w	;nose4webrealtime: 60 a second (was #jps, 24)
+ 	bset	#sf3icetime,(sflags3).w	;one second tick
+ 	bsr.w	chkatop					;attack time stat
+ 	jsr	(updatePPTeamTime).l
+diff --git a/src/engine/video94.asm b/src/engine/video94.asm
+index dfad2b7..7149ace 100644
+--- a/src/engine/video94.asm
++++ b/src/engine/video94.asm
+@@ -28,7 +28,7 @@ VBlank								;Main vblank code for game play (VBint target, set by setupice and
+ 	bne.w	.soclock
+ 	tst.w	(gameclock).w
+ 	beq.w	.c
+-	subi.w	#jiffy,(gameclock+2).w	;jiffy. gameclock+2 = gameclock+2
++	subi.w	#$444,(gameclock+2).w	;nose4webrealtime: 1/60 s a frame (was #jiffy, 1/24 s)
+ 	bcc.w	.c
+ 	bset	#dfclock,(disflags).w	;dfclock
+ 	subq.w	#1,(gameclock).w
+@@ -46,7 +46,7 @@ VBlank								;Main vblank code for game play (VBint target, set by setupice and
+ .soclock							;bit 1 of gmode2 set
+ 	tst.w	(shootoutclock).w
+ 	beq.s	.c
+-	subi.w	#$AAA,(shootoutjiffy).w
++	subi.w	#$444,(shootoutjiffy).w	;nose4webrealtime: 1/60 s a frame (was #$AAA)
+ 	bcc.s	.c
+ 	bset	#dfclock,(disflags).w
+ 	btst	#7,(gmode2).w

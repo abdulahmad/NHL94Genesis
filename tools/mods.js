@@ -70,7 +70,7 @@ function costText(m) {
     const k = m.cost;
     if (!k) return 'Cost: not measured yet (python3 tools/modcost.py --mods ' + m.name + ')';
     const sp = k.lines == null ? `speed not measured (${k.note || 'no game reached'})`
-        : `${lnText(k.lines)} raster lines of 68000 work a game tick (262 = a frame; under 6 is within the games' noise), missed frames ${k.missedPct.map((x) => x.toFixed(1)).join(' / ')}% (stock ${k.missedStockPct.map((x) => x.toFixed(1)).join(' / ')}%)`;
+        : `${lnText(k.lines)} raster lines of 68000 work a game tick (262 = a frame; under 15 is within the games' noise)${k.ownLines ? `, ${k.ownLines.toFixed(1)} of them in its own code` : ''}, missed frames ${k.missedPct.map((x) => x.toFixed(1)).join(' / ')}% (stock ${k.missedStockPct.map((x) => x.toFixed(1)).join(' / ')}%)`;
     return `Cost: ${sp}. ROM: ${kb(k.codeBytes)} code and data${k.lowBytes ? `, ${kb(k.lowBytes)} in the first MB` : ''}${k.highBytes ? `, ${kb(k.highBytes)} data past the code (may pass 2 MB)` : ''} (measured ${k.measured})`;
 }
 // the picks together, roughly (each mod was measured alone; the mods it needs are in its own numbers)
@@ -308,7 +308,20 @@ function keyMenu(ticked) {
     const memo = [];                                    // (the row each page above was left at)
     const out = process.stdout;
     const width = () => (out.columns || 80) - 1;
-    const cut = (s) => (s.replace(/\x1b\[[0-9;]*m/g, '').length > width() ? s.slice(0, width() - 1) + '…' : s);
+    // (a line never wider than the window, counting only what shows: a wider line wraps onto a second screen line, the drawing
+    // grows past the window and scrolls it, and the next redraw from the top leaves the header repeated above it (Abdul 12-11))
+    const cut = (s) => {
+        s = String(s);
+        if (s.replace(/\x1b\[[0-9;]*m/g, '').length <= width()) return s;
+        let vis = 0, o = '';
+        for (let i = 0; i < s.length;) {
+            const m = /^\x1b\[[0-9;]*m/.exec(s.slice(i));
+            if (m) { o += m[0]; i += m[0].length; continue; }
+            if (vis >= width() - 1) break;
+            o += s[i++]; vis++;
+        }
+        return o + '…' + (color ? '\x1b[0m' : '');
+    };
     const page = () => path_[path_.length - 1];
     // the rows of the page shown: { league } | { node } | { mod }
     const rowsOf = () => {
@@ -330,7 +343,8 @@ function keyMenu(ticked) {
         const list = rowsOf();
         if (at >= list.length) at = list.length - 1;
         const crumb = ['NHL 94 mods', ...path_.map((n) => n.title)].join(' › ');
-        const head = [c.bold(crumb) + c.dim('   Up/Down move  Enter/Right open  Left/Esc back  Space tick  ,/. setting  N name  B build  S save  Q quit  R recommended'), c.cyan(cut('      ' + romNameText())), ''];
+        const keys = 'Up/Down move  Enter/Right open  Left/Esc back  Space tick  ,/. setting  N name  B build  S save  Q quit  R recommended';
+        const head = [cut(c.bold(crumb)), ...wrapText(keys, width() - 2).map((l) => '  ' + c.dim(l)), c.cyan(cut('      ' + romNameText())), ''];
         const rows = list.map((r, i) => {
             const sel = i === at, mark = sel ? '>' : ' ';
             if (r.league) return sel ? c.inv(cut(`${mark}     ${leagueText()}`)) : cut(`${mark}     ${c.cyan(leagueText())}`);
@@ -392,7 +406,7 @@ function keyMenu(ticked) {
         const room = Math.max(3, (out.rows || 40) - head.length - foot.length);
         const first = rows.length <= room ? 0 : Math.min(Math.max(0, at - Math.floor(room / 2)), rows.length - room);
         const lines = [...head, ...rows.slice(first, first + room), ...foot].slice(0, Math.max(1, (out.rows || 40)));
-        out.write('\x1b[H' + lines.map((l) => `\x1b[2K${l}`).join('\n') + '\x1b[J');
+        out.write('\x1b[H' + lines.map((l) => `\x1b[2K${cut(l)}`).join('\n') + '\x1b[J');
     };
     // N: type the ROM's name (the boot screen shows it in place of MODDED ROM; empty = none)
     // (while the name is typed, the picker's keys are off: before, each letter typed was also a picker key, so an n, b, s or
