@@ -196,6 +196,20 @@ A page holds at most 9 mods: past that, add a sub-section (Abdul 2026-12-11, "On
 the roster" (`rosterpack`) holds the mods a league's era and format.ini `[rules]` decide: faceoffs on the dots, hybrid
 icing, today's rink markings, arena rinks, four lines.
 
+A league folder built in (the expansion mod, `LEAGUE_SET`) ticks them from its `format.ini`:
+
+```ini
+[rules]
+faceoff_dots = 1     ; nose4webfodots
+icing = hybrid       ; nose4webhybridicing
+rink = modern        ; cartridge (none), solid (rink-solid) or modern (rink-modern)
+arenas = 1           ; arenas: Boston Garden, the Aud and Chicago Stadium shorter
+lines = 4            ; fourlines
+```
+
+A key left out leaves the mod as picked. The native port's rows for them (Faceoffs on the dots, Icing, Rink lines, Arena
+rinks, Lines) offer *League's*: the roster set playing says.
+
 `npm run catalog` writes `output/catalog.json`: the one mod list every menu follows (sections, every shown mod with its
 title, section, source, credits, recommended, needs, conflicts and settings, the families, the presets). It is made on
 demand, not kept in git, so changes to mods never clash over it. The NHL9X Studio copies it, and the native port and NHL

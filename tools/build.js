@@ -66,7 +66,7 @@ const childSize = Number(env('PCS_SIZE') || 0);   // (a size's own build, starte
 if (childSize >= 32 && modList.some((m) => m.name === 'pcsprites')) {
     try { modList = modsLib.resolve([...modList.map((m) => m.name), 'ssffs']); } catch (e) { console.error(e.message); process.exit(1); }
 }
-// a league folder's rules (format.ini [rules]: faceoff_dots, icing) tick the mods that play them
+// a league folder's rules (format.ini [rules]: faceoff_dots, icing, rink, arenas, lines) tick the mods that play them
 {
     const ruleMods = modsLib.leagueRuleMods(modList);
     if (ruleMods.length) { modList = modsLib.resolve([...modList.map((m) => m.name), ...ruleMods]); console.log(`league rules (format.ini): ${ruleMods.join(', ')}`); }
