@@ -1,0 +1,19 @@
+diff -r -U2 a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+--- a/src/engine/hockey94.asm	2026-12-12 19:50:47.069296059 +0000
++++ b/src/engine/hockey94.asm	2026-12-12 19:50:47.084523259 +0000
+@@ -68,5 +68,5 @@
+ 	clr.w	(ChkCnt).w
+ 	bsr.w	restoreteams
+-	jsr	(InitScores).l
++	jsr	(BnStfNewGame).l		;benchstaff mod: InitScores, then a look for each coach
+ 	jsr	(setupice).l
+ 	jsr	(LoadCrowdRec).l
+diff -r -U2 a/src/ui94.asm b/src/ui94.asm
+--- a/src/ui94.asm	2026-12-12 19:50:47.070939894 +0000
++++ b/src/ui94.asm	2026-12-12 19:50:47.084805426 +0000
+@@ -66,4 +66,5 @@
+ 	rts
+ LoadHomeTeamGfx						;Load the HomeTeam graphics of TeamGfxList to VRAM d4 - $18
++	jsr	(BnStfHook).l			;benchstaff mod: the rest of this, then the coaches' tiles
+ 									;(DecompressGraphicsPlain). Called from setupice, ClrHor and
+ 									;ReloadRinkGraphics

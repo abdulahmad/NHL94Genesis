@@ -1,7 +1,29 @@
 # benchstaff: coach and backup goalie on the bench
 
-Off: the benches as the other mods draw them. On: the last man on each bench is the team's backup goalie (and, built
-in the coach's own step, a coach stands behind each bench).
+Off: the benches as the other mods draw them. On: a coach stands behind each bench, and with the PC player sprites mod
+the last man on each bench is the team's backup goalie.
+
+## Coach (any sprites)
+
+Each bench gets one tile deeper so a coach fits behind the men, and he stands there in a suit, shirt and tie, shaded, in
+the crowd's palette line (line 1: the same in every arena and for every team). Each team's coach gets one of 14 looks at
+random at the start of every game (Abdul 2026-12-12: "Random each game"): black, charcoal, grey, navy, brown, maroon or
+olive suit, each with two tie / hair choices. He follows AdamCatalyst's 2024 coach (7 x 34 px), who stands still in
+AdamCatalyst's ROM too (checked in his 2025 Edition v3.9: his bench animation only moves the men and the goalie's pads).
+
+| What | Where |
+| --- | --- |
+| The widening and the coach's tiles | `mods/rink-art/rinkArt.js` (step 0: in map rows 27-61 the three columns behind the benches move one cell out, the stands' outermost column is lost, a new column goes in behind the men; step 3b: the coach's column; `COACH`, `COACH_LOOKS`). Whole cells, so moved cells keep their tiles. Forward and reverse rink alike (the reverse from the right edge) |
+| The floor | With bench-floor: the benches' floor; with PC sprites too, black lit toward the coach in the floor's ordered dither (so a black suit shows). Without bench-floor: clear, as the benches |
+| The data | `Extracted/NHL94/Graphics/BenchStaff.asm` (rinkArt.js): each bench's 5 coach tiles, the coach as roles (a nibble a pixel), the looks (a crowd slot per role) |
+| The code | `src/benchstaff/coach94.asm`: `BnStfNewGame` (StartGame's InitScores: picks the two looks from the seed, the frame count and the HV counter without moving the game's random numbers), `BnStfHook` (first instruction of LoadHomeTeamGfx, so every rink load: setupice, ClrHor, the stats screens; runs the rest of it, then writes the 10 tiles in the looks; with a full-circle crest to the XIceHold copies) |
+
+VRAM: 10 tiles in the rink's set (MAX_GROW 58): Recommended 93/94 grows 55 / 44, Recommended current 45 / 36. With
+rink-modern, bench-floor and PC sprites all on the rink would grow 67: rinkArt.js then lights the floor only round the
+coach, keeps the tunnel's fade out of the new column and gives both coaches the same tiles (one look for both): 57.
+RAM: `PALflag+$D40`-`$D41`. ROM: about 1 KB. Frame time: none (10 tiles written at each rink load).
+
+## Backup goalie (with the pcsprites mod)
 
 ## Backup goalie (with the pcsprites mod)
 
@@ -18,7 +40,7 @@ A5 with shades A6 / A7, shoulders A3, skin 85 / 87, cap 92 with a B2 peak, pants
 | What | Where |
 | --- | --- |
 | The goalie's picture and the seated man's (text grids of PC colours, facing left as stored) | `benchGoalie.js` (`GOALIE`, `MAN`) |
-| Prebuild: the goalie in every template, 8 chars a template | `node mods/benchstaff/benchGoalie.js` reads `output/pcs/pcsbox.bin` (the pcsprites mod's data, after its prebuild copied the league's set there), writes `output/pcs/pcsgoal.bin` |
+| Prebuild: the goalie in every template, 8 chars a template | `node mods/benchstaff/benchGoalie.js` runs pcsprites' prebuild first (prebuilds run in name order, and that one empties `output/pcs/`), reads `output/pcs/pcsbox.bin`, writes `output/obj/pcsgoal.bin`; without the pcsprites mod it does nothing |
 | The data in the ROM | `src/benchstaff/goalie94.asm` (`PcsGoal`, includeHigh) |
 | The switch | `if BENCHSTAFF` in pcsprites' `PcsBenchComp` (man 8 reads `PcsGoal`, found from the man's own template: `(a5 - PcsBox) / 448 * 256`) and `PcsBnMen` (the goalie's head does not turn: man 3 turns in his place; he still drinks) |
 
@@ -32,7 +54,7 @@ Nothing here is read from a game: the build reads only `output/pcs/` (never comm
 RAM: none. VRAM: none (the bench's own tiles). ROM: 256 bytes a template (about 4 KB). Frame time: none (the benches are
 built once at rink load).
 
-Checked: `npm run build -- --mods benchstaff,bench-floor` runs in Genesis Plus GX with the goalie on both benches
+Checked in Genesis Plus GX (2026-12-12): `--mods benchstaff,bench-floor,rink-solid,ice-white` (coaches, cartridge men) and `--mods benchstaff,bench-floor,rink-solid,ice-white,pcsprites` (coaches, PC men, goalie): a random look on each bench at the opening face-off.
 (2026-12-12).
 
 ## Credits
