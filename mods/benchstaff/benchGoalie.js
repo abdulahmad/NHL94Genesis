@@ -1,0 +1,103 @@
+// benchstaff prebuild: the backup goalie's picture in every jersey template -> output/pcs/pcsgoal.bin (8 chars a template,
+// laid out as the side-view box man's in pcsbox.bin: 2 chars across, 4 down, the chars going down then across).
+//
+// The goalie is AdamCatalyst's backup goalie (his NHL 94 2024 Edition rink: cap, pads, legs out in front), pixel for
+// pixel, facing left as the box man is stored, in NHL 95 PC's sprite colours as our seated man wears them: jersey A5 with
+// its shades A6 / A7, shoulders A3, skin 85 / 87, cap 92 with a B2 peak, pants B1 / B4 with a B2 stripe, pads 97 / 9B /
+// 9A with 92, 9C and B4 stripes, blade 08. No stick (Abdul 2026-12-12). Every colour he uses is one the seated man (MAN below: the C port's XBOX.PPV picture 26
+// with the stick mods/pcsprites/tools/box.py gives him) already has, so no template's colour table is needed: a goalie
+// pixel takes the palette slot the man's pixel of the same PC colour has in that template's pcsbox.bin.
+const fs = require('fs'), path = require('path');
+const dir = path.join(__dirname, '..', '..', 'output', 'pcs');
+const MAN = [
+    '.. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..',
+    '.. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..',
+    '.. .. .. .. .. .. .. .. .. BF BF BE .. .. .. ..',
+    '.. .. .. .. .. .. .. .. BF BF BF BE BE .. .. ..',
+    '.. .. .. .. .. .. .. .. BF BE BE BE BE .. .. ..',
+    '.. .. .. .. .. .. .. .. 87 87 BF BE BF .. .. ..',
+    '.. .. 88 .. .. .. .. .. 85 00 87 BF BF .. .. ..',
+    '.. .. 88 .. .. .. .. .. 85 87 87 87 87 .. .. ..',
+    '.. .. .. 88 .. .. .. .. .. 87 87 87 A3 A3 A1 ..',
+    '.. .. .. 88 .. .. .. .. .. .. 87 A2 A3 A1 91 ..',
+    '.. .. .. 88 .. .. .. .. .. A3 A3 A3 A1 A5 A5 ..',
+    '.. .. .. 88 .. .. .. .. .. A1 A1 9F A5 A5 A5 A6',
+    '.. .. .. .. 88 .. .. .. .. A5 9C 9C 9C A5 A5 A6',
+    '.. .. .. .. 88 .. .. .. .. A6 9C 9C 9C A5 A6 A5',
+    '.. .. .. .. 88 .. .. .. .. A6 9A 9C 9C A6 A5 A6',
+    '.. .. .. .. 88 .. .. .. .. A6 97 9A 9B A6 A7 91',
+    '.. .. .. .. 88 .. .. .. A6 A6 94 97 97 A7 AA ..',
+    '.. .. .. .. .. .. 00 00 92 92 AC 9B B3 90 AF B0',
+    '.. .. .. .. .. 00 00 00 00 A7 A7 90 B3 AF B3 B4',
+    '.. .. .. .. .. 00 00 00 00 B4 BA B3 B2 B4 B4 B4',
+    '.. .. .. .. .. 00 00 B4 B3 B3 B2 B4 B4 B4 B4 B4',
+    '.. .. .. .. B4 B4 B3 B3 B2 B4 B4 B4 B4 B1 B4 ..',
+    '.. .. .. .. B4 BA B2 B4 B4 B4 B4 B1 B1 .. .. ..',
+    '.. .. .. .. B5 B2 B4 B4 B4 .. .. .. .. .. .. ..',
+    '.. .. .. .. BC BA B9 BA .. .. .. .. .. .. .. ..',
+    '.. .. .. .. .. BC BC BC .. .. .. .. .. .. .. ..',
+    '.. .. .. .. .. 00 00 00 .. .. .. .. .. .. .. ..',
+    '.. .. .. 00 00 00 00 00 .. .. .. .. .. .. .. ..',
+    '.. .. 00 00 00 00 00 00 .. .. .. .. .. .. .. ..',
+    '.. .. 08 08 08 08 08 08 .. .. .. .. .. .. .. ..',
+    '.. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..',
+    '.. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..'
+].map((r) => r.split(' '));
+const GOALIE = [
+    '.. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..',
+    '.. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..',
+    '.. .. .. .. .. .. .. B2 92 92 B2 B2 .. .. .. ..',
+    '.. .. .. .. .. .. .. 92 92 92 B2 B2 .. .. .. ..',
+    '.. .. .. .. .. B2 B2 B2 B2 B2 B2 B2 A6 A5 A5 A5',
+    '.. .. .. .. .. .. 85 00 87 00 00 00 A3 A7 A5 A5',
+    '.. .. .. .. .. .. 85 87 85 87 00 00 A3 A3 A7 A6',
+    '.. .. .. .. .. .. .. 87 87 87 00 A3 A3 A3 A7 A5',
+    '.. .. .. .. .. .. .. .. A3 A3 A3 A3 A3 A7 A6 A5',
+    '.. .. .. .. .. .. .. A3 A3 A3 A3 A7 A7 A6 A5 A5',
+    '.. .. .. .. .. .. .. A7 A7 A7 A7 A6 A5 A5 A5 A5',
+    '.. .. .. .. .. 00 00 A5 A5 A5 A6 A7 A6 A5 A5 A5',
+    '.. .. .. .. .. 00 00 A6 A5 A5 A7 A3 A7 A6 A5 A5',
+    '.. .. .. .. .. .. .. .. A6 A7 A3 A7 A6 A7 A6 A5',
+    '.. .. .. .. .. .. .. .. .. A3 A7 A6 A5 B2 A6 B2',
+    '.. .. .. .. .. .. .. .. .. A6 A5 A5 A5 A5 B2 B2',
+    '.. .. .. .. .. .. .. .. A7 A5 A5 A5 A5 A6 B1 B1',
+    '.. .. .. .. .. .. .. 9C 97 9C 9B 97 9B B1 B1 B4',
+    '.. .. .. .. .. .. 9C 92 97 92 9C 9B B1 B4 B2 B2',
+    '.. .. .. .. .. 9C 92 97 92 92 9C 9A B4 B2 B4 B4',
+    '.. .. .. .. 9B 9C 97 92 92 9C 9A B4 92 B4 B1 B1',
+    '.. .. .. .. 9A 9B 9C 92 9C 9A 9B B4 B4 B4 .. ..',
+    '.. .. .. .. B4 92 9B 9C 9A 97 97 .. .. .. .. ..',
+    '.. .. .. .. 9A B4 92 9B 97 92 9B .. .. .. .. ..',
+    '.. .. .. .. 9B B4 92 9B 9B 97 92 .. .. .. .. ..',
+    '.. .. .. .. .. 9A B4 92 9B 97 9B .. .. .. .. ..',
+    '.. .. .. .. .. 9B 9B 92 9B 9B 92 .. .. .. .. ..',
+    '.. .. .. .. .. .. 9B B4 92 97 00 .. .. .. .. ..',
+    '.. .. .. .. .. 9B 92 92 9B 00 00 .. .. .. .. ..',
+    '.. .. .. .. .. 9B 9B 9B 00 00 00 .. .. .. .. ..',
+    '.. .. .. .. .. 08 08 08 08 08 08 .. .. .. .. ..',
+    '.. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..'
+].map((r) => r.split(' '));
+const file = path.join(dir, 'pcsbox.bin');
+if (!fs.existsSync(file)) { console.error('benchstaff: no output/pcs/pcsbox.bin (the pcsprites mod\'s data: mods/pcsprites/docs/PIPELINE.md)'); process.exit(1); }
+const box = fs.readFileSync(file), n = box.length / (14 * 32);
+if (!Number.isInteger(n)) { console.error('benchstaff: output/pcs/pcsbox.bin is not 14 chars a template'); process.exit(1); }
+const at = (x, y) => y * 4 + (x & 8) * 16 + ((x & 7) >> 1);
+const out = Buffer.alloc(n * 8 * 32);
+for (let t = 0; t < n; t++) {
+    const slot = { '..': 0 };
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
+        const b = box[t * 448 + at(x, y)], s = x & 1 ? b & 15 : b >> 4, v = MAN[y][x];
+        if (v === '88' && s === 0) continue;          // (data made before the men got their sticks)
+        if (v === '..' ? s !== 0 : s === 0 || (slot[v] !== undefined && slot[v] !== s)) {
+            console.error(`benchstaff: template ${t}'s box man in output/pcs/pcsbox.bin is not the seated man this script knows (pixel ${x}, ${y}): update MAN in mods/benchstaff/benchGoalie.js`);
+            process.exit(1);
+        }
+        slot[v] = s;
+    }
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
+        const s = slot[GOALIE[y][x]];
+        out[t * 256 + at(x, y)] |= x & 1 ? s : s << 4;
+    }
+}
+fs.writeFileSync(path.join(dir, 'pcsgoal.bin'), out);
+console.log(`benchstaff: the backup goalie in ${n} templates -> output/pcs/pcsgoal.bin`);

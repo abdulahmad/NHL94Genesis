@@ -445,6 +445,19 @@ PcsBenchGo
 
 PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it), a2 = the rink's tiles,
 									;a4 = slot table, a5 = man chars, d7 = -1 mirrored / 1, d6 = 1: XIceHold copies
+	if	BENCHSTAFF					;the benchgoalie mod: the last man (8) is the backup goalie, his picture in the same
+	move.l	a6,-(sp)				;template (PcsGoal: 8 chars a template, as the man's 8 of 14 in PcsBox)
+	move.l	a5,d0
+	subi.l	#PcsBox,d0
+	divu.w	#14*32,d0
+	lsl.w	#8,d0
+	movea.l	#PcsGoal,a6
+	adda.w	d0,a6
+	bsr.s	.go
+	movea.l	(sp)+,a6
+	rts
+.go
+	endif
 	lea	-32(sp),sp
 .e	move.w	(a3)+,d2
 	bmi.w	.x
@@ -503,7 +516,16 @@ PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it)
 	andi.w	#7,d1
 	lsr.w	#1,d1
 	add.w	d1,d0
+	if	BENCHSTAFF
+	cmpi.w	#8,(sp)					;(the man)
+	bne.s	.sk
+	move.b	0(a6,d0.w),d0
+	bra.s	.gk
+.sk	move.b	0(a5,d0.w),d0
+.gk
+	else
 	move.b	0(a5,d0.w),d0
+	endif
 	btst	#0,d3
 	bne.s	.lo
 	lsr.b	#4,d0
@@ -572,7 +594,11 @@ BnOrig		equ	16					;32 bytes: that char as it was
 BnWork		equ	48					;32 bytes: as it is now
 BnSize		equ	80
 
+	if	BENCHSTAFF
+PcsBnMen	dc.b	1,1,2,3,4,3,2		;(the last man is the backup goalie: his head, under its cap, stays; man 3 turns for him)
+	else
 PcsBnMen	dc.b	1,1,2,3,4,8,2		;the man of each head turn (the PC's 7, by their row on its bench)
+	endif
 	even
 
 PcsBenchAnim						;setvideo: a5 = the DMA list (advanced past what this adds)

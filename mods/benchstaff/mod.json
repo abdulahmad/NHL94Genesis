@@ -1,0 +1,19 @@
+{
+  "title": "Coach and backup goalie on the bench",
+  "code": "BNCHSTAF",
+  "section": "rink-players",
+  "source": "Backup goalie drawn by AdamCatalyst (NHL 94 2024 Edition), after slapshot67's; in PC colours by us",
+  "credits": "The backup goalie at the end of the bench was first drawn by slapshot67 for his 30/32-team ROM templates and redrawn by AdamCatalyst for his NHL 94 Editions (forum.nhl94.com topic 28056), who invites other ROM makers to use his mods. Ours is AdamCatalyst's 2024 goalie pixel for pixel, recoloured in NHL 95 PC's sprite colours to sit with the PC bench men.",
+  "about": "The last man on each bench is the team's backup goalie: cap on, pads on, legs out in front, in his team's own jersey template and colours like the other PC bench men. He still takes a drink; his head stays under its cap (another man turns his instead). Off: nine skaters, as the PC sprites mod draws them. Needs the PC player sprites mod. About 4 KB of ROM past the first 2 MB, no VRAM and no frame time.",
+  "includeHigh": [
+    "benchstaff\\goalie94.asm"
+  ],
+  "prebuild": "benchGoalie.js",
+  "needs": [
+    "pcsprites"
+  ],
+  "defines": {
+    "BENCHSTAFF": 1
+  },
+  "recommended": true
+}
