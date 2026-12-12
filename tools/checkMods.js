@@ -79,6 +79,14 @@ for (const m of lib.list()) for (const st of m.settings || []) {
     say(!dup.length, dup.length ? `codes used twice: ${dup.map(([c, n]) => `${c} (${n.join(', ')})`).join('; ')}` : 'every code is different');
 }
 
+// the catalog's rules (tools/catalog.js, the one mod list every menu follows): every mod the menus show has a one-line
+// "source" (or credits), and no page holds more than 9 mods (Abdul 2026-12-11: past that, split it into sub-sections)
+{
+    const bad = require('./catalog').problems();
+    for (const b of bad) say(false, b);
+    if (!bad.length) say(true, 'catalog: every shown mod has a source, no page holds more than 9 mods');
+}
+
 // every mod is documented in its own folder: a README.md (or docs/README.md) that says how it works, and every script
 // that makes its data (the prebuild, any .js / .py / .sh in the mod's folder or its tools/ and make/) named in its docs, so
 // anyone can make the data again (docs/MODS.md "A mod's own docs")

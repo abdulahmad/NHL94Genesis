@@ -2,6 +2,7 @@
   "title": "Smarter CPU opponent",
   "code": "SMARTCPU",
   "section": "computer",
+  "source": "Our own",
   "about": "A CPU Opponent line on the game setup menu: Original (the cartridge's computer) or Human-like. Human-like thinks at a human's pace (2 to 4 frames), steers every 3 frames, takes the good shots at once (the open side, a goalie down or moving across), never jumps a face off and aims it back to a defenceman, pulls its goalie 1 down late, leans its defence toward the side you shoot from most, and plays its puck carrier and goalie by the pad player's rule values. Skating, shots, hits, saves and ratings stay the cartridge's; a team with a pad on it keeps the cartridge's computer for its team-mates. The faster thinking only runs in frames with time to spare, and Original costs nothing measurable; mods/cpu/docs/cpu.md has the measurements and the bench.",
   "include": [
     "engine\\cpu94.asm"

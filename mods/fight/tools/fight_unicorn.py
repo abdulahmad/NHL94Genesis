@@ -100,6 +100,7 @@ class M68kHarness:
         uc.mem_write(0, rom)
         self.ram = Ram()
         uc.mem_map_ptr(0xFF0000, 0x10000, 7, C.addressof(self.ram.ptr()))
+        uc.mem_map_ptr(0xFFFF0000, 0x10000, 7, C.addressof(self.ram.ptr()))   # (absolute .w RAM addresses sign-extend: $FFFFxxxx)
         uc.mem_map(STUB, 0x1000)
         uc.mem_write(STUB, bytes.fromhex("4E714E714E71"))  # nops; stop at RET
         self.lst = lst
@@ -112,7 +113,7 @@ class M68kHarness:
                 if addr != rd:
                     return
                 rng = uc.reg_read(K.UC_M68K_REG_D0) & 0xFFFF
-                val = self._rand if rng == 0 else (self._rand % (rng + 1))
+                val = self._rand % (rng + 1)
                 uc.reg_write(K.UC_M68K_REG_D0, val)
                 sp = uc.reg_read(K.UC_M68K_REG_A7)
                 ret = struct.unpack(">I", uc.mem_read(sp, 4))[0]
@@ -146,9 +147,9 @@ class M68kHarness:
         self.ram.w16(RAM_OFF_OptPen, 0)
         a3, a2 = self.ram.fill_players(pl)
         self._rand = rand_raw & 0xFFFF
-        fight, p3, p2 = self._run_routine("FightRoll92", a2, a3)
+        _, p3, p2 = self._run_routine("FightRoll92", a2, a3)
         pl.pf2fight_a3, pl.pf2fight_a2 = p3, p2
-        return fight
+        return p3 != 0                                  # (pf2fight set: Unicorn's SR flags after rts are not reliable)
 
     def run_setinst_pair(self, need: int, pl: Players) -> bool:
         self.ram.w16(RAM_OFF_OptPen, 0)

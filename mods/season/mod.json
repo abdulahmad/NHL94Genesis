@@ -2,6 +2,7 @@
   "title": "Season mode",
   "code": "SEASON",
   "section": "rosters",
+  "source": "From NHL 95 (Genesis, EA 1994); needs your NHL 95 cartridge",
   "about": "NHL 95's season mode in NHL 94: New Season and Continue Season, a saved campaign in battery RAM, schedule, standings, stats, playoffs, awards, trades, create and sign players, in the 94 look. Needs an NHL 95 Genesis ROM for its art: in the repo folder under any file name (or NHL95_ROM, or ../NHL95Genesis/lst/nhl95.bin). LEAGUE=32 makes the league build (up to 32 teams; the league's format.ini sets its conferences, divisions, games and playoffs).",
   "saveRam": true,
   "include": [

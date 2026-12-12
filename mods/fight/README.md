@@ -34,12 +34,30 @@ The code follows `hockey93.asm` / `logic93.asm` / `collide93.asm` in
 
 The build setting `FIGHT_STYLE` picks how a fight starts, as the C port's Fighting row's choices (`mods/fight.c` checkfight):
 
-- unset or `hybrid`: NHL 93's `SetInst` when both impacts are 10 or more; if that still does not start a fight, NHL 92's
-  `FightRoll92` (fighting 2 and up only inside the roll). Default.
-- `93`: NHLPA 93's `SetInst` only: a hit of 10 or more on both, the ratings against the checks so far.
-- `92`: NHL 92's (`hockey.asm`): any hit; `FightRoll92` rolls random((40 - both aggressions) * 128) + 64 and the two
-  start fighting when the roll is no more than their two impacts added. A player in a shoulder check who started it
-  sends the first free teammate to the box for instigating (`FightInst92`, with penalties on).
+- unset or `hybrid` (default): either game's way starts a fight. NHL 93's (below) first; if that does not start one,
+  NHL 92's (below), each with its own game's tests.
+- `93`: NHLPA 93's (`hockey93.asm` checkfight): no one knocked down, no goalie, the clock running, a hit of 10 or more
+  on both, then `SetInst`: the ratings against the checks so far.
+- `92`: NHL 92's (`hockey.asm` checkfight): its only test is the two players' positions ANDed (0 for a goalie, and also
+  for 92's pairs such as a centre and a defenceman), so a knocked down player can fight, and so can two players after
+  the whistle, when 92's (and 93's) `checkcheck` makes each check's impact $100. `FightRoll92` rolls
+  random((40 - both aggressions) * 128) + 64 and the two start fighting when the roll is no more than their two impacts
+  added. A player in a shoulder check who started it sends the first free teammate to the box for instigating
+  (`FightInst92`, with penalties on).
+
+Fights per game, measured in GPGX (2026-12-11, Chicago at Pittsburgh, 5-minute periods, about 25 games a row;
+"idle" = pad 1 does nothing, "active" = pad 1 skates and checks at random):
+
+| Game / style            | idle | active |
+|-------------------------|------|--------|
+| NHL Hockey (92) cart    | 1.6  | 1.2    |
+| NHLPA 93 cart           | 0.5  | 1.0    |
+| this mod, style 92      | 1.3  | 2.3    |
+| this mod, style 93      | 1.0  | 1.6    |
+| this mod, Hybrid        | 1.8  | 3.1    |
+
+The same rules give somewhat more fights in 94's play than in the original carts (counts vary about 25% run to run).
+Tools: mods/fight/tools (proof.py proves the ROM code = fight_ref.py in 6000 cases per style).
 
 The fight itself (pad, punches, box) is 93's in all three. With `nose4webinstigator` the starter serves the
 instigator's minor in all three.

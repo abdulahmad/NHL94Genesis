@@ -248,30 +248,15 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 									;highlight and the puck not fighting or on a faceoff. FightSetInst (both ways)
 									;decides, with d0 = 10 + max(0, 40 - ChkCnt)/4. If a3 then has pf2fight, both
 									;players start fighting and everyone else watches. Not with the Fighting line Off
-									;FightStyle 1 (NHL 92's, FIGHT_STYLE=92): no impact test; FightRoll92 decides.
-									;FightStyle 2 (hybrid): NHL 93's FightSetInst when both impacts >= 10, else
-									;FightRoll92 (fighting >= 2 gate inside FightRoll92). Matches the port checkfight.
+									;FightStyle 1 (NHL 92's, FIGHT_STYLE=92): 92's own tests (hockey.asm checkfight:
+									;positions ANDed, knocked down players and a stopped clock allowed), FightRoll92.
+									;FightStyle 2 (hybrid, the default): 93's way, else 92's way, each with its own
+									;game's tests. Matches the port's checkfight
 	tst.w	(FightOpt).w
-	bne.w	FightRts
-	if FightStyle<>1
-	cmpi.w	#$A,impact(a3)
-	blt.w	FightRts				;a3 impact < 10
-	cmpi.w	#$A,impact(a2)
-	blt.w	FightRts				;a2 impact < 10
-	endif
-	btst	#pfalock,pflags(a3)
-	bne.w	FightRts
-	btst	#pfalock,pflags(a2)
 	bne.w	FightRts
 	btst	#pf2pen,pflags2(a3)		;caused a penalty
 	bne.w	FightRts
 	btst	#pf2pen,pflags2(a2)
-	bne.w	FightRts
-	tst.w	position(a3)
-	beq.w	FightRts				;no fights with goalies
-	tst.w	position(a2)
-	beq.w	FightRts
-	btst	#gmclock,(gmode).w
 	bne.w	FightRts
 	btst	#gmhl,(gmode).w
 	bne.w	FightRts
@@ -288,11 +273,21 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	movea.l	a2,a0
 	bsr.w	.away
 	beq.w	.ex
-	if FightStyle=1
-	bsr.w	FightRoll92
-	beq.w	.ex						;no fight
-	endif
-	if FightStyle=0
+	if FightStyle<>1
+	btst	#pfalock,pflags(a3)		;NHL 93's tests: no one knocked down, no goalie, the clock running,
+	bne.w	.no93					;impact >= 10 on both
+	btst	#pfalock,pflags(a2)
+	bne.w	.no93
+	tst.w	position(a3)
+	beq.w	.no93					;no fights with goalies
+	tst.w	position(a2)
+	beq.w	.no93
+	btst	#gmclock,(gmode).w
+	bne.w	.no93
+	cmpi.w	#$A,impact(a3)
+	blt.w	.no93					;a3 impact < 10
+	cmpi.w	#$A,impact(a2)
+	blt.w	.no93					;a2 impact < 10
 	moveq	#$28,d0					;40 - ChkCnt
 	sub.w	(ChkCnt).w,d0
 	bpl.w	.pos
@@ -304,25 +299,18 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	bsr.w	FightSetInst
 	exg	a2,a3
 	btst	#pf2fight,pflags2(a3)	;set by FightSetInst?
-	beq.w	.ex						;no fight
+	bne.w	.fight
+.no93
 	endif
-	if FightStyle=2
-	moveq	#$28,d0					;NHL 93's test first, then 92's roll if still no fight
-	sub.w	(ChkCnt).w,d0
-	bpl.w	.hypos
-	clr.w	d0
-.hypos	lsr.w	#2,d0
-	addi.w	#$A,d0
-	bsr.w	FightSetInst
-	exg	a2,a3
-	bsr.w	FightSetInst
-	exg	a2,a3
-	btst	#pf2fight,pflags2(a3)
-	bne.w	.hyok
+	if FightStyle<>0
+	move.w	position(a3),d0			;NHL 92's only test: the two positions ANDed (0: a goalie, or 92's pairs
+	and.w	position(a2),d0			;such as a centre and a defenceman). Knocked down players and the checks
+	beq.w	.ex						;after the whistle ($100 each) start most of 92's fights
 	bsr.w	FightRoll92
-	beq.w	.ex
-.hyok
+	bne.w	.fight
 	endif
+	bra.w	.ex
+.fight
 	clr.w	(ChkCnt).w
 	moveq	#$19,d0					;26 players per team
 	movea.w	#(tmstruct+pchecks-M68K_RAM),a0	;check count per player
@@ -461,16 +449,10 @@ FightSetInst						;hockey93.asm SetInst. d0 = fight rating a3 needs. Returns unl
 
 	if FightStyle<>0
 FightRoll92							;NHL 92's start of a fight (hockey.asm checkfight; the C port's checkfight, mode 2/3).
-									;Hybrid: none unless both fighting ratings are >= 2. The roll: random(range) + 64,
+									;The roll (any fight ratings): random(range) + 64,
 									;range = (40 - a3's aggression - a2's) * 128; a fight when it is <= the two impacts
 									;added. Then pf2fight on both and, with OptPen, FightInst92 for each. Returns Z set:
 									;no fight, Z clear: a fight. Uses d0-d1, a4
-	if FightStyle=2
-	cmpi.b	#2,fighting(a3)
-	blt.w	.no						;a3 fight rating < 2
-	cmpi.b	#2,fighting(a2)
-	blt.w	.no						;a2 fight rating < 2
-	endif
 	moveq	#$28,d0
 	move.b	aggress(a3),d1
 	ext.w	d1

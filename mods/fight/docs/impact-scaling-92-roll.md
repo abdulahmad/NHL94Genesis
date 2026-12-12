@@ -2,6 +2,10 @@
 
 Doc-only note for handoff `parity-and-leagues.md` §1. No game-byte changes proposed here.
 
+**Status (2026-12-11):** answered. The 92 roll rarely won because style 92/Hybrid used 93's tests (no fights with a
+player down or the clock stopped). 92's main sources are hits after the whistle (impact $100) and players down.
+Style 92 now uses 92's own tests, Hybrid = 93's way or 92's way; counts in `mods/fight/README.md`.
+
 ## Question
 
 Hybrid fight style runs NHL 93’s `FightSetInst` when both impacts ≥ 10, then NHL 92’s `FightRoll92` if still no fight. Measured headless counts barely move after the either-or change because the 92 roll almost never wins. Is NHL 94’s impact scale too small for the 92 threshold?

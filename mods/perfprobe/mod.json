@@ -2,6 +2,7 @@
   "title": "Frame timing probe (for tools)",
   "code": "PERFPROB",
   "section": "developer",
+  "source": "Our own (developer tool)",
   "about": "No display. Stores the vertical blank count at the start and end of each game loop and the scanline it ended on, at PALflag+$640, so an emulator script can measure how long every loop took (tools/perfprobe.py). Costs about 1 scanline. Not for play ROMs.",
   "include": [
     "perfprobe94.asm"

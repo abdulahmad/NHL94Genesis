@@ -2,6 +2,7 @@
   "title": "Sega CD skating",
   "code": "CDSKATE",
   "section": "segacd-play",
+  "source": "From NHL '94 on Sega CD (EA, 1994)",
   "about": "playeracc adds the crowd meter boost twice, as the Sega CD does (+4, not +2): every skater and goalie accelerates a little faster (about 2-6%). No ROM space.",
   "group": "segacd",
   "recommended": false,

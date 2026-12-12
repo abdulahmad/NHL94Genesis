@@ -118,6 +118,13 @@ function closure(n, out = new Set()) {
 // tick or untick mod n; ticking one drops the ticked mods that cannot be built with it (they, or a mod one of them
 // needs, conflict with it or a mod it needs: they do the same job another way). Returns the mods dropped.
 let dropped = [];
+// the page actions that stand in for a family's parent mod (Abdul 2026-12-11)
+const ACT_TITLE = { all: 'Tick all here', rec: 'Recommended here', none: 'None here' };
+// a ticked family parent (nose4web, segacd: a preset or an old config may tick one) becomes the mods it ticks, so each can
+// be changed on its own
+function expandGroups(ticked) {
+    for (const m of mods) if (m.parent && ticked.has(m.name)) { ticked.delete(m.name); for (const x of m.needs || []) ticked.add(x); }
+}
 function toggle(ticked, n) {
     dropped = [];
     if (ticked.has(n)) { ticked.delete(n); return; }
@@ -166,6 +173,7 @@ function applyLeaguePreset(ticked, L) {
 
 let activePreset = 'custom';
 function applyPreset(ticked, name, { league: touchLeague = true } = {}) {
+    name = lib.eraPreset(name, leagueName);
     if (name === 'custom') {
         activePreset = 'custom';
         const c = lib.readCustomSnapshot();
@@ -327,7 +335,10 @@ function keyMenu(ticked) {
     const rowsOf = () => {
         const n = page();
         if (!n) return [{ league: true }, ...lib.MENU_PRESETS.map((p) => ({ preset: p.name })), ...tree.roots.map((x) => ({ node: x })), ...tree.loose.map((m) => ({ mod: m }))];
-        return [...n.mods.filter((m) => m.parent).map((m) => ({ mod: m })), ...n.children.map((x) => ({ node: x })), ...n.mods.filter((m) => !m.parent).map((m) => ({ mod: m }))];
+        // (a family's parent mod is no row (Abdul 2026-12-11: every mod its own row): a page with 2 or more mods in and under
+        // it starts with Tick all / Recommended / None for them)
+        const acts = lib.sectionMods(n).length >= 2 ? ['all', 'rec', 'none'].map((a) => ({ act: a })) : [];
+        return [...acts, ...n.children.map((x) => ({ node: x })), ...n.mods.filter((m) => !m.parent).map((m) => ({ mod: m }))];
     };
     const right = (row, text, badge, sel) => {           // the row with badge at the right edge
         const vis = text.replace(/\x1b\[[0-9;]*m/g, '').length;
@@ -350,9 +361,14 @@ function keyMenu(ticked) {
             if (r.league) return sel ? c.inv(cut(`${mark}     ${leagueText()}`)) : cut(`${mark}     ${c.cyan(leagueText())}`);
             if (r.preset) {
                 const pt = lib.MENU_PRESETS.find((x) => x.name === r.preset);
-                const on = activePreset === r.preset;
-                const row = `${mark}     Preset: ${pt ? pt.title : r.preset}${on ? ' (active)' : ''}`;
+                const on = activePreset === lib.eraPreset(r.preset, leagueName) || activePreset === r.preset;
+                const era = r.preset === 'recommended' ? ` (${lib.leagueIsModern(leagueName) ? 'current' : '93/94'})` : '';
+                const row = `${mark}     Preset: ${pt ? pt.title : r.preset}${era}${on ? ' (active)' : ''}`;
                 return sel ? c.inv(cut(row)) : cut(row);
+            }
+            if (r.act) {
+                const row = `${mark}     ${ACT_TITLE[r.act]}`;
+                return sel ? c.inv(cut(row)) : cut(c.cyan(row));
             }
             if (r.node) return right(r, `${mark}     ${r.node.title} ›`, c.green(onCount(r.node, ticked, by)), sel);
             const m = r.mod;
@@ -367,9 +383,9 @@ function keyMenu(ticked) {
             foot.push(...wrapText('The league the ROM is built with: its teams, players, ratings, lines, jerseys, logos, banners, centre ice and photos. ' +
                 `The cartridge's own, or a league folder in leagues/ (npm run league:new -- NAME makes one) built in with the expansion mod. Leagues: ${ls.map((l) => l.title).join(', ')}.`, width() - 2).map((l) => '  ' + c.dim(l)));
         } else if (r.preset) {
-            if (isPreset(r.preset)) {
+            if (isPreset(lib.eraPreset(r.preset, leagueName))) {
                 try {
-                    const p = lib.preset(r.preset);
+                    const p = lib.preset(lib.eraPreset(r.preset, leagueName));
                     let lg = leagueName;
                     try { const l = lib.presetLeague(p, leagueName); if (l != null) lg = l; } catch (e) { foot.push('  ' + c.yellow(e.message)); }
                     const pm = lib.applyLeagueToPicks(lib.presetMods(p.name, lg), lg);
@@ -380,10 +396,15 @@ function keyMenu(ticked) {
             } else if (r.preset === 'cartridge') foot.push('  ' + c.dim('Stock ROM mods: none. League: Cartridge rosters – 93–94 deadline.'));
             else foot.push('  ' + c.dim('Your last customized picks (saved in mods.config.json as customMods).'));
             foot.push('  ' + c.cyan('Enter/Space: apply this preset'));
+        } else if (r.act) {
+            const ms = lib.sectionMods(page());
+            foot.push(...wrapText(`${ACT_TITLE[r.act]}: ${r.act === 'all' ? 'ticks every mod on this page and its sub-pages' : r.act === 'rec' ? 'ticks the recommended mods on this page and its sub-pages and unticks the rest' : 'unticks every mod on this page and its sub-pages'} (${ms.length} mods${ms.length <= 10 ? ': ' + ms.map((m) => m.title || m.name).join(', ') : ''}).`, width() - 2).map((l) => '  ' + c.dim(l)));
+            foot.push('  ' + c.cyan('Enter/Space: do it'));
         } else if (r.node) {
             foot.push('  ' + c.dim(`${r.node.title}: ${lib.sectionMods(r.node).map((m) => m.title || m.name).join(', ')}`));
         } else if (r.mod) {
             const m = r.mod, by2 = by.get(m.name);
+            if (m.source) foot.push(...wrapText('Source: ' + m.source, width() - 2).map((l) => '  ' + c.cyan(l)));
             foot.push(...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l)));
             if (m.credits) foot.push(...wrapText('Credits: ' + m.credits, width() - 2).map((l) => '  ' + c.dim(l)));
             foot.push(...wrapText(costText(m), width() - 2).map((l) => '  ' + c.dim(l)));
@@ -439,7 +460,16 @@ function keyMenu(ticked) {
         if (run) code = build(mods.filter((m) => ticked.has(m.name)).map((m) => m.name)) || 0;
         process.exit(code);
     };
-    const tick = (m) => { activePreset = 'custom'; toggle(ticked, m.name); if (m.name === 'expansion' && !ticked.has('expansion')) leagueName = ''; };
+    const tick = (m) => { activePreset = 'custom'; expandGroups(ticked); toggle(ticked, m.name); if (m.name === 'expansion' && !ticked.has('expansion')) leagueName = ''; };
+    // a page's Tick all / Recommended / None, on every mod in and under it
+    const pageAct = (a) => {
+        activePreset = 'custom';
+        expandGroups(ticked);
+        for (const m of lib.sectionMods(page())) {
+            const want = a === 'all' || (a === 'rec' && !!m.recommended);
+            if (want !== ticked.has(m.name)) toggle(ticked, m.name);
+        }
+    };
     process.stdin.on('keypress', (s, k) => {
         if (naming) return;
         k = k || {};
@@ -458,6 +488,7 @@ function keyMenu(ticked) {
         }
         else if (r.preset && (k.name === 'space' || k.name === 'return' || k.name === 'enter')) applyPreset(ticked, r.preset);
         else if (k.name === 'r') applyPreset(ticked, lib.leagueIsModern(leagueName) ? 'recommended-current' : 'recommended-classic');
+        else if (r.act && (k.name === 'space' || k.name === 'return' || k.name === 'enter')) pageAct(r.act);
         else if (r.node && (k.name === 'right' || k.name === 'return' || k.name === 'enter' || k.name === 'space')) open(r.node);
         else if (r.mod && (k.name === 'space' || k.name === 'return' || k.name === 'enter')) tick(r.mod);
         else if (r.mod && (s === ',' || s === '.')) { activePreset = 'custom'; cycleSetting(r.mod, s === ',' ? -1 : 1); }
@@ -500,8 +531,8 @@ else {
     const known = new Set(mods.map((m) => m.name));
     const ticked = new Set(lib.readConfig().filter((n) => known.has(n)));
     const savedPreset = lib.readConfigObj().activePreset;
-    if (savedPreset === 'recommended') activePreset = 'recommended-classic';   // (the old single Recommended)
-    else if (savedPreset && lib.MENU_PRESETS.some((x) => x.name === savedPreset)) activePreset = savedPreset;
+    // ('recommended' follows the league's era; an era's own preset name, saved before 2026-12-11, still loads)
+    if (savedPreset && (lib.MENU_PRESETS.some((x) => x.name === savedPreset) || isPreset(savedPreset))) activePreset = lib.eraPreset(savedPreset, leagueName);
     // (a preset saved last time is applied again from mods/presets.json, so a change to the preset reaches the saved picks)
     if (isPreset(activePreset)) applyPreset(ticked, activePreset, { league: false });
     if (process.stdin.isTTY && process.stdout.isTTY && typeof process.stdin.setRawMode === 'function') keyMenu(ticked);

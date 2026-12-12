@@ -12,7 +12,7 @@ build lays the mods you pick over a copy of `src/`.
 | `colourcards` | The player photos in colour (15 colours each) on the setup screen, matchups and player cards, in place of the grey ones (one set): the cartridge's 144 from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`), a league's from its `art/photos/cart`. About 45 KB more than the grey ones for the cartridge's. |
 | `cpu` | A CPU Opponent line on the game setup menu: Original (the cartridge's computer) or Human-like, the C port's smarter computer: quicker decisions and steering, good shots taken at once, no early face off jumps, a late goalie pull, and the pad player's rule values for its puck carrier and goalie. Original costs nothing measurable. [mods/cpu/docs/cpu.md](../mods/cpu/docs/cpu.md) |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_SET` (a league folder: `npm run league:new` makes one, `npm run league:check` lists every rule it breaks; [leagues/README.md](../leagues/README.md)) or `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
-| `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Style (`FIGHT_STYLE`): **hybrid** (default; 93's hard-hit test or 92's roll), `93`, or `92`, as the native port's Fighting row. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
+| `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Style (`FIGHT_STYLE`): **hybrid** (default; 93's way or 92's way, each with its own game's tests), `93`, or `92`, as the native port's Fighting row. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
 | `droppass` | NHL 95's drop pass: pull the pad back and press A, and the carrier leaves the puck behind him (to a team-mate there, or loose on the ice), with no pass sound (95 Genesis code). |
 | `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
 | `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
@@ -156,9 +156,13 @@ A patch hunk is found by its own lines: if an earlier mod moved them, the hunk s
 `code`: every mod the menu shows has one, 1-8 characters of A-Z and 0-9, no two the same (`check:mods` checks): the
 boot page's mods list (press A) shows it before the title. NOSE4Web fixes start with N, Sega CD ones with CD.
 
-Only `title` and `about` are required. `"parent": true` makes a mod that only ticks the mods in its `needs` (its
-sub-mods); each sub-mod says `"group": "<parent>"` and is shown indented under it in the menu, and a ROM with the
-parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
+`title`, `about`, `section` and `source` are required (`source` may be left out when `credits` says it). `source` is one
+line of at most 100 characters, with no links, that every menu shows beside the mod: where it comes from and who found
+or made it ("From NHL 95 PC (EA, 1994)", "Found by the NHL94 Match Viewer project; brought to ROMs by NOSE4Web
+(Tickenest)", "Our own"); `credits` keeps the long form with links. `"parent": true` makes a mod that only ticks the mods in its `needs` (its
+sub-mods, which say `"group": "<parent>"`). It is not a row in the menus (Abdul 2026-12-11: every mod is its own row):
+each page has Tick all / Recommended / None for the mods on it and under it instead, and `--mods segacd` or a preset
+still ticks the family. A ROM with the parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
 `section` names the mod's page (see Sections below).
@@ -175,9 +179,20 @@ every other mod's code; they may pass 2 MB (see below).
 `mods/sections.json` lists the pages the mods are shown on, as `{"id", "title", "parent"}` (no parent: a page on the
 first screen). Every mod.json names its page in `"section"`. `npm run mods` opens on the first screen (the league and
 the top sections); Enter or Right opens a section, Left or Esc goes back, and each section shows how many of its mods
-are on ("5 of 20"; a family's parent mod, such as nose4web, is the switch, not counted). `--list` prints the same tree.
-The native port's Game page and NHL9X Studio's Build ROM page use the same section ids, so a mod sits in the same place
-everywhere. A section with no mods in it is not shown. `npm run check:mods` fails on a mod with no known section.
+are on ("5 of 20"). A page with two or more mods in and under it starts with Tick all here / Recommended here / None
+here. `--list` prints the same tree. The first screen's one row of presets is Cartridge, Recommended (the league's era:
+Recommended 93/94 for the cartridge's or Sega CD rosters and 1993-94 leagues, Recommended current for today's), Sega CD,
+All mods and Custom.
+
+A page holds at most 9 mods: past that, add a sub-section (Abdul 2026-12-11, "One mod build flow" design). "Comes with
+the roster" (`rosterpack`) holds the mods a league's era and format.ini `[rules]` decide: faceoffs on the dots, hybrid
+icing, today's rink markings, arena rinks, four lines.
+
+`npm run catalog` writes `output/catalog.json`: the one mod list every menu follows (sections, every shown mod with its
+title, section, source, credits, recommended, needs, conflicts and settings, the families, the presets). It is made on
+demand, not kept in git, so changes to mods never clash over it. The NHL9X Studio copies it, and the native port and NHL
+Classic check their Mods rows against it. `npm run check:mods` fails on a mod with no known section or no source, and on
+a page with more than 9 mods.
 
 ## Making or changing a mod
 
