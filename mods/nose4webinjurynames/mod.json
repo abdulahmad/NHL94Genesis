@@ -9,5 +9,18 @@
   "include": [
     "n4w\\injnames94.asm"
   ],
-  "group": "nose4web"
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 102,
+    "codeBytes": 48,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.1, 6.9],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -7.1,
+    "ownLines": -0.0
+  }
 }

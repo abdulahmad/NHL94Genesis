@@ -18,15 +18,15 @@
   "parent": true,
   "cost": {
     "lowBytes": -31886,
-    "codeBytes": 115572,
+    "codeBytes": 89218,
     "highBytes": 69520,
     "frames": 18000,
     "seeds": [1, 7],
-    "measured": "2026-12-11",
-    "commit": "f3d6456",
-    "missedPct": [7.3, 6.7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.7, 7.3],
     "missedStockPct": [6.6, 7.8],
-    "lines": -4.7,
+    "lines": -7.3,
     "ownLines": 0.1
   }
 }
