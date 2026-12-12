@@ -408,6 +408,13 @@ PcsBenchGo
 	clr.w	(PcsBn+BnSize+BnChar).w
 	move.w	#50,(PcsBn+BnTimer).w	;(the PC's first waits: random 0-99)
 	move.w	#80,(PcsBn+BnSize+BnTimer).w
+	if	BENCHSTAFF
+	clr.w	(PcsGkPose).w			;the goalies' pads: pose A, the cycle from its start, no tiles kept yet
+	clr.w	(PcsGkFr).w
+	clr.l	(PcsGkDst).w
+	lea	(PcsGkT).w,a0
+	move.l	a0,(PcsGkEnd).w
+	endif
 	move.w	(disflags).w,-(sp)
 	bset	#dfng,(disflags).w
 	movea.l	#Rinktiles+2,a2
@@ -445,15 +452,48 @@ PcsBenchGo
 
 PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it), a2 = the rink's tiles,
 									;a4 = slot table, a5 = man chars, d7 = -1 mirrored / 1, d6 = 1: XIceHold copies
-	if	BENCHSTAFF					;the benchgoalie mod: the last man (8) is the backup goalie, his picture in the same
-	move.l	a6,-(sp)				;template (PcsGoal: 8 chars a template, as the man's 8 of 14 in PcsBox)
-	move.l	a5,d0
+	if	BENCHSTAFF					;the benchstaff mod: the last man (8) is the backup goalie, his picture in the same
+	move.l	a6,-(sp)				;template (PcsGoal: 16 chars a template, pads pose A then B, 8 each as the man's 8 of
+	move.l	a5,d0					;14 in PcsBox)
 	subi.l	#PcsBox,d0
 	divu.w	#14*32,d0
-	lsl.w	#8,d0
+	andi.l	#$FFFF,d0
+	lsl.l	#8,d0
+	add.l	d0,d0
 	movea.l	#PcsGoal,a6
-	adda.w	d0,a6
-	bsr.s	.go
+	adda.l	d0,a6
+	move.l	a3,-(sp)
+	bsr.w	.go						;the bench (pads pose A)
+	movea.l	(sp),a1					;then each tile of his pads (bench y 80 on) again, both poses, kept in RAM for
+	move.l	a3,(sp)					;PcsGkAnim: char, pose A's 32 bytes, char, pose B's
+.gl	tst.w	(a1)
+	bmi.s	.gd
+	cmpi.w	#80,2(a1)
+	blo.s	.gn
+	move.l	(PcsGkEnd).w,d0
+	addi.l	#68,d0
+	lea	(PcsGkT+PcsGkMax*68).w,a0	;(RAM addresses as .w: sign extended)
+	cmp.l	a0,d0
+	bhi.s	.gd
+	move.l	(PcsGkEnd).w,(PcsGkDst).w
+	move.w	#-1,-(sp)				;a list of this one tile
+	move.w	4(a1),-(sp)
+	move.w	2(a1),-(sp)
+	move.w	(a1),-(sp)
+	movem.l	a1/a6,-(sp)
+	lea	8(sp),a3
+	bsr.w	.go
+	movea.l	4(sp),a6
+	lea	256(a6),a6
+	lea	8(sp),a3
+	bsr.w	.go
+	movem.l	(sp)+,a1/a6
+	addq.l	#8,sp
+	move.l	(PcsGkDst).w,(PcsGkEnd).w
+	clr.l	(PcsGkDst).w
+.gn	addq.l	#6,a1
+	bra.s	.gl
+.gd	movea.l	(sp)+,a3
 	movea.l	(sp)+,a6
 	rts
 .go
@@ -557,6 +597,19 @@ PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it)
 	sub.l	sp,d0
 	cmpi.w	#34,d0
 	bne.w	.row
+	if	BENCHSTAFF
+	move.l	(PcsGkDst).w,d0			;(a goalie's pads tile kept for PcsGkAnim: to RAM)
+	beq.s	.vr
+	movea.l	d0,a0
+	move.w	(sp)+,(a0)+
+	movea.l	sp,a1
+	moveq	#7,d0
+.rw	move.l	(a1)+,(a0)+
+	dbf	d0,.rw
+	move.l	a0,(PcsGkDst).w
+	bra.w	.e
+.vr
+	endif
 	moveq	#0,d0
 	move.w	(sp)+,d0
 	lsl.l	#5,d0
@@ -620,6 +673,9 @@ PcsBenchAnim						;setvideo: a5 = the DMA list (advanced past what this adds)
 	lea	BnSize(a6),a6
 	moveq	#1,d7
 	bsr.s	.bench
+	if	BENCHSTAFF
+	bsr.w	PcsGkAnim
+	endif
 	bsr.w	PcsRomOut
 	movem.l	(sp)+,d0-d7/a0-a4/a6
 .r	rts
@@ -675,6 +731,54 @@ PcsBenchAnim						;setvideo: a5 = the DMA list (advanced past what this adds)
 	clr.w	BnChar(a6)
 	lea	BnOrig(a6),a0
 	bra.w	PcsBnSend
+
+	if	BENCHSTAFF
+;	---- the backup goalies' pads shuffle (AdamCatalyst's goalie: his pads sprite flips between two poses over a cycle of
+;	10 frames of 10 game frames, pose B a frame of 0, 3, 8). PcsBenchComp keeps each pads tile in both poses here; on a
+;	change of pose each is sent by the frame's DMA list. Both benches together.
+PcsGkRam	equ	PALflag+$D50		;420 bytes (to $EF3)
+PcsGkPose	equ	PcsGkRam			;word: 0 pose A / 256 pose B (PcsBenchComp builds the bench in pose A)
+PcsGkDst	equ	PcsGkRam+2			;long: nonzero = PcsBenchComp writes its tile here (char, 32 bytes), not to VRAM
+PcsGkFr		equ	PcsGkRam+6			;byte: the cycle's frame 0-9
+PcsGkTk		equ	PcsGkRam+7			;byte: PC ticks into it (5 = 10 game frames)
+PcsGkEnd	equ	PcsGkRam+8			;long: after the last tile kept
+PcsGkT		equ	PcsGkRam+12			;PcsGkMax tiles of 68 bytes: char, pose A, char, pose B
+PcsGkMax	equ	6
+
+PcsGkA	dc.b	0,1,1,0,1,1,1,1,0,1		;each frame's pose (Adam's: frames 0, 3 and 8 the narrow pads)
+	even
+
+PcsGkAnim							;from PcsBenchAnim, every PC tick: a5 = the DMA list
+	addq.b	#1,(PcsGkTk).w
+	cmpi.b	#5,(PcsGkTk).w
+	blo.s	.x
+	clr.b	(PcsGkTk).w
+	moveq	#0,d0
+	move.b	(PcsGkFr).w,d0
+	addq.b	#1,d0
+	cmpi.b	#10,d0
+	blo.s	.f
+	moveq	#0,d0
+.f	move.b	d0,(PcsGkFr).w
+	moveq	#0,d1
+	move.b	PcsGkA(pc,d0.w),d1
+	lsl.w	#8,d1
+	cmp.w	(PcsGkPose).w,d1
+	beq.s	.x
+	move.w	d1,(PcsGkPose).w
+	lea	(PcsGkT).w,a1
+.t	cmpa.l	(PcsGkEnd).w,a1
+	bhs.s	.x
+	move.w	(a1),d0
+	lea	2(a1),a0
+	tst.w	d1
+	beq.s	.s
+	lea	36(a1),a0
+.s	bsr.w	PcsBnSend
+	lea	68(a1),a1
+	bra.s	.t
+.x	rts
+	endif
 
 PcsBnRand							;d1 = n -> d0.w = 0 ... n-1 (xorshift 13 / 17 / 5). Uses d2-d3
 	move.l	(PcsBnRnd).w,d0
