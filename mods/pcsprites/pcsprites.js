@@ -54,5 +54,43 @@ fs.writeFileSync(path.join(dir, 'pcsextra.inc'), `PcsNumExtra\tequ\t${bankCount(
     }
     fs.writeFileSync(path.join(dir, 'pcscrestsp.bin'), Buffer.concat([head, Buffer.from(body)]));
 }
+// the face-off close-up's joint slot tables, indexed (pcs94.asm PcsFoTab): a byte per home/visitor pair (padded even) naming
+// one of the distinct 32-byte groups (its 4 SSF2/base x SSF2/base 8-byte nibble tables), then the groups. A league has only
+// a few distinct groups (2026-27 Current: 9 of 1,369 pairs), so 43,808 bytes become about 1.7 KB
+{
+    const t = fs.readFileSync(path.join(dir, 'pcsfolut.bin')), groups = [], keys = new Map(), idx = [];
+    for (let o = 0; o < t.length; o += 32) {
+        const k = t.subarray(o, o + 32).toString('hex');
+        if (!keys.has(k)) { keys.set(k, groups.length); groups.push(t.subarray(o, o + 32)); }
+        idx.push(keys.get(k));
+    }
+    if (groups.length > 256) { console.error(`pcsprites: ${groups.length} distinct face-off tables (a byte index holds 256)`); process.exit(1); }
+    if (idx.length & 1) idx.push(0);
+    fs.writeFileSync(path.join(dir, 'pcsfoix.bin'), Buffer.concat([Buffer.from(idx), ...groups]));
+}
+// the jersey tables of a league cartridge (PcsTabHigh), split so that the ones that fit go into the room the pool's 128 KB
+// alignment leaves before it (pcspool.asm): pcstabs1.asm before the cnop, pcstabs2.asm (the rest) after the pool. Each
+// table group (a label and its incbins, from pcstables.asm) is tested against the room left by the assembler itself, with
+// its size from here (rounded up even), so a group either fits whole or goes after the pool
+{
+    const src = fs.readFileSync(path.join(__dirname, 'src', 'pcsprites', 'pcstables.asm'), 'latin1').split(/\r?\n/);
+    const groups = []; let g = null;
+    for (const l of src) {
+        const lab = l.match(/^([A-Za-z_]\w*)(\s|$)/);
+        if (lab && !/\bequ\b/i.test(l) && !/End$/.test(lab[1])) { g = { lines: [], size: 0 }; groups.push(g); }
+        if (!g) continue;
+        g.lines.push(l);
+        const inc = l.match(/^\s+incbin\s+\.\.\\output\\pcs\\(\S+)/i);
+        if (inc) g.size += fs.statSync(path.join(dir, inc[1])).size;
+    }
+    let one = ['PcsGapAt', 'PcsGapTop\tequ\t((PcsGapAt+$1FFFF)>>17)<<17\t;the 128 KB block the pool starts at'], two = [];
+    groups.forEach((x, k) => {
+        const sz = x.size + 2;
+        one.push(`\tif\t(PcsGapTop-*)>=${sz}`, `PcsLow${k}\tequ\t1`, ...x.lines, '\teven', '\telse', `PcsLow${k}\tequ\t0`, '\tendif');
+        two.push(`\tif\tPcsLow${k}=0`, ...x.lines, '\teven', '\tendif');
+    });
+    fs.writeFileSync(path.join(dir, 'pcstabs1.asm'), ';\t(pcsprites.js) the jersey tables that fit before the pool\r\n' + one.join('\r\n') + '\r\n', 'latin1');
+    fs.writeFileSync(path.join(dir, 'pcstabs2.asm'), ';\t(pcsprites.js) the jersey tables that did not fit before the pool\r\n' + two.join('\r\n') + '\r\n', 'latin1');
+}
 // the cartridge's player sprite tiles: drawn from the templates instead, so the build leaves them out (spriteTrim.js)
 require('./spriteTrim.js');
