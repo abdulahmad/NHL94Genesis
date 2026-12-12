@@ -1,6 +1,7 @@
 {
   "title": "Sega CD opening pages",
   "section": "segacd-look",
+  "source": "From NHL '94 on Sega CD (EA, 1994); needs your disc",
   "about": "The Sega CD's opening pages in place of the cartridge's: the High Score Productions page, the title page with the disc's credits rolling up under it (its own timing and font), then the license page over the goalie before the menus (10 s or a button). The title song is the cartridge's. Needs STARTER.BIN and GRAPH2.BIN from your own disc in cdbin/ (or SEGACD_DIR). About 47 KB.",
   "include": [
     "cdmods\\screens94.asm"

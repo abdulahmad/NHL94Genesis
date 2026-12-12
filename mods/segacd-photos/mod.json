@@ -1,6 +1,7 @@
 {
   "title": "Sega CD player photos",
   "section": "segacd-look",
+  "source": "From NHL '94 on Sega CD (EA, 1994); needs your disc",
   "about": "The Sega CD's photos for players the cartridge shows a generic picture for: Rick Tocchet (PIT, ASE) and Jari Kurri (LA, ASW), in the cartridge's portrait style. The disc has photos for every featured player, but the rest are the cartridge's own pictures or the disc's generic action shots, so those stay as they are. Needs GRAPH2.BIN and GTABLE.BIN from your own disc in cdbin/ (or SEGACD_DIR). About 2 KB.",
   "include": [
     "cdmods\\photos94.asm"

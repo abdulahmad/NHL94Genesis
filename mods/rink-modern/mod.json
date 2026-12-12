@@ -1,6 +1,7 @@
 {
   "title": "Today's rink markings",
-  "section": "rink-ice",
+  "section": "rosterpack",
+  "source": "Today's NHL rink markings; our own art",
   "about": "The rink painted as it is today, for current rosters: the goal crease cut off straight beside the posts, the trapezoid behind each net, the L marks round each end zone face-off dot, and every line solid (as rink-solid). The rink's size, the circles, the lines' places and the rules stay the cartridge's. Ten more VRAM tiles than the cartridge's rink.",
   "needs": [
     "rink-art"
