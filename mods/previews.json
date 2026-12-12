@@ -30,7 +30,7 @@
     "bench-floor": {
       "about": "The opening faceoff, then the centre skating right to the penalty boxes: their floors",
       "input": "1200:START,1206:,1320:START,1326:,1800:START+A+C,1812:,2400:START,2406:,2600:RIGHT,2800:",
-      "frame": 2760,
+      "frame": 2820,
       "native": {
         "args": [
           "--pc-bench-floor"
@@ -59,8 +59,19 @@
       "native": {
         "rule": "cd_colours=1"
       }
+    },
+    "ticker": {
+      "about": "The Start Game screen, left alone: a close game on the ticker plays its highlight before your game",
+      "input": "1200:START,1206:,1320:START,1326:,1800:START+A+C,1812:",
+      "frame": 3700,
+      "native": {
+        "rule": "ticker_highlights=1"
+      },
+      "rom": {
+        "frame": 3800
+      }
     }
   },
-  "later": "Not pictured yet: ticker (the other games' scores scroll in later play, after the ROM and native runs part ways).",
+  "later": "Every look mod with a visible change is pictured.",
   "setup_about": "setup: presses on the setup screen (Team 1, the home team: two DOWNs, then LEFT a team at a time from Montreal: 2 Hartford, 7 Chicago, 10 Boston) put in before the script's Start at setup.at (default 1320); every later press and the frame move on by setup.delay frames. native.args: the port's own switches for the after picture. input: the presses written out (FRAME:BUTTONS, comma separated) in place of script. rom.frame: the ROM pictures' own frame (its camera is later; the players may differ between the two pictures by then)."
 }

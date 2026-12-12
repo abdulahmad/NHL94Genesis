@@ -79,7 +79,8 @@ function nativeShot(rules, args, text, frame, png) {
   fs.writeFileSync(input, text + '\n');
   const a = ['--rom', retail, '--headless', '--input', input, '--frames', String(frame), '--shot', ppm, ...args];
   for (const r of rules) a.push('--rule', r);
-  const r = spawnSync(NATIVE, a, { cwd: path.dirname(path.dirname(NATIVE)), encoding: 'utf8', env: { ...process.env, NHL94_TEST_LAYERS: '1' } });
+  // (TEST_LAYERS: the bench floor's layer composed; TEST_HV steady: the game's random numbers the same every run, as in the ROM)
+  const r = spawnSync(NATIVE, a, { cwd: path.dirname(path.dirname(NATIVE)), encoding: 'utf8', env: { ...process.env, NHL94_TEST_LAYERS: '1', NHL94_TEST_HV: 'steady' } });
   if (r.status || !fs.existsSync(ppm)) throw new Error('native port: ' + ((r.stderr || r.stdout || '').trim().split('\n').pop() || 'no picture'));
   const c = spawnSync('python3', ['-c', 'import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])', ppm, png], { encoding: 'utf8' });
   if (c.status) throw new Error('PPM to PNG: ' + c.stderr.trim());
