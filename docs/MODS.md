@@ -80,6 +80,14 @@ npm run build -- --mods organ,season  the same build, straight through tools/bui
 npm run mods -- expansion --set LEAGUE_CREST=turned   a mod's setting (kept with the picks)
 ```
 
+`npm run mods -- --web` (or `npm run mods:web`) is the same picker in your web browser (`tools/modsweb.js`): the
+league, the preset row (Cartridge / Recommended / Sega CD / All mods / Custom), the ROM name and sizes along the top,
+the section tree on the left, the mods of a section in the middle (each family's Tick all / Recommended / None), and the
+picked mod's about text, settings, cost and before/after pictures (`output/previews/MOD/{rom,native}/`, when made) on
+the right. The foot shows the ROM's file name, the picks' cost together and anything that can't be built here. Build
+runs `tools/mods.js` with the picks (saving them as the menu does) and shows its output. It serves only
+`http://127.0.0.1:8094` (`--port N`; `--no-open` prints the address without opening a browser).
+
 **League.** The menu's first row picks the league the ROM is built with, in this order: **Cartridge rosters – 93–94 deadline** (the
 cartridge's own rosters, no `expansion`); when your Sega CD disc image is present (`cdbin/` or `SEGACD_DIR`, the same files
 as `npm run build -- --segacd`), **Sega CD rosters — 93–94 expansion draft** (ticks `segacd-rosters` only, not

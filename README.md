@@ -75,7 +75,7 @@ Full ROM builds assemble `src/nhl94.asm`. The listing is `output/obj/nhl94 .lst`
 
 ## Mods
 
-`src/` is the stock ROM only. Season mode, a league from a roster set (32 teams and more), MSU-MD music, the realistic organ, the performance overlay and team banner VRAM are mods in `mods/`, on `main`: `npm run mods` opens a menu to tick the ones you want and builds them into one ROM. How it works, and how to make a mod, is [docs/MODS.md](docs/MODS.md). `main` stays byte-identical to retail.
+`src/` is the stock ROM only. Season mode, a league from a roster set (32 teams and more), MSU-MD music, the realistic organ, the performance overlay and team banner VRAM are mods in `mods/`, on `main`: `npm run mods` opens a menu to tick the ones you want and builds them into one ROM. `npm run mods -- --web` (or `npm run mods:web`) opens the same picker in your web browser, with each mod's about text, cost and before/after pictures. How it works, and how to make a mod, is [docs/MODS.md](docs/MODS.md). `main` stays byte-identical to retail.
 
 Leagues (your own teams, players, ratings and art, from NHL 94, the Sega CD, NHLPA 93 or NHL 95 to start from): [leagues/README.md](leagues/README.md) (`npm run league:new`, `npm run league:check`, the `expansion` mod).
 

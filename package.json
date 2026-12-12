@@ -11,6 +11,7 @@
     "build:season": "node tools/build.js season",
     "build": "node tools/build.js",
     "mods": "node tools/mods.js",
+    "mods:web": "node tools/modsweb.js",
     "check:mods": "node tools/checkMods.js",
     "catalog": "node tools/catalog.js",
     "fight:proof": "python3 mods/fight/tools/proof.py --ref-only",
