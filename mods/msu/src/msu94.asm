@@ -25,8 +25,68 @@
 ;	PSG crowd in updatesound is never removed. One CD-DA voice cannot play the
 ;	bed under a song.
 
-MsuCmd	;d0 = command word. Wait out status 2, write $A12010, bump $A1201F
+MsuKind equ PALflag+$610		;0 MSU-MD (Mega CD), 1 MD+ (MegaSD overlay, no Mega CD)
+
+;	MD+ is the MegaSD's own CD audio: the same command words as MSU-MD ($11xx play once,
+;	$12xx loop, $13xx pause, $15xx volume), written to the command port $03F7FE while
+;	$CD54 at $03F7FA opens the overlay. The overlay hides the ROM from $03F7F6 to $03FFFF,
+;	so it is opened with interrupts off and closed again after each command.
+;	GET_SERIAL ($1000) puts "MEGASD" at $03F800. On a cartridge without a MegaSD the
+;	writes go nowhere and $03F800 reads the ROM. Spec: Terraonion MegaSD dev manual, as
+;	Genesis Plus GX core/cart_hw/megasd.c implements it.
+
+MdpOpen	macro
+	move.w	sr,-(sp)
+	move.w	#$2700,sr
+	move.w	#$CD54,$03F7FA.l
+	endm
+MdpClose	macro
+	move.w	#0,$03F7FA.l
+	move.w	(sp)+,sr
+	endm
+
+MdpWait	;waits for the command port to read 0 again. Uses d1
+	move.w	#$7FFF,d1
+.w	tst.w	$03F7FE.l
+	beq.s	.x
+	dbf	d1,.w
+.x	rts
+
+MdpProbe	;Z set if a MegaSD answered GET_SERIAL. Uses d0-d2
+	move.w	$03F7FA.l,d2		;ROM words under the ports: put back after, in case the
+	swap	d2			;cartridge area is writable RAM (a flash cart without a MegaSD)
+	move.w	$03F7FE.l,d2
+	MdpOpen
+	move.w	#$1000,$03F7FE.l
+	bsr.w	MdpWait
+	moveq	#0,d0
+	cmpi.l	#'MEGA',$03F800.l
+	bne.s	.no
+	cmpi.w	#'SD',$03F804.l
+	bne.s	.no
+	moveq	#1,d0
+.no
+	MdpClose
+	tst.w	d0
+	bne.s	.found
+	move.w	d2,$03F7FE.l		;no MegaSD: restore the words in case they were written
+	swap	d2
+	move.w	d2,$03F7FA.l
+.found
+	subq.w	#1,d0			;Z set when found
+	rts
+
+MsuCmd	;d0 = command word. MD+: the overlay port. MSU-MD: wait out status 2, write $A12010, bump $A1201F
 	move.w	d1,-(sp)
+	tst.w	(MsuKind).w
+	beq.s	.msu
+	MdpOpen
+	move.w	d0,$03F7FE.l
+	bsr.w	MdpWait
+	MdpClose
+	move.w	(sp)+,d1
+	rts
+.msu
 	move.w	#$0FFF,d1
 .wait
 	cmpi.b	#2,$A12020.l
@@ -40,6 +100,11 @@ MsuCmd	;d0 = command word. Wait out status 2, write $A12010, bump $A1201F
 	move.w	(sp)+,d1
 	rts
 
+MdpCodeEnd
+	if (MdpCodeEnd>$3F7F6)&(MdpWait<$40000)
+	inform	3,"msu: the MD+ code is under the MegaSD overlay ($3F7F6-$3FFFF), which hides it while a command runs"
+	endif
+
 MsuInit	;Called from Begin after the RAM clear. CD music On if the driver loads, otherwise Off
 	clr.w	(MsuReady).w
 	clr.w	(MsuHold).w
@@ -48,8 +113,16 @@ MsuInit	;Called from Begin after the RAM clear. CD music On if the driver loads,
 	clr.w	(MsuLastId).w
 	clr.w	(MsuLeft).w
 	clr.w	(MsuLatch).w
+	clr.w	(MsuKind).w
 	move.w	#1,(MsuMusic).w
 	movem.l	d0-d2,-(sp)
+	bsr.w	MdpProbe		;a MegaSD in MD+ mode needs no Mega CD and no driver
+	bne.s	.msu
+	move.w	#1,(MsuKind).w
+	move.w	#1,(MsuReady).w
+	clr.w	(MsuMusic).w	;On
+	bra.w	.out
+.msu
 	bsr.w	MsuDriver
 	tst.w	d0
 	bne.w	.fail
@@ -92,27 +165,27 @@ MsuInit	;Called from Begin after the RAM clear. CD music On if the driver loads,
 	movem.l	(sp)+,d0-d2
 	rts
 
-MsuHelp	;bootinfo's extra page when no Mega CD / MSU-MD answered (bootinfo set the screen up)
+MsuHelp	;bootinfo's extra page when no Mega CD, MSU-MD or MD+ answered (bootinfo set the screen up)
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,3,1,11,2,'CD MUSIC NOT FOUND'
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,2,5,'THIS ROM CAN PLAY THE NHL 94 SEGA CD'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,2,7,'MUSIC (MSU-MD), BUT NO MEGA CD WAS'
+	String	CC_SetMapAndPosition,0,1,2,7,'MUSIC (MSU-MD OR MD+), BUT NO CD'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,2,9,'FOUND. THE CARTRIDGE MUSIC PLAYS.'
+	String	CC_SetMapAndPosition,0,1,2,9,'AUDIO WAS FOUND, SO FM MUSIC PLAYS.'
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,2,1,2,12,'FOR CD MUSIC:'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,3,14,'MEGA EVERDRIVE PRO OR MEGASD'
+	String	CC_SetMapAndPosition,1,1,3,14,'MEGASD (MD+, NO MEGA CD NEEDED), OR'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,3,16,'WITH A MEGA CD, OR GENESIS PLUS GX'
+	String	CC_SetMapAndPosition,0,1,3,16,'EVERDRIVE PRO WITH A MEGA CD, OR'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,3,18,'(RETROARCH) WITH A SEGA CD BIOS.'
+	String	CC_SetMapAndPosition,0,1,3,18,'GENESIS PLUS GX (RETROARCH).'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,2,21,'THE NHL 94 SEGA CD CUE AND TRACKS'
+	String	CC_SetMapAndPosition,0,1,2,21,'THE SEGA CD CUE AND TRACKS GO NEXT TO'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,2,23,'GO NEXT TO THE ROM, SAME NAME.'
+	String	CC_SetMapAndPosition,0,1,2,23,'THE ROM, SAME NAME. SEE THE MOD DOCS.'
 	rts							;(bootinfo's BiWait prints the countdown on row 25)
 
 MsuTryReady	;Z set if the driver is ready. Finishes init if the TOC completed after the boot wait

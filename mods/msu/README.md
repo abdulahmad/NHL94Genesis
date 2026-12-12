@@ -1,6 +1,6 @@
-# CD music (MSU-MD) (`msu`)
+# CD music (MSU-MD or MD+) (`msu`)
 
-Plays the Sega CD's audio tracks through MSU-MD (MegaSD and others) in place of the FM songs: in-game organ, title, intermission, scouting, and the crowd bed. A CD Music line on the options screen switches between CD and FM. Needs the NHL '94 Sega CD disc image set up as the MSU cue. Driver: krikzz's msu-md (MIT).
+Plays the Sega CD's audio tracks in place of the FM songs: in-game organ, title, intermission, scouting, and the crowd bed. One ROM does both kinds of CD audio: at boot it asks for a MegaSD in MD+ mode (no Mega CD needed) and, if none answers, loads the MSU-MD driver (a Mega CD with a MegaSD or Mega EverDrive Pro). A CD Music line on the options screen switches between CD and FM. Needs the NHL '94 Sega CD disc image next to the ROM under the ROM's name; `npm run msu:cue` makes the MD+ cue. MSU-MD driver: krikzz's msu-md (MIT).
 
 ## How it works
 
@@ -52,7 +52,7 @@ or tick it in `npm run mods` (docs/MODS.md "Building" gives the ROM's name in `o
 What the build reads:
 
 - your NHL '94 cartridge ROM in the repo folder (any file name: `tools/roms.js` finds it by its content), as every build needs
-- to hear it: a MegaSD (or another MSU-MD player) and an NHL '94 Sega CD cue/bin set; the play argument is the cue's track number
+- to hear it: an NHL '94 Sega CD cue/bin set and one of: a MegaSD (MD+, the cue from `npm run msu:cue`), a Mega CD with a MegaSD or Mega EverDrive Pro (MSU-MD, the disc's own cue), or Genesis Plus GX (RetroArch; the MD+ cue, or the disc cue plus a Sega CD BIOS). The play argument is the cue's track number either way
 
 ## Files
 
@@ -60,7 +60,8 @@ What the build reads:
 | --- | --- |
 | `mod.json` | title, about, and how the build treats it (docs/MODS.md "mod.json") |
 | `src.patch` | its 11 hooks into the stock code (below) |
-| `docs/msu.md` |  |
+| `docs/msu.md` | what plays, MD+ and MSU-MD, the disc layout |
+| `mdpluscue.js` | `npm run msu:cue`: the MD+ cue from the disc's cue |
 | `src/msu/LICENSE` |  |
 | `src/msu/msu-drv.bin` |  |
 | `src/msu94.asm` | MSU-MD playback for the cartridge ROM: the msu mod (mods/msu; |

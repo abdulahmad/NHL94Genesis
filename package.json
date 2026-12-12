@@ -21,7 +21,8 @@
     "sync": "node tools/sync.js",
     "seg": "node tools/build.js --seg",
     "clean": "node tools/build.js --clean",
-    "pcs:data": "node mods/pcsprites/makeData.js"
+    "pcs:data": "node mods/pcsprites/makeData.js",
+    "msu:cue": "node mods/msu/mdpluscue.js"
   },
   "devDependencies": {
     "asm80": "1.11.14",
