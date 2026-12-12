@@ -1,6 +1,7 @@
 {
   "title": "Arena rinks (Boston, Buffalo, Chicago)",
-  "section": "rink-ice",
+  "section": "rosterpack",
+  "source": "1993-94 rink sizes (Boston Garden, Buffalo Aud, Chicago Stadium); our own code",
   "about": "The shorter rinks of 1993 for their home teams: Boston Garden (about 8 ft shorter, out of the end zones), Buffalo's Memorial Auditorium (5 ft, out of the neutral zone) and Chicago Stadium (11 ft, out of the neutral zone). Whole tile rows of ice are left out and play skips over them, so no game constant, tile or line moves; every other home team keeps the cartridge's rink. For the cartridge's own teams (not with the expansion mod, whose team numbers differ). About 50 KB.",
   "include": [
     "engine\\arenas94.asm"
@@ -12,28 +13,17 @@
     "expansion"
   ],
   "cost": {
-    "lowBytes": 0,
+    "lowBytes": 4,
     "codeBytes": 50848,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [
-      1,
-      3,
-      7
-    ],
-    "measured": "2026-12-08",
-    "commit": "cf1786a",
-    "missedPct": [
-      9.2,
-      10.9,
-      9.8
-    ],
-    "missedStockPct": [
-      6.7,
-      6.7,
-      5.7
-    ],
-    "lines": 16.4
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [10.5, 9.0],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 5.0,
+    "ownLines": 12.0
   },
   "recommended": true
 }

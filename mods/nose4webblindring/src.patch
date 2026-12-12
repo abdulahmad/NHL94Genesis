@@ -1,0 +1,15 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..ee4ca1b 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -1775,8 +1775,8 @@ checkpuckcoll						;look for puck coll with players. a3 = puck. Clears Yvel past
+ .lo									;stick reach check
+ 	cmp.l	d1,d0					;compare d1 to d0
+ 	bhi.w	.chkbody
+-	bsr.w	puckstick
+-	bra.w	.exit
++	jsr	(N4WBlindRing).l			;nose4webblindring: puckstick, or a goalie's body for a loose puck
++	bne.w	.exit					;else (Z) on to the body test below
+ .chkbody							;body check
+ 	tst.w	position(a2)
+ 	beq.w	.chkgoalie

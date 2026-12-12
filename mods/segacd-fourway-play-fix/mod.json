@@ -1,6 +1,7 @@
 {
   "title": "4-way play bug fix",
   "section": "segacd-fixes",
+  "source": "Fixed on NHL '94 Sega CD (EA, 1994)",
   "recommended": true,
   "about": "Fixes how a playoff password brings back which pads control which teams when you play without the 4-way adaptor: the cartridge turns pad layout 1 or 2 into layout 4, so a continued playoff can hand the pads to the wrong teams. Read the way the Sega CD reads it (ReadPassBits remaps layouts only with the adaptor: 1 to 3, 2 to 4; ContinuePlayoffs subtracts 2 only above layout 2). With the adaptor nothing changes. The stock code gets 28 bytes shorter; 44 bytes after the first MB.",
   "include": [
@@ -12,11 +13,12 @@
     "codeBytes": 38,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [1, 3, 7],
-    "measured": "2026-12-08",
-    "commit": "cf1786a",
-    "missedPct": [6.7, 6.7, 5.7],
-    "missedStockPct": [6.7, 6.7, 5.7],
-    "lines": 0.0
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.4, 7.5],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -2.2,
+    "ownLines": 0.0
   }
 }

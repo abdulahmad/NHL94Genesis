@@ -100,15 +100,16 @@ PcsJsSide							;d1 = side (0 home, 1 visitors): its jersey's colours, skater an
 	tst.w	d7
 	beq.s	.p
 	lea	$20(a3),a3
-	move.b	#7,(PcsWin7).l
+	PcsSetWin	#7,7
 	tst.w	d2
 	beq.s	.c
-	move.b	d2,(PcsWin7).l
+	PcsSetWin	d2,7
 	bra.s	.c
-.p	move.b	#6,(PcsWin6).l
+.p
+	PcsSetWin	#6,6
 	tst.w	d2
 	beq.s	.c
-	move.b	d2,(PcsWin6).l
+	PcsSetWin	d2,6
 .c	moveq	#7,d0
 .cp	move.l	(a0)+,(a3)+
 	dbf	d0,.cp
@@ -341,8 +342,7 @@ PcsCheckH							;the cartridge check rows of the boot page (rows 13-23; bootinfo
 	move.w	#28,(printx).w
 	move.w	#15,(printy).w
 	move.w	#$2000,(printa).w		;palette line 1 (green), 3 (red) when the banks are not all reachable
-	jsr	(PcsExtra).l
-	cmpi.w	#PcsNumExtra,d0
+	bsr.w	.cmp
 	beq.s	.gr
 	move.w	#$6000,(printa).w
 .gr	jsr	(printsmall).l
@@ -354,8 +354,7 @@ PcsCheckH							;the cartridge check rows of the boot page (rows 13-23; bootinfo
 	move.w	#28,(printx).w
 	move.w	#17,(printy).w
 	jsr	(printsmall).l
-	jsr	(PcsExtra).l
-	cmpi.w	#PcsNumExtra,d0
+	bsr.w	.cmp
 	bne.s	.base
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,1,1,28,19,'FULL'
@@ -373,15 +372,21 @@ PcsCheckH							;the cartridge check rows of the boot page (rows 13-23; bootinfo
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,0,1,5,23,'IN THE SSF2 BANKS ....'
 	movea.w	#(PcsBuf+2-M68K_RAM),a0
-	moveq	#PcsNumExtra,d0
+	jsr	(PcsWant).l				;(0 on the 4 MB ROM)
 	bsr.w	PcsNum
 	bsr.w	.tpl
 	move.w	#23,(printy).w
-	jsr	(PcsExtra).l
-	cmpi.w	#PcsNumExtra,d0
+	bsr.w	.cmp
 	beq.s	.wh
 	move.w	#$6000,(printa).w		;red: not reachable on this cart
 .wh	jsr	(printsmall).l
+	rts
+.cmp	movem.l	d1/a0,-(sp)				;eq (and hs): the SSF2 templates this ROM file has are all reachable
+	jsr	(PcsWant).l
+	move.w	d0,d1
+	jsr	(PcsExtra).l
+	cmp.w	d1,d0
+	movem.l	(sp)+,d1/a0
 	rts
 .tpl	move.b	#' ',(a0)+				;' TEMPLATES' after the number, white, at x 28
 	lea	.tpt(pc),a1

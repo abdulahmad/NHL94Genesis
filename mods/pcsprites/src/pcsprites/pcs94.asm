@@ -39,12 +39,99 @@ SramWanted	=	lognametext+2		;byte: save RAM users at work (savemap94.asm: SramIn
 PcsAF2		=	lognametext+1		;byte: addframe2 has the ROM mapped (PcsFrameTable -> PcsAF2Exit)
 PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
 	include	..\output\pcs\pcsnum.inc		;PcsNumBase: the base templates (7, or 4 for a cart shared with other mods)
-PcsNumExtra	equ	12					;SSF2 templates
+;	PcsNumExtra: the SSF2 templates (pcsprites.js counts the data's 512 KB banks: 12 for a 10 MB ROM, 56 for 32 MB)
+	include	..\output\pcs\pcsextra.inc
+;	PcsSetWin source,slot: the SSF2 bank (a byte) into window 6 ($300000) or 7 ($380000). With the ssffs mod (the
+;	32 MB ROM) through SsfSetBank, which loads a bank past 8 MB from the SD card on a Mega EverDrive Pro
+PcsSetWin	macro
+	move.b	\1,(PcsWinNow\2).l		;first (PcsWinRe in a VBlank between the two puts this bank back)
+	if	SSFFS
+	movem.l	d0-d1,-(sp)
+	moveq	#0,d1
+	move.b	\1,d1
+	moveq	#\2,d0
+	jsr	(SsfSetBank).l
+	movem.l	(sp)+,d0-d1
+	else
+	move.b	\1,(PcsWin\2).l
+	endif
+	endm
+
+;	PcsMapRom: the ROM at $200000-$3FFFFF (the backup RAM out), and windows 6 and 7 set again to the banks PcsSetWin
+;	chose: Genesis Plus GX 1.7.4 (2022) puts $200000-$3FFFFF back to the plain ROM when the backup RAM goes out,
+;	dropping the SSF2 windows (newer versions and the hardware keep them). Same on a cartridge, a few cycles more
+PcsMapRom	macro
+	move.b	#0,(PcsMapper).l
+	PcsWinSet
+	endm
+PcsWinSet	macro
+	if	SSFFS
+	move.w	(SsfSlotMap+12).l,(SsfSlot+12).l
+	move.w	(SsfSlotMap+14).l,(SsfSlot+14).l
+	else
+	move.b	(PcsWinNow6).l,(PcsWin6).l
+	move.b	(PcsWinNow7).l,(PcsWin7).l
+	endif
+	endm
+PcsWinRe							;the same for the other mods that map the ROM back (savemap, organ). Keeps every
+	move	sr,-(sp)				;register and the flags
+	PcsWinSet
+	rtr
+
+;	PcsWinHome / PcsWinBack: windows 6 and 7 home ($300000-$3FFFFF as the ROM is), then back to the banks PcsSetWin
+;	set, for data laid there (mod.json "includeWindow": colourcards' CcMapRom / CcMapRam). Interrupts off: the caller's
+PcsWinNow6	equ	PALflag+$C7C			;the bank PcsSetWin put in window 6 / 7
+PcsWinNow7	equ	PALflag+$C7D
+PcsWinHome
+	cmpi.b	#6,(PcsWinNow6).l
+	bne.s	.page
+	cmpi.b	#7,(PcsWinNow7).l
+	beq.s	.x
+.page
+	if	SSFFS
+	movem.l	d0-d1,-(sp)
+	moveq	#6,d0
+	moveq	#6,d1
+	jsr	(SsfSetBank).l
+	moveq	#7,d0
+	moveq	#7,d1
+	jsr	(SsfSetBank).l
+	movem.l	(sp)+,d0-d1
+	else
+	move.b	#6,(PcsWin6).l
+	move.b	#7,(PcsWin7).l
+	endif
+.x	rts
+PcsWinBack
+	cmpi.b	#6,(PcsWinNow6).l
+	bne.s	.page
+	cmpi.b	#7,(PcsWinNow7).l
+	beq.s	.x
+.page
+	if	SSFFS
+	movem.l	d0-d1,-(sp)
+	moveq	#6,d0
+	moveq	#0,d1
+	move.b	(PcsWinNow6).l,d1
+	jsr	(SsfSetBank).l
+	moveq	#7,d0
+	moveq	#0,d1
+	move.b	(PcsWinNow7).l,d1
+	jsr	(SsfSetBank).l
+	movem.l	(sp)+,d0-d1
+	else
+	move.b	(PcsWinNow6).l,(PcsWin6).l
+	move.b	(PcsWinNow7).l,(PcsWin7).l
+	endif
+.x	rts
 
 ;	---- boot: find the SSF2 banks and say what was found
 
 PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
 	movem.l	d0-d2/a0-a1,-(sp)
+	if	SSFFS
+	jsr	(SsfInit).l				;ssffs: the SD card's ROM file on a Mega EverDrive Pro, else the plain mapper
+	endif
 	clr.l	(PcsTblH).w
 	clr.l	(PcsTblV).w
 	move.w	#8,(PcsBanks).w
@@ -75,10 +162,20 @@ PcsDetect							;PcsBanks / PcsMapOK. Interrupts are off (Begin)
 	cmpi.w	#64,d1
 	blo.s	.bank
 .end
+	if	SSFFS
+	tst.w	(SsfMapMode).w			;banks past 8 MB come from the SD card: not probed (each would load), all there
+	beq.s	.e2
+	cmpi.w	#16,d1
+	bne.s	.e2
+	move.w	#8+PcsNumExtra,d1
+.e2
+	endif
 	move.w	d1,(PcsBanks).w
 .nomap
 	move.b	#7,(PcsWin7).l			;identity again
 	move.b	#6,(PcsWin6).l
+	move.b	#6,(PcsWinNow6).l
+	move.b	#7,(PcsWinNow7).l
 	movem.l	(sp)+,d0-d2/a0-a1
 	rts
 
@@ -92,9 +189,11 @@ PcsBoot								;Begin, before the boot screen (bootinfo mod): detect the SSF2 ma
 	bsr.w	PcsDetect
 	move.l	#PcsCheck,(PALflag+$988).w	;bootinfo's BiExtra
 	move.l	#'ROWS',(PALflag+$98C).w	;bootinfo's BiMagic
+	bsr.w	PcsWant
+	move.w	d0,d1
 	bsr.w	PcsExtra
-	cmpi.w	#PcsNumExtra,d0
-	beq.s	.full
+	cmp.w	d1,d0
+	bhs.s	.full
 	move.l	#PcsHelp,(PALflag+$994).w	;not every template reachable: bootinfo adds PcsHelp's page
 	move.l	#'PAGE',(PALflag+$990).w
 .full
@@ -110,6 +209,14 @@ PcsHelp								;bootinfo's extra page when the SSF2 banks are not all reachable:
 	bsr.w	PcsRomIn
 	jsr	(PcsHelpH).l
 	bra.w	PcsRomOut
+
+PcsWant								;d0 = SSF2 templates this ROM file has: 0 in the 4 MB ROM, PcsNumExtra in a
+									;bigger one (ssf2.js sets PcsWantN; the header's ROM end says 4 MB in both)
+	moveq	#0,d0
+	move.w	(PcsWantN).l,d0
+	rts
+	dc.b	'PCSWANT',0				;ssf2.js finds PcsWantN here: the templates, then the same negated, so the
+PcsWantN	dc.w	0,0					;word sum (the checksum) stays the same
 
 PcsExtra							;d0 = SSF2 templates reachable
 	move.w	(PcsBanks).w,d0
@@ -193,10 +300,10 @@ PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, 
 	move.w	(HomeTeam).w,d0
 	moveq	#0,d1
 	bsr.w	PcsPick
-	move.b	#6,(PcsWin6).l
+	PcsSetWin	#6,6
 	tst.w	d2
 	beq.s	.h
-	move.b	d2,(PcsWin6).l
+	PcsSetWin	d2,6
 .h	move.l	a2,(PcsTblH).w
 	move.l	a1,(PcsLstH).w
 	bsr.w	PcsCLutOf
@@ -208,10 +315,10 @@ PcsSetColors						;setplayercolors: each team's palette into line 2 (home) / 3, 
 	move.w	(VisTeam).w,d0
 	moveq	#1,d1
 	bsr.w	PcsPick
-	move.b	#7,(PcsWin7).l
+	PcsSetWin	#7,7
 	tst.w	d2
 	beq.s	.v
-	move.b	d2,(PcsWin7).l
+	PcsSetWin	d2,7
 .v	move.l	a2,(PcsTblV).w
 	move.l	a1,(PcsLstV).w
 	bsr.w	PcsCLutOf
@@ -474,7 +581,7 @@ PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartr
 	bne.s	.x						;(already: this addframe2's, or PcsSetSort's for all 16 objects)
 	st	(PcsAF2).w
 	addq.b	#1,(MapRomWanted).w		;PcsRomIn, inline (every player's addframe2)
-	move.b	#0,(PcsMapper).l
+	PcsMapRom
 .x	add.w	d4,d4
 	rts
 PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, from the template
@@ -517,36 +624,43 @@ PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, f
 	move.l	(sp)+,d0
 	rts
 
-.crest								;the frame's crest map (a cell + 1 a pixel, 0 = clear) through the jersey's cell table
+.crest								;the frame's crest map through the jersey's cell table (cell + 1 -> colour slot): the
+									;tile cleared, then its non-clear bytes (PcsCrest: byte 0-31, left, right cell + 1; $FF)
 	movem.l	d0-d1/a0-a1/a4,-(sp)
 	move.w	seTile(a2),d2
 	andi.w	#$3FFF,d2
-	lsl.w	#6,d2
+	add.w	d2,d2
 	lea	PcsCrest,a0
-	adda.w	d2,a0
-	moveq	#0,d0
+	adda.w	0(a0,d2.w),a0
 	move.w	a3,d0
 	subi.w	#(SortCords-M68K_RAM),d0
-	divu.w	#SCstruct,d0
 	movea.l	(PcsCLutH).w,a4
-	cmpi.w	#6,d0
+	cmpi.w	#6*SCstruct,d0
 	blo.s	.ch
 	movea.l	(PcsCLutV).w,a4
-.ch	lsl.w	#5,d0
+.ch	lsr.w	#scsize-5,d0			;the player's 32 bytes in PcsCrestBuf
 	movea.w	#(PcsCrestBuf-M68K_RAM),a1
 	adda.w	d0,a1
-	move.l	a1,d2					;the DMA's source
-	moveq	#31,d1
-.cb	moveq	#0,d0
-	move.b	(a0)+,d0
-	move.b	0(a4,d0.w),d0
-	lsl.b	#4,d0
-	move.b	d0,(a1)
 	moveq	#0,d0
+	move.l	d0,(a1)
+	move.l	d0,4(a1)
+	move.l	d0,8(a1)
+	move.l	d0,12(a1)
+	move.l	d0,16(a1)
+	move.l	d0,20(a1)
+	move.l	d0,24(a1)
+	move.l	d0,28(a1)
+	moveq	#0,d1
+	bra.s	.cn
+.cb	move.b	(a0)+,d0
+	move.b	0(a4,d0.w),d2
+	lsl.b	#4,d2
 	move.b	(a0)+,d0
-	move.b	0(a4,d0.w),d0
-	or.b	d0,(a1)+
-	dbf	d1,.cb
+	or.b	0(a4,d0.w),d2
+	move.b	d2,0(a1,d1.w)
+.cn	move.b	(a0)+,d1
+	bpl.s	.cb
+	move.l	a1,d2					;the DMA's source
 	movem.l	(sp)+,d0-d1/a0-a1/a4
 	rts
 
@@ -579,7 +693,7 @@ PcsJsEnd							;leaving the screen: no skaters
 PcsRomIn							;the ROM at $200000 for the main code (the tables may sit past 2 MB). Interrupts stay
 									;on: VBlank maps the backup RAM back only when nobody wants the ROM. Keeps all
 	addq.b	#1,(MapRomWanted).w
-	move.b	#0,(PcsMapper).l
+	PcsMapRom
 	rts
 PcsRomOut							;the backup RAM back when no other reader wants the ROM. Keeps all but the flags
 	subq.b	#1,(MapRomWanted).w
@@ -595,7 +709,7 @@ PcsSetSort							;setsortcords, in place of its first two lines (jmp): the stock
 	if	PcsTabHigh
 	move.b	#1,(PcsAF2).w
 	addq.b	#1,(MapRomWanted).w
-	move.b	#0,(PcsMapper).l
+	PcsMapRom
 	endif
 	movea.w	#(OOlist-M68K_RAM),a4
 	move.w	#$F,d0
@@ -636,7 +750,7 @@ PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool sits the
 	move	sr,-(sp)
 	move	#$2700,sr
 	addq.b	#1,(MapRomWanted).w
-	move.b	#0,(PcsMapper).l
+	PcsMapRom
 	jsr	(dodmalist_0).l
 	subq.b	#1,(MapRomWanted).w		;the save RAM back only if the main code wants it and no other reader the ROM
 	bne.s	.k

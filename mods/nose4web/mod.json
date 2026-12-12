@@ -2,6 +2,7 @@
   "title": "NOSE4Web fixes",
   "about": "Ticks every fix NOSE4Web's \"recommended fixes\" button turns on that is built here: bugs in the cartridge's own code, mostly found by the NHL94 Match Viewer project. Each one is also a mod of its own (nose4web...), so you can pick only some. NOSE4Web's options that are not recommended are separate mods marked \"not recommended\" and are never ticked by this. Our own code, written from the bug descriptions; credit to Tickenest (NOSE4Web) and each fix's finders (docs/NOSE4WEB.md).",
   "credits": "NOSE4Web by Tickenest; fixes found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer), smozoma, CoachMac and others (docs/NOSE4WEB.md).",
+  "source": "NOSE4Web (Tickenest); fixes found by the NHL94 Match Viewer project and others",
   "parent": true,
   "recommended": true,
   "needs": [
@@ -26,26 +27,15 @@
   "section": "cartbugs",
   "cost": {
     "lowBytes": -86,
-    "codeBytes": 394,
+    "codeBytes": 180,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [
-      1,
-      3,
-      7
-    ],
-    "measured": "2026-12-08",
-    "commit": "99af593",
-    "missedPct": [
-      8.0,
-      6.1,
-      7.7
-    ],
-    "missedStockPct": [
-      7.2,
-      6.6,
-      5.7
-    ],
-    "lines": 7.4
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.8, 6.3],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -11.4,
+    "ownLines": 0.0
   }
 }

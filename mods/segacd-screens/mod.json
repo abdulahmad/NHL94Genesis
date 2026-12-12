@@ -1,40 +1,35 @@
 {
   "title": "Sega CD opening pages",
   "section": "segacd-look",
+  "source": "From NHL '94 on Sega CD (EA, 1994); needs your disc",
   "about": "The Sega CD's opening pages in place of the cartridge's: the High Score Productions page, the title page with the disc's credits rolling up under it (its own timing and font), then the license page over the goalie before the menus (10 s or a button). The title song is the cartridge's. Needs STARTER.BIN and GRAPH2.BIN from your own disc in cdbin/ (or SEGACD_DIR). About 47 KB.",
   "include": [
     "cdmods\\screens94.asm"
   ],
   "prebuild": "cdScreens.js",
-  "drops": ["TitleScreenImg", "NHLShieldImg", "PAlogoImg", "TitleImg"],
+  "drops": [
+    "TitleScreenImg",
+    "NHLShieldImg",
+    "PAlogoImg",
+    "TitleImg"
+  ],
   "needsFiles": [
     "STARTER.BIN",
     "GRAPH2.BIN"
   ],
   "group": "segacd",
   "cost": {
-    "lowBytes": -84,
+    "lowBytes": -27164,
     "codeBytes": 53342,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [
-      1,
-      3,
-      7
-    ],
-    "measured": "2026-12-08",
-    "commit": "cf1786a",
-    "missedPct": [
-      6.3,
-      6.6,
-      7.3
-    ],
-    "missedStockPct": [
-      6.7,
-      6.7,
-      5.7
-    ],
-    "lines": 3.9
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.1, 7.0],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -11.4,
+    "ownLines": -0.0
   },
   "recommended": true,
   "needsData": [

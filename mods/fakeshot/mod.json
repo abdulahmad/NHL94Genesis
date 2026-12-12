@@ -1,6 +1,7 @@
 {
   "title": "Fake shot (NHL 95)",
   "section": "moves",
+  "source": "From NHL 95 (Genesis, EA 1994)",
   "about": "NHL 95 Genesis's fake shot: let go of A with the puck in the attacking zone and the skater winds up and swings without shooting, then glides on with the puck (the goalie may bite). A again does nothing until the fake is over. Out of the zone, letting go of A passes as before. As 95G's input95.asm (doinput, SetShotMode, doshot); the C port's Fake shot option 1 is the same. No new pictures: the cartridge's own swing.",
   "include": [
     "moves\\fakeshot94.asm"
@@ -8,5 +9,18 @@
   "needs": [
     "moves"
   ],
-  "recommended": true
+  "recommended": true,
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 1676,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [8.0, 7.3],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -2.2,
+    "ownLines": 1.5
+  }
 }

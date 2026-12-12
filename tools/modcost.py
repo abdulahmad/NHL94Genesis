@@ -11,12 +11,16 @@ For each mod: a build of perfprobe + the mod (with the mods it needs), and the b
   to 4 MB).
 - Speed: tools/perfprobe.py plays the same scripted games (seeds) in Genesis Plus GX: missed frames (game loops
   that took 2 or more frames) in percent; and "lines": the 68000's work a game tick in raster lines (one frame =
-  262), from the cycle profiler (tools/speedrig) over the first half of the same game, wait loops left out, of the
-  mod's build minus the baseline's (negative = faster). Needs /tmp/speedrig/speedprof.so (make -C tools/speedrig).
+  262), from the cycle profiler (tools/speedrig) over the first half of the same game, frames of play only (a game
+  loop ended the frame before: no menus, intermissions or replays), wait loops left out, of the
+  mod's build minus the baseline's (negative = faster); and "ownLines": the part of that work spent in the mod's own
+  code (its include files, after the first MB's code), which is free of how each game went, but leaves out what its
+  hooks change inside stock routines (and for speed, which replaces stock routines with its own, it is not a cost). Needs /tmp/speedrig/speedprof.so (make -C tools/speedrig).
 Needs what the mods' builds need (NHLPA93_ROM, NHL95_ROM, SEGACD_DIR, COLORED_FACES_DIR, LEAGUE_DIR or LEAGUE_SET;
 a mod whose build fails is reported and keeps its old numbers), wine for the assembler, and the C port's
 Genesis Plus GX (ORACLE_DIR, as for perfprobe.py)."""
 import argparse, json, os, re, shutil, statistics as st, subprocess, sys, time
+os.environ.setdefault('ROM_SIZES', '4')   # (one 4 MB ROM a build: the other sizes' builds would replace its listing)
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -67,8 +71,8 @@ def probe(d, seed):
     if len(L) < a.frames // 4: return None
     miss = 100 * sum(1 for x in L if x['gap'] >= 2) / len(L)
     r = subprocess.run([sys.executable, __file__, '--work', os.path.join(d, 'rom.bin'), str(seed), '--frames', str(a.frames)], capture_output=True, text=True)
-    try: return miss, float(r.stdout.split()[-1])
-    except Exception: return miss, None
+    try: return miss, float(r.stdout.split()[-2]), float(r.stdout.split()[-1])
+    except Exception: return miss, None, None
 
 
 def work(rom, seed, frames):
@@ -85,18 +89,24 @@ def work(rom, seed, frames):
     rb = open(rom, 'rb').read()
     lib.prof_install(C.c_uint32(struct.unpack('>I', rb[0x78:0x7C])[0]))
     B = 0xFFDEF2 + 0x640
-    lastn, seen = None, 0
-    presses = [900 + seed + 600 * k for k in range(6)]; T0 = presses[-1] + 600   # (as perfprobe.py)
+    lastn, seen, played = None, None, False
+    presses = [900 + seed + 600 * k for k in range(10)]; T0 = presses[-1] + 600   # (as perfprobe.py: T0 = 600 frames after the first game loop)
     rng = random.Random(seed)
-    for f in range(T0 + frames):
-        if f in presses and not (f == presses[-1] and f - seen < 30): core.set_buttons(0, ['START'])
+    f = -1
+    while f + 1 < T0 + frames:
+        f += 1
+        if f in presses and seen is None: core.set_buttons(0, ['START'])
         if f - 10 in presses: core.set_buttons(0, [])
         if f >= T0 and seed and (f - T0) % 20 == 0:
             k = rng.random(); core.set_buttons(0, [rng.choice(['UP', 'DOWN', 'LEFT', 'RIGHT', 'UP', 'DOWN'])] + (['C'] if k < .08 else ['B'] if k < .2 else []))
-        if f == T0 - 1: lib.prof_enable(1)
+        # count only frames of play: those after a frame in which a game loop ended (perfprobe's counter moved), so
+        # menus, intermissions and replays (each game goes its own way) stay out
+        lib.prof_enable(1 if f >= T0 and played else 0)
         core.run()
         n = core.ram_w(B + 6)
-        if n != lastn: seen = f
+        played = lastn is not None and n != lastn
+        if played and seen is None: T0 = f + 600
+        if played: seen = f
         lastn = n
     tab = np.zeros(2 * N, dtype=np.uint32); lib.prof_get(tab.ctypes.data_as(C.c_void_p))
     cnt = np.zeros(N, dtype=np.uint32); lib.prof_counts(cnt.ctypes.data_as(C.c_void_p))
@@ -105,8 +115,17 @@ def work(rom, seed, frames):
         pc = int(i) * 2
         if pc + 1 < len(rb) and rb[pc] >> 4 == 6 and (rb[pc] & 15) >= 2 and 0xF8 <= rb[pc + 1] <= 0xFC:
             for q in range(pc + 2 + (rb[pc + 1] - 256), pc + 2, 2): idle += int(tab[q >> 1])
-    ticks = int(cnt[Listing(rom[:-4] + '.lst').addr('updateplayers') >> 1])
-    return (float(tab.astype(np.float64).sum()) - idle) / max(1, ticks) / 3420.0
+    L = Listing(rom[:-4] + '.lst')
+    ticks = int(cnt[L.addr('updateplayers') >> 1])
+    # the mods' own code: what their "include" files laid after the first MB's code (ModsLowEnd..ModsCodeEnd), less
+    # perfprobe's Perf* routines; both halves of the table (play and vertical blank). Free of how each game went
+    # (it is only the mod's code), but leaves out what its hooks change in stock routines.
+    lo, hi = L.addr('ModsLowEnd'), L.addr('ModsCodeEnd')
+    own = 0
+    for i in np.nonzero(tab)[0]:
+        pc = (int(i) % N) * 2
+        if lo <= pc < hi and not L.name(pc).startswith('Perf'): own += int(tab[i])
+    return (float(tab.astype(np.float64).sum()) - idle) / max(1, ticks) / 3420.0, own / max(1, ticks) / 3420.0
 
 
 def space(lb):
@@ -116,7 +135,7 @@ def space(lb):
 
 
 if a.work:
-    print(f'{work(a.work[0], int(a.work[1]), a.frames // 2):.2f}'); sys.exit(0)
+    print('%.2f %.2f' % work(a.work[0], int(a.work[1]), a.frames // 2)); sys.exit(0)
 t0 = time.time()
 built = {}
 for n in [''] + names:
@@ -135,8 +154,8 @@ perfprobe_code = base['code']   # (the baseline is stock + perfprobe: perfprobe'
 b = [res[('', s)] for s in seeds]
 if any(x is None for x in b): sys.exit('the baseline build did not reach a game: nothing measured')
 commit = subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, text=True).strip()
-print(f'{"mod":28s} {"missed %":>16s} {"lines":>6s} {"low KB":>7s} {"code KB":>8s} {"high KB":>8s}')
-print(f'{"(stock + perfprobe)":28s} {" / ".join(f"{x[0]:.1f}" for x in b):>16s} {st.mean(x[1] for x in b):6.1f}')
+print(f'{"mod":28s} {"missed %":>16s} {"lines":>6s} {"own":>5s} {"low KB":>7s} {"code KB":>8s} {"high KB":>8s}')
+print(f'{"(stock + perfprobe)":28s} {" / ".join(f"{x[0]:.1f}" for x in b):>16s} {st.mean(x[1] for x in b):6.1f} {st.mean(x[2] for x in b):5.1f}')
 for n in names:
     if n not in built: continue
     sp = built[n][1]
@@ -147,10 +166,12 @@ for n in names:
     if all(x is not None for x in r):
         cost['missedPct'] = [round(x[0], 1) for x in r]
         cost['missedStockPct'] = [round(x[0], 1) for x in b]
-        if all(x[1] is not None for x in r + b): cost['lines'] = round(st.mean(x[1] for x in r) - st.mean(x[1] for x in b), 1)
+        if all(x[1] is not None for x in r + b):
+            cost['lines'] = round(st.mean(x[1] for x in r) - st.mean(x[1] for x in b), 1)
+            cost['ownLines'] = round(st.mean(x[2] for x in r) - st.mean(x[2] for x in b), 1)
     else:
         cost['note'] = 'its overlay cannot be measured with perfprobe: speed not measured' if built[n][2] else 'the scripted game was not reached: speed not measured'
-    print(f'{n:28s} {" / ".join(f"{x[0]:.1f}" for x in r if x) or "-":>16s} {cost.get("lines", float("nan")):6.1f} {cost["lowBytes"] / 1024:7.1f} {cost["codeBytes"] / 1024:8.1f} {cost["highBytes"] / 1024:8.1f}')
+    print(f'{n:28s} {" / ".join(f"{x[0]:.1f}" for x in r if x) or "-":>16s} {cost.get("lines", float("nan")):6.1f} {cost.get("ownLines", float("nan")):5.1f} {cost["lowBytes"] / 1024:7.1f} {cost["codeBytes"] / 1024:8.1f} {cost["highBytes"] / 1024:8.1f}')
     if not a.dry:
         p = os.path.join(ROOT, 'mods', n, 'mod.json')
         j = json.load(open(p, encoding='utf-8'))

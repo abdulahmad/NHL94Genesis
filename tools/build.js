@@ -50,6 +50,22 @@ if (modsIdx >= 0) {
     if (!modList.length) { console.error('--mods needs a list, e.g. --mods organ (npm run mods lists them)'); process.exit(1); }
 }
 if (modsIdx < 0 && mode === 'season') modList = modsLib.resolve(['season']);   // build:season = --mods season
+// ROM sizes (Abdul 2026-12-11) for a build with the PC sprites: --sizes 4,10,32 (the default), --sizes extended
+// (4,7,8,10,15,32,unlimited), or a list of MB. Default 4,7,10,32,unlimited (Abdul 2026-12-11: 4, 7, 32 and unlimited are the key ones). 4 MB: the plain cartridge (the base templates); past 4 MB the SSF2 mapper pages one
+// more jersey template per 512 KB bank: (size - 4) x 2 banks. A size whose bank count is not the data's own is built
+// again with that size's data (PCS_SIZE, mods/pcsprites/pcsprites.js), and the 32 MB one with the ssffs mod (krikzz's
+// ssf-fs: banks past 8 MB from the SD card on a Mega EverDrive Pro). docs/MODS.md "ROM sizes".
+// "unlimited" (999 here): every template the league has, past 32 MB if need be, for a Mega EverDrive Pro with ssf-fs
+const UNLIMITED = 999;
+const SIZE_SETS = { default: [4, 7, 10, 32, UNLIMITED], extended: [4, 7, 8, 10, 15, 32, UNLIMITED] };
+const sizeLabel = (mb) => (mb === UNLIMITED ? 'unlimited' : `${mb} MB`);
+const sizesIdx = args.indexOf('--sizes');
+const sizeArg = sizesIdx >= 0 ? args[sizesIdx + 1] : env('ROM_SIZES') || 'default';
+const romSizes = SIZE_SETS[String(sizeArg).toLowerCase()] || String(sizeArg).split(',').map((x) => (/^(unlimited|max)$/i.test(x.trim()) ? UNLIMITED : Number(x))).filter((x) => (x >= 4 && x <= 32) || x === UNLIMITED);
+const childSize = Number(env('PCS_SIZE') || 0);   // (a size's own build, started by the build for the other sizes)
+if (childSize >= 32 && modList.some((m) => m.name === 'pcsprites')) {
+    try { modList = modsLib.resolve([...modList.map((m) => m.name), 'ssffs']); } catch (e) { console.error(e.message); process.exit(1); }
+}
 // a league folder's rules (format.ini [rules]: faceoff_dots, icing) tick the mods that play them
 {
     const ruleMods = modsLib.leagueRuleMods(modList);
@@ -186,6 +202,7 @@ const node = async (script, argv) => {
 const idNote = (rest, ph, card) => rest + (rest.includes(';') ? ' ' : '\t;') + ph.slice(0, 4) + (card ? ' ' + card : '');
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
 
+const sizeJobs = [];   // (ROM sizes built after this one: step 6)
 (async () => {
     if (args.includes('--clean')) {
         steps = 2;
@@ -299,9 +316,11 @@ const lst = path.join(BUILD, `${name} .lst`);
 const fixed = path.join(BUILD, `modified_${name}.raw.bin`);
 const logPath = path.join(BUILD, `Build_${name}.log`);
 // a modded ROM's name: tools/mods.lib.js romFile (short labels; a long list -> nhl94-<N>mods-<hash>.bin + a .txt list)
-const romFile = modded ? modsLib.romFile(modList, { dev: !seg && mode === 'dev', league: !!league }) : null;
+const romFile = modded ? modsLib.romFile(modList.filter((m) => m.name !== 'ssffs'), {   // (ssffs: the 32 MB size's own, not a pick)
+    dev: !seg && mode === 'dev', league: !!league }) : null;
 const final = romFile ? romFile.file : `nhl94${!seg && mode === 'dev' ? '-dev' : ''}.bin`;
-const mod = path.join(OUT, final);
+const sizeName = (f, mb) => f.replace(/\.bin$/, mb === UNLIMITED ? '-unlimited.bin' : `-${mb}mb.bin`);
+const mod = path.join(OUT, childSize ? sizeName(final, childSize) : final);
 
 // output/obj/ is shared by all builds: empty it so this build cannot pick up another build's intermediates.
 fs.rmSync(OBJ, { recursive: true, force: true });
@@ -527,16 +546,33 @@ fs.mkdirSync(OBJ, { recursive: true });
     const r = await node('fixrom.js', [lst, mod]);
     const m = r.out.match(/size (\w+) \(end (\w+)\), checksum (\w+) -> (\w+)/);
     if (r.status !== 0 || !m) fail('fixrom', 'size or checksum', r.out);
-    // pcsprites: both cartridges come out of one build, the 4 MB one (base templates) and <name>-ssf2.bin (+ the SSF2 banks).
+    // pcsprites: the ROM sizes (--sizes). This build's 4 MB image is the plain cartridge (base templates); a size
+    // whose bank count is this data's gets its banks appended here; the others are built again after this one.
     let both = '';
     if (modList.some((x) => x.name === 'pcsprites')) {
-        const ssf2Out = mod.replace(/\.bin$/, '-ssf2.bin');
-        if (fs.existsSync(ssf2Out)) fs.unlinkSync(ssf2Out);
-        try {
-            const s = require(path.join(ROOT, 'mods', 'pcsprites', 'ssf2.js')).ssf2(fs.readFileSync(mod));
-            fs.writeFileSync(ssf2Out, s.rom);
-            both = `\n4 MB cartridge ${rel(mod)}; SSF2 cartridge ${rel(ssf2Out)} (${(s.rom.length / 0x100000).toFixed(1)} MB, ${s.banks} template banks)`;
-        } catch (e) { both = `\nwarning pcsprites: no SSF2 cartridge (${e.message}); the 4 MB one is ${rel(mod)}`; }
+        const { ssf2 } = require(path.join(ROOT, 'mods', 'pcsprites', 'ssf2.js'));
+        const have = fs.existsSync(path.join(OUT, 'pcs', 'pcsbanks.bin')) ? fs.statSync(path.join(OUT, 'pcs', 'pcsbanks.bin')).size / 0x80000 : 0;
+        if (childSize) {
+            try {
+                const s = ssf2(fs.readFileSync(mod));
+                fs.writeFileSync(mod, s.rom);
+                both = `\n${sizeLabel(childSize)} cartridge ${rel(mod)} (${(s.rom.length / 0x100000).toFixed(1)} MB, ${s.banks} template banks${modList.some((x) => x.name === 'ssffs') ? ', ssf-fs' : ''})`;
+            } catch (e) { fail('fixrom', `the ${sizeLabel(childSize)} cartridge`, e.message); }
+        } else {
+            for (const f of fs.readdirSync(OUT)) if (f.startsWith(final.replace(/\.bin$/, '-')) && /-(\d+mb|ssf2)\.bin$/.test(f)) fs.unlinkSync(path.join(OUT, f));
+            const lines = [`4 MB cartridge ${rel(mod)}`];
+            for (const mb of romSizes.filter((x) => x > 4)) {
+                if ((mb - 4) * 2 === have && mb < 32) {
+                    const out = path.join(OUT, sizeName(final, mb));
+                    try {
+                        const s = ssf2(fs.readFileSync(mod));
+                        fs.writeFileSync(out, s.rom);
+                        lines.push(`${mb} MB cartridge ${rel(out)} (${s.banks} template banks)`);
+                    } catch (e) { lines.push(`warning pcsprites: no ${mb} MB cartridge (${e.message})`); }
+                } else sizeJobs.push(mb);
+            }
+            both = '\n' + lines.join('; ') + (sizeJobs.length ? `; ${sizeJobs.map(sizeLabel).join(', ')}: built next` : '');
+        }
     }
     step('fixrom', `size $${m[1].toUpperCase()}, header end $${m[2].toUpperCase()}, checksum $${m[4].toUpperCase()}${m[3] !== m[4] ? ` (was $${m[3].toUpperCase()})` : ''}${both}`);
     detail(r.out);
@@ -555,5 +591,13 @@ if (!seg && (mode === 'dev' || mode === 'season' || modded)) {
     }
     step('verify', `MATCH ${rel(mod)}${seg ? ` (${first.replace(/^MATCH:?\s*/, '')})` : ''}`);
     detail(r.out);
+}
+
+// 8. the other ROM sizes (--sizes): this build again for each, with that size's PC sprite data (PCS_SIZE)
+for (const mb of sizeJobs) {
+    console.log(`\n${c.bold(`${sizeLabel(mb)} cartridge`)} (${mb === UNLIMITED ? 'every' : (mb - 4) * 2} SSF2 template banks${mb >= 32 ? ', ssf-fs' : ''})`);
+    const r = require('child_process').spawnSync(process.execPath, [__filename, ...args.filter((a, k) => a !== '--sizes' && args[k - 1] !== '--sizes')],
+        { cwd: ROOT, env: { ...process.env, PCS_SIZE: String(mb) }, stdio: 'inherit' });
+    if (r.status !== 0) console.log(c.yellow(`warning: no ${sizeLabel(mb)} cartridge (its build stopped: above)`));
 }
 })();

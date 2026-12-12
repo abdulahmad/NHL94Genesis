@@ -3,30 +3,20 @@
   "section": "cartbugs",
   "about": "Every bodycheck is judged from 120, as the computer's are. The cartridge starts a pad player's check from 240 and works the knockdown in one byte, which wraps when the man checked is 2+ weight steps heavier (light players flatten heavy ones: the weight bug). Pressing C then B just before contact made a pad player count as the computer (120), a much stronger check (C-then-B). From 120 nothing wraps and both are gone. Pad checks land more often than on the cartridge. In place, no ROM space.",
   "credits": "C-then-B found by smozoma; the all-from-120 fix by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer). Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "C-then-B found by smozoma; fix by the NHL94 Match Viewer project",
   "recommended": true,
   "group": "nose4web",
   "cost": {
     "lowBytes": 0,
-    "codeBytes": 18,
+    "codeBytes": 0,
     "highBytes": 0,
     "frames": 18000,
-    "seeds": [
-      1,
-      3,
-      7
-    ],
-    "measured": "2026-12-08",
-    "commit": "99af593",
-    "missedPct": [
-      6.7,
-      7.1,
-      6.3
-    ],
-    "missedStockPct": [
-      7.2,
-      6.6,
-      5.7
-    ],
-    "lines": 0.6
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.2, 7.8],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 0.0,
+    "ownLines": 0.0
   }
 }

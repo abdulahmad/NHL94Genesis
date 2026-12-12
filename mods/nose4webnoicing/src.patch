@@ -1,0 +1,13 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..224ed5d 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -6646,7 +6646,7 @@ a2touchpuck							;player a2 touches puck. Look for penalties/offsides/other jun
+ 	bclr	#sf2shot,(sflags2).w	;clear shot taken
+ 	bsr.w	a2offsides
+ 	btst	#ifok,(iflags).w		;check if icing
+-	beq.w	.notice					;branch if not
++	bra.w	.notice					;nose4webnoicing: never called
+ 	btst	#ifcgl,(iflags).w		;test if crossed goalline
+ 	beq.w	.notice					;branch if not
+ 	tst.w	position(a2)			;check if goalie

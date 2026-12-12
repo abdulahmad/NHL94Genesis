@@ -1,0 +1,20 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..2a02449 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -557,6 +557,7 @@ holdcheck							;player a2 is in hold animation looking to hold opponent a3. Ent
+ 	move.w	d0,Yvel(a3)
+ 	move.w	d0,Yvel(a2)
+ 	bset	#pfalock,pflags(a3)
++	jsr	(N4WHoldEnergy).l			;nose4webhitenergy: a3 loses energy
+ 	move.w	#SPAflail,d1
+ 	bsr.w	SetSPA
+ 	exg	a2,a3
+@@ -705,6 +706,7 @@ FallDown							;player a2 falls down, player a3 is the hitting player. Skips a2
+ 	bne.w	.chkpos					;jump if fight attribute not 0
+ 	addq.w	#2,(ChkCnt).w			;add 2 to ChkCnt
+ .chkpos								;goalie hitters skip the stats: pick the fall by direction
++	jsr	(N4WHitEnergy).l			;nose4webhitenergy: a2 loses energy
+ 	move.b	#$78,nopuck(a2)
+ 	move.w	(a3),d0					;Xpos
+ 	sub.w	(a2),d0					;sub Xpos

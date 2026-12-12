@@ -12,7 +12,7 @@ build lays the mods you pick over a copy of `src/`.
 | `colourcards` | The player photos in colour (15 colours each) on the setup screen, matchups and player cards, in place of the grey ones (one set): the cartridge's 144 from EA-NHL-Tools' NHL94-colored-faces (`COLORED_FACES_DIR`), a league's from its `art/photos/cart`. About 45 KB more than the grey ones for the cartridge's. |
 | `cpu` | A CPU Opponent line on the game setup menu: Original (the cartridge's computer) or Human-like, the C port's smarter computer: quicker decisions and steering, good shots taken at once, no early face off jumps, a late goalie pull, and the pad player's rule values for its puck carrier and goalie. Original costs nothing measurable. [mods/cpu/docs/cpu.md](../mods/cpu/docs/cpu.md) |
 | `expansion` | A roster set's whole league in the ROM, for example today's 32 clubs, the all-star teams and national teams. With `season`, its schedule and divisions too. Needs `LEAGUE_SET` (a league folder: `npm run league:new` makes one, `npm run league:check` lists every rule it breaks; [leagues/README.md](../leagues/README.md)) or `LEAGUE_DIR`. Not with `teamblock`, because it loads banners per team itself. [mods/expansion/README.md](../mods/expansion/README.md) |
-| `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Style (`FIGHT_STYLE`): **hybrid** (default; 93's hard-hit test or 92's roll), `93`, or `92`, as the native port's Fighting row. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
+| `fight` | NHLPA Hockey '93's fights, with a Fighting line on the game setup menu (and on SEASON SETUP with `season`). Fighting ratings on 93's scale and 93's bleeding frames for a player out for the game. Style (`FIGHT_STYLE`): **hybrid** (default; 93's way or 92's way, each with its own game's tests), `93`, or `92`, as the native port's Fighting row. Needs your NHLPA 93 cartridge (`NHLPA93_ROM`). [mods/fight/README.md](../mods/fight/README.md) |
 | `droppass` | NHL 95's drop pass: pull the pad back and press A, and the carrier leaves the puck behind him (to a team-mate there, or loose on the ice), with no pass sound (95 Genesis code). |
 | `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
 | `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
@@ -22,7 +22,7 @@ build lays the mods you pick over a copy of `src/`.
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
 | `perfprobe` | No display: records each game loop's start, logic end and finish (Vcount + HV counter) at `PALflag+$640` for `tools/perfprobe.py`, which plays games in Genesis Plus GX and reports missed frames and vertical blank time. Not with `perf`. |
-| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 7 templates on a 4 MB cartridge, 12 more with the SSF2 mapper. Every build with it writes BOTH cartridges: `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-ssf2.bin` (10 MB, the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
+| `pcsprites` | EXPERIMENTAL, off unless ticked. The players drawn with NHL 95 PC's pictures in shared jersey templates (15 colours per jersey, a crest sprite in the jersey's colours): 4 base templates on a 4 MB cartridge, more with the SSF2 mapper. Every build with it writes the ROM sizes (see ROM sizes below): `output/<name>.bin` (4 MB, base templates, runs anywhere) and `output/<name>-10mb.bin`, `-32mb.bin` (the SSF2 banks appended; `node mods/pcsprites/ssf2.js in.bin out.bin [banks]` makes one by hand, e.g. with fewer banks). With `season`, the controller setup gets a jersey selector (Home, Away and each team's alternates, with the jersey's name and the anthem skater in it). Needs its data in `output/pcs/`, made from your NHL 95 PC disc by `mods/pcsprites/tools` (steps: [mods/pcsprites/docs/PIPELINE.md](../mods/pcsprites/docs/PIPELINE.md); the data files: [README.md](../mods/pcsprites/docs/README.md)). |
 | `rink-modern` | Today's rink markings, for current rosters: the crease cut off straight beside the posts, the trapezoid, the L marks round the end zone dots, every line in solid colours. The rink's size, the circles and the lines' places stay the cartridge's. |
 | `rink-solid` | The cartridge's rink with its dithered markings in solid colours (red line with its windows and shape kept, blue lines, goal lines, circles, one crease blue). Nothing moves. |
 | `shotblock` | NHL 95 PC's shot block, ported from the PC code: standing (high shot) or kneeling (low shot) when the shot comes straight at the blocker, the slide across its path otherwise, with the PC's slide speeds; a computer skater tries it where the PC does, you block with hold (A) when nobody is in reach and a shot is coming (a pad player always slides, as on the PC). The puck bounces off a blocker. Needs `pcsprites` (the PC's pictures) and your NHL 95 PC disc (`NHL95_ISO`, or NHL95.iso in the repo folder) for their hot spots: without them the build stops. |
@@ -151,9 +151,13 @@ A patch hunk is found by its own lines: if an earlier mod moved them, the hunk s
 }
 ```
 
-Only `title` and `about` are required. `"parent": true` makes a mod that only ticks the mods in its `needs` (its
-sub-mods); each sub-mod says `"group": "<parent>"` and is shown indented under it in the menu, and a ROM with the
-parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
+`title`, `about`, `section` and `source` are required (`source` may be left out when `credits` says it). `source` is one
+line of at most 100 characters, with no links, that every menu shows beside the mod: where it comes from and who found
+or made it ("From NHL 95 PC (EA, 1994)", "Found by the NHL94 Match Viewer project; brought to ROMs by NOSE4Web
+(Tickenest)", "Our own"); `credits` keeps the long form with links. `"parent": true` makes a mod that only ticks the mods in its `needs` (its
+sub-mods, which say `"group": "<parent>"`). It is not a row in the menus (Abdul 2026-12-11: every mod is its own row):
+each page has Tick all / Recommended / None for the mods on it and under it instead, and `--mods segacd` or a preset
+still ticks the family. A ROM with the parent is named after it (`output/nhl94-segacd.bin`, not the sub-mod names). `hidden` keeps a mod out of the menu and
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
 `section` names the mod's page (see Sections below).
@@ -170,9 +174,20 @@ every other mod's code; they may pass 2 MB (see below).
 `mods/sections.json` lists the pages the mods are shown on, as `{"id", "title", "parent"}` (no parent: a page on the
 first screen). Every mod.json names its page in `"section"`. `npm run mods` opens on the first screen (the league and
 the top sections); Enter or Right opens a section, Left or Esc goes back, and each section shows how many of its mods
-are on ("5 of 20"; a family's parent mod, such as nose4web, is the switch, not counted). `--list` prints the same tree.
-The native port's Game page and NHL9X Studio's Build ROM page use the same section ids, so a mod sits in the same place
-everywhere. A section with no mods in it is not shown. `npm run check:mods` fails on a mod with no known section.
+are on ("5 of 20"). A page with two or more mods in and under it starts with Tick all here / Recommended here / None
+here. `--list` prints the same tree. The first screen's one row of presets is Cartridge, Recommended (the league's era:
+Recommended 93/94 for the cartridge's or Sega CD rosters and 1993-94 leagues, Recommended current for today's), Sega CD,
+All mods and Custom.
+
+A page holds at most 9 mods: past that, add a sub-section (Abdul 2026-12-11, "One mod build flow" design). "Comes with
+the roster" (`rosterpack`) holds the mods a league's era and format.ini `[rules]` decide: faceoffs on the dots, hybrid
+icing, today's rink markings, arena rinks, four lines.
+
+`npm run catalog` writes `output/catalog.json`: the one mod list every menu follows (sections, every shown mod with its
+title, section, source, credits, recommended, needs, conflicts and settings, the families, the presets). It is made on
+demand, not kept in git, so changes to mods never clash over it. The NHL9X Studio copies it, and the native port and NHL
+Classic check their Mods rows against it. `npm run check:mods` fails on a mod with no known section or no source, and on
+a page with more than 9 mods.
 
 ## Making or changing a mod
 
@@ -253,13 +268,67 @@ files for tools), which may pass `$300000`.
 `"includeLowGap"` files go right after the stock code (`ModsLowEnd`), in the first MB's free room: since the drops and
 the sprite trim (below) a league build has about 460 KB there. Expansion's colour photos use it: getLeague.js cuts the
 league's `league-photos.bin` into pieces of whole photos (about 32 KB, `output/obj/league-photos-N.bin`), and each piece
-goes low while it and every piece before it fit below `$100000` (`league_photos_low.asm`), the rest after the code
-(`league_photos.asm`, in `includeHigh`). The assembler decides it, so no second build is needed; relocLeague.js points
-every photo at its piece (`league-photos.json`, labels `LgPhotosN`).
+goes low while it and every piece before it fit below `$100000` (`league_photos_low.asm`). The rest go after the
+PC sprites pool (`league_photos_win.asm`, in `"includeWindow"`), or after the code for pieces of grey photos
+(`league_photos.asm`, in `includeHigh`: the game's own UnpackPicture reads those). The assembler decides it, so no
+second build is needed; relocLeague.js points every photo at its piece (`league-photos.json`, labels `LgPhotosN`).
 
-Recommended current (2026-12-11, colour photos): stock code and hooks to `$8DF30`, 13 photo pieces to `$F7E10`, league
-and save RAM code to `$15F900`, other code to `$16FE60`, the other 13 photo pieces and organ, the PC sprites pool at
-`$220000`, everything to `$2F4228`.
+`"includeWindow"` files go right after the `highAligned` data (the PC sprites pool and its tables) and may pass
+`$300000`: data read only by code that pages SSF2 windows 6 and 7 home first. The colour cards' reader does that
+(colourcards94.asm `CcMapRom` calls pcsprites' `PcsWinHome`, `CcMapRam` calls `PcsWinBack`, which puts back the banks
+`PcsSetWin` set, kept in `PcsWinNow6/7`). With the colour photos there, the pool starts 512 KB lower, which is room for
+two more base templates.
+
+Recommended current (2026-12-11, colour photos past the pool): stock code and hooks to `$8DF30`, 13 photo pieces to
+`$F7E10`, league and save RAM code to `$15F900`, other code to `$16FEE8`, organ and the other high data, the PC sprites
+pool at `$1A0000` (4 base templates), the other 12 photo pieces from about `$2EC000`, everything to about `$36C000`.
+
+## ROM sizes
+
+A build with the PC sprites (`pcsprites`) writes the same game in several sizes (Abdul, 2026-12-11). Past 4 MB the
+SSF2 mapper pages in one more jersey template per 512 KB bank, so a bigger ROM shows more jerseys in their own colours
+and fewer fall back to the nearest base template. Every size has the same game: the same code, rosters, rules and data.
+Only the jersey templates differ, so no size cuts anything that changes how the game plays.
+
+`npm run mods` (or `--sizes default`) writes 4, 7, 10 and 32 MB and unlimited: Abdul's key sizes are 4 and 7 MB (what
+most flash carts take), then 32 MB, then unlimited (2026-12-11); 10 MB costs no extra build. `--sizes extended` adds 8 and
+15 MB. A list (`--sizes 4,15,unlimited`) or `ROM_SIZES` works too. Files: `output/<name>.bin` (4 MB),
+`output/<name>-<N>mb.bin` and `output/<name>-unlimited.bin`.
+
+| Size | For | Keeps |
+| --- | --- | --- |
+| 4 MB | A plain cartridge with no mapper. | The base templates only (4: a league or the cartridge's rosters). |
+| 7 MB | Mega EverDrive Core, X3, X5 (krikzz carts keep 1 MB for their menu). | The base templates and 6 SSF2 templates. |
+| 8 MB | Terraonion MegaSD. | The base templates and 8 SSF2 templates. |
+| 10 MB | Emulators and builds held to Genesis Plus GX's old 10 MB default. | The base templates and 12 SSF2 templates. |
+| 15 MB | EverDrive X7, and the Mega EverDrive Pro without ssf-fs. | The base templates and 22 SSF2 templates. |
+| 32 MB | Desktop emulators (RetroArch Genesis Plus GX desktop builds, BlastEm, PicoDrive, ares), and the Mega EverDrive Pro with ssf-fs. | The base templates and up to 56 SSF2 templates, plus krikzz's ssf-fs (the `ssffs` mod). |
+| Unlimited | The Mega EverDrive Pro with ssf-fs only (emulators stop at 32 MB: Genesis Plus GX won't load it). | Every template the league has (2026-27: 63 SSF2 templates, 35.5 MB), plus ssf-fs. |
+
+How many templates exist depends on the league. The 2026-27 league has 65 for its 132 jerseys, so its 32 MB ROM holds 60 (4 base, 56 SSF2).
+The cartridge's rosters have 34 for their 56 jerseys, so their 32 MB ROM holds all 34 and comes out at 19.5 MB.
+
+Which templates a size keeps: the data scripts (`gen7.py`) add SSF2 templates one at a time. Each one is the template
+that most lowers the worst colour error over the league's jerseys, so every size keeps the best set for its room. Each
+size's jersey tables pick only from its own templates, so a jersey never asks for a bank its ROM doesn't have. Each size
+past 10 MB, and 7 and 8 MB, is assembled again with its own data, `output/pcs-<set>/ssf<banks>/`. Make that data with
+`npm run pcs:data -- <set> --banks 6,8,22,56,max --reuse` (`max`: the unlimited ROM's, in `ssfmax/`) (`--reuse` skips steps 1-3 when their files are there). The size
+whose banks match the set's own data (12: 10 MB) is the main build's 4 MB image with the banks appended. A size with no
+data is skipped with a warning that gives the command.
+
+The 32 MB ROM adds the hidden `ssffs` mod (mods/ssffs/README.md). On a Mega EverDrive Pro that can open its ROM file
+(firmware v26.1202 or newer for ROMs past 16 MB), a bank past 8 MB is loaded from the SD card the first time it is paged
+in, about 100 ms. The PC sprites page their banks only when the teams' jerseys are set (game setup, the jersey selector),
+never during play. Everywhere else the plain SSF2 mapper pages it. The header stays the plain one, so the save RAM stays
+the Sega mapper's (`$A130F1`) on every system. Checked in Genesis Plus GX (2026-12-11): the 32 MB Recommended current
+ROM boots with 58 templates found and plays, and the 7 MB Recommended 93/94 with 9. Not run on a Mega EverDrive Pro.
+Since #444 (4 base templates): 60 and 10.
+
+Genesis Plus GX 1.7.4 (2022, still in some RetroArch and Linux packages) puts `$200000-$3FFFFF` back to the plain ROM
+when the save RAM goes out (`$A130F1` = 0), which drops windows 6 and 7. Newer versions and the hardware keep them.
+So every place that maps the ROM back sets the two windows again: pcsprites' `PcsMapRom`, and `PcsWinRe` in savemap's
+`SramOut` / `SaveMapVB` and organ's `OrganTrack` / `OrganFirstDelay`. Without it a jersey in an SSF2 bank read the
+colour photos laid there and crashed at the opening face-off (Utah, Detroit or Edmonton at home, 10 MB and 32 MB).
 
 ## Stock data a mod replaces
 
@@ -284,7 +353,8 @@ mod and adds up the picks; NHL9X Studio's ROM mods page shows the same numbers.
 
 | Key | What |
 |---|---|
-| `lines` | Mean raster lines of work a game loop (vertical blank code + game logic) more than the stock game's (262 = a whole frame; negative = faster). |
+| `lines` | Mean raster lines of 68000 work a game tick, frames of play only (vertical blank code + game logic, wait loops left out), more than the stock game's (262 = a whole frame; negative = faster). |
+| `ownLines` | The part of that work spent in the mod's own code (its `include` files): free of the games' noise, but it leaves out what its hooks change inside stock routines. For `speed`, whose own code replaces stock routines, it is not a cost. |
 | `missedPct`, `missedStockPct` | Game loops that took 2 frames or more, in percent, per scripted game (`seeds`), with the mod and in the stock game. |
 | `lowBytes` | Bytes it adds to the first MB (the stock code's own, 1,264 bytes free). |
 | `codeBytes` | Its code and data after the first MB (up to 4 MB; `saveRam` mods' under 2 MB). |
@@ -292,8 +362,8 @@ mod and adds up the picks; NHL9X Studio's ROM mods page shows the same numbers.
 
 The games are Genesis Plus GX playing `tools/perfprobe.py`'s scripted exhibition (18,000 frames, 5 minutes of play
 each). A mod that changes play (fights, the CPU, rinks) plays a different game, so its missed frames carry a
-point or two of noise, and `lines` about 6 lines either way (ice-white, which changes only colours, shows +6.6):
-read anything under 6 lines as "no measurable cost". Mods that change nothing in play (rink-solid,
+point or two of noise, and `lines` up to about 15 lines either way: read `lines` under 15 as "no measurable cost"
+unless `ownLines` says otherwise (`ownLines` has no such noise). Mods that change nothing in play (rink-solid,
 segacd-colours) play the stock game frame for frame and show 0. Re-run the tool after changing a mod (it needs what the
 mods' builds need: NHLPA93_ROM, NHL95_ROM, SEGACD_DIR, COLORED_FACES_DIR, LEAGUE_DIR or LEAGUE_SET; and the C
 port's Genesis Plus GX, ORACLE_DIR, as perfprobe does). `perf` is measured for ROM space only (its overlay and
@@ -303,7 +373,7 @@ perfprobe can't share a ROM).
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF` and `$A60`-`$C05`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `expansion` full-circle crest at `PALflag+$9A0`-`$9A3` (`XIceFirst`, `XIceExtra`), `nose4weborgan` at `PALflag+$A00`-`$A49`. A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF`, `$A60`-`$C05` and `$C7C`-`$C7D` (`PcsWinNow6/7`), `ssffs` at `PALflag+$C10`-`$C7B`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `expansion` full-circle crest at `PALflag+$9A0`-`$9A3` (`XIceFirst`, `XIceExtra`), `nose4weborgan` at `PALflag+$A00`-`$A49`, `nose4webfightrules` (fight momentum) at `PALflag+$9B0`-`$9B5`. A new mod
 takes its own range, clear of these.
 
 ## Presets

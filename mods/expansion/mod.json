@@ -1,6 +1,7 @@
 {
   "title": "League from a roster set",
   "section": "rosters",
+  "source": "Our own; a league folder (Studio's master leagues or your own)",
   "about": "Puts a roster set's whole league in the ROM after the first 1 MB, for example today's 32 clubs, the all-star teams and national teams: rosters, ratings, logos, banners, photos, and with the season mod its schedule, divisions and today's playoff format. Set LEAGUE_SET to a league folder (npm run league:new makes one from your ROM; npm run league:check lists every rule it breaks), or LEAGUE_DIR to romleague's output (league.inc, league.bin, league.rel). The roster set's data is never committed. It loads each team's banners on its own, so it replaces the teamblock mod.",
   "includeTop": [
     "..\\output\\obj\\league.inc"
@@ -14,12 +15,47 @@
   "includeHigh": [
     "expansion\\league_photos.asm"
   ],
+  "includeWindow": [
+    "expansion\\league_photos_win.asm"
+  ],
   "includeLast": [
     "expansion\\league_files.asm"
   ],
   "prebuild": "getLeague.js",
   "relocate": "relocLeague.js",
-  "drops": ["/^Card\\d{3}$/", "/^TeamLogo[A-Z]{2,3}$/", "TeamBitmaps_cart", "AllStarsEast", "AllStarsWest", "Anaheim", "Boston", "Buffalo", "Calgary", "Chicago", "Dallas", "Detroit", "Edmonton", "Florida", "Hartford", "LosAngeles", "Montreal", "NewJersey", "NewYorkI", "NewYorkR", "Ottawa", "Philadelphia", "Pittsburgh", "Quebec", "SanJose", "StLouis", "TampaBay", "Toronto", "Vancouver", "Washington", "Winnipeg"],
+  "drops": [
+    "/^Card\\d{3}$/",
+    "/^TeamLogo[A-Z]{2,3}$/",
+    "TeamBitmaps_cart",
+    "AllStarsEast",
+    "AllStarsWest",
+    "Anaheim",
+    "Boston",
+    "Buffalo",
+    "Calgary",
+    "Chicago",
+    "Dallas",
+    "Detroit",
+    "Edmonton",
+    "Florida",
+    "Hartford",
+    "LosAngeles",
+    "Montreal",
+    "NewJersey",
+    "NewYorkI",
+    "NewYorkR",
+    "Ottawa",
+    "Philadelphia",
+    "Pittsburgh",
+    "Quebec",
+    "SanJose",
+    "StLouis",
+    "TampaBay",
+    "Toronto",
+    "Vancouver",
+    "Washington",
+    "Winnipeg"
+  ],
   "first": true,
   "defines": {
     "EXPANSION": 1,
@@ -76,15 +112,16 @@
     }
   ],
   "cost": {
-    "lowBytes": 4,
-    "codeBytes": 811388,
+    "lowBytes": -204102,
+    "codeBytes": 826516,
     "highBytes": 22,
     "frames": 18000,
-    "seeds": [1, 3, 7],
-    "measured": "2026-12-08",
-    "commit": "cf1786a",
-    "missedPct": [5.6, 5.9, 6.6],
-    "missedStockPct": [6.7, 6.7, 5.7],
-    "lines": 1.2
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [7.1, 6.9],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -6.7,
+    "ownLines": 0.5
   }
 }

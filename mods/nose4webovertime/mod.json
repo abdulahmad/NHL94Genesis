@@ -1,0 +1,100 @@
+{
+  "title": "Overtime",
+  "section": "n4w-league",
+  "about": "Overtime with fewer skaters (4 on 4 or 3 on 3; a penalty takes one more off, never below 3) and how long a regular season overtime lasts (the cartridge's 10:00; playoff overtime stays a full period). Every setting's first choice is the cartridge's, and nothing changes then.",
+  "credits": "Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
+  "recommended": false,
+  "include": [
+    "n4w\\overtime94.asm"
+  ],
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_OT_SKATERS",
+      "title": "Overtime skaters",
+      "choices": [
+        {
+          "value": "",
+          "title": "5 on 5",
+          "about": "the cartridge's"
+        },
+        {
+          "value": "4",
+          "title": "4 on 4"
+        },
+        {
+          "value": "3",
+          "title": "3 on 3",
+          "about": "a penalty gives no power play: 3 is the fewest"
+        }
+      ]
+    },
+    {
+      "env": "N4W_OT_LENGTH",
+      "title": "Regular season overtime",
+      "choices": [
+        {
+          "value": "",
+          "title": "10:00",
+          "about": "the cartridge's"
+        },
+        {
+          "value": "300",
+          "title": "5:00"
+        },
+        {
+          "value": "180",
+          "title": "3:00"
+        },
+        {
+          "value": "1200",
+          "title": "20:00"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_OT_SKATERS",
+      "file": "n4w/overtime94.asm",
+      "find": "N4WOtSkaters\tequ\t0",
+      "to": "N4WOtSkaters\tequ\t{m}",
+      "map": {
+        "4": 1,
+        "3": 2
+      }
+    },
+    {
+      "env": "N4W_OT_SKATERS",
+      "file": "engine/hockey94.asm",
+      "find": "\tbset\t#1,(sflags7).w\t\t\t;overtime\n",
+      "to": "\tbset\t#1,(sflags7).w\t\t\t;overtime\n\tjsr\t(N4WOtStart).l\t\t\t;nose4webovertime: fewer skaters\n"
+    },
+    {
+      "env": "N4W_OT_SKATERS",
+      "file": "engine/penalty94.asm",
+      "find": "\tmove.w\td1,tmap(a2)\t\t\t\t;tmap\n\trts\n",
+      "to": "\tjmp\t(N4WOtAp).l\t\t\t\t;nose4webovertime: tmap, in overtime fewer\n"
+    },
+    {
+      "env": "N4W_OT_SKATERS",
+      "file": "engine/penalty94.asm",
+      "find": "\taddq.w\t#1,tmap(a2)\t\t\t\t;one more on the ice\n",
+      "to": "\tjsr\t(N4WOtRelease).l\t\t\t;nose4webovertime: one more on the ice, in overtime only under the count\n\tbeq.w\t.n4wx\n"
+    },
+    {
+      "env": "N4W_OT_SKATERS",
+      "file": "engine/penalty94.asm",
+      "find": "\tmovem.l\t(sp)+,d0-d3/a0-a3\n\trts\nGetLowestPen",
+      "to": ".n4wx\n\tmovem.l\t(sp)+,d0-d3/a0-a3\n\trts\nGetLowestPen"
+    },
+    {
+      "env": "N4W_OT_LENGTH",
+      "file": "engine/hockey94.asm",
+      "find": "\tmove.w\t#$258,d0",
+      "to": "\tmove.w\t#${h},d0"
+    }
+  ],
+  "group": "nose4web"
+}

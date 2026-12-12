@@ -1,6 +1,7 @@
 {
   "title": "Colour player photos",
   "section": "rink-players",
+  "source": "Our own colouring of the cartridge's photos; a league's own photos",
   "about": "The player photos in colour (15 colours each), on the game setup screen, the matchups and the player cards, as the only set: each colour photo takes the place of its grey one in the ROM. The cartridge's 144 come from EA-NHL-Tools' NHL94-colored-faces (COLORED_FACES_DIR, or that folder beside this repo); a league's come from its art/photos/cart (the league's own grey photo where it has none). About 45 KB more than the grey ones for the cartridge's.",
   "include": [
     "colour\\colourcards94.asm"
@@ -10,28 +11,17 @@
   ],
   "prebuild": "colourCards.js",
   "cost": {
-    "lowBytes": -32,
-    "codeBytes": 1500,
-    "highBytes": 170496,
+    "lowBytes": 44548,
+    "codeBytes": 384,
+    "highBytes": 0,
     "frames": 18000,
-    "seeds": [
-      1,
-      3,
-      7
-    ],
-    "measured": "2026-12-08",
-    "commit": "cf1786a",
-    "missedPct": [
-      6.7,
-      5.4,
-      7.7
-    ],
-    "missedStockPct": [
-      6.7,
-      6.7,
-      5.7
-    ],
-    "lines": -5.4
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.4, 7.0],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -7.1,
+    "ownLines": 0.0
   },
   "recommended": true,
   "needsData": [

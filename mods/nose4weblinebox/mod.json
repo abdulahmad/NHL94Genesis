@@ -1,0 +1,62 @@
+{
+  "title": "Line change box time",
+  "section": "n4w-lines",
+  "about": "How long the line change box before a faceoff stays open, the same for both teams (the cartridge gives the home team 10 seconds and the visitors 6). Numbers only, in place: no ROM space.",
+  "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
+  "recommended": false,
+  "prebuild": "values.js",
+  "settings": [
+    {
+      "env": "N4W_LINE_BOX",
+      "title": "The box stays open",
+      "choices": [
+        {
+          "value": "",
+          "title": "Home 10 s, visitors 6 s",
+          "about": "the cartridge's"
+        },
+        {
+          "value": "360",
+          "title": "6 s each"
+        },
+        {
+          "value": "480",
+          "title": "8 s each"
+        },
+        {
+          "value": "600",
+          "title": "10 s each"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "env": "N4W_LINE_BOX",
+      "file": "engine/logic94.asm",
+      "find": "\tmove.w\t#$168,temp2(a2)",
+      "to": "\tmove.w\t#${h},temp2(a2)"
+    },
+    {
+      "env": "N4W_LINE_BOX",
+      "file": "engine/logic94.asm",
+      "find": "\tmove.w\t#$258,temp1(a2)",
+      "to": "\tmove.w\t#${h},temp1(a2)"
+    }
+  ],
+  "group": "nose4web",
+  "cost": {
+    "lowBytes": 0,
+    "codeBytes": 0,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-11",
+    "commit": "f3d6456",
+    "missedPct": [6.6, 7.8],
+    "missedStockPct": [6.6, 7.8],
+    "lines": 0.0,
+    "ownLines": 0.0
+  }
+}

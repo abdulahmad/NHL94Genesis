@@ -21,6 +21,9 @@ OrganTrack	;ProcessOneMusicTrack (slot a5, track d7) with the ROM mapped at $200
 	blo.s	.small				;ROM of 2 MB or less: no mapper
 	addq.b	#1,(MapRomWanted).w
 	move.b	#0,(OrganMapper).l	;ROM at $200000-$3FFFFF
+	if	PCSPR
+	jsr	(PcsWinRe).l		;the SSF2 windows again (pcs94.asm PcsMapRom: Genesis Plus GX 1.7.4)
+	endif
 	jsr	(ProcessOneMusicTrack).l
 	bsr.s	OrganMapBack
 	rts
@@ -34,6 +37,9 @@ OrganFirstDelay	;move.b (a0),sl_delaybyte(a2) for play_sfx_or_music_track: the f
 	move	#$2700,sr
 	addq.b	#1,(MapRomWanted).w
 	move.b	#0,(OrganMapper).l
+	if	PCSPR
+	jsr	(PcsWinRe).l		;the SSF2 windows again (pcs94.asm PcsMapRom: Genesis Plus GX 1.7.4)
+	endif
 	move.b	(a0),sl_delaybyte(a2)
 	bsr.s	OrganMapBack
 	move	(sp)+,sr

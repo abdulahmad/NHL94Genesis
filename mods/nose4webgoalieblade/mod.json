@@ -1,0 +1,10 @@
+{
+  "title": "Bottom goalie's stick fix",
+  "section": "n4w-goalies",
+  "about": "The bottom goalie's stick blade now sits where the top goalie's does, mirrored. In the cartridge his facing-up frames keep the blade nearer his body (4 to the side where the top goalie's is 11), so low shots beat him differently. Data only, from your ROM at build time: no ROM space.",
+  "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
+  "source": "Found and fixed in NOSE4Web (Tickenest)",
+  "recommended": false,
+  "prebuild": "goalieblade.js",
+  "group": "nose4web"
+}

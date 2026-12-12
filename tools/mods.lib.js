@@ -12,7 +12,9 @@
 //                 starts on a 128 KB boundary: laid after the other mods' includeHigh), "includeLowGap": [...] (data that
 //                 sits in the first MB's free room when it fits, else its own includeHigh does: expansion's colour photos),
 //                 "includeBoot": [...] (data read
-//                 only at power-on, before any SSF2 window is paged), "includeLast": [...] (data the game never reads, laid last), "saveRam": true (code that runs with
+//                 only at power-on, before any SSF2 window is paged), "includeWindow": [...] (data read only
+//                 through the colour cards' reader, which pages SSF2 windows 6 and 7 home first: laid after the pool, may pass
+//                 $300000), "includeLast": [...] (data the game never reads, laid last), "saveRam": true (code that runs with
 //                 the save RAM mapped in: laid right after the "first" mods and kept below $200000; every other mod's
 //                 code may go anywhere up to 4 MB, the savemap mod keeps the ROM mapped there), "group": "x" (shown
 //                 under the parent mod x in the menu), "parent": true (a mod that only ticks the mods it needs: they
@@ -535,6 +537,9 @@ function prepare(mods) {
     // "includeBoot", data read only at power-on before any SSF2 window is paged (segacd-ealogo), then
     // "includeLast", data the game never reads (expansion's league files for tools), which may pass $300000
     for (const m of [...order.filter((x) => !x.highAligned), ...order.filter((x) => x.highAligned)]) for (const f of m.includeHigh || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (may pass 2 MB)`);
+    // "includeWindow": data read only with SSF2 windows 6 and 7 paged home (expansion's colour photos: colourcards'
+    // CcMapRom pages them home, CcMapRam back), so it may pass $300000 and leaves room below the pool
+    for (const m of order) for (const f of m.includeWindow || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (read with SSF2 windows 6 and 7 home: may pass $300000)`);
     for (const m of order) for (const f of m.includeBoot || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (read only at power-on, SSF2 windows as on the cartridge: may pass $300000)`);
     for (const m of order) for (const f of m.includeLast || []) lines.push(`\tinclude\t${f}\t\t;mods/${m.name} (never read by the game: may pass $300000)`);
     lines.push('ModsRomEnd', '\tIF $400000<*', '\t\tinform\t3,"The mods\' ROM content is past 4 MB, the most a cartridge maps"', '\tENDIF');
@@ -650,7 +655,10 @@ function availablePicks(picks, env = process.env, leagueName = readLeague()) {
 }
 
 // the preset rows of the menu, in order (custom: the last picks of your own)
-const MENU_PRESETS = [{ name: 'recommended-classic', title: 'Recommended 93/94' }, { name: 'recommended-current', title: 'Recommended current' }, { name: 'cartridge', title: 'Cartridge' }, { name: 'custom', title: 'Custom' }];
+// the menu's one row of presets (Abdul 2026-12-11): Recommended follows the league's era (recommended-classic for the
+// cartridge's or Sega CD rosters and 1993-94 leagues, recommended-current for today's)
+const MENU_PRESETS = [{ name: 'cartridge', title: 'Cartridge' }, { name: 'recommended', title: 'Recommended' }, { name: 'sega-cd', title: 'Sega CD' }, { name: 'all-mods', title: 'All mods' }, { name: 'custom', title: 'Custom' }];
+const eraPreset = (name, leagueName) => (name === 'recommended' ? (leagueIsModern(leagueName) ? 'recommended-current' : 'recommended-classic') : name);
 
 // dropStock: the stock data a mod replaces (mod.json "drops": labels, or /regex/ for many) leaves the build's copy of the
 // source, so the ROM does not carry art and rosters nothing reads. Each block runs from its label (in column 0) to the
@@ -701,4 +709,4 @@ function dropStock(mods, files, keep = new Set()) {
     return { dropped, kept, notes };
 }
 
-module.exports = { dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

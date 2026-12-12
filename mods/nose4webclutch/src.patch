@@ -1,0 +1,12 @@
+diff --git a/src/front/crowd94.asm b/src/front/crowd94.asm
+index 10b71b0..489ddd6 100644
+--- a/src/front/crowd94.asm
++++ b/src/front/crowd94.asm
+@@ -241,6 +241,7 @@ AttributeCalc						;Attribute d3 of player a3 * 5 plus his hot / cold value / 3,
+ .LowerLimit							;below 0
+ 	clr.w	d3						;if below lower limit (0), set to 0
+ .MaskAttribMathResult				;value in range
++	jsr	(N4WClutch).l			;nose4webclutch: +3 in clutch time
+ 	andi.w	#$FF,d3					;pass only lower byte
+ 	movem.l	(sp)+,d0-d2/a1
+ 	rts
