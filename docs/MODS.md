@@ -296,6 +296,18 @@ the other mods' code, organ's data) to `$FD5C4`, the league at `$100000` to `$12
 (5 base templates) to about `$29F500`, its tables, the 25 colour photo pieces from about `$2CDCDA`, everything to about
 `$3B8000`.
 
+## Preview pictures
+
+`npm run mods:preview` (tools/modpreview.js) makes each mod's before and after pictures, which NHL9X Studio's Build ROM
+page shows beside the mod (its server reads them from here). What to capture is in `mods/previews.json`: an input
+script from the C port's `tools/oracle/scripts/` played from power on, the frame, a line on what the picture shows,
+and for the native port the rules that turn the mod on (`--rule NAME=VALUE`; before = the same rules at 0). ROM
+pictures: the stock ROM and a build with the mod, each in Genesis Plus GX (the C port's oracle core, `ORACLE_DIR`);
+native pictures: the C port's `build/nhl94` headless (`NATIVE_EXE`). Out: `output/previews/MOD/{rom,native}/before.png`,
+`after.png`, `about.txt`. They are made from your own ROM, so they stay in `output/` and are never committed. A pair
+that comes out the same is dropped and reported (the mod needs data you don't have here, or the frame misses it).
+`--mods a,b`, `--rom-only`, `--native-only`, `--force` (make again).
+
 ## ROM sizes
 
 A build with the PC sprites (`pcsprites`) writes the same game in several sizes (Abdul, 2026-12-11). Past 4 MB the

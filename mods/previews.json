@@ -1,0 +1,17 @@
+{
+  "about": "What tools/modpreview.js captures for the mods' before and after pictures (NHL9X Studio's Build ROM page, the native port's and the full game's Mods pages). Each mod: the input script (the C port's tools/oracle/scripts/NAME.txt, played from power on), the frame to capture, what the picture shows, and for the native port the rules that turn the mod on (--rule NAME=VALUE; before = the same rules at 0). A mod not listed has no picture: it changes how the game plays or sounds. The pictures come from your own ROM and stay in output/previews/ (never committed).",
+  "default": { "script": "full_game_30s", "frame": 3000 },
+  "mods": {
+    "scorebox92": { "about": "In play: the score box at the top", "native": { "rule": "score_box=1" } },
+    "ice-white": { "about": "In play: the ice" },
+    "rink-solid": { "about": "In play: the rink lines" },
+    "rink-modern": { "about": "In play: the rink markings" },
+    "bench-floor": { "about": "In play: the benches and penalty boxes" },
+    "arenas": { "about": "In play: the rink's length" },
+    "colourcards": { "about": "The game setup screen: the player photos", "frame": 1500 },
+    "segacd-colours": { "about": "In play: the uniforms" },
+    "segacd-corners": { "about": "In play: the rink corners" },
+    "pcsprites": { "about": "In play: the players" },
+    "ticker": { "about": "In play: the ticker" }
+  }
+}
