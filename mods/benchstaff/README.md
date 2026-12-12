@@ -1,7 +1,7 @@
 # benchstaff: coach and backup goalie on the bench
 
-Off: the benches as the other mods draw them. On: a coach stands behind each bench, and with the PC player sprites mod
-the last man on each bench is the team's backup goalie.
+Off: the benches as the other mods draw them. On: a coach stands behind each bench, and the last man on each bench is
+the team's backup goalie (in the cartridge's bench art, or with the PC player sprites mod in his PC jersey template).
 
 ## Coach (any sprites)
 
@@ -18,12 +18,21 @@ AdamCatalyst's ROM too (checked in his 2025 Edition v3.9: his bench animation on
 | The data | `Extracted/NHL94/Graphics/BenchStaff.asm` (rinkArt.js): each bench's 5 coach tiles, the coach as roles (a nibble a pixel), the looks (a crowd slot per role) |
 | The code | `src/benchstaff/coach94.asm`: `BnStfNewGame` (StartGame's InitScores: picks the two looks from the seed, the frame count and the HV counter without moving the game's random numbers), `BnStfHook` (first instruction of LoadHomeTeamGfx, so every rink load: setupice, ClrHor, the stats screens; runs the rest of it, then writes the 10 tiles in the looks; with a full-circle crest to the XIceHold copies) |
 
-VRAM: 10 tiles in the rink's set (MAX_GROW 58): Recommended 93/94 grows 55 / 44, Recommended current 45 / 36. With
+VRAM: 10 tiles in the rink's set (12 without PC sprites: the goalie's row 8; MAX_GROW 58): Recommended 93/94 grows 55 / 44, Recommended current 45 / 36. With
 rink-modern, bench-floor and PC sprites all on the rink would grow 67: rinkArt.js then lights the floor only round the
 coach, keeps the tunnel's fade out of the new column and gives both coaches the same tiles (one look for both): 57.
 RAM: `PALflag+$D40`-`$D41`. ROM: about 1 KB. Frame time: none (10 tiles written at each rink load).
 
-## Backup goalie (with the pcsprites mod)
+## Backup goalie with the cartridge's bench men (no pcsprites)
+
+The cartridge paints its nine men into the bench tiles, both benches from the same tiles (home in palette line 2, the
+visitors in line 3). `rinkArt.js` step 2c draws the last man (bench rows 8-11) as AdamCatalyst's goalie in the jersey
+palette's slots (`GOALIE_GEN`: cap 8 / 9, jersey 11-13, yoke 9, skin 6 / 7, pants 4 / 5, pads 10 / 13, skate blades 15,
+the cartridge's light blue): from his row 12 down the painted men are cleared first, above it he is drawn over the
+cartridge's man. Row 8 shares the middle rows' tile pair, so it gets 2 tiles of its own; rows 9-11 change in place (in the
+row-11 cell drawn in the rink's own line, the bench's end, his toe stays hidden, as with the PC goalie). Static: the pads
+shuffle runs with the PC sprites mod's bench animation. VRAM: 2 more tiles (12 with the coach). Checked in Genesis Plus GX
+(2026-12-12, `--mods benchstaff,bench-floor`, LA bench).
 
 ## Backup goalie (with the pcsprites mod)
 

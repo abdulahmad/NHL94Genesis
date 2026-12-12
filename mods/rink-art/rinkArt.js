@@ -34,6 +34,43 @@ const ICE = 0xEE8, RED = 0x64C, LRED = 0x88E, CB1 = 0xEA8, CB2 = 0xEC8, BLUE = 0
 // ExtraChars + grow + 178 every time (the close-up's 179), so the whole 58 is the rink's.
 const MAX_GROW = 58;
 const KEEP_LAST = { IceRink94: 274, IceRink94Reverse: 277 };
+// benchstaff without pcsprites: the backup goalie on the cartridge's bench (bench rows 8-11, 16 x 32 px, facing the ice
+// on the forward rink: x 0 the bench's back), in jersey palette slots; '.' = the bench as it is. AdamCatalyst's 2024
+// goalie (after slapshot67's), his 4 back columns cropped as the PC goalie's (mods/benchstaff/benchGoalie.js).
+const GOALIE_GEN = [
+    '................',
+    '................',
+    '....88998.......',
+    '....88999.......',
+    'CCCB8888888.....',
+    'CCD9222726......',
+    'BD99227676......',
+    'CD9992777.......',
+    'CBD99999........',
+    'CCBDD9999.......',
+    'CCCCBDDDD.......',
+    'CCCBDBCCC22.....',
+    'CCBD9DCCB22.....',
+    'CBDBD9DB........',
+    '9B9CBD9.........',
+    '99CCCCB.........',
+    '44BCCCCD........',
+    '544AAADAD.......',
+    '9954AD9A9D......',
+    '5595DD99A9D.....',
+    '44595DD99ADA....',
+    '..555ADD9DAD....',
+    '.....AADDA95....',
+    '.....A9AA95D....',
+    '.....9AAA95A....',
+    '.....AAA95D.....',
+    '.....9AA9AA.....',
+    '.....2A95A......',
+    '.....22A99A.....',
+    '.....222AAA.....',
+    '.....FFFFFF.....',
+    '................',
+];
 
 // benchstaff (the coach behind each bench): the coach is drawn in roles, one hex digit a pixel, and a look names the
 // colour of the rink's crowd palette line (line 1: the same for every team and arena) each role takes. Facing right (the
@@ -306,6 +343,44 @@ function redraw(jimBytes, name, opts = {}) {
             }
         }
     }
+    // 2c. benchstaff without pcsprites: the cartridge's last bench man (man 8, in front at the bench's foot) is the backup
+    // goalie, AdamCatalyst's 2024 goalie in the jersey palette's roles (GOALIE_GEN: cap 8/9, jersey 11-13, yoke 9, skin
+    // 6/7, pants 4/5, pads 10/13, black 2, skate blades 15: the cartridge's light blue). Both benches are drawn from the same tiles (home line 2, visitors 3),
+    // so one picture serves both. From his row 12 down (bench y 76) the painted men are cleared first (as 2b), above it he
+    // is drawn over the cartridge's man. Bench row 8 shares the middle rows' tile pair: it gets tiles of its own (2 more);
+    // rows 9-11 change in place. Pixels in the row-11 cell drawn in the rink's own line (the bench's end) stay the rink's.
+    if (STAFF && !SPLIT) {
+        const iceCol = rev ? 0 : 1;
+        let left = w;
+        for (let c = 0; c < RINK_ROWS * w; c++) if (((map[c] >> 13) & 3) >= 2 && BENCHT.has(map[c] & 0x7FF)) left = Math.min(left, c % w);
+        const tops = [];
+        for (let r = 0; r < RINK_ROWS; r++) {
+            const v = map[r * w + left];
+            if (((v >> 13) & 3) >= 2 && (v & 0x7FF) === 257) tops.push(r);
+        }
+        if (tops.length !== 2) throw new Error(`${name}: ${tops.length} benches found for the backup goalie, not 2`);
+        const inPlace = new Map();
+        for (const top of tops) for (let k = 8; k < 12; k++) for (let j = 0; j < 2; j++) {
+            const c = (top + k) * w + left + j, v = map[c], t = v & 0x7FF;
+            if (((v >> 13) & 3) < 2) continue;
+            const px = want.has(c) ? Uint8Array.from(want.get(c)) : flip(tiles[t], v & 0x800, v & 0x1000);
+            for (let i = 0; i < 64; i++) {
+                const x = i & 7, gy = (k - 8) * 8 + (i >> 3), bx = j * 8 + x, gx = rev ? 15 - bx : bx;
+                if (gy >= 12) {
+                    const edge = t === KEEP_LAST[name] && j === iceCol && (iceCol ? x >= 4 : x < 4);
+                    if (!(px[i] === 0xE || (edge && [1, 2, 3, 0xF].includes(px[i])))) px[i] = 0;
+                }
+                const g = GOALIE_GEN[gy][gx];
+                if (g !== '.') px[i] = parseInt(g, 16);
+            }
+            if (k === 8) { want.set(c, px); continue; }
+            if (!KEEP.has(t) || (v & 0x1800)) throw new Error(`${name}: bench tile ${t} (row ${k}) is not one the goalie can change in place`);
+            const kk = key(px);
+            if (inPlace.has(t) && inPlace.get(t) !== kk) throw new Error(`${name}: bench tile ${t} would need two goalies`);
+            inPlace.set(t, kk);
+        }
+        for (const [t, kk] of inPlace) tiles[t] = Uint8Array.from(Buffer.from(kk, 'latin1'));
+    }
     if (FLOOR) {
         const TEAM = mods.includes('pcsprites') ? 2 : 1;
         const DARK = 0x222, slot = [0, 1, 2, 3].map((l) => (l < 2 ? pal.slice(l * 16, l * 16 + 16).indexOf(DARK) : TEAM));
@@ -346,7 +421,7 @@ function redraw(jimBytes, name, opts = {}) {
             let hit = false;
             for (let i = 0; i < 64; i++) if ((px[i] === 0 || (line < 2 && px[i] === slot[line] && fadeOf(x0 + (i & 7), y0 + (i >> 3)) > 0)) && inFloor(x0 + (i & 7), y0 + (i >> 3))) { px[i] = floorPx(line, x0 + (i & 7), y0 + (i >> 3)); hit = true; }
             if (!hit) continue;
-            if (KEEP.has(t)) {
+            if (KEEP.has(t) && !want.has(c)) {           // (a cell already redrawn, as the goalie's row 8, gets a tile of its own)
                 const k = key(flip(px, v & 0x800, v & 0x1000));
                 if (inPlace.has(t) && inPlace.get(t) !== k) throw new Error(`${name}: bench tile ${t} would need two floors`);
                 inPlace.set(t, k);
