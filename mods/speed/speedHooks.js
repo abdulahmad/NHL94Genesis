@@ -250,13 +250,22 @@ if (on.addframe2) {
     else if (avb.slice(0, 5).join('|') !== ['sub.w (Hpos).w,d0', 'tst.l (ArenaRec).w', 'bne.s .cut', 'sub.w (Vpos).w,d1', 'rts'].join('|')) why = 'ArenaView is not the arenas mod\'s as known';
     else if (code(L.find((l) => code(l) !== '') || '') !== 'btst #sfhor,(sflags).w') why = 'its first line is not the stock one';
     if (why === null) {
-        const F = L.slice();
-        F.splice(at, 2, '\tsub.w\t(Hpos).w,d0\t\t\t;speed mod: ArenaView inline on a cartridge-length rink', '\ttst.l\t(ArenaRec).w', '\tbne.w\t.av',
-            '\tsub.w\t(Vpos).w,d1', '.avd');
-        F.push('.av', '\tadd.w\t(Hpos).w,d0\t\t\t;an arena rink: as before, ArenaView does it all', '\tjsr\t(ArenaView).l', '\tbra.w\t.avd');
-        const t = [';	find3d (engine/video94.asm), whole routine: written by mods/speed/speedHooks.js from the build\'s own find3d',
-            ';	(the arenas mod\'s), with ArenaView\'s cartridge-rink path inline. The stock entry jumps here.', 'FastFind3d', ...F, ''];
-        hook(rel, 'find3d', 'FastFind3d', 1, 6);
+        const cr = L.findIndex((l, k) => k > at + 1 && code(l) !== '');
+        if (labelOf(L[cr]) !== '.crange') { why = 'its ArenaView call is not followed by .crange'; }
+    }
+    if (why === null) {
+        // only the vertical view's path (sfhor clear) jumps here, in place of the jsr: the horizontal view is untouched
+        const F = L.slice(at + 2);
+        const t = [';	find3d (engine/video94.asm) from its ArenaView call on (the vertical view): written by mods/speed/speedHooks.js',
+            ';	from the build\'s own find3d (the arenas mod\'s), with ArenaView\'s cartridge-rink path inline. find3d\'s',
+            ';	jsr (ArenaView).l / nop jumps here; an arena-length rink calls ArenaView as before.',
+            'FastFind3dV',
+            '\ttst.l\t(ArenaRec).w', '\tbne.w\t.av', '\tsub.w\t(Hpos).w,d0', '\tsub.w\t(Vpos).w,d1',
+            ...F,
+            '.av', '\tjsr\t(ArenaView).l\t\t\t;an arena rink: as before', '\tbra.w\t.crange', ''];
+        const k = r[0] + 1 + at;
+        f.mod.splice(k, 2, '\tjmp\t(FastFind3dV).l\t\t;speed mod: ArenaView inline and the rest of find3d (vertical view)', '\tnop');
+        f.changed = true;
         on.find3d = true;
         if (!DRY) fs.writeFileSync(out, t.join('\n'), 'latin1');
     } else {
