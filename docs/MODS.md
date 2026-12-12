@@ -302,7 +302,10 @@ the other mods' code, organ's data) to `$FD5C4`, the league at `$100000` to `$12
 page shows beside the mod (its server reads them from here). What to capture is in `mods/previews.json`: an input
 script from the C port's `tools/oracle/scripts/` played from power on, the frame, a line on what the picture shows,
 and for the native port the rules that turn the mod on (`--rule NAME=VALUE`; before = the same rules at 0). ROM
-pictures: the stock ROM and a build with the mod, each in Genesis Plus GX (the C port's oracle core, `ORACLE_DIR`);
+pictures: a build with only the always-on mods (boot pages included) and a build with the mod, each in Genesis Plus GX
+(the C port's oracle core, `ORACLE_DIR`); the boot pages hold the title screen back, so the script and frame move by
+how much later the title screen settles than on the retail ROM (found by picture). Most mods are pictured at the
+opening faceoff (frame 2590): later, even an art-only mod changes the timing enough that the two runs part ways.
 native pictures: the C port's `build/nhl94` headless (`NATIVE_EXE`). Out: `output/previews/MOD/{rom,native}/before.png`,
 `after.png`, `about.txt`. They are made from your own ROM, so they stay in `output/` and are never committed. A pair
 that comes out the same is dropped and reported (the mod needs data you don't have here, or the frame misses it).

@@ -33,14 +33,27 @@ if (!retail) { console.error('No NHL 94 retail ROM in the repo folder (see node 
 const scriptOf = (name) => path.join(ORACLE, 'scripts', name + '.txt');
 const scriptText = (name) => fs.readFileSync(scriptOf(name), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#')).join(',');
 
-/** a ROM run to a frame in Genesis Plus GX, the frame saved as a PNG */
+/** a ROM run to a frame in Genesis Plus GX, the frame saved as a PNG. A modded ROM shows its boot pages first, so the
+ *  script and frame move by how much later its title screen settles than the retail ROM's (found by picture) */
 function romShot(rom, script, frame, png) {
   const py = `import sys; sys.path.insert(0, ${JSON.stringify(ORACLE)})
 from run import Core, CORE, parse_script
+from PIL import Image, ImageChops
+def grab(c):
+    c.screenshot(${JSON.stringify(png)}); return Image.open(${JSON.stringify(png)}).convert('L').resize((80, 56))
+def settle(rom, ref, upto):
+    c = Core(str(CORE)); c.load(rom)
+    for f in range(upto):
+        c.run()
+        if f % 2 == 0 and ImageChops.difference(ref, grab(c)).getbbox() is None: return f
+    raise SystemExit('the title screen never showed in ' + rom)
+c = Core(str(CORE)); c.load(${JSON.stringify(retail)})
+for f in range(1190): c.run()
+ref = grab(c); shift = settle(${JSON.stringify(rom)}, ref, 6000) - settle(${JSON.stringify(retail)}, ref, 1200)
 core = Core(str(CORE)); core.load(${JSON.stringify(rom)})
 s = parse_script(${JSON.stringify(scriptText(script))}); i = 0
-for f in range(${frame}):
-    while i < len(s) and s[i][0] <= f:
+for f in range(${frame} + shift):
+    while i < len(s) and s[i][0] + shift <= f:
         core.set_buttons(0, s[i][1]); i += 1
     core.run()
 core.screenshot(${JSON.stringify(png)})`;
@@ -61,7 +74,7 @@ function nativeShot(rules, script, frame, png) {
 /** a ROM with these mods (tools/build.js), copied out of output/ */
 function buildRom(mods, to) {
   const r = spawnSync('node', ['tools/build.js', '--mods', mods.join(','), '--no-color'], { cwd: ROOT, encoding: 'latin1', env: { ...process.env, ROM_SIZES: '4' } });
-  const out = (r.stdout || '').match(/output\/nhl94-[^ \n]*\.bin/g);
+  const out = (r.stdout || '').match(/output\/nhl94[^ \n]*\.bin/g);
   if (r.status || !out) throw new Error('build ' + mods.join(',') + ': ' + ((r.stdout || '') + (r.stderr || '')).trim().split('\n').slice(-2).join(' '));
   fs.copyFileSync(path.join(ROOT, out[out.length - 1]), to);
 }
@@ -77,8 +90,12 @@ for (const name of only) {
   const sides = [];
   if (doRom) sides.push(['rom', () => {
     const tmp = path.join(OUT, '_rom'); fs.mkdirSync(tmp, { recursive: true });
+    // (before: a build with only what every modded ROM has, its boot screen included, so the script's presses land at
+    // the same moments in both; the retail ROM boots faster and would be somewhere else at the frame)
+    const base = path.join(tmp, '_base.bin');
+    if (!fs.existsSync(base)) buildRom(['bootinfo'], base);
     const after = path.join(tmp, name + '.bin'); buildRom([name], after);
-    romShot(retail, p.script, p.frame, path.join(dir, 'rom', 'before.png'));
+    romShot(base, p.script, p.frame, path.join(dir, 'rom', 'before.png'));
     romShot(after, p.script, p.frame, path.join(dir, 'rom', 'after.png'));
   }]);
   if (doNative && m.native && fs.existsSync(NATIVE)) sides.push(['native', () => {
