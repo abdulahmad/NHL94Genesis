@@ -32,10 +32,23 @@ const retail = romPath('retail');
 if (!retail) { console.error('No NHL 94 retail ROM in the repo folder (see node tools/prebuild.js)'); process.exit(1); }
 const scriptOf = (name) => path.join(ORACLE, 'scripts', name + '.txt');
 const scriptText = (name) => fs.readFileSync(scriptOf(name), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#')).join(',');
+// a spec's "setup": presses on the setup screen (the home team, Team 1: two DOWNs, then LEFT or RIGHT a team at a time) put in
+// before the script's press that starts the game (setup.at, the setup screen's Start), every later press and the frame moved
+// on by setup.delay. Returns { text, frame }
+function withSetup(p) {
+  const text = p.input || scriptText(p.script);   // (input: the presses written out, in place of a script of the C port's)
+  if (!p.setup) return { text, frame: p.frame };
+  const at = p.setup.at || 1320, d = p.setup.delay || 0;
+  const ev = text.split(',').filter(Boolean).map((e) => { const i = e.indexOf(':'); return [Number(e.slice(0, i)), e.slice(i + 1)]; });
+  const moves = p.setup.moves.split(',').filter(Boolean).map((e) => { const i = e.indexOf(':'); return [Number(e.slice(0, i)), e.slice(i + 1)]; });
+  if (moves.some(([t]) => t >= at + d)) throw new Error('setup: a press at or after the moved start (' + (at + d) + ')');
+  const all = ev.filter(([t]) => t < at).concat(moves, ev.filter(([t]) => t >= at).map(([t, b]) => [t + d, b])).sort((a, b) => a[0] - b[0]);
+  return { text: all.map(([t, b]) => t + ':' + b).join(','), frame: p.frame + d };
+}
 
 /** a ROM run to a frame in Genesis Plus GX, the frame saved as a PNG. A modded ROM shows its boot pages first, so the
  *  script and frame move by how much later its title screen settles than the retail ROM's (found by picture) */
-function romShot(rom, script, frame, png) {
+function romShot(rom, text, frame, png) {
   const py = `import sys; sys.path.insert(0, ${JSON.stringify(ORACLE)})
 from run import Core, CORE, parse_script
 from PIL import Image, ImageChops
@@ -51,7 +64,7 @@ c = Core(str(CORE)); c.load(${JSON.stringify(retail)})
 for f in range(1190): c.run()
 ref = grab(c); shift = settle(${JSON.stringify(rom)}, ref, 6000) - settle(${JSON.stringify(retail)}, ref, 1200)
 core = Core(str(CORE)); core.load(${JSON.stringify(rom)})
-s = parse_script(${JSON.stringify(scriptText(script))}); i = 0
+s = parse_script(${JSON.stringify(text)}); i = 0
 for f in range(${frame} + shift):
     while i < len(s) and s[i][0] + shift <= f:
         core.set_buttons(0, s[i][1]); i += 1
@@ -61,15 +74,17 @@ core.screenshot(${JSON.stringify(png)})`;
   if (r.status) throw new Error('Genesis Plus GX: ' + (r.stderr || '').trim().split('\n').pop());
 }
 /** the native port headless to a frame with these rules, the frame saved as a PNG */
-function nativeShot(rules, script, frame, png) {
-  const ppm = png.replace(/\.png$/, '.ppm');
-  const a = ['--rom', retail, '--headless', '--input', scriptOf(script), '--frames', String(frame), '--shot', ppm];
+function nativeShot(rules, args, text, frame, png) {
+  const ppm = png.replace(/\.png$/, '.ppm'), input = png.replace(/\.png$/, '.txt');
+  fs.writeFileSync(input, text + '\n');
+  const a = ['--rom', retail, '--headless', '--input', input, '--frames', String(frame), '--shot', ppm, ...args];
   for (const r of rules) a.push('--rule', r);
-  const r = spawnSync(NATIVE, a, { cwd: path.dirname(path.dirname(NATIVE)), encoding: 'utf8' });
+  // (TEST_LAYERS: the bench floor's layer composed; TEST_HV steady: the game's random numbers the same every run, as in the ROM)
+  const r = spawnSync(NATIVE, a, { cwd: path.dirname(path.dirname(NATIVE)), encoding: 'utf8', env: { ...process.env, NHL94_TEST_LAYERS: '1', NHL94_TEST_HV: 'steady' } });
   if (r.status || !fs.existsSync(ppm)) throw new Error('native port: ' + ((r.stderr || r.stdout || '').trim().split('\n').pop() || 'no picture'));
   const c = spawnSync('python3', ['-c', 'import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])', ppm, png], { encoding: 'utf8' });
   if (c.status) throw new Error('PPM to PNG: ' + c.stderr.trim());
-  fs.unlinkSync(ppm);
+  fs.unlinkSync(ppm); fs.unlinkSync(input);
 }
 /** a ROM with these mods (tools/build.js), copied out of output/ */
 function buildRom(mods, to) {
@@ -87,7 +102,7 @@ for (const name of only) {
   const p = { ...spec.default, ...m }, dir = path.join(OUT, name);
   fs.mkdirSync(dir, { recursive: true });
   if (p.about) fs.writeFileSync(path.join(dir, 'about.txt'), p.about + '\n');
-  const sides = [];
+  const sides = [], run = withSetup(p);
   if (doRom) sides.push(['rom', () => {
     const tmp = path.join(OUT, '_rom'); fs.mkdirSync(tmp, { recursive: true });
     // (before: a build with only what every modded ROM has, its boot screen included, so the script's presses land at
@@ -95,21 +110,24 @@ for (const name of only) {
     const base = path.join(tmp, '_base.bin');
     if (!fs.existsSync(base)) buildRom(['bootinfo'], base);
     const after = path.join(tmp, name + '.bin'); buildRom([name], after);
-    romShot(base, p.script, p.frame, path.join(dir, 'rom', 'before.png'));
-    romShot(after, p.script, p.frame, path.join(dir, 'rom', 'after.png'));
+    // (rom.frame: the ROM's own frame, where its camera gets there later; the two builds' play can part ways by then)
+    const rf = m.rom && m.rom.frame ? m.rom.frame + (run.frame - p.frame) : run.frame;
+    romShot(base, run.text, rf, path.join(dir, 'rom', 'before.png'));
+    romShot(after, run.text, rf, path.join(dir, 'rom', 'after.png'));
   }]);
   if (doNative && m.native && fs.existsSync(NATIVE)) sides.push(['native', () => {
-    const rules = [].concat(m.native.rule || []), off = rules.map((r) => r.split('=')[0] + '=0');
-    nativeShot(off, p.script, p.frame, path.join(dir, 'native', 'before.png'));
-    nativeShot(rules, p.script, p.frame, path.join(dir, 'native', 'after.png'));
+    // (native.rule: --rule NAME=VALUE, before at 0; native.args: the port's own switches for the after picture alone)
+    const rules = [].concat(m.native.rule || []), off = rules.map((r) => r.split('=')[0] + '=0'), args = [].concat(m.native.args || []);
+    nativeShot(off, [], run.text, run.frame, path.join(dir, 'native', 'before.png'));
+    nativeShot(rules, args, run.text, run.frame, path.join(dir, 'native', 'after.png'));
   }]);
   // (a picture pair that came out the same shows nothing: the mod needs other data here, or the frame misses it)
   const same = (side) => { const d = path.join(dir, side); return fs.readFileSync(path.join(d, 'before.png')).equals(fs.readFileSync(path.join(d, 'after.png'))); };
-  for (const [side, run] of sides) {
+  for (const [side, shoot] of sides) {
     if (!force && fs.existsSync(path.join(dir, side, 'after.png'))) { console.log(`${name} ${side}: kept (--force makes it again)`); continue; }
     fs.mkdirSync(path.join(dir, side), { recursive: true });
     try {
-      run();
+      shoot();
       if (same(side)) { fs.rmSync(path.join(dir, side), { recursive: true }); throw new Error('before and after are the same picture (missing data, or the frame does not show it)'); }
       made++; console.log(`${name} ${side}: output/previews/${name}/${side}/`);
     } catch (e) { failed++; console.log(`${name} ${side}: FAILED ${e.message}`); }
