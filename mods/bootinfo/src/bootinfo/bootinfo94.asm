@@ -65,11 +65,14 @@ BootInfo							;Begin: the two pages
 	moveq	#7,d2
 	move.w	#$4000+$400,d3			;yellow, the 8x8 font
 	bsr.w	BiGrid
+	jsr	(printsmallz).l			;(Abdul 2026-12-11: a button opens the list of every mod in the ROM)
+	String	CC_SetMapAndPosition,0,1,3,9,'PRESS A TO SEE THE MODS'
 	move.l	(sp)+,d0
 	beq.s	.nox2
 	movea.l	d0,a0
 	jsr	(a0)					;pcsprites: the cartridge check rows (13-23)
 .nox2
+	moveq	#1,d4					;A opens the mods list
 	bsr.w	BiWait
 	lea	(BiPages).w,a2			;mods' help pages (pcsprites: SSF2 banks not reached; msu: no Mega CD)
 	moveq	#1,d5
@@ -81,6 +84,7 @@ BootInfo							;Begin: the two pages
 	movea.l	4(sp),a2
 	movea.l	4(a2),a0
 	jsr	(a0)
+	moveq	#0,d4
 	bsr.w	BiWait
 	movem.l	(sp)+,d5/a2
 .pn	addq.w	#8,a2
@@ -98,6 +102,7 @@ BootInfo							;Begin: the two pages
 	String	CC_SetMapAndPosition,3,1,4,18,'YOU WERE SCAMMED.'
 	jsr	(printsmallz).l
 	String	CC_SetMapAndPosition,1,1,4,22,'GET IT FREE AT NHL94.COM'
+	moveq	#0,d4
 	bsr.w	BiWait
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -145,7 +150,7 @@ BiSecs	equ	8							;seconds a page waits for Start (Abdul 2026-12-08: twice the 
 
 BiWait							;fade in, then a countdown on row 26: WAIT N SECONDS OR PRESS START, PRESS START
 								;flashing from 2 seconds in; Start (any button) or the end of it: black
-								;(interrupts off again)
+								;(interrupts off again). d4 <> 0: A opens the mods list (BiList) instead
 	move.b	#$40,(IO_CT1_CTRL+1).l	;pads: TH as output (Detect4WayPlay, after this screen, sets the ports up; without
 	move.b	#$40,(IO_CT2_CTRL+1).l	;this no button is read here)
 	move.w	#$18,(palcount).w
@@ -158,8 +163,14 @@ BiWait							;fade in, then a countdown on row 26: WAIT N SECONDS OR PRESS START
 	jsr	(waitx).l
 	move	#$2700,sr
 	tst.w	d1
-	bne.s	.out
-	addq.w	#1,d6
+	beq.s	.nob
+	tst.w	d4
+	beq.s	.out
+	btst	#6,d1					;A?
+	beq.s	.out
+	bsr.w	BiList					;the list, until Start: then on to the next page
+	bra.s	.out
+.nob	addq.w	#1,d6
 	dbf	d7,.wait
 	subq.w	#1,d5
 	bne.s	.sec
@@ -211,6 +222,150 @@ BiCount							;row 26: WAIT d5 SECOND(S) OR, then PRESS START (yellow) shown, or
 .press	dc.b	'PRESS START ',0
 .blank	dc.b	'            ',0
 	even
+
+BiRows	equ	22							;the list's rows on screen (3-24)
+
+BiList							;the mods list (ModMods, ModModsN lines): Up/Down a line (held: every 4 frames),
+								;Left/Right a page, Start (or B) closes it; the screen black again on the way out
+	movem.l	d0-d7/a0-a2,-(sp)
+	move	#$2500,sr
+	jsr	(forceblack).l
+	moveq	#$18,d0
+	jsr	(waitx).l
+	move	#$2700,sr
+	bsr.w	BiSetup
+	lea	(BiBuf+2).w,a0				;row 1: MODS IN THIS ROM (N)
+	move.w	#ModModsN,d0
+	bsr.w	BiNum
+	clr.b	(a0)
+	jsr	(printsmallz).l
+	String	CC_SetMapAndPosition,0,1,3,1,'MODS IN THIS ROM'
+	lea	(BiBuf+2).w,a0
+	moveq	#4,d0
+	moveq	#20,d1
+	moveq	#1,d2
+	move.w	#$4000,d3
+	bsr.w	BiTextRam
+	moveq	#0,d5					;d5 = the first line shown
+	bsr.w	BiLines
+	lea	.help(pc),a0
+	moveq	#38,d0
+	moveq	#3,d1
+	moveq	#26,d2
+	moveq	#0,d3
+	move.w	(smallfontchars).w,-(sp)
+	move.w	#BiGrey,(smallfontchars).w
+	bsr.w	BiText
+	move.w	(sp)+,(smallfontchars).w
+	move.w	#$18,(palcount).w		;fade in
+	moveq	#0,d6					;d6 = frames a direction has been held
+.lp	move	#$2500,sr
+	moveq	#4,d0
+	jsr	(waitx).l
+	move	#$2700,sr
+	move.w	d1,d7					;new presses
+	bne.s	.new
+	move.w	(waitxpad).w,d7			;none: a direction held for 12 frames repeats
+	andi.w	#$F,d7
+	beq.s	.lp0
+	addq.w	#4,d6
+	cmpi.w	#12,d6
+	blo.s	.lp
+	bra.s	.go
+.lp0	moveq	#0,d6
+	bra.s	.lp
+.new	moveq	#0,d6
+	move.b	d7,d0
+	andi.b	#$90,d0					;Start or B: close
+	bne.s	.out
+.go	move.w	d5,d1					;d1 = the first line wanted
+	btst	#0,d7
+	beq.s	.n1
+	subq.w	#1,d1
+.n1	btst	#1,d7
+	beq.s	.n2
+	addq.w	#1,d1
+.n2	btst	#2,d7
+	beq.s	.n3
+	subi.w	#BiRows,d1
+.n3	btst	#3,d7
+	beq.s	.n4
+	addi.w	#BiRows,d1
+.n4	move.w	#ModModsN-BiRows,d0		;the last first line
+	bpl.s	.n5
+	moveq	#0,d0
+.n5	cmp.w	d0,d1
+	ble.s	.n6
+	move.w	d0,d1
+.n6	tst.w	d1
+	bpl.s	.n7
+	moveq	#0,d1
+.n7	cmp.w	d5,d1
+	beq.s	.lp
+	move.w	d1,d5
+	bsr.w	BiLines
+	bra.s	.lp
+.out	movem.l	(sp)+,d0-d7/a0-a2
+	rts
+.help	dc.b	'UP DOWN TO SCROLL    START TO GO ON',0
+	even
+
+BiLines							;the list's rows 3-24 from line d5: code yellow, title white (8x8 font); the
+	movem.l	d0-d4/a0,-(sp)			;arrows at column 38 of rows 3 / 24 when there is more above / below
+	lea	ModMods,a0
+	move.w	d5,d0
+	bra.s	.sk1
+.sk	tst.b	(a0)+
+	bne.s	.sk
+.sk1	dbf	d0,.sk
+	move.w	d5,d4					;d4 = the line's number
+	moveq	#3,d2
+.row	moveq	#1,d1
+	bsr.w	BiAt
+	moveq	#37-1,d1				;37 columns (1-37)
+	moveq	#0,d3					;d3 = column in the line
+.ch	moveq	#' ',d0
+	cmpi.w	#ModModsN,d4
+	bhs.s	.put
+	move.b	(a0),d0
+	beq.s	.sp
+	addq.w	#1,a0
+	bra.s	.put
+.sp	moveq	#' ',d0
+.put	ori.w	#$400,d0
+	cmpi.w	#8,d3
+	bhs.s	.wh
+	ori.w	#$4000,d0				;the code: yellow
+.wh	move.w	d0,(Vdata).l
+	addq.w	#1,d3
+	dbf	d1,.ch
+	cmpi.w	#ModModsN,d4
+	bhs.s	.nx
+.end	tst.b	(a0)+					;past the line's 0
+	bne.s	.end
+.nx	addq.w	#1,d4
+	addq.w	#1,d2
+	cmpi.w	#3+BiRows,d2
+	blo.s	.row
+	moveq	#38,d1					;the arrows
+	moveq	#3,d2
+	bsr.w	BiAt
+	move.w	#$400+' ',d0
+	tst.w	d5
+	beq.s	.a1
+	move.w	#$4400+'^',d0
+.a1	move.w	d0,(Vdata).l
+	moveq	#3+BiRows-1,d2
+	bsr.w	BiAt
+	move.w	#$400+' ',d0
+	move.w	d5,d1
+	addi.w	#BiRows,d1
+	cmpi.w	#ModModsN,d1
+	bhs.s	.a2
+	move.w	#$4400+'v',d0
+.a2	move.w	d0,(Vdata).l
+	movem.l	(sp)+,d0-d4/a0
+	rts
 
 BiText							;a0 = text (0 ends it), d0 = most chars, d1/d2 = x/y, d3 = attribute (palette line)
 	movem.l	d0-d4/a0-a1,-(sp)

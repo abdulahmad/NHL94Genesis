@@ -1,5 +1,6 @@
 {
   "title": "Energy lost to hits",
+  "code": "NHITNRG",
   "section": "n4w-energy",
   "about": "With line changes on, a skater knocked down, or caught by a hold or hook, loses energy (the cartridge: none). For leagues that want hits to wear players down. A few bytes of code, run on a knockdown or a hold.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), amounts measured by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",

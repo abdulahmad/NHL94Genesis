@@ -1,5 +1,6 @@
 {
   "title": "Hot and cold range",
+  "code": "NHOTCOLD",
   "section": "n4w-teams",
   "about": "How far hot and cold swing a player's ratings each game: the cartridge rolls -9 to +8 for each. Number only, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",

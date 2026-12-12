@@ -1,5 +1,6 @@
 {
   "title": "Sega CD song timing",
+  "code": "CDSONGS",
   "section": "segacd-sound",
   "about": "Songs start at once as on the Sega CD: the home goal song right away (the cartridge waits 120 frames) and the second-half faceoff song when the faceoff is set up (the cartridge queues it for the puck drop). The stock code gets 4 bytes shorter; 16 bytes after the first MB. Not recommended (Abdul 2026-12-07: a Sega CD-only difference); kept for completeness, off unless you pick it, and not ticked by the segacd mod.",
   "group": "segacd",

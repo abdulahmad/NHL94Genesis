@@ -351,6 +351,18 @@ function modCount(mods) {
     const real = (m) => !m.hidden && !m.always && !m.parent;
     return `${mods.filter(real).length} OF ${list().filter(real).length} MODS INSTALLED`;
 }
+// the boot page's mods list (press A): one line a mod this ROM has, its code then its title (40 columns of the 8x8
+// font: code in 8, a space, the title cut to 30), in the menu's order; ModMods = the lines (each 0-ended), ModModsN = how many
+function modLines(mods) {
+    const real = mods.filter((m) => !m.hidden && !m.always && !m.parent);
+    const safe = (t) => String(t).replace(/[^ -~]|['"]/g, '').replace(/\s+/g, ' ').trim();
+    const lines = real.map((m) => {
+        let t = safe(m.title || m.name);
+        if (t.length > 28) t = t.slice(0, 29).replace(/\s+\S*$/, '');
+        return `\tdc.b\t'${safe(m.code || romLabel(m.name).toUpperCase().slice(0, 8)).padEnd(8)} ${t}',0`;
+    });
+    return ['ModMods', ...lines, '\teven', `ModModsN\tequ\t${real.length}`];
+}
 function modInfo(mods, env = process.env, date = new Date()) {
     const txt = (s, n = 64) => String(s).toUpperCase().replace(/[^ -~]|['"]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
     const exp = mods.some((m) => m.name === 'expansion');
@@ -367,6 +379,7 @@ function modInfo(mods, env = process.env, date = new Date()) {
         `ModLeague\tdc.b\t'${txt(name) || 'LEAGUE'}',0`, '\teven',
         `ModList\tdc.b\t'${modCount(mods)}',0`, '\teven',   // ("X OF Y INSTALLED": too many mods for the page, Abdul 2026-12-10)
         `ModDate\tdc.b\t'${d}',0`, '\teven',
+        ...modLines(mods),
         `ModName\tdc.b\t'${txt(env.ROM_NAME || '', 24) || 'MODDED ROM'}',0`, '\teven',
         `ModTeams\tequ\t${teams}`, ''].join('\r\n');
 }

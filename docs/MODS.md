@@ -97,7 +97,8 @@ my-league` (a folder path, `studio-leagues/leagues/current`, `__segacd__` for Se
 stock one). The pick is kept in `mods.config.json` (`"league": "leagues/my-league"`), and `--list` shows the leagues there
 are. Init Studio sets once: `git submodule update --init studio-leagues`. Every modded build writes `output/obj/modinfo.inc` for the boot
 screen: `ModLeague` (the league's rosters.ini name, `NHL 94` for the cartridge's), `ModList` (one line, `X OF Y MODS INSTALLED`: hidden
-parts, parents and the boot screen not counted), `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
+parts, parents and the boot screen not counted), `ModMods` (one line a mod for the list A opens on the boot page: its
+`code`, then its title, cut to 28 at a word) and `ModModsN`, `ModDate` (YYYY-MM-DD), each `dc.b 'TEXT',0` upper-case, and `ModTeams equ N` (the league's teams).
 
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
 and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (`art/ice/`, the default),
@@ -142,6 +143,7 @@ A patch hunk is found by its own lines: if an earlier mod moved them, the hunk s
 ```json
 {
   "title": "Realistic organ",
+  "code": "ORGAN",
   "about": "One paragraph: what the mod does, what it needs, what it costs.",
   "include": ["sound\\organmap.asm"],
   "includeHigh": ["sound\\organ94.asm"],
@@ -150,6 +152,9 @@ A patch hunk is found by its own lines: if an earlier mod moved them, the hunk s
   "needs": ["other mod"]
 }
 ```
+
+`code`: every mod the menu shows has one, 1-8 characters of A-Z and 0-9, no two the same (`check:mods` checks): the
+boot page's mods list (press A) shows it before the title. NOSE4Web fixes start with N, Sega CD ones with CD.
 
 Only `title` and `about` are required. `"parent": true` makes a mod that only ticks the mods in its `needs` (its
 sub-mods); each sub-mod says `"group": "<parent>"` and is shown indented under it in the menu, and a ROM with the

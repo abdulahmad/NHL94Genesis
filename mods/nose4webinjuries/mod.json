@@ -1,5 +1,6 @@
 {
   "title": "Injuries",
+  "code": "NINJURY",
   "section": "n4w-checking",
   "about": "What a hit that would injure does: the cartridge's (the checker's Fighting rating picks the period or the game), never an injury (just a fall), every injury for the period, every injury for the game, or the penalty with no injury (the player lies down a while and skates on). Branches only, in place.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), from chaos (NHL94 forums) and the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
