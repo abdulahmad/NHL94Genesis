@@ -30,8 +30,9 @@ another mod changed keeps that mod's code, and the build prints a `warning speed
 `FastUpdatePlayers` is not a fixed copy: `speedHooks.js` writes it from the build's own updateplayers, so the
 arenas mod's y step and the fight or moves mod's updateanim are in it (on a cartridge-length rink the arenas
 y step is done inline, ArenaMoveY is called only on an arena-length rink: about 1 line a frame). Each of its changes is made only where
-the stock lines it expects are found. GetHot is inline in `FastCheckColl` only while it is the stock one
-(between the `@GetHot{` and `@GetHot}` lines; else a call). For addframe2 only the sprite loop has to be stock:
+the stock lines it expects are found. GetHot is inline in `FastCheckColl` (between the `@GetHot{` and `@GetHot}` lines) while it is the stock one, or
+when another mod changed one of its lines into a jsr to a short routine of its own (shotblock's BlockHotList: written
+in; with pcsprites+shotblock FastCheckColl + GetHot 1489 -> 1346 cycles a call, about 2 lines a frame); else a call. For addframe2 only the sprite loop has to be stock:
 the frame list read before it (fight's 93 frames) and the tile queue of a changed frame are not in the copy.
 `FastShowCrowd` is written the same way from the build's own showcrowd (pcsprites' box men frames and tiles
 are in it; their frame list is not the cartridge's, so it is tested sprite by sprite). Its flags at return are not

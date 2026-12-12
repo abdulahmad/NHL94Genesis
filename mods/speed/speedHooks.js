@@ -95,7 +95,6 @@ on.addframe2 = stock('engine/video94.asm', 'addframe2', [[null, '.sloop'], ['.nn
 if (!on.checkcx) warn('checkcx is not the stock code (another mod changed it): the stock checkcx runs');
 if (!on.checkplcoll) warn('checkplcoll (or checkcx) is not the stock code: the stock checkplcoll runs');
 if (!on.checkcoll) warn('checkcoll is not the stock code: the stock checkcoll runs');
-if (on.checkcoll && !on.gethot) warn('GetHot is not the stock code: the fast checkcoll calls it instead of having it inline');
 if (!on.updatereplay) warn('updatereplay is not the stock code: the stock updatereplay runs');
 if (!on.playeracc) warn('playeracc is not the stock code (another mod changed it): the stock playeracc runs');
 
@@ -278,7 +277,25 @@ if (on.addframe2) {
 {
     const p = path.join(MODSRC, 'speed', 'collide94.asm');
     let t = fs.readFileSync(p, 'latin1');
-    if (!on.gethot) t = t.replace(/^[^\n]*;@GetHot\{[\s\S]*?;@GetHot\}[^\n]*$/m, '\tmove.l\ta3,-(sp)\t\t\t;speed mod: GetHot is not the stock one here: call it\n\tjsr\t(GetHot).l');
+    // GetHot changed by another mod in one line only, to a jsr to a short routine of its own (shotblock's BlockHotList
+    // for 'movea.l #HotList,a1'): that routine is written into the inline GetHot (its a0, GetHot's object, is a3 here)
+    let hotInline = null;
+    if (!on.gethot && on.checkcoll) {
+        const f = file('engine/logic94.asm');
+        const a = body(f.stock, 'GetHot'), b = body(f.mod, 'GetHot');
+        const d = a && b && a.length === b.length ? a.map((x, i) => i).filter((i) => a[i] !== b[i]) : [];
+        const m = d.length === 1 ? /^jsr \((\w+)\)\.l$/.exec(b[d[0]]) : null;
+        const ib = m ? inlineBody(m[1], 'gh' + m[1].toLowerCase(), false) : null;
+        const tl = ib && t.split('\n').findIndex((l) => code(l) === a[d[0]]);
+        if (ib && tl >= 0 && ib.every((l) => !/\ba[124-6]\b|\(a1/.test(code(l)) || /^movea\.l #\w+(-\w+\*2)?,a1$/.test(code(l)))) {
+            hotInline = m[1];
+            const T = t.split('\n');
+            T.splice(tl, 1, `\t;${m[1]} (another mod's change to GetHot), inline`, ...ib.map((l) => l.replace(/\(a0\)/g, '(a3)')));
+            t = T.join('\n');
+        }
+    }
+    if (!on.gethot && !hotInline) t = t.replace(/^[^\n]*;@GetHot\{[\s\S]*?;@GetHot\}[^\n]*$/m, '\tmove.l\ta3,-(sp)\t\t\t;speed mod: GetHot is not the stock one here: call it\n\tjsr\t(GetHot).l');
+    if (on.checkcoll && !on.gethot && !hotInline) warn('GetHot is not the stock code: the fast checkcoll calls it instead of having it inline');
     if (!on.checkplcoll) t = t.replace(/\tbsr\.w\tFastCheckPlColl/, '\tjsr\t(checkplcoll).l');
     if (!DRY) fs.writeFileSync(p, t, 'latin1');
 }
