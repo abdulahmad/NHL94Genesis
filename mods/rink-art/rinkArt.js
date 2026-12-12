@@ -228,7 +228,8 @@ function redraw(jimBytes, name, opts = {}) {
     // numbers: their pixels change in place. With the pcsprites mod the team lines hold the PC jerseys' palettes, where
     // slot 1 is a jersey colour (the Panthers' red, the Sharks' teal on the floor): there slot 2, black in every PC
     // jersey palette, which the bench tiles' joint slot table (PcsBenchFix, pcsfolut.bin) keeps at 2.
-    // 2b. pcsprites: the benches' painted men cleared (their seat's tan end and the boards' edge on the ice side kept), so the
+    // 2b. pcsprites: the benches' painted men cleared (their seat's tan end and, in the bench's last tile, the boards' edge on
+    // the ice side kept: elsewhere those ice-side pixels are the painted men's stick blades, blue dots with the PC palettes), so the
     // PC's men go on the floor (step 4, PcsBenchFix); bench-floor below then paints the cleared floor
     const BENCHT = new Set([257, 258, 259, 260, 261, 262, 263, 268, 269, 270, 271, KEEP_LAST[name]]);
     if (SPLIT) {
@@ -242,7 +243,7 @@ function redraw(jimBytes, name, opts = {}) {
             done.add(t);
             const px = tiles[t];
             for (let i = 0; i < 64; i++) {
-                const x = i & 7, p = px[i], edge = col === iceCol && (iceCol ? x >= 4 : x < 4);
+                const x = i & 7, p = px[i], edge = t === KEEP_LAST[name] && col === iceCol && (iceCol ? x >= 4 : x < 4);
                 if (!(p === 0xE || (edge && [1, 2, 3, 0xF].includes(p)))) px[i] = 0;
             }
         }
