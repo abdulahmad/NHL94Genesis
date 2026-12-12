@@ -24,11 +24,10 @@ CdHspPicture						;HiScoreScreen: the disc's page on plane A (Map1col 7: 128 wid
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-CdLoadPage							;a3 = page (CdPage...): its tiles to VRAM tile 1, its colours to palfadenew
-	movea.l	(a3),a0
-	move.w	4(a3),d0
-	move.w	#$20,d1
-	jsr	(DoDMA).l
+CdLoadPage							;a3 = page (CdPage...): its tiles (packed) to VRAM tile 1, its colours to palfadenew
+	movea.l	(a3),a2
+	moveq	#1,d4
+	jsr	(DecompressGraphicsPlain).l
 	lea	10(a3),a0
 	movea.w	#(palfadenew-M68K_RAM),a1
 	moveq	#$1F,d0
@@ -89,10 +88,9 @@ CdTitleScreen						;Called from Opening in place of TitleScreen
 	moveq	#19,d1
 	moveq	#9,d2
 	bsr.w	CdPageNames
-	lea	(CdFontTiles).l,a0		;the font after the picture's tiles
-	move.w	#CdFontTileWords,d0
-	move.w	#(CdTitleTiles+1)*32,d1
-	jsr	(DoDMA).l
+	movea.l	#CdFontTiles,a2			;the font after the picture's tiles (packed)
+	move.w	#CdTitleTiles+1,d4
+	jsr	(DecompressGraphicsPlain).l
 	movea.l	#Vdata,a0
 	move.w	#VDPR_WINX,Vctrl-Vdata(a0)	;the window from the left edge
 	move.w	#VDPR_WINY+$13,Vctrl-Vdata(a0)	;over rows 0-18, from the top

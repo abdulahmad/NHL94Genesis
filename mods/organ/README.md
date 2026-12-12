@@ -26,6 +26,9 @@ echo (mods/organ/organEcho.js writes them to Extracted/NHL94/Sound/organ/), and 
 every song stream is past the first song (stop_current_song compares stream pointers with it).
 ```
 
+The stock songs $78-$7A are then never read (SoundStreamTable points at the copies), so mod.json "drops" takes them out
+of the build's source: 25 KB more room below 1 MB (2026-12-12).
+
 From `src/sound/organmap.asm`:
 
 ```text

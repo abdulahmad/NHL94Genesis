@@ -9,7 +9,7 @@
 //   - the license page over the goalie: GRAPH2.BIN $DD800 (23496 bytes): $0808, the tile count, the tiles, 128 bytes of
 //     colours, width, height, the name table
 // (NHL94Genesis-C-Port native/segacd_pics.c reads them the same way.) Writes Extracted/SegaCD/Screens/ and
-// modsrc/cdmods/screensdata94.asm: per page its colours, its tiles (unpacked) and its name table.
+// modsrc/cdmods/screensdata94.asm: per page its colours, its tiles (packed for DecompressGraphics) and its name table.
 const fs = require('fs');
 const path = require('path');
 const unpack = require('../segacd-ealogo/unpack.js');
@@ -44,6 +44,10 @@ const text = st.subarray(0x1AF0E, 0x1B400);
 
 fs.mkdirSync(OUTDIR, { recursive: true });
 const hex = (v, n = 4) => '$' + v.toString(16).toUpperCase().padStart(n, '0');
+// tiles as DecompressGraphics takes them: the count with bit 15 set, then EA's tile bytecode (tools/eapack.js: the
+// cartridge's own unpacker, 43 KB -> 25 KB)
+const { encode } = require('../../tools/eapack.js');
+const packTiles = (n, tiles) => { const h = Buffer.alloc(2); h.writeUInt16BE(n | 0x8000); return Buffer.concat([h, encode(tiles)]); };
 const words = (b) => { const o = []; for (let i = 0; i < b.length; i += 2) o.push(hex(b.readUInt16BE(i), 3)); return o; };
 const asm = [';\tmods/segacd-screens: the Sega CD\'s opening pages (written by cdScreens.js from STARTER.BIN and GRAPH2.BIN)'];
 const inc = (label, file, buf, note) => { fs.writeFileSync(path.join(OUTDIR, file), buf); asm.push(`${label}\t\t\t\t\t\t\t;${note}`, `\tincbin\t..\\Extracted\\SegaCD\\Screens\\${file}`, '\teven'); };
@@ -51,11 +55,11 @@ for (const [k, p] of Object.entries(pages)) {
     asm.push(`CdPage${k}\t\t\t\t\t\t\t;tiles, tile words, name table, colours`, `\tdc.l\tCdPage${k}Tiles`, `\tdc.w\t${p.n * 16}`, `\tdc.l\tCdPage${k}Names`);
     const c = words(p.pal);
     for (let l = 0; l < 4; l++) asm.push(`\tdc.w\t${c.slice(l * 16, l * 16 + 16).join(',')}`);
-    inc(`CdPage${k}Tiles`, `${k.toLowerCase()}_tiles.bin`, p.tiles, `${p.n} tiles`);
+    inc(`CdPage${k}Tiles`, `${k.toLowerCase()}_tiles.bin`, packTiles(p.n, p.tiles), `${p.n} tiles, packed`);
     inc(`CdPage${k}Names`, `${k.toLowerCase()}_names.bin`, Buffer.from(p.names), '40 x 28 name table');
 }
 asm.push(`CdTitleTiles\tequ\t${pages.Title.n}`);
-inc('CdFontTiles', 'font_tiles.bin', font.tiles, `BootFont: ${font.n} tiles`);
+inc('CdFontTiles', 'font_tiles.bin', packTiles(font.n, font.tiles), `BootFont: ${font.n} tiles, packed`);
 asm.push(`CdFontTileWords\tequ\t${font.n * 16}`);
 inc('CdFontMap', 'font_map.bin', Buffer.from(font.names), 'BootFont: the tile of each character code 0-127');
 inc('CdCreditsText', 'credits.bin', Buffer.from(text), 'the credits: the first page, then the list ($1AF36)');

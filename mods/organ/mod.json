@@ -8,6 +8,11 @@
     "sound\\organmap.asm"
   ],
   "prebuild": "organEcho.js",
+  "drops": [
+    "fmtune_title_cmdstream",
+    "fmtune_eop_cmdstream",
+    "fmtune_scouting_cmdstream"
+  ],
   "includeHigh": [
     "sound\\organ94.asm"
   ],

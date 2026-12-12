@@ -6,7 +6,7 @@
 //   sets (PCS_ROSTERS, else ../NHLClassic or ../nhl-classic classic/rosters-modern), the native port (beside this repo:
 //   its PC-style gap pictures, and build/romleague for a league's palettes), EA-NHL-Tools (beside this repo) and
 //   Extracted/ (npm run build:retail first). Python 3 with numpy and pycdlib. About 10 minutes a set.
-//   93-94: PCS_NBASE=5; a league set: PCS_NBASE=6 (the pool must end below $300000: a league's colour photos go past it, mod.json
+//   93-94: PCS_NBASE=6 (since mods/packpics, 2026-12-12: the menu pictures packed, the code ends below $140000); a league set: PCS_NBASE=6 (the pool must end below $300000: a league's colour photos go past it, mod.json
 //   "includeWindow", and the build's lowFill puts the mods' code in the first MB, so the pool starts at $140000; the jersey
 //   tables that fit go before it, in the room its 128 KB alignment leaves, and the face-off tables are indexed: 2026-12-12,
 //   Recommended current ends at $2FBF9C). A league set also PCS_TABHIGH=1 MAXP=6; its pcsprites.csv picks apply.
@@ -54,9 +54,9 @@ for (const set of sets) {
         console.log(`pcs:data ${set}: ${lg}`);
         run(['lgpal.py', r.league], env);
     } else {
-        // 4 base templates: the pool (about 300 KB a template) must end below $300000 (the SSF2 windows) after a full
+        // 6 base templates (packpics, 2026-12-12; 5 before): the pool (about 293 KB a template) must end below $300000 (the SSF2 windows) after a full
         // set's code (Recommended 93/94: $1C0000 to $2E1BA0); 7 (the tools' default) is 2 MB and passes it in every build
-        Object.assign(env, { PCS_NBASE: process.env.PCS_NBASE || '5' });
+        Object.assign(env, { PCS_NBASE: process.env.PCS_NBASE || '6' });
         fs.mkdirSync(work, { recursive: true }); console.log('pcs:data 93-94');
     }
     const done = reuse && ['pc95.pkl', 'groups4.pkl', 'fallback2_1.6.pkl'].every((f) => fs.existsSync(path.join(work, f)));
