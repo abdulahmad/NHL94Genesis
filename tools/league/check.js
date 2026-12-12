@@ -46,7 +46,7 @@ function checkFolder(dir, opts = {}) {
             fs.mkdirSync(league, { recursive: true });
             let crest = process.env.LEAGUE_CREST || opts.crest;   // (LEAGUE_CREST: romleague --ice KIND; docs/CENTRE_ICE_ROM.md)
             const photos = opts.photos || process.env.LEAGUE_PHOTOS;   // (cart: art/photos/cart in colour for the colourcards mod: romleague --photos cart)
-            const r = spawnSync(exe, [...(photos === 'cart' ? ['--photos', 'cart'] : []), ...(crest ? ['--ice', crest] : []), rom, path.resolve(dir), league], { encoding: 'utf8' });
+            const r = spawnSync(exe, [...(photos === 'cart' ? ['--photos', 'cart'] : []), ...(opts.starters ? ['--starters'] : []), ...(crest ? ['--ice', crest] : []), rom, path.resolve(dir), league], { encoding: 'utf8' });
             if (r.status !== 0) {
                 errors++;
                 lines.unshift(`ERROR   ${(r.stderr || r.stdout || 'romleague failed').trim().split('\n').join('\n        ')}`);
