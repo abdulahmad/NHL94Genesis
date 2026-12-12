@@ -320,7 +320,8 @@ function league(name, env = process.env) {
     return hit;
 }
 // the league's rules (format.ini [rules], tools/league/rules.js readFormat) that are mods: a league folder built in with
-// the expansion mod (LEAGUE_SET) ticks them. faceoff_dots = 1 -> nose4webfodots, icing = hybrid -> nose4webhybridicing
+// the expansion mod (LEAGUE_SET) ticks them. faceoff_dots = 1 -> nose4webfodots, icing = hybrid -> nose4webhybridicing,
+// rink = modern / solid -> rink-modern / rink-solid, arenas = 1 -> arenas, lines = 4 -> fourlines
 function leagueRuleMods(mods, env = process.env) {
     if (!mods.some((m) => m.name === 'expansion') || !env.LEAGUE_SET) return [];
     const fi = path.join(env.LEAGUE_SET, 'format.ini');
@@ -330,6 +331,9 @@ function leagueRuleMods(mods, env = process.env) {
     const out = [];
     if (Number(r.faceoff_dots) === 1) out.push('nose4webfodots');
     if (String(r.icing).toLowerCase() === 'hybrid') out.push('nose4webhybridicing');
+    if (r.rink === 'modern') out.push('rink-modern'); else if (r.rink === 'solid') out.push('rink-solid');
+    if (Number(r.arenas) === 1) out.push('arenas');
+    if (Number(r.lines) === 4) out.push('fourlines');
     return out.filter((n) => !mods.some((m) => m.name === n));
 }
 // the ROM's name for the boot screen (mods.config.json "romName"; '' = "MODDED ROM")
