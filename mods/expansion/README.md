@@ -27,8 +27,8 @@ Regenerate league art with NHLClassic `classic/rosters-modern/` (`icecolours.py`
 `python3 mods/expansion/tools/composeIceFull.py path/to/league-set --all`). To smoke-test **`LEAGUE_CREST=full`** locally,
 `mods/expansion/tools/packIceFullSmoke.sh` runs compose for every team, then `build/romleague --ice full` into a temp
 folder (`mods/expansion/tools/packIceFullSmoke.sh path/to/league-set` with the NHL 94 retail ROM in the repo folder, or pass the ROM as a second argument).
-**`LEAGUE_CREST=realistic`** is a picker label only: full-colour `art/ice/rgba` is not packed into ROMs; quantize to `art/ice/` first
-(`icecolours.py`). A crest saved as an indexed PNG in the crowd's palette (`EE8 CCC 888 444 222 08C 06A 000
+**`LEAGUE_CREST=realistic`** uses `art/ice/realistic/` (the real logo inside the cartridge's own ring, line and dot), laid the
+same way as `full`. A crest saved as an indexed PNG in the crowd's palette (`EE8 CCC 888 444 222 08C 06A 000
 822 600 042 020 04A 006 66A 246`, the in-play palette line 1) is drawn in the crowd's colours, the same in every game, not the
 home team's: the 2027 All-Star Game's centre ice of the all-star teams. romleague marks the crest (its first byte, 1) and
 `XCrowdIce` (league94.asm, from the end of `dodmalist`) writes those rink cells again with line 1.

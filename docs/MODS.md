@@ -102,9 +102,9 @@ parts, parents and the boot screen not counted), `ModMods` (one line a mod for t
 
 Some mods have settings (`settings` in mod.json): in the menu, Left and Right change the highlighted mod's setting,
 and `--list` shows each one with its values. The expansion mod's **Centre ice crest** is Upright (`art/ice/`, the default),
-Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`), Full circle + text (`LEAGUE_CREST=full`: `art/ice/full/`, split
-VRAM loader; see `docs/CENTRE_ICE_ROM.md`), or Realistic jersey palette (picker only: quantize full-colour sources into
-`art/ice/` with NHL Classic's `icecolours.py`; `art/ice/rgba` is not packed into ROMs). A setting is kept in
+Turned as arena (`LEAGUE_CREST=turned`: `art/ice/turned/`), Realistic (`LEAGUE_CREST=realistic`: `art/ice/realistic/`, the
+real logo in the cartridge's ring) or Realistic + text (`LEAGUE_CREST=full`: `art/ice/full/`, logo, ring and arena text);
+the last two are whole-circle pictures from Studio's centre ice converter, laid by the split VRAM loader (`docs/CENTRE_ICE_ROM.md`). A setting is kept in
 `mods.config.json` with the picks and given to the build as its environment variable; one already set in the environment is
 used when nothing was saved.
 
