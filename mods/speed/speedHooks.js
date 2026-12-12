@@ -233,6 +233,38 @@ if (on.addframe2) {
     if (why && !DRY) fs.writeFileSync(path.join(MODSRC, 'speed', 'addframe94.asm'), ';	speed mod: addframe2\'s fast entry is not used (see the build\'s warnings)\n', 'latin1');
 }
 
+// find3d with the arenas mod: its jsr (ArenaView).l (sub Hpos / sub Vpos where they are drawn) is called for every
+// sprite object. FastFind3d is the build's own find3d with ArenaView's cartridge-rink path inline (an arena-length
+// rink still calls it). Without the arenas mod find3d is left alone (there is nothing to gain).
+{
+    const rel = 'engine/video94.asm', f = file(rel);
+    const out = path.join(MODSRC, 'speed', 'find3d94.asm');
+    const r = routine(f.mod, 'find3d');
+    const L = r ? f.mod.slice(r[0] + 1, r[1]) : [];
+    const at = L.findIndex((l) => code(l) === 'jsr (ArenaView).l');
+    const av = modLines('ArenaView');
+    const avb = av ? av.slice(1).map(code).filter((c) => c !== '') : [];
+    let why = null;
+    if (at < 0) why = '';
+    else if (code(L[at + 1] || '') !== 'nop') why = 'its ArenaView call is not the arenas mod\'s as known';
+    else if (avb.slice(0, 5).join('|') !== ['sub.w (Hpos).w,d0', 'tst.l (ArenaRec).w', 'bne.s .cut', 'sub.w (Vpos).w,d1', 'rts'].join('|')) why = 'ArenaView is not the arenas mod\'s as known';
+    else if (code(L.find((l) => code(l) !== '') || '') !== 'btst #sfhor,(sflags).w') why = 'its first line is not the stock one';
+    if (why === null) {
+        const F = L.slice();
+        F.splice(at, 2, '\tsub.w\t(Hpos).w,d0\t\t\t;speed mod: ArenaView inline on a cartridge-length rink', '\ttst.l\t(ArenaRec).w', '\tbne.w\t.av',
+            '\tsub.w\t(Vpos).w,d1', '.avd');
+        F.push('.av', '\tadd.w\t(Hpos).w,d0\t\t\t;an arena rink: as before, ArenaView does it all', '\tjsr\t(ArenaView).l', '\tbra.w\t.avd');
+        const t = [';	find3d (engine/video94.asm), whole routine: written by mods/speed/speedHooks.js from the build\'s own find3d',
+            ';	(the arenas mod\'s), with ArenaView\'s cartridge-rink path inline. The stock entry jumps here.', 'FastFind3d', ...F, ''];
+        hook(rel, 'find3d', 'FastFind3d', 1, 6);
+        on.find3d = true;
+        if (!DRY) fs.writeFileSync(out, t.join('\n'), 'latin1');
+    } else {
+        if (why) warn(`find3d: ${why}: it is left as it is`);
+        if (!DRY) fs.writeFileSync(out, ';	speed mod: find3d is left as it is (no arenas mod, or see the build\'s warnings)\n', 'latin1');
+    }
+}
+
 // the fixed copies in speed/collide94.asm: GetHot inline only while it is stock, checkplcoll's fast copy only when on
 {
     const p = path.join(MODSRC, 'speed', 'collide94.asm');

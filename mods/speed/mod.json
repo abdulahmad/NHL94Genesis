@@ -4,7 +4,7 @@
   "section": "fixes",
   "source": "Our own",
   "recommended": true,
-  "about": "Faster versions of the game's busiest routines (addframe2's sprite loop, updateplayers, updatereplay, the collision checks, the crowd's sprites, skating acceleration, addframe2's entry and exit), so fewer frames run long on real hardware. Each one gives the same result as the original, register for register and byte for byte (tools/speedrig replays real calls recorded in Genesis Plus GX through the fast copy). The hooks are put in by speedHooks.js after the other mods: a routine another mod changed keeps that mod's code (updateplayers' fast copy is written from it), and the build says which.",
+  "about": "Faster versions of the game's busiest routines (addframe2's sprite loop, updateplayers, updatereplay, the collision checks, the crowd's sprites, skating acceleration, addframe2's entry and exit, find3d with arenas), so fewer frames run long on real hardware. Each one gives the same result as the original, register for register and byte for byte (tools/speedrig replays real calls recorded in Genesis Plus GX through the fast copy). The hooks are put in by speedHooks.js after the other mods: a routine another mod changed keeps that mod's code (updateplayers' fast copy is written from it), and the build says which.",
   "include": [
     "speed\\speedpieces94.asm",
     "speed\\replay94.asm",
@@ -12,7 +12,8 @@
     "speed\\logic94.asm",
     "speed\\crowd94.asm",
     "speed\\accel94.asm",
-    "speed\\addframe94.asm"
+    "speed\\addframe94.asm",
+    "speed\\find3d94.asm"
   ],
   "prebuild": "speedHooks.js",
   "cost": {
