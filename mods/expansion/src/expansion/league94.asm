@@ -302,11 +302,7 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		move.w	(sp)+,d0
 		rts
 XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word. a3 = header.
-		move.w	#$4000,d6			;line 2: the home jersey in CRAM
-		btst	#0,1(a3)			;crowd crest: line 1, the same in every game
-		beq.s	.ln
-		move.w	#$2000,d6
-.ln
+		bsr.w	XIceLine
 		tst.w	d3
 		beq.s	.ipx
 .ip
@@ -315,6 +311,20 @@ XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word. a3 = 
 		bsr.w	XIceLe
 		move.w	d0,d1
 		move.w	(sp)+,d0
+		bsr.w	XIcePut
+		subq.w	#1,d3
+		bne.s	.ip
+.ipx
+		rts
+XIceLine	;d6 = the crest's palette line bits: line 2 (the home jersey in CRAM), line 1 for a crowd crest. a3 = header.
+		move.w	#$4000,d6
+		btst	#0,1(a3)
+		beq.s	.ln
+		move.w	#$2000,d6
+.ln
+		rts
+XIcePut	;one patch: d0 = romleague's vram address (the rink map's row), d1 = map word; d6 = line bits, a3 = header.
+		;Keeps d3/d6/a2/a3.
 		btst	#1,1(a3)			;header bit 1: cells romleague put on line 0 (the rink's
 		beq.s	.home				;colours: the red line through a crest whose jersey has no
 		move.w	d1,d2				;red) keep it
@@ -342,9 +352,53 @@ XIcePatch						;d3 patches at (a2)+: little-endian vram address, map word. a3 = 
 		jsr	(Vmaddr).l
 		move.w	d1,(a0)
 		movem.l	(sp)+,d1/d3/a2
+		rts
+XIcePatchRow	;the patches of rink map row d5 only (d4 = 0 the forward rink, 1 the reverse-angle one), after the
+		;scroll code has just copied that row from the ROM onto plane B. Plane B holds 32 of the rink's rows
+		;(row y on plane row y&$1F): writing every patch after every copy put the crest over the end zones,
+		;whose rows share those plane rows. a6 = header. Keeps a1/a3-a6/d7.
+		movem.l	d0-d6/a0/a2-a3,-(sp)
+		movea.l	a6,a3
+		lea	2(a3),a2
+		bsr.w	XIceLe
+		move.w	d0,d6
+		bsr.w	XIceLe
+		add.w	d0,d6
+		bsr.w	XIceLe
+		add.w	d0,d6
+		bsr.w	XIceLe
+		move.w	d0,d3				;forward patches
+		lea	10(a3),a2
+		mulu.w	#$20,d6
+		adda.l	d6,a2
+		tst.w	d4
+		beq.s	.go
+		move.w	d3,d0
+		asl.w	#2,d0
+		adda.w	d0,a2
+		bsr.w	XIceLe
+		move.w	d0,d3				;reverse-angle patches
+.go
+		bsr.w	XIceLine
+		tst.w	d3
+		beq.s	.x
+.p
+		bsr.w	XIceLe
+		move.w	d0,-(sp)
+		bsr.w	XIceLe
+		move.w	d0,d1
+		move.w	(sp)+,d0
+		move.w	d0,d2
+		sub.w	(VmMAP2).w,d2
+		lsr.w	#7,d2				;the patch's rink map row
+		cmp.w	d5,d2
+		bne.s	.n
+		bsr.w	XIcePut
+.n
 		subq.w	#1,d3
-		bne.s	.ip
-.ipx
+		bne.s	.p
+.x
+		movem.l	(sp)+,d0-d6/a0/a2-a3
 		rts
 
 XIceDma	;a0 = crest tiles, d0 = words, d1 = vram address. Plain DMA, or through the home jersey's slot
@@ -400,17 +454,30 @@ XIceRows	;after dodmalist, for a full-circle crest (a2 = its header). The scroll
 	cmpa.l	a3,a2
 	bcs.s	.rev
 	cmpa.l	a4,a2
-	bcs.s	.row
+	bcs.s	.fwd
 .rev
 	cmpa.l	a5,a2
 	bcs.w	.ent
 	cmpa.l	d7,a2
 	bcc.w	.ent
+	moveq	#1,d4				;the reverse-angle rink's row: (a2 - a5) / (2 * width)
+	move.l	a2,d5
+	sub.l	a5,d5
+	move.w	-4(a5),d0
+	bra.s	.rown
+.fwd
+	moveq	#0,d4
+	move.l	a2,d5
+	sub.l	a3,d5
+	move.w	-4(a3),d0
+.rown
+	add.w	d0,d0
+	divu.w	d0,d5				;(the map row this entry copied)
 .row
 	subq.w	#1,d3
-	bmi.w	.ent
+	bmi.s	.pr
 	tst.w	(XIceExtra).w
-	beq.w	.ent
+	beq.s	.pr
 .w
 	move.w	(a2)+,d1
 	move.w	d1,d6
@@ -430,23 +497,11 @@ XIceRows	;after dodmalist, for a full-circle crest (a2 = its header). The scroll
 .nw
 	addq.w	#2,d2
 	dbf	d3,.w
+.pr
+	bsr.w	XIcePatchRow			;then the row's crest cells written again (only its own: see XIcePatchRow)
 	bra.w	.ent
 .patched
-	movea.l	a6,a3
-	lea	2(a3),a2
-	bsr.w	XIceLe
-	move.w	d0,d5
-	bsr.w	XIceLe
-	add.w	d0,d5
-	bsr.w	XIceLe
-	add.w	d0,d5
-	bsr.w	XIceLe
-	move.w	d0,d3
-	lea	10(a3),a2
-	move.w	d5,d0
-	mulu.w	#$20,d0
-	adda.l	d0,a2
-	bra.w	XIcePatch
+	rts
 
 XIceFree	;make the crest's VRAM actually spare. d4 = EASNcset, d5 = nMain, d6 = n6F0. Keeps d3-d7/a2-a3/d4/d5.
 		;Play is 32 columns, so the sprite table is 64 entries: $DC00 through $DDFF. Char $6F0
