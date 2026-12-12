@@ -36,10 +36,18 @@ SeasonSetupMenu						;GameSetUpMenu with the shown lines. Jumped to from GameSet
 	clr.w	(setupprevline).w
 	tst.w	(demoflag).w			;after a demo: random teams
 	bne.w	.teams
+	IF ROSTERS
+	move.w	(LgFacts).l,d0			;(rosters: this roster's teams)
+	ELSE
 	moveq	#NumTeams,d0
+	ENDIF
 	jsr	(randomd0).l
 	move.w	d0,(Opt1team).w
+	IF ROSTERS
+	move.w	(LgFacts).l,d0			;(rosters: this roster's teams)
+	ELSE
 	moveq	#NumTeams,d0
+	ENDIF
 	jsr	(randomd0).l
 	move.w	d0,(Opt2team).w
 .teams

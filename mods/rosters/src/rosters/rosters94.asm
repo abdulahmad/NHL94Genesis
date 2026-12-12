@@ -38,6 +38,36 @@ LgRosterN	dc.w	0					;rosters past the first that this file has (0: one roster)
 LgRosterBanks	dcb.b	16,0			;their SSF2 banks
 LgRosterFix	dc.w	0					;(multi.js: the word sum of the 4 MB stays what fixrom made it)
 
+; Each roster's own numbers, in its league (tools/league/multi.js LgFacts: window 2 follows the roster). The code is built
+; for the most teams of any roster; these say this roster's
+LgNowTeams	equ	LgFacts			;word: its teams (the all-star and other teams past the playoff teams included)
+LgNowPlayoff	equ	LgFacts+2		;word: its playoff teams (the season's)
+LgNowRules	equ	LgFacts+8		;its rules, a byte each (format.ini [rules]: mods.lib.js rulesBytes)
+LgRuleDots	equ	LgNowRules		;faceoff dots
+LgRuleIcing	equ	LgNowRules+1	;hybrid icing
+LgRuleRink	equ	LgNowRules+2	;rink markings: 0 the cartridge's, 1 solid, 2 modern
+LgRuleArenas	equ	LgNowRules+3	;arena rinks
+LgRuleLines	equ	LgNowRules+4	;four lines
+
+LgTeamLimit							;ChangeOption, d4 = the limit of line d7: the team lines' is this roster's teams
+	cmpi.w	#4,d7
+	beq.s	.t
+	cmpi.w	#6,d7
+	bne.s	.x
+.t	move.w	(LgNowTeams).l,d4
+.x	rts
+
+LgPlayoffClamp						;NewPO: d2 (Team 1) clamped to this roster's last playoff team (the all-stars and
+									;the teams past them play the last one's tree)
+	move.w	d0,-(sp)
+	move.w	(LgNowPlayoff).l,d0
+	subq.w	#1,d0
+	cmp.w	d0,d2
+	bls.s	.x
+	move.w	d0,d2
+.x	move.w	(sp)+,d0
+	rts
+
 LgRosterLast						;d0 = the last roster's number (the rosters this file has)
 	move.w	LgRosterN(pc),d0
 	cmpi.w	#LgRostersBuilt-1,d0
@@ -135,7 +165,14 @@ LgRosterSet							;play roster d0: its bank, the lines and playoffs it may use, 
 	cmpi.w	#1,(OptPlayMode).w		;Continue Playoffs: this roster's tree
 	bne.s	.t
 	jsr	(ContinuePlayoffs).l
-.t	move.w	#-1,(setuphome).w
+.t	move.w	(LgNowTeams).l,d1		;a team past this roster's: its first
+	cmp.w	(Opt1team).w,d1
+	bhi.s	.1
+	clr.w	(Opt1team).w
+.1	cmp.w	(Opt2team).w,d1
+	bhi.s	.2
+	clr.w	(Opt2team).w
+.2	move.w	#-1,(setuphome).w
 	move.w	#-1,(setupvis).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts

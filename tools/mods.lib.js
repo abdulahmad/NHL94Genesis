@@ -325,18 +325,37 @@ function league(name, env = process.env) {
 // LEAGUE_SET's first roster (several: A;B;..., the expansion mod's multi-roster ROM; roster 1's rules and name lead)
 const firstSet = (env = process.env) => (env.LEAGUE_SET || '').split(';').map((x) => x.trim()).filter(Boolean)[0] || '';
 // rink = modern / solid -> rink-modern / rink-solid, arenas = 1 -> arenas, lines = 4 -> fourlines
-function leagueRuleMods(mods, env = process.env) {
-    if (!mods.some((m) => m.name === 'expansion') || !env.LEAGUE_SET) return [];
-    const fi = path.join(firstSet(env), 'format.ini');
-    if (!fs.existsSync(fi)) return [];
-    let r;
-    try { r = require('./league/rules').readFormat({ 'format.ini': fs.readFileSync(fi) }).rules || {}; } catch (e) { return []; }
+// a league folder's format.ini [rules] ({} when it has none)
+function leagueRules(dir) {
+    const fi = path.join(dir, 'format.ini');
+    if (!fs.existsSync(fi)) return {};
+    try { return require('./league/rules').readFormat({ 'format.ini': fs.readFileSync(fi) }).rules || {}; } catch (e) { return {}; }
+}
+// the rule mods a league's rules tick
+function ruleModsOf(r) {
     const out = [];
     if (Number(r.faceoff_dots) === 1) out.push('nose4webfodots');
     if (String(r.icing).toLowerCase() === 'hybrid') out.push('nose4webhybridicing');
     if (r.rink === 'modern') out.push('rink-modern'); else if (r.rink === 'solid') out.push('rink-solid');
     if (Number(r.arenas) === 1) out.push('arenas');
     if (Number(r.lines) === 4) out.push('fourlines');
+    return out;
+}
+// the rosters' rules as LgFacts bytes (tools/league/multi.js, mods/rosters: each roster's own at run time): faceoff dots,
+// hybrid icing, rink (0 the cartridge's, 1 solid, 2 modern), arenas, 4 lines; 1 = on
+function rulesBytes(r) {
+    return [Number(r.faceoff_dots) === 1 ? 1 : 0, String(r.icing).toLowerCase() === 'hybrid' ? 1 : 0,
+        r.rink === 'modern' ? 2 : r.rink === 'solid' ? 1 : 0, Number(r.arenas) === 1 ? 1 : 0, Number(r.lines) === 4 ? 1 : 0];
+}
+// the rule mods the league's rules tick: every roster's (several rosters: a mod any of them needs, which then follows each
+// roster's own rule at run time: mods/rosters)
+function leagueRuleMods(mods, env = process.env) {
+    if (!mods.some((m) => m.name === 'expansion') || !env.LEAGUE_SET) return [];
+    const sets = env.LEAGUE_SET.split(';').map((x) => x.trim()).filter(Boolean);
+    const out = [];
+    for (const d of sets) for (const n of ruleModsOf(leagueRules(d))) if (!out.includes(n)) out.push(n);
+    // (rink-modern and rink-solid clash: the modern one, when rosters ask for both)
+    if (out.includes('rink-modern') && out.includes('rink-solid')) out.splice(out.indexOf('rink-solid'), 1);
     return out.filter((n) => !mods.some((m) => m.name === n));
 }
 // the ROM's name for the boot screen (mods.config.json "romName"; '' = "MODDED ROM")
@@ -800,4 +819,4 @@ function dropStock(mods, files, keep = new Set()) {
     return { dropped, kept, notes };
 }
 
-module.exports = { lowFill, eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { leagueRules, rulesBytes, lowFill, eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

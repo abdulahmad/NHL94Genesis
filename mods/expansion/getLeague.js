@@ -58,7 +58,7 @@ if (set) {
         const lay = path.join(ROOT, 'output', 'league-multi');
         fs.rmSync(lay, { recursive: true, force: true });
         let r;
-        try { r = layout(outs, lay); } catch (e) { console.error(`LEAGUE_SET: ${e.message}`); process.exit(1); }
+        try { r = layout(outs, lay, sets.map((d) => require('../../tools/mods.lib').rulesBytes(require('../../tools/mods.lib').leagueRules(d)))); } catch (e) { console.error(`LEAGUE_SET: ${e.message}`); process.exit(1); }
         console.log(`${outs.length} rosters, each ${r.bytes} bytes at $100000 (one SSF2 bank each past the first); their photos ${r.photos} bytes (${r.photosEach.reduce((a, b) => a + b, 0)} without sharing)`);
         if (r.teamsDiffer.length && (process.env.NHL94_MODS || '').split(',').includes('pcsprites'))
             console.log(`warning pcsprites: the PC jerseys are roster 1's, by team number; ${r.teamsDiffer.map((d) => path.basename(d)).join(', ')} list other teams or another order, whose players wear roster 1's jerseys of that number`);

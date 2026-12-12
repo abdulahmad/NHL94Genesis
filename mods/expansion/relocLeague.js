@@ -14,6 +14,9 @@ if (process.argv[2] === '--uses') {
     const labs = [...sourceLabels(lstFile)].filter(([, v]) => v < 0x100000).sort((a, b) => a[1] - b[1]);
     const at = (p) => { let lo = 0, hi = labs.length - 1, k = -1; while (lo <= hi) { const mid = (lo + hi) >> 1; if (labs[mid][1] <= p) { k = mid; lo = mid + 1; } else hi = mid - 1; } return k < 0 ? null : labs[k][0]; };
     const { refs, dirFrom, dirTo } = leagueRefs(objDir);
+    // (several rosters: the others' pointers too, rosters/K: a roster of the cartridge's art keeps the stock art it reads)
+    const rd = path.join(objDir, 'rosters');
+    if (fs.existsSync(rd)) for (const k of fs.readdirSync(rd)) refs.push(...leagueRefs(objDir, path.join(rd, k)).refs);
     const uses = new Set();
     for (const [where, p] of refs) if (p < 0x100000 && !(where >= dirFrom && where < dirTo)) { const l = at(p); if (l) uses.add(l); }
     console.log(JSON.stringify([...uses]));
@@ -107,10 +110,10 @@ console.log(`relocLeague: ${pairs.length} labels; ${moved} of the league's cartr
 
 // every pointer of the league's into the first 1 MB: [its address in the ROM, the retail address it points to], and the
 // directory's range
-function leagueRefs(objDir) {
-    const lb = fs.readFileSync(path.join(objDir, 'league.bin'));
+function leagueRefs(objDir, binDir = objDir) {
+    const lb = fs.readFileSync(path.join(binDir, 'league.bin'));
     const refs = [];
-    for (const line of fs.readFileSync(path.join(objDir, 'league.rel'), 'latin1').split(/\r?\n/)) {
+    for (const line of fs.readFileSync(path.join(binDir, 'league.rel'), 'latin1').split(/\r?\n/)) {
         const r = line.match(/^(abs|rel) ([0-9A-F]+)$/);
         if (!r) continue;
         const off = parseInt(r[2], 16), v = lb.readUInt32BE(off), at = 0x100000 + off;

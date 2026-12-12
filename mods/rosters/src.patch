@@ -35,3 +35,60 @@ diff -r -U2 a/src/front/optsetup94.asm b/src/front/optsetup94.asm
 +		jsr	(LgSaveAsk).l	;rosters: another roster than the save's asks before a game that writes the save
  	move.w	(OptGoalie).w,-(sp)
  	move.w	(sp),(goaliemode1).w
+diff -r -U2 a/src/engine/setup94.asm b/src/engine/setup94.asm
+--- a/src/engine/setup94.asm	2026-12-12 17:13:48.354798980 +0000
++++ b/src/engine/setup94.asm	2026-12-12 17:14:01.865787586 +0000
+@@ -1633,7 +1633,5 @@
+ 	moveq	#PlayoffRowTeams-1,d1	;16 teams a row
+ 	move.w	(Opt1team).w,d2			;Team 1 on menu
+-	cmp.w	#NumPlayoffTeams-1,d2	;last playoff team; all-stars clamp to it
+-	bls.w	.loop
+-	moveq	#NumPlayoffTeams-1,d2
++		jsr	(LgPlayoffClamp).l	;rosters: d2 clamped to this roster's last playoff team
+ .loop								;team clamped to the playoff teams: find it in the tree
+ 	cmp.b	(a0)+,d2				;compare team at a0+ to d2 (looks at second byte of a0)
+@@ -1894,5 +1892,5 @@
+ 									;holds one bit per team, so this stops working past 32 playoff teams.
+ 									;Called from InitializeGameStructures
+-	moveq	#NumPlayoffTeams,d0
++		move.w	(LgFacts+2).l,d0	;rosters: this roster's playoff teams
+ 	bsr.w	randomd0				;d0 = random team
+ 	bset	d0,d3					;mark it used
+diff -r -U2 a/src/front/optsetup94.asm b/src/front/optsetup94.asm
+--- a/src/front/optsetup94.asm	2026-12-12 17:13:48.353081516 +0000
++++ b/src/front/optsetup94.asm	2026-12-12 17:14:01.865529295 +0000
+@@ -32,8 +32,8 @@
+ 	tst.w	(demoflag).w			;clear after a demo
+ 	bne.w	.shootout
+-	moveq	#NumTeams,d0
++		move.w	(LgFacts).l,d0	;rosters: this roster's teams
+ 	jsr	(randomd0).l
+ 	move.w	d0,(Opt1team).w			;random teams after a demo (0 through NumTeams-1)
+-	moveq	#NumTeams,d0
++		move.w	(LgFacts).l,d0	;rosters: this roster's teams
+ 	jsr	(randomd0).l				;0 to NumTeams-1
+ 	move.w	d0,(Opt2team).w
+@@ -483,4 +483,5 @@
+ 	clr.w	d5
+ 	move.w	0(a3,d7.w),d4			;limit
++		jsr	(LgTeamLimit).l	;rosters: the team lines have this roster's teams
+ 	move.w	0(a2,d7.w),d3
+ 	cmpi.w	#2,(OptPlayMode).w		;playoffs?
+@@ -492,5 +493,5 @@
+ 	cmp.w	#4,d7					;line 4?
+ 	bne.w	.4
+-	moveq	#NumPlayoffTeams,d4		;playoff teams, the all-stars excluded
++		move.w	(LgFacts+2).l,d4	;rosters: this roster's playoff teams
+ .4									;limit set
+ 	cmp.w	#2,d7					;players line?
+diff -r -U2 a/src/ui94.asm b/src/ui94.asm
+--- a/src/ui94.asm	2026-12-12 17:13:48.356326864 +0000
++++ b/src/ui94.asm	2026-12-12 17:14:01.866003174 +0000
+@@ -221,5 +221,6 @@
+ 									;(ReadCrowdRecord; 0 counts as $50). Called from PrintCrowdMeter
+ 	movem.l	d1-d7/a0-a6,-(sp)
+-	move.w	#NumTeams-1,d1
++		move.w	(LgFacts).l,d1	;rosters: this roster's teams
++		subq.w	#1,d1
+ 	ext.l	d1
+ 	clr.w	d7						;d7 = highest so far
