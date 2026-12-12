@@ -233,6 +233,7 @@ def main():
     ap.add_argument('--max-show', type=int, default=5)
     ap.add_argument('--trace', action='store_true', help='(stock ROM, a --nested recording) the first nested call whose registers at entry differ')
     ap.add_argument('--cover', default='', help="the ROM's listing: report how much of the routine the calls ran")
+    ap.add_argument('--missed', action='store_true', help='with --cover: list the instructions no call ran')
     ap.add_argument('--fast', default='', help='with --cover: the routine to report on (the fast copy) instead of the recorded one')
     a = ap.parse_args()
     allow = set(filter(None, a.allow.split(',')))
@@ -292,6 +293,8 @@ def main():
     print(f'{ok}/{n} calls match ({n - ok} differ), {skipped} skipped (interrupted)')
     if span:
         print(f'the calls ran {len(hit)} of the routine\'s {len(insns)} instructions ({100 * len(hit) // max(1, len(insns))}%)')
+        if a.missed:
+            print('not run: ' + ' '.join(f'${x:06X}' for x in insns if x not in hit))
     sys.exit(0 if ok == n and n else 1)
 
 

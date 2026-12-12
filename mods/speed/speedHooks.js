@@ -86,6 +86,7 @@ on.checkplcoll = on.checkcx && stock('engine/collide94.asm', 'checkplcoll');
 on.checkcoll = stock('engine/collide94.asm', 'checkcoll');
 on.gethot = stock('engine/logic94.asm', 'GetHot');
 on.updatereplay = stock('engine/replay94.asm', 'updatereplay');
+on.playeracc = stock('engine/logic94.asm', 'playeracc');
 // addframe2 (SpeedPieces / SpeedFast): the sprite loop of an unchanged frame. What comes before the loop (the
 // frame list read: fight's 93 frames, pcsprites' templates), the tile queue of a changed frame (.nn up to .dup)
 // and the exit (.exit on) are not in the copy, so they stay as the other mods make them
@@ -96,11 +97,13 @@ if (!on.checkplcoll) warn('checkplcoll (or checkcx) is not the stock code: the s
 if (!on.checkcoll) warn('checkcoll is not the stock code: the stock checkcoll runs');
 if (on.checkcoll && !on.gethot) warn('GetHot is not the stock code: the fast checkcoll calls it instead of having it inline');
 if (!on.updatereplay) warn('updatereplay is not the stock code: the stock updatereplay runs');
+if (!on.playeracc) warn('playeracc is not the stock code (another mod changed it): the stock playeracc runs');
 
 if (on.checkcx) hook('engine/collide94.asm', 'checkcx', 'FastCheckCx', 2, 6);
 if (on.checkplcoll) hook('engine/collide94.asm', 'checkplcoll', 'FastCheckPlColl', 1, 6);
 if (on.checkcoll) hook('engine/collide94.asm', 'checkcoll', 'FastCheckColl', 2, 10);
 if (on.updatereplay) hook('engine/replay94.asm', 'updatereplay', 'FastUpdateReplay', 1, 6);
+if (on.playeracc) hook('engine/logic94.asm', 'playeracc', 'FastPlayerAcc', 2, 6);
 
 // addframe2: the four lines before the sprite loop -> SpeedPieces (same size), carry set = all pieces written
 {
