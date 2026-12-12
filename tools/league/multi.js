@@ -13,12 +13,23 @@ const path = require('path');
 
 const BASE = 0x100000, PHOTO_BASE = 0xE00000;
 // tables whose end the game never reads (a count or the pointers into them say where they end): a roster may have a
-// smaller one, padded with zeros. Every other table must be the same size in every roster (the team count, the
-// schedule's length: they are the code's, at build time)
-const GROWS = new Set(['(art)', 'LgTeamblocksmap', 'LgTeamList', 'LgStandingsGroups', 'LgDirectory']);
+// smaller one, padded with zeros. The tables sized by the team count or the schedule may differ too: the code is built for
+// the most teams and reads each roster's own counts (LgFacts, below) at run time. Every other table must be the same size
+// in every roster
+const GROWS = new Set(['(art)', 'LgTeamblocksmap', 'LgTeamList', 'LgStandingsGroups', 'LgDirectory',
+    'LgTeamPalettes', 'LgTeamLogoBitmaps', 'LgTeamGfxList', 'LgTeamSongs', 'LgTeamRatings', 'LgTeamLogoPalettes',
+    'LgFeaturedPictures', 'LgPlayerRecordOffsets', 'LgOptionTeamNames', 'LgBlockRow', 'LgArtTeam', 'LgBlockTiles',
+    'LgBannerTiles', 'LgSeasonSchedule', 'LgSeasonBlocks']);
 // numbers league.inc gives the code (not addresses): the same in every roster
-const SAME = ['LgTeams', 'LgPlayoffTeams', 'LgPlayoffRows', 'LgSeason', 'LgFirstTeam1', 'LgFirstTeam2',
-    'LgHiScoreLogoX', 'LgHiScoreLogoY', 'LgHiScoreImgX', 'LgHiScoreImgY'];
+const SAME = ['LgPlayoffRows', 'LgSeason', 'LgHiScoreLogoX', 'LgHiScoreLogoY', 'LgHiScoreImgX', 'LgHiScoreImgY'];
+// the code is built for the most of these (each roster's own: LgFacts)
+const MOST = ['LgTeams', 'LgPlayoffTeams'];
+// an address that marks a place, not a table (the schedule's end: each roster's own, LgFacts+4)
+const MARKS = new Set(['LgSeasonScheduleEnd']);
+// LgFacts: each roster's own numbers, at the same place in every roster's league (after its tables; window 2 follows the
+// roster, so the code reads them there): +0 teams (word), +2 playoff teams (word), +4 the schedule's end (long), +8 the
+// rules (5 bytes: mods.lib.js rulesBytes), +13 the arenas' home teams (3 bytes)
+const FACT_RULES = 8, FACT_BYTES = 8 + FACT_RULES;
 
 function readRoster(dir) {
     const inc = fs.readFileSync(path.join(dir, 'league.inc'), 'latin1');
@@ -35,7 +46,8 @@ function readRoster(dir) {
     const photos = fs.existsSync(pf) ? fs.readFileSync(pf) : Buffer.alloc(0);
     // the tables: (art) from $100000, then one a league.inc address inside league.bin, in address order
     const end = BASE + bin.length;
-    const at = [...eq].filter(([k, v]) => k !== 'LgBytes' && v > BASE && v < end).sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+    // (a table at $100000 itself, the cartridge art's team blocks: (art) is then empty)
+    const at = [...eq].filter(([k, v]) => k !== 'LgBytes' && !MARKS.has(k) && v >= BASE && v < end).sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
     const starts = [['(art)', BASE], ...at];
     const tables = starts.map(([k, v], i) => ({ name: k, from: v, size: (i + 1 < starts.length ? starts[i + 1][1] : end) - v }));
     return { dir, inc, eq, bin, rel, photos, tables };
@@ -53,13 +65,18 @@ function photoRecords(raw) {
     return out;
 }
 
-function layout(dirs, outDir) {
+// rules: one array of FACT_RULES bytes a roster (getLeague.js: rulesBytes of its format.ini), else zeros
+// (the teams by number, from league.inc's notes: the PC sprites mod's jerseys are roster 1's, by team number)
+const abbrs = (r) => [...r.inc.matchAll(/^;\s*team\s+\d+ (\w+):/gm)].map((m) => m[1]).join(' ');
+// parts: { names: [label...], bufs: [[Buffer a name] a roster], dma: [label...] }: more data each roster has its own of, after LgFacts (the
+// rink pictures: getLeague.js); each part at one place in every roster (the biggest one's size), named in league.inc
+function layout(dirs, outDir, rules = [], parts = null) {
     if (dirs.length < 2) throw new Error('multi.js: two rosters or more');
     const R = dirs.map(readRoster);
     const first = R[0];
     for (const r of R.slice(1)) {
         for (const k of SAME) if (first.eq.get(k) !== r.eq.get(k))
-            throw new Error(`${r.dir}: ${k} ${r.eq.get(k)}, but ${first.dir} has ${first.eq.get(k)}: the rosters of one ROM need the same ${k === 'LgTeams' ? 'team count' : k}`);
+            throw new Error(`${r.dir}: ${k} ${r.eq.get(k)}, but ${first.dir} has ${first.eq.get(k)}: the rosters of one ROM need the same ${k === 'LgSeason' ? 'season (schedule.csv and divisions.csv in all, or in none)' : k}`);
         const a = first.tables.map((t) => t.name).join(' '), b = r.tables.map((t) => t.name).join(' ');
         if (a !== b) throw new Error(`${r.dir}: its tables are not those of ${first.dir} (a season league and one without?)`);
     }
@@ -81,7 +98,19 @@ function layout(dirs, outDir) {
         newFrom.push(p);
         p += sizes[i];
     }
-    const bytes = newFrom[newFrom.length - 1] + sizes[sizes.length - 1] - BASE;
+    const factsAt = (newFrom[newFrom.length - 1] + sizes[sizes.length - 1] + 1) & ~1;
+    // (the parts: each even; those parts.dma names (the rink's tiles: the VDP's DMA reads them) cross no 128 KB boundary)
+    const partAt = [];
+    let pend = factsAt + FACT_BYTES;
+    if (parts) parts.names.forEach((nm, j) => {
+        const n = Math.max(...parts.bufs.map((b) => b[j].length));
+        let p = (pend + 1) & ~1;
+        if ((parts.dma || []).includes(nm) && (p >>> 17) !== ((p + n - 1) >>> 17)) p = ((p >>> 17) + 1) << 17;
+        partAt.push(p);
+        pend = p + n;
+    });
+    const bytes = pend - BASE;
+    const most = Object.fromEntries(MOST.map((k) => [k, Math.max(...R.map((r) => r.eq.get(k) || 0))]));
     if (bytes > 0x80000) throw new Error(`the common layout is ${bytes} bytes: past window 2's 512 KB`);
     // the photos: every roster's records, each one stored once
     const merged = [], seen = new Map();
@@ -106,6 +135,17 @@ function layout(dirs, outDir) {
             return newFrom[i] + (p - r.tables[i].from);
         };
         r.tables.forEach((t, i) => r.bin.copy(dest, newFrom[i] - BASE, t.from - BASE, t.from - BASE + t.size));
+        // (LgFacts)
+        const f = factsAt - BASE;
+        dest.writeUInt16BE(r.eq.get('LgTeams') || 0, f);
+        dest.writeUInt16BE(r.eq.get('LgPlayoffTeams') || 0, f + 2);
+        const se = r.eq.get('LgSeasonScheduleEnd');
+        dest.writeUInt32BE(se ? move(se - 1) + 1 : 0, f + 4);   // (the end of the schedule: its last byte moved, plus one)
+        Buffer.from(rules[k] || []).subarray(0, 5).copy(dest, f + 8);
+        // (+13: the arenas mod's home teams, Boston Garden, the Aud, Chicago Stadium: this roster's BOS, BUF, CHI, $FF none)
+        if (parts) parts.names.forEach((nm, j) => parts.bufs[k][j].copy(dest, partAt[j] - BASE));
+        const ab = abbrs(r).split(' ');
+        ['BOS', 'BUF', 'CHI'].forEach((a, j) => { const t = ab.indexOf(a); dest[f + 13 + j] = t < 0 ? 0xFF : t; });
         const rel = [];
         for (const [kind, off] of r.rel) {
             const at = BASE + off, nat = move(at);
@@ -128,10 +168,14 @@ function layout(dirs, outDir) {
         }
         // league.inc: the common addresses (roster 1's file with its addresses moved; the others' are the same)
         const inc = r.inc.split(/\r?\n/).map((line) => {
+            const n = line.match(/^(Lg\w+) equ (\d+)\s*$/);
+            if (n && n[1] in most) return `${n[1]} equ ${most[n[1]]}`;
             const m = line.match(/^(Lg\w+) equ \$([0-9A-F]+)\s*$/);
             if (!m) return line;
             const v = parseInt(m[2], 16);
-            if (m[1] === 'LgBytes') return `LgBytes equ $${bytes.toString(16).toUpperCase()}`;
+            if (m[1] === 'LgBytes') return `LgBytes equ $${bytes.toString(16).toUpperCase()}\nLgFacts equ $${factsAt.toString(16).toUpperCase()}` +
+                (parts ? parts.names.map((nm, j) => `\n${nm} equ $${partAt[j].toString(16).toUpperCase()}`).join('') : '');
+            if (m[1] === 'LgEnd') return `LgEnd equ $${(BASE + bytes).toString(16).toUpperCase()}`;
             if (m[1] === 'LgPhotoBytes') return `LgPhotoBytes equ $${mergedLen.toString(16).toUpperCase().padStart(6, '0')}`;
             if (v >= BASE && v <= BASE + r.bin.length) return `${m[1]} equ $${move(v).toString(16).toUpperCase().padStart(6, '0')}`;
             return line;
@@ -145,16 +189,14 @@ function layout(dirs, outDir) {
         out.push(o);
     });
     // every roster's league.inc must now say the same (the code is built once)
-    const incOf = (o) => fs.readFileSync(path.join(o, 'league.inc'), 'latin1').split(/\r?\n/).filter((l) => /^Lg\w+ equ/.test(l)).join('\n');
+    const incOf = (o) => fs.readFileSync(path.join(o, 'league.inc'), 'latin1').split(/\r?\n/).filter((l) => /^Lg\w+ equ/.test(l) && !/^(LgFirstTeam\d|LgSeasonScheduleEnd) /.test(l)).join('\n');
     for (const o of out.slice(1)) if (incOf(o) !== incOf(out[0])) {
         const a = incOf(out[0]).split('\n'), b = incOf(o).split('\n');
         const d = a.findIndex((l, i) => l !== b[i]);
         throw new Error(`${o}: league.inc differs from roster 1's: ${a[d]} / ${b[d]}`);
     }
-    // (the teams by number, from league.inc's notes: the PC sprites mod's jerseys are roster 1's, by team number)
-    const abbrs = (r) => [...r.inc.matchAll(/^;\s*team\s+\d+ (\w+):/gm)].map((m) => m[1]).join(' ');
     const differ = R.slice(1).filter((r) => abbrs(r) !== abbrs(first)).map((r) => r.dir);
-    return { rosters: out, bytes, photos: mergedLen, photosEach: R.map((r) => r.photos.length), teamsDiffer: differ };
+    return { rosters: out, bytes, facts: factsAt, teams: R.map((r) => r.eq.get('LgTeams')), photos: mergedLen, photosEach: R.map((r) => r.photos.length), teamsDiffer: differ };
 }
 
 // the other rosters' SSF2 banks (getLeague.js: OBJ/rosters/K/league.bin, relocated): each one window 2 ($100000-$17FFFF) of the
@@ -196,7 +238,7 @@ function appendRosters(rom, objDir) {
 }
 const rosterCount = (objDir) => { const rd = path.join(objDir, 'rosters'); return fs.existsSync(rd) ? fs.readdirSync(rd).filter((k) => /^\d+$/.test(k)).length : 0; };
 
-module.exports = { layout, appendRosters, rosterCount };
+module.exports = { FACT_RULES, layout, appendRosters, rosterCount };
 
 if (require.main === module) {
     const [outDir, ...dirs] = process.argv.slice(2);

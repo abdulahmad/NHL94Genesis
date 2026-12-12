@@ -5,6 +5,14 @@
 
 N4WFoDots							;Stop4Pen: d0/d1 = the cartridge's spot (x clamped, sign kept), a0 = entry +2.
 									;Stores fox/foy
+	IF ROSTERS
+	tst.b	(LgRuleDots).l			;(several rosters: this roster's rule; the cartridge's spot)
+	bne.s	.dots
+	move.w	d0,(fox).w
+	move.w	d1,(foy).w
+	rts
+.dots
+	ENDIF
 	movem.l	d2/a1,-(sp)
 	moveq	#0,d2
 	move.b	-2(a0),d2			;the stoppage

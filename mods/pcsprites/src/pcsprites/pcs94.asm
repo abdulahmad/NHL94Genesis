@@ -411,12 +411,20 @@ PcsBenchGo
 	move.w	(disflags).w,-(sp)
 	bset	#dfng,(disflags).w
 	movea.l	#Rinktiles+2,a2
+	IF ROSTERRINKS
+	lea	(RinkBenchH).l,a3		;(several rosters: each roster's own, in its league)
+	ELSE
 	lea	RinkBenchH(pc),a3
+	ENDIF
 	moveq	#-1,d7					;forward rink: the men mirrored (x from the right)
 	btst	#4,(sflags4).w			;reverse angle replay: the reverse rink's tiles
 	beq.s	.t
 	movea.l	#RevRinkTiles+2,a2
+	IF ROSTERRINKS
+	lea	(RinkBenchHR).l,a3		;(several rosters: each roster's own, in its league)
+	ELSE
 	lea	RinkBenchHR(pc),a3
+	ENDIF
 	moveq	#1,d7
 .t	move.w	(HomeTeam).w,d0
 	moveq	#0,d1
@@ -686,11 +694,19 @@ PcsBnShow							;a6 = bench, d7 = 0 / 1: the object's picture. Finds the tile (b
 	bne.s	.f
 	eori.w	#8,d5					;the bottle: the ice's column
 .f	movea.l	#Rinktiles+2,a2
+	IF ROSTERRINKS
+	lea	(RinkBenchH).l,a3		;(several rosters: each roster's own, in its league)
+	ELSE
 	lea	RinkBenchH(pc),a3
+	ENDIF
 	tst.b	d6
 	beq.s	.l
 	movea.l	#RevRinkTiles+2,a2
+	IF ROSTERRINKS
+	lea	(RinkBenchHR).l,a3		;(several rosters: each roster's own, in its league)
+	ELSE
 	lea	RinkBenchHR(pc),a3
+	ENDIF
 .l	tst.w	d7						;the visitors' list follows the home one
 	beq.s	.find
 .sk	tst.w	(a3)+
@@ -994,7 +1010,11 @@ PcsBenchRun							;a3 = tile list (-1 ends), a2 = the rink's tiles, a1 = nibble 
 .x	rts
 
 PcsBenchD	dc.w	267,-1
+	IF ROSTERRINKS
+	include	expansion\league_bench.asm	;(several rosters: each roster's rink's bench tiles, in its league: getLeague.js)
+	ELSE
 	include	..\Extracted\NHL94\Graphics\RinkBench.asm
+	ENDIF
 
 PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 byte nibble table)
 	movem.l	d0-d3/a0/a2,-(sp)

@@ -10,8 +10,9 @@
 //   LEAGUE_CREST=full: art/ice/full/ (Realistic + text: whole circle with arena text; romleague --ice full).
 //   LEAGUE_CREST=realistic: art/ice/realistic/ (Realistic: the logo alone in the stock ring; romleague --ice realistic).
 //                       Both are whole-circle pictures laid by the split loader (docs/CENTRE_ICE_ROM.md).
-//   LEAGUE_SET=A;B;...  several rosters in one ROM (the same team count each): tools/league/multi.js lays them out alike;
-//                       roster 1 is the ROM's own, the others go in SSF2 banks the boot screen pages in (a 7 MB ROM or bigger).
+//   LEAGUE_SET=A;B;...  several rosters in one ROM (any team counts, each with its own format.ini rules): tools/league/multi.js
+//                       lays them out alike; roster 1 is the ROM's own, the others go in SSF2 banks the setup menu's Roster
+//                       line pages in (mods/rosters).
 //   LEAGUE_FILES=none   leave the league folder's own text files out of the ROM (they go in by default: tools/league/files.js,
 //                       so the native port and NHL9XStudio can open the built ROM again as this league).
 const fs = require('fs');
@@ -32,6 +33,98 @@ const photoSet = process.env.LEAGUE_PHOTO_SET || '';
 const starters = photoSet === 'starters' || (photoSet !== 'all' && Number(process.env.PCS_SIZE || 0) !== 999);
 
 const rostersDir = path.join(obj, 'rosters');
+const modsLib = require('../../tools/mods.lib');
+const buildMods = (process.env.NHL94_MODS || '').split(',').filter(Boolean);
+// several rosters with the rink-art mod: each roster's own rink (its format.ini [rules] rink: cartridge, solid or modern;
+// none: the build's) and, with the arenas mod, the arena rinks drawn from it: parts of each roster's league (multi.js),
+// so window 2 brings them with the roster. LgRinkPic / LgRinkRev (graphics94.asm's Rinktilelist / RevRinkTilelist) and
+// LgArenaData (league_arenas.asm: each arena's record, its map, its reverse record as an offset). Returns the parts or null
+function rosterRinks() {
+    if (!buildMods.includes('rink-art')) return null;
+    const { redraw, arenaMaps } = require('../rink-art/rinkArt');
+    const GFX = path.join(ROOT, 'Extracted', 'NHL94', 'Graphics');
+    const styles = { cartridge: [], solid: ['rink-solid'], modern: ['rink-modern'] };
+    const arenas = buildMods.includes('arenas');
+    // (every roster on the build's own rink: none of this; the arenas mod then reads Arenas.asm, gated by each roster's rule)
+    const styleOf = (d) => { const r = modsLib.leagueRules(d).rink; return r in styles ? r : 'build'; };
+    if (new Set(sets.map(styleOf)).size === 1) {
+        const own = styleOf(sets[0]);
+        const mine = buildMods.includes('rink-modern') ? 'modern' : buildMods.includes('rink-solid') ? 'solid' : 'cartridge';
+        if (own === 'build' || own === mine) return null;
+    }
+    const pcs = buildMods.includes('pcsprites');
+    const benchOf = [];
+    let arenaIdx = null;
+    const bufs = sets.map((d) => {
+        const rink = modsLib.leagueRules(d).rink;
+        const mods = rink in styles ? buildMods.filter((m) => m !== 'rink-solid' && m !== 'rink-modern').concat(styles[rink]) : buildMods;
+        const pics = {}, bench = [];
+        for (const name of ['IceRink94', 'IceRink94Reverse']) {
+            const r = redraw(fs.readFileSync(path.join(GFX, `${name}.map.jim`)), name, { mods, crease: process.env.RINK_CREASE });
+            pics[name] = r.jim; bench.push(JSON.stringify(r.bench || null));
+        }
+        const out = [pics.IceRink94, pics.IceRink94Reverse];
+        // (the PC sprites' bench tiles, RinkBench.asm's lists, are this rink's: two blocks, home then visitors, forward
+        // rink then reverse, each list ending -1; benchOf: the words of each block, to pad them alike)
+        if (pcs) {
+            const words = (b, s) => (b ? b[s].flat() : []).concat(-1);
+            const blk = bench.map((b) => { const B = JSON.parse(b); return [...words(B, 'home'), ...words(B, 'vis')]; });
+            benchOf.push(blk);
+        }
+        if (arenas) {
+            const a = arenaMaps(pics);
+            // (Arenas.asm's records, laid as bytes: dc.l 0, the map's offset, 5 words, the reverse record (an offset here);
+            // then the map)
+            const recs = [...a.asm.replace(/\r/g, '').matchAll(/^(Arena\w+)\t[^\n]*\n\tdc\.l\t0,[^\n]+\n\tdc\.w\t([\d,]+)\n\tdc\.l\t(\w+)\n\w+\tincbin\t[^\n]*\\(\w+\.map)/gm)];
+            if (recs.length !== 6) throw new Error('rinkArt.js arenaMaps: its Arenas.asm is not the 6 records this reads');
+            const at = {}, parts = [];
+            let o = 0;
+            for (const [, nm, words, , file] of recs) { at[nm] = o; o += 22 + a.files[file].length; o += o & 1; }
+            for (const [, nm, words, rev, file] of recs) {
+                const b = Buffer.alloc(22);
+                b.writeUInt32BE(22, 4);
+                words.split(',').forEach((w, j) => b.writeUInt16BE(Number(w), 8 + 2 * j));
+                b.writeInt32BE(at[rev] - at[nm], 18);
+                parts.push(b, a.files[file]);
+                if ((22 + a.files[file].length) & 1) parts.push(Buffer.alloc(1));
+            }
+            out.push(Buffer.concat(parts));
+            const idx = ['ArenaBOS', 'ArenaBUF', 'ArenaCHI'].map((n) => at[n]).join(',');
+            if (arenaIdx === null) arenaIdx = idx; else if (arenaIdx !== idx) throw new Error('the arena records differ in size between rosters');
+        }
+        return out;
+    });
+    if (arenas) {
+        const at = arenaIdx.split(',').map(Number);
+        fs.mkdirSync(path.join(ROOT, 'modsrc', 'expansion'), { recursive: true });
+        fs.writeFileSync(path.join(ROOT, 'modsrc', 'expansion', 'league_arenas.asm'), [
+            ';\tmods/expansion (getLeague.js): the arenas mod with several rosters: the arena rinks are in each roster\'s league',
+            ';\t(LgArenaData), drawn from its own rink; the home teams are each roster\'s (LgArenaTeams)',
+            'ArenaTeams\t\t\t\t\t\t;the arenas (in LgArenaTeams\' order); ends with -1',
+            ...at.map((o, j) => `\tdc.w\t${j}\n\tdc.l\tLgArenaData+${o}`), '\tdc.w\t-1', ''].join('\r\n'), 'latin1');
+    }
+    // (moddefs.inc: ROSTERRINKS 1, tools/build.js wrote 0)
+    const defs = path.join(ROOT, 'modsrc', 'moddefs.inc');
+    fs.writeFileSync(defs, fs.readFileSync(defs, 'latin1').replace(/^ROSTERRINKS\tequ\t0/m, 'ROSTERRINKS\tequ\t1'), 'latin1');
+    const names = ['LgRinkPic', 'LgRinkRev'];
+    if (arenas) names.push('LgArenaData');
+    if (pcs) {   // (LgRinkBench: the forward block, then the reverse one, each at the most words any roster's has)
+        const most = [0, 1].map((j) => Math.max(...benchOf.map((b) => b[j].length)));
+        benchOf.forEach((b, k) => {
+            const buf = Buffer.alloc(2 * (most[0] + most[1]));
+            b[0].forEach((w, i) => buf.writeInt16BE(w, 2 * i));
+            b[1].forEach((w, i) => buf.writeInt16BE(w, 2 * (most[0] + i)));
+            bufs[k].push(buf);
+        });
+        names.push('LgRinkBench');
+        fs.mkdirSync(path.join(ROOT, 'modsrc', 'expansion'), { recursive: true });
+        fs.writeFileSync(path.join(ROOT, 'modsrc', 'expansion', 'league_bench.asm'), [
+            ';\tmods/expansion (getLeague.js): the PC sprites\' bench tiles with several rosters: each roster\'s rink\'s, in its league',
+            'RinkBenchH\tequ\tLgRinkBench\t\t\t;home, then the visitors (each list ends -1)',
+            `RinkBenchHR\tequ\tLgRinkBench+${2 * most[0]}\t;the reverse rink's`, ''].join('\r\n'), 'latin1');
+    }
+    return { names, bufs, dma: ['LgRinkPic', 'LgRinkRev'] };
+}
 fs.rmSync(rostersDir, { recursive: true, force: true });
 const rosterNames = [];
 if (set) {
@@ -58,7 +151,7 @@ if (set) {
         const lay = path.join(ROOT, 'output', 'league-multi');
         fs.rmSync(lay, { recursive: true, force: true });
         let r;
-        try { r = layout(outs, lay); } catch (e) { console.error(`LEAGUE_SET: ${e.message}`); process.exit(1); }
+        try { r = layout(outs, lay, sets.map((d) => modsLib.rulesBytes(modsLib.leagueRules(d))), rosterRinks()); } catch (e) { console.error(`LEAGUE_SET: ${e.message}`); process.exit(1); }
         console.log(`${outs.length} rosters, each ${r.bytes} bytes at $100000 (one SSF2 bank each past the first); their photos ${r.photos} bytes (${r.photosEach.reduce((a, b) => a + b, 0)} without sharing)`);
         if (r.teamsDiffer.length && (process.env.NHL94_MODS || '').split(',').includes('pcsprites'))
             console.log(`warning pcsprites: the PC jerseys are roster 1's, by team number; ${r.teamsDiffer.map((d) => path.basename(d)).join(', ')} list other teams or another order, whose players wear roster 1's jerseys of that number`);

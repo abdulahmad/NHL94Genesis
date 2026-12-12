@@ -15,8 +15,12 @@
 ;	The expansion build: the roster set's schedule (league.inc, the port's tools/romleague.c from its schedule.csv)
 SeasonSchedule equ LgSeasonSchedule
 SeasonScheduleEnd equ LgSeasonScheduleEnd
+	IF ROSTERS
+SeasonScheduleEndAt equ LgFacts+4	;(rosters: each roster's own, in its league)
+	ELSE
 SeasonScheduleEndAt
 	dc.l	LgSeasonScheduleEnd
+	ENDIF
 	ELSE
 SeasonSchedule	;The season schedule (read by PickSeasonStartDay, BuildSeasonTeamList, WriteDayGames, ...)
 	dc.b	192	;days

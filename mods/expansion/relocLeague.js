@@ -14,6 +14,9 @@ if (process.argv[2] === '--uses') {
     const labs = [...sourceLabels(lstFile)].filter(([, v]) => v < 0x100000).sort((a, b) => a[1] - b[1]);
     const at = (p) => { let lo = 0, hi = labs.length - 1, k = -1; while (lo <= hi) { const mid = (lo + hi) >> 1; if (labs[mid][1] <= p) { k = mid; lo = mid + 1; } else hi = mid - 1; } return k < 0 ? null : labs[k][0]; };
     const { refs, dirFrom, dirTo } = leagueRefs(objDir);
+    // (several rosters: the others' pointers too, rosters/K: a roster of the cartridge's art keeps the stock art it reads)
+    const rd = path.join(objDir, 'rosters');
+    if (fs.existsSync(rd)) for (const k of fs.readdirSync(rd)) refs.push(...leagueRefs(objDir, path.join(rd, k)).refs);
     const uses = new Set();
     for (const [where, p] of refs) if (p < 0x100000 && !(where >= dirFrom && where < dirTo)) { const l = at(p); if (l) uses.add(l); }
     console.log(JSON.stringify([...uses]));
@@ -37,7 +40,10 @@ function sourceLabels(file) {
 }
 const R = sourceLabels(retailLst), B = sourceLabels(buildLst);
 const pairs = [];
-for (const [k, v] of R) if (B.has(k) && v < 0x100000) pairs.push([v, B.get(k), k]);
+// (a stock label the build made an equ of, elsewhere: the rinks with several rosters, in each roster's league. Only the
+// directory may point there, as at dropped art: such a pointer becomes 0)
+const GONE = new Set(['Rinktilelist', 'RevRinkTilelist']);
+for (const [k, v] of R) if (v < 0x100000 && (B.has(k) || GONE.has(k))) pairs.push([v, B.has(k) ? B.get(k) : null, k]);
 pairs.sort((a, b) => a[0] - b[0]);
 if (pairs.length < 100) { console.error(`relocLeague: only ${pairs.length} labels in both listings`); process.exit(1); }
 const MOD_DATA = new Set(['Rinktilelist', 'RevRinkTilelist', 'Sprites', 'Spritetiles', 'frameSprData']);   // (pcsprites' spriteTrim.js cuts the sprite tiles)
@@ -67,7 +73,7 @@ function map(p, where = -1) {
     let lo = 0, hi = pairs.length - 1, k = -1;
     while (lo <= hi) { const mid = (lo + hi) >> 1; if (pairs[mid][0] <= p) { k = mid; lo = mid + 1; } else hi = mid - 1; }
     if (k < 0) throw new Error(`$${p.toString(16)}: no label below it`);
-    if (dropped.has(pairs[k][2])) {
+    if (dropped.has(pairs[k][2]) || pairs[k][1] === null) {
         if (where >= dirFrom && where < dirTo) { zeroed++; return 0; }   // (a tool's pointer to stock art this build dropped)
         throw new Error(`$${p.toString(16)} (${pairs[k][2]}) was dropped from the build (mod.json "drops") but the league reads it`);
     }
@@ -107,10 +113,10 @@ console.log(`relocLeague: ${pairs.length} labels; ${moved} of the league's cartr
 
 // every pointer of the league's into the first 1 MB: [its address in the ROM, the retail address it points to], and the
 // directory's range
-function leagueRefs(objDir) {
-    const lb = fs.readFileSync(path.join(objDir, 'league.bin'));
+function leagueRefs(objDir, binDir = objDir) {
+    const lb = fs.readFileSync(path.join(binDir, 'league.bin'));
     const refs = [];
-    for (const line of fs.readFileSync(path.join(objDir, 'league.rel'), 'latin1').split(/\r?\n/)) {
+    for (const line of fs.readFileSync(path.join(binDir, 'league.rel'), 'latin1').split(/\r?\n/)) {
         const r = line.match(/^(abs|rel) ([0-9A-F]+)$/);
         if (!r) continue;
         const off = parseInt(r[2], 16), v = lb.readUInt32BE(off), at = 0x100000 + off;

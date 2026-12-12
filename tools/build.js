@@ -66,14 +66,14 @@ const childSize = Number(env('PCS_SIZE') || 0);   // (a size's own build, starte
 if (childSize >= 32 && modList.some((m) => m.name === 'pcsprites')) {
     try { modList = modsLib.resolve([...modList.map((m) => m.name), 'ssffs']); } catch (e) { console.error(e.message); process.exit(1); }
 }
+// several rosters (LEAGUE_SET=A;B;...): the rosters mod (the setup menu's Roster line, the save's roster)
+if (modList.some((m) => m.name === 'expansion') && String(env('LEAGUE_SET') || '').split(';').filter((s) => s.trim()).length > 1 && !modList.some((m) => m.name === 'rosters')) {
+    try { modList = modsLib.resolve([...modList.map((m) => m.name), 'rosters']); } catch (e) { console.error(e.message); process.exit(1); }
+}
 // a league folder's rules (format.ini [rules]: faceoff_dots, icing, rink, arenas, lines) tick the mods that play them
 {
     const ruleMods = modsLib.leagueRuleMods(modList);
     if (ruleMods.length) { modList = modsLib.resolve([...modList.map((m) => m.name), ...ruleMods]); console.log(`league rules (format.ini): ${ruleMods.join(', ')}`); }
-}
-// several rosters (LEAGUE_SET=A;B;...): the rosters mod (the setup menu's Roster line, the save's roster)
-if (modList.some((m) => m.name === 'expansion') && String(env('LEAGUE_SET') || '').split(';').filter((s) => s.trim()).length > 1 && !modList.some((m) => m.name === 'rosters')) {
-    try { modList = modsLib.resolve([...modList.map((m) => m.name), 'rosters']); } catch (e) { console.error(e.message); process.exit(1); }
 }
 const modded = modList.length > 0;
 // the assembler defines the chosen mods ask for (mod.json "defines"), e.g. season's SEASON=1
@@ -179,6 +179,10 @@ function fail(name, text, log, label = 'FAILED') {
     finish(name, c.red, BAD);
     console.log(wrap(`${label}: ${text}`).map((l, i) => INDENT + (i ? l : l.replace(label, c.red(label)))).join('\n'));
     if (log) console.log(wrap(log).map((l) => INDENT + l).join('\n'));
+    // (several rosters take room before the PC sprites' pool: a roster of the cartridge's art keeps the stock logos and
+    // cards, rosters on different rinks each carry their own rink and arena rinks)
+    if (log && /tile pool passes/.test(log) && modList.some((m) => m.name === 'rosters'))
+        console.log(wrap('note: the extra rosters need room in window 2 before the PC sprites\' pool (each roster\'s own rink and arena rinks when their rink markings differ; the cartridge\'s logos and cards for a roster of the cartridge\'s art): make the PC sprites data with one base template fewer (PCS_NBASE=5 npm run pcs:data -- SET), or give the rosters the same rink markings (format.ini [rules] rink)').map((l) => INDENT + l).join('\n'));
     console.log(c.red(`BUILD FAILED at ${name}`));
     process.exit(1);
 }
@@ -346,7 +350,8 @@ fs.mkdirSync(OBJ, { recursive: true });
         fs.writeFileSync(path.join(OBJ, 'modinfo.inc'), modsLib.modInfo(modList), 'latin1');   // (the boot screen's league, mods, date)
         // the mods' switches (mod.json "defines", 0 when not picked) go in modsrc/moddefs.inc, not on the assembler's
         // command line: SNASM68K garbles its output (no summary line) once the command line passes about 256 characters
-        fs.writeFileSync(path.join(SRCDIR, 'moddefs.inc'), Object.entries(modSwitches).map(([k, v]) => `${k}\tequ\t${v}\t\t;mod.json "defines"`).join('\r\n') + '\r\n', 'latin1');
+        // (ROSTERRINKS: several rosters on different rinks, each roster's own in its league: the expansion's getLeague.js sets it)
+        fs.writeFileSync(path.join(SRCDIR, 'moddefs.inc'), Object.entries(modSwitches).map(([k, v]) => `${k}\tequ\t${v}\t\t;mod.json "defines"`).join('\r\n') + '\r\nROSTERRINKS\tequ\t0\t\t;getLeague.js\r\n', 'latin1');
         const topAsm = path.join(SRCDIR, 'nhl94.asm');
         fs.writeFileSync(topAsm, '\tinclude\tmoddefs.inc\t\t;the mods\' switches (tools/build.js)\r\n' + fs.readFileSync(topAsm, 'latin1'), 'latin1');
         // ("prebuildLast": after every other mod's prebuild: packpics packs the pictures the others left in place)
