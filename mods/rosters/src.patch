@@ -1,0 +1,37 @@
+diff -r -U2 a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+--- a/src/engine/hockey94.asm	2026-12-12 13:37:27.888982745 +0000
++++ b/src/engine/hockey94.asm	2026-12-12 13:37:27.932622272 +0000
+@@ -29,4 +29,5 @@
+ 	jsr	(EASportsScreen).l
+ 	jsr	(InitSaveRAM).l
++		jsr	(LgRosterBoot).l	;rosters: the save's roster in window 2
+ 	jsr	(ReadLineData).l
+ 	jsr	(HiScoreScreen).l
+diff -r -U2 a/src/engine/shootoutpath94.asm b/src/engine/shootoutpath94.asm
+--- a/src/engine/shootoutpath94.asm	2026-12-12 13:37:27.889731127 +0000
++++ b/src/engine/shootoutpath94.asm	2026-12-12 13:37:27.933269376 +0000
+@@ -11,4 +11,5 @@
+ 	movea.l	#databuffer,a0
+ 	jsr	(ReadSRAM).l
++		jsr	(LgLinesRead).l	;rosters: another roster than the save's: no saved lines
+ 	bclr	#sfwrap,(sflags).w		;the SRAM routines leave these set: reset them
+ 	move.w	#$FFFF,(lastsfx).w
+@@ -23,6 +24,9 @@
+ 	move.l	#LineDataBase,d0
+ 	movea.l	#databuffer,a0
++		jsr	(LgRosterMine).l	;rosters: another roster than the save's never writes the save's lines
++		bne.s	.lgno
+ 	jsr	(WriteSRAM).l
+ 	jsr	(MakeSRAMChecksum).l
++.lgno
+ 	bclr	#sfwrap,(sflags).w
+ 	move.w	#$FFFF,(lastsfx).w
+diff -r -U2 a/src/front/optsetup94.asm b/src/front/optsetup94.asm
+--- a/src/front/optsetup94.asm	2026-12-12 13:37:27.892244089 +0000
++++ b/src/front/optsetup94.asm	2026-12-12 13:37:27.934100304 +0000
+@@ -982,4 +982,5 @@
+ 									;Season with gmode2 bit 0 (ClearShootout). Then jmp MakeTree. Branched to
+ 									;from GameSetUp
++		jsr	(LgSaveAsk).l	;rosters: another roster than the save's asks before a game that writes the save
+ 	move.w	(OptGoalie).w,-(sp)
+ 	move.w	(sp),(goaliemode1).w

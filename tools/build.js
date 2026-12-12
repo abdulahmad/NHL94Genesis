@@ -71,6 +71,10 @@ if (childSize >= 32 && modList.some((m) => m.name === 'pcsprites')) {
     const ruleMods = modsLib.leagueRuleMods(modList);
     if (ruleMods.length) { modList = modsLib.resolve([...modList.map((m) => m.name), ...ruleMods]); console.log(`league rules (format.ini): ${ruleMods.join(', ')}`); }
 }
+// several rosters (LEAGUE_SET=A;B;...): the rosters mod (the setup menu's Roster line, the save's roster)
+if (modList.some((m) => m.name === 'expansion') && String(env('LEAGUE_SET') || '').split(';').filter((s) => s.trim()).length > 1 && !modList.some((m) => m.name === 'rosters')) {
+    try { modList = modsLib.resolve([...modList.map((m) => m.name), 'rosters']); } catch (e) { console.error(e.message); process.exit(1); }
+}
 const modded = modList.length > 0;
 // the assembler defines the chosen mods ask for (mod.json "defines"), e.g. season's SEASON=1
 const modDefines = Object.assign({}, ...modsLib.list().map((m) => Object.fromEntries(Object.keys(m.defines || {}).filter((k) => k !== 'LEAGUE').map((k) => [k, 0]))),

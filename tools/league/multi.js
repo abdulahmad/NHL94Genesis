@@ -168,8 +168,8 @@ function appendRosters(rom, objDir) {
     if (ks.length > 16) throw new Error('16 rosters past the first at most');
     if (rom.length < 0x400000) rom = Buffer.concat([rom, Buffer.alloc(0x400000 - rom.length, 0xFF)]);
     if (rom.length % 0x80000) throw new Error('the ROM is not whole 512 KB banks');
-    const at = rom.indexOf('LGROSTER', 0x100000, 'latin1');
-    if (at < 0 || at + 8 + 2 + 16 + 2 > 0x180000) throw new Error('no LGROSTER table in window 2 (expansion/rosters94.asm)');
+    const at = rom.indexOf('LGROSTER', 0, 'latin1');   // (anywhere in the 4 MB: patched before window 2 is copied)
+    if (at < 0 || at + 8 + 2 + 16 + 2 > 0x400000) throw new Error('no LGROSTER table (mods/rosters rosters94.asm: the build ticks it with several rosters)');
     const out = Buffer.from(rom);
     const first = out.length / 0x80000;
     if (first + ks.length > 0x100) throw new Error('past 128 MB');

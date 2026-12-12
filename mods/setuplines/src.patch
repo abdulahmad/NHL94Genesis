@@ -87,7 +87,7 @@ diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
  	beq.w	.0
  	cmpi.w	#4,(OptPlayMode).w		;shootout?
  	beq.w	.0
-@@ -791,7 +800,19 @@
+@@ -791,7 +800,22 @@
  	String	'Goalies      '
  	String	'User Records '
  	String	'Penalties    '
@@ -103,6 +103,9 @@ diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
 +		ENDIF
 +		IF FOURLINES
 +		String	'Lines        '
++		ENDIF
++		IF ROSTERS
++		String	'Roster       '
 +		ENDIF
  	dc.w	4,0
  setoptions							;options screen display: build the game setup screen only: vblank vram

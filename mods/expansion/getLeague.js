@@ -136,12 +136,15 @@ for (const f of ['league.inc', 'league.bin', 'league.rel']) if (fs.existsSync(pa
     else if (colour) console.log('warning colourcards: the league has no colour photos (art/photos/cart): its photos stay grey');
 }
 console.log(`league from ${dir}: ${fs.statSync(path.join(obj, 'league.bin')).size} bytes`);
-{   // the rosters' names for the boot screen's list (expansion/rosters94.asm); one roster: nothing is asked
+{   // the rosters' names (mods/rosters rosters94.asm): the save page's (small font, upper case) and the setup menu's
+    // Roster line values (20 characters: a long name's season "2026-27" as "26-27")
     const names = rosterNames.length ? rosterNames : [path.basename(path.resolve(dir))];
     const txt = (n) => n.toUpperCase().replace(/[^A-Z0-9 .\-]/g, ' ').slice(0, 34);   // (the small font's characters)
+    const short = (n) => { let s = n.replace(/[^A-Za-z0-9 .\-]/g, ' ').replace(/\s+/g, ' ').trim(); if (s.length > 20) s = s.replace(/\b(?:19|20)(\d\d)-(\d\d)\b/, '$1-$2'); return s.slice(0, 20).padEnd(20); };
     fs.writeFileSync(path.join(ROOT, 'modsrc', 'expansion', 'league_rosters.asm'), [
         ';\tmods/expansion: the rosters of this ROM (getLeague.js, LEAGUE_SET=A;B;...)',
-        `LgRostersBuilt\tequ\t${names.length}`, 'LgRosterNames', ...names.map((n) => `\tdc.b\t'${txt(n)}',0`), '\teven', ''].join('\r\n'), 'latin1');
+        `LgRostersBuilt\tequ\t${names.length}`, 'LgRosterNames', ...names.map((n) => `\tdc.b\t'${txt(n)}',0`), '\teven',
+        'LgRosterStrings', ...names.map((n) => `\tString\t'${short(n)}'`), '\teven', ''].join('\r\n'), 'latin1');
 }
 const keep = set && (process.env.LEAGUE_FILES || process.env.league_files || '') !== 'none';
 const files = require('../../tools/league/files').block(keep ? set : null);
