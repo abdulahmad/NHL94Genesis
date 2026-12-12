@@ -384,48 +384,168 @@ PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first
 	movem.l	(sp)+,d0-d1/a1
 	bra.w	PcsRomOut
 
-;	---- the benches. The cartridge draws both from one set of rink tiles (home in line 2, visitors in line 3); with the
-;	rink-art mod's pcsprites step (rinkArt.js) the visitors' bench has its own copy of the 12 bench tiles (RinkBench.asm),
-;	so each bench goes through its own jersey's slot table (PcsLut: each stock team colour to the nearest colour of the
-;	jersey's template, as the centre ice crest) and keeps the cartridge's look in its team's PC colours. (A fold by role,
-;	as the sprites', does not fit the bench art: the cartridge paints the benches with other slots than the players.)
+;	---- the benches: NHL 95 PC's seated men (as NHL Classic's benches and the PC's own), the box man's side view picture
+;	(PcsBox, the template's first 8 chars, facing left) in each team's own template, nine of them 8 rows apart down each
+;	bench (the cartridge's spacing), the lower one in front, mirrored on the forward rink to face the ice. The rink-art
+;	mod's pcsprites step (rinkArt.js) clears the cartridge's painted men from the bench tiles and gives each bench its
+;	own 13 (RinkBench.asm: tile, bench y, bench x); here each is built once at rink load: a man's pixel, else the
+;	cleared tile's (the floor, the seat, the boards' edge) through the team's slot table (PcsLut). Nothing per frame.
 ;	The box doors (267, wood only) stay shared: through the pair's joint table.
 
 PcsBenchFix							;called before the crest, right after the rink tiles load (PcsHomeGfx)
-	movem.l	d0-d6/a0-a4,-(sp)
+	movem.l	d0-d7/a0-a5,-(sp)
 	moveq	#0,d6					;no crest hold copies
 	bra.s	PcsBenchGo
 PcsBenchFixHold						;the same for the full-circle crest (expansion XLoadHomeTeamGfx), after XIceFree: a
-	movem.l	d0-d6/a0-a4,-(sp)		;bench tile the crest overwrites lives on at its copy at char XIceHold
+	movem.l	d0-d7/a0-a5,-(sp)		;bench tile the crest overwrites lives on at its copy at char XIceHold
 	moveq	#1,d6
 PcsBenchGo
-	lea	-16(sp),sp					;two 8 byte nibble tables
+	move.w	(disflags).w,-(sp)
+	bset	#dfng,(disflags).w
 	movea.l	#Rinktiles+2,a2
-	lea	PcsBenchN(pc),a3
-	lea	RinkBenchV(pc),a4
+	lea	RinkBenchH(pc),a3
+	moveq	#-1,d7					;forward rink: the men mirrored (x from the right)
 	btst	#4,(sflags4).w			;reverse angle replay: the reverse rink's tiles
 	beq.s	.t
 	movea.l	#RevRinkTiles+2,a2
-	lea	PcsBenchR(pc),a3
-	lea	RinkBenchVR(pc),a4
+	lea	RinkBenchHR(pc),a3
+	moveq	#1,d7
 .t	move.w	(HomeTeam).w,d0
 	moveq	#0,d1
-	movea.l	sp,a1
-	bsr.w	PcsNib
+	bsr.w	PcsLutOf
+	bsr.w	PcsBoxOf
+	bsr.w	PcsBenchComp			;home, then the visitors' list right after it
 	move.w	(VisTeam).w,d0
 	moveq	#1,d1
-	lea	8(sp),a1
-	bsr.w	PcsNib
-	movea.l	sp,a1					;home bench: its own fold
-	bsr.s	PcsBenchRun
-	movea.l	a4,a3					;visitors' copies (none: -1 at once, rink-art without the split)
-	lea	8(sp),a1
-	bsr.s	PcsBenchRun
+	bsr.w	PcsLutOf
+	bsr.w	PcsBoxOf
+	bsr.w	PcsBenchComp
 	bsr.w	PcsFoTab				;the box doors: the pair's joint table
 	lea	PcsBenchD(pc),a3
-	bsr.s	PcsBenchRun
-	lea	16(sp),sp
-	movem.l	(sp)+,d0-d6/a0-a4
+	bsr.w	PcsBenchRun
+	move.w	(sp)+,(disflags).w
+	movem.l	(sp)+,d0-d7/a0-a5
+	rts
+
+PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it), a2 = the rink's tiles,
+									;a4 = slot table, a5 = man chars, d7 = -1 mirrored / 1, d6 = 1: XIceHold copies
+	lea	-32(sp),sp
+.e	move.w	(a3)+,d2
+	bmi.w	.x
+	movea.l	a2,a0					;a0 = the cleared tile
+	move.w	d2,d0
+	lsl.w	#5,d0
+	adda.w	d0,a0
+	add.w	(rinkvrcset).w,d2
+	if	EXPANSION
+	tst.w	d6
+	beq.s	.v
+	move.w	d2,d0
+	sub.w	(XIceFirst).w,d0
+	bcs.s	.v
+	cmp.w	(XIceExtra).w,d0
+	bcc.s	.v
+	addi.w	#XIceHold,d0
+	move.w	d0,d2
+.v
+	endif
+	move.w	d2,-(sp)				;the char
+	move.w	(a3)+,d2				;bench y
+	move.w	(a3)+,d3				;bench x -> man x
+	tst.w	d7
+	bpl.s	.m
+	neg.w	d3
+	addi.w	#15,d3
+.m	move.w	d3,d0
+	swap	d3
+	move.w	d0,d3					;(the row's first man x in the high word)
+	lea	2(sp),a1
+.row	swap	d3
+	move.w	d3,d0
+	swap	d3
+	move.w	d0,d3
+	moveq	#0,d5
+	moveq	#7,d4
+.pix	move.w	d2,d1					;k = the lowest man here (by / 8, at most 8)
+	lsr.w	#3,d1
+	cmpi.w	#8,d1
+	bls.s	.k
+	moveq	#8,d1
+.k	move.w	d1,d0					;man y = by - 8k
+	lsl.w	#3,d0
+	neg.w	d0
+	add.w	d2,d0
+	cmpi.w	#32,d0
+	bhs.s	.bg						;(above this man: so are all higher ones)
+	move.w	d1,-(sp)
+	lsl.w	#2,d0					;man y * 4 + (x & 8) * 16 + (x & 7) / 2: his chars go down, then across
+	move.w	d3,d1
+	andi.w	#8,d1
+	lsl.w	#4,d1
+	add.w	d1,d0
+	move.w	d3,d1
+	andi.w	#7,d1
+	lsr.w	#1,d1
+	add.w	d1,d0
+	move.b	0(a5,d0.w),d0
+	btst	#0,d3
+	bne.s	.lo
+	lsr.b	#4,d0
+.lo	andi.w	#15,d0
+	move.w	(sp)+,d1
+	tst.w	d0
+	bne.s	.got
+	subq.w	#1,d1
+	bpl.s	.k
+.bg	moveq	#7,d0					;no man: the cleared tile's pixel through the slot table
+	sub.w	d4,d0
+	move.w	d0,d1
+	lsr.w	#1,d1
+	move.b	0(a0,d1.w),d1
+	btst	#0,d0
+	bne.s	.bl
+	lsr.b	#4,d1
+.bl	andi.w	#15,d1
+	move.b	0(a4,d1.w),d0
+	andi.w	#15,d0
+.got	lsl.l	#4,d5
+	or.b	d0,d5
+	add.w	d7,d3
+	dbf	d4,.pix
+	move.l	d5,(a1)+
+	addq.w	#4,a0
+	addq.w	#1,d2
+	move.l	a1,d0
+	sub.l	sp,d0
+	cmpi.w	#34,d0
+	bne.w	.row
+	moveq	#0,d0
+	move.w	(sp)+,d0
+	lsl.l	#5,d0
+	jsr	(Vmaddr).l				;a0 = Vdata
+	movea.l	sp,a1
+	moveq	#7,d0
+.w	move.l	(a1)+,(a0)
+	dbf	d0,.w
+	bra.w	.e
+.x	lea	32(sp),sp
+	rts
+
+PcsBoxOf							;d0 = team, d1 = 0 home / 1 away -> a5 = its template's box men (side view first)
+	movem.l	d0-d3/a0-a2,-(sp)
+	bsr.w	PcsPick					;d2 = bank (0 = base template), d3 = jersey
+	lea	PcsTeams,a1
+	move.w	d3,d1
+	mulu.w	#68,d1
+	adda.l	d1,a1
+	tst.w	d2
+	bne.s	.f
+	lea	34(a1),a1				;the base template's word
+.f	move.w	(a1),d1					;template number
+	mulu.w	#14*32,d1
+	movea.l	#PcsBox,a5
+	adda.l	d1,a5
+	movem.l	(sp)+,d0-d3/a0-a2
 	rts
 
 PcsBenchRun							;a3 = tile list (-1 ends), a2 = the rink's tiles, a1 = nibble table, d6 = 1: chars the
@@ -455,8 +575,6 @@ PcsBenchRun							;a3 = tile list (-1 ends), a2 = the rink's tiles, a1 = nibble 
 	bra.s	.l
 .x	rts
 
-PcsBenchN	dc.w	257,258,259,260,261,262,263,268,269,270,271,274,-1
-PcsBenchR	dc.w	257,258,259,260,261,262,263,268,269,270,271,277,-1
 PcsBenchD	dc.w	267,-1
 	include	..\Extracted\NHL94\Graphics\RinkBench.asm
 
