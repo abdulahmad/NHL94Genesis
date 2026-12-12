@@ -28,8 +28,8 @@ const MOST = ['LgTeams', 'LgPlayoffTeams'];
 const MARKS = new Set(['LgSeasonScheduleEnd']);
 // LgFacts: each roster's own numbers, at the same place in every roster's league (after its tables; window 2 follows the
 // roster, so the code reads them there): +0 teams (word), +2 playoff teams (word), +4 the schedule's end (long), +8 the
-// rules (5 bytes: mods.lib.js rulesBytes), +13 the arenas' home teams (3 bytes)
-const FACT_RULES = 8, FACT_BYTES = 8 + FACT_RULES;
+// rules (6 bytes: mods.lib.js rulesBytes), +14 the arenas' home teams (3 bytes), +17 a pad byte
+const FACT_RULES = 10, FACT_BYTES = 8 + FACT_RULES;
 
 function readRoster(dir) {
     const inc = fs.readFileSync(path.join(dir, 'league.inc'), 'latin1');
@@ -141,11 +141,11 @@ function layout(dirs, outDir, rules = [], parts = null) {
         dest.writeUInt16BE(r.eq.get('LgPlayoffTeams') || 0, f + 2);
         const se = r.eq.get('LgSeasonScheduleEnd');
         dest.writeUInt32BE(se ? move(se - 1) + 1 : 0, f + 4);   // (the end of the schedule: its last byte moved, plus one)
-        Buffer.from(rules[k] || []).subarray(0, 5).copy(dest, f + 8);
-        // (+13: the arenas mod's home teams, Boston Garden, the Aud, Chicago Stadium: this roster's BOS, BUF, CHI, $FF none)
+        Buffer.from(rules[k] || []).subarray(0, 6).copy(dest, f + 8);
+        // (+14: the arenas mod's home teams, Boston Garden, the Aud, Chicago Stadium: this roster's BOS, BUF, CHI, $FF none)
         if (parts) parts.names.forEach((nm, j) => parts.bufs[k][j].copy(dest, partAt[j] - BASE));
         const ab = abbrs(r).split(' ');
-        ['BOS', 'BUF', 'CHI'].forEach((a, j) => { const t = ab.indexOf(a); dest[f + 13 + j] = t < 0 ? 0xFF : t; });
+        ['BOS', 'BUF', 'CHI'].forEach((a, j) => { const t = ab.indexOf(a); dest[f + 14 + j] = t < 0 ? 0xFF : t; });
         const rel = [];
         for (const [kind, off] of r.rel) {
             const at = BASE + off, nat = move(at);

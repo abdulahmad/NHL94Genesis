@@ -19,7 +19,8 @@ so none of the save rules below apply there (Abdul 2026-12-12).
 - **Rules per roster** (format.ini `[rules]`): the build ticks a rule's mod when any roster asks for it
   (`mods.lib.js leagueRuleMods`), and with several rosters the mod follows each roster's own byte (`LgFacts+8`:
   `rulesBytes`): hybrid icing (`N4WHybridIcing`), faceoff dots (`N4WFoDots`), the Lines line's value (4 lines,
-  `LgRosterRules` on a switch and at power on), the arena rinks (`ArenaSetup`: the roster's own BOS, BUF and CHI, `LgFacts+13`).
+  `LgRosterRules` on a switch and at power on), the arena rinks (`ArenaSetup`: the roster's own BOS, BUF and CHI, `LgFacts+14`), the regular season's overtime
+  skaters (`N4WOtFewer`: `LgRuleOT`, `LgFacts+13`).
   Rink markings: with `rink-art`, each roster's league carries its own two rink pictures (cartridge, solid or modern:
   `getLeague.js rosterRinks`, `LgRinkPic` / `LgRinkRev`, which `graphics94.asm`'s `Rinktilelist` / `RevRinkTilelist`
   become) and, with `arenas`, its arena rinks drawn from them (`LgArenaData`, `league_arenas.asm`). The arenas mod

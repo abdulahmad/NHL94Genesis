@@ -4,10 +4,37 @@
 ;	power play. A player out of the box comes back on only while his team is under that count.
 
 N4WOtSkaters	equ	0						;N4W_OT_SKATERS: skaters fewer in overtime (1: 4 on 4, 2: 3 on 3)
+N4WOtLeague	equ	0						;N4W_OT_LEAGUE (tools/build.js: format.ini [rules] overtime_skaters): only a regular season's
+									;overtime has fewer (the playoffs' stays 5 on 5); several rosters: each roster's own (LgRuleOT)
+
+	IF	N4WOtLeague
+N4WOtFewer							;d1 = 6 less the skaters fewer this overtime: none in the playoffs (OptPlayMode 1-3, a season's
+									;playoffs: SeasonFlags bit 5), else the league's. Keeps every other register
+	moveq	#6,d1
+	tst.w	(OptPlayMode).w
+	bne.s	.x
+	IF	SEASON
+	btst	#3,(GameFlags).w
+	beq.s	.r
+	btst	#5,(SeasonFlags).w
+	bne.s	.x
+.r
+	ENDIF
+	IF	ROSTERS
+	sub.b	(LgRuleOT).l,d1
+	ELSE
+	subq.w	#N4WOtSkaters,d1
+	ENDIF
+.x	rts
+	ENDIF
 
 N4WOtTarget							;d1 = team a2's players on the ice in overtime (goalie too): 6 - N4WOtSkaters - its players
 									;in the box (as InProgress_ap counts them), at least 4. Uses d0, d2
+	IF	N4WOtLeague
+	bsr.s	N4WOtFewer
+	ELSE
 	moveq	#6-N4WOtSkaters,d1
+	ENDIF
 	moveq	#(maxros-1)*2,d0
 .l	move.w	tmpdst(a2,d0.w),d2
 	ble.s	.n						;not in the box

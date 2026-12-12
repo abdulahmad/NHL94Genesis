@@ -70,10 +70,12 @@ if (childSize >= 32 && modList.some((m) => m.name === 'pcsprites')) {
 if (modList.some((m) => m.name === 'expansion') && String(env('LEAGUE_SET') || '').split(';').filter((s) => s.trim()).length > 1 && !modList.some((m) => m.name === 'rosters')) {
     try { modList = modsLib.resolve([...modList.map((m) => m.name), 'rosters']); } catch (e) { console.error(e.message); process.exit(1); }
 }
-// a league folder's rules (format.ini [rules]: faceoff_dots, icing, rink, arenas, lines) tick the mods that play them
+// a league folder's rules (format.ini [rules]: faceoff_dots, icing, rink, arenas, lines, overtime_skaters) tick the mods that play them
 {
     const ruleMods = modsLib.leagueRuleMods(modList);
     if (ruleMods.length) { modList = modsLib.resolve([...modList.map((m) => m.name), ...ruleMods]); console.log(`league rules (format.ini): ${ruleMods.join(', ')}`); }
+    // (the settings those play with: overtime_skaters -> nose4webovertime's, only when the league ticked it, not you)
+    if (ruleMods.includes('nose4webovertime')) Object.assign(process.env, modsLib.leagueRuleEnv());
 }
 const modded = modList.length > 0;
 // the assembler defines the chosen mods ask for (mod.json "defines"), e.g. season's SEASON=1

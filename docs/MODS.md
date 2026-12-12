@@ -194,7 +194,7 @@ All mods and Custom.
 
 A page holds at most 9 mods: past that, add a sub-section (Abdul 2026-12-11, "One mod build flow" design). "Comes with
 the roster" (`rosterpack`) holds the mods a league's era and format.ini `[rules]` decide: faceoffs on the dots, hybrid
-icing, today's rink markings, arena rinks, four lines.
+icing, today's rink markings, arena rinks, four lines, 3 on 3 overtime.
 
 A league folder built in (the expansion mod, `LEAGUE_SET`) ticks them from its `format.ini`:
 
@@ -205,6 +205,7 @@ icing = hybrid       ; nose4webhybridicing
 rink = modern        ; cartridge (none), solid (rink-solid) or modern (rink-modern)
 arenas = 1           ; arenas: Boston Garden, the Aud and Chicago Stadium shorter
 lines = 4            ; fourlines
+overtime_skaters = 3 ; nose4webovertime, the regular season's overtime only (5, 4 or 3; the playoffs' stays 5 on 5)
 ```
 
 A key left out leaves the mod as picked. The native port's rows for them (Faceoffs on the dots, Icing, Rink lines, Arena
