@@ -328,7 +328,8 @@ function league(name, env = process.env) {
 // the expansion mod (LEAGUE_SET) ticks them. faceoff_dots = 1 -> nose4webfodots, icing = hybrid -> nose4webhybridicing,
 // LEAGUE_SET's first roster (several: A;B;..., the expansion mod's multi-roster ROM; roster 1's rules and name lead)
 const firstSet = (env = process.env) => (env.LEAGUE_SET || '').split(';').map((x) => x.trim()).filter(Boolean)[0] || '';
-// rink = modern / solid -> rink-modern / rink-solid, arenas = 1 -> arenas, lines = 4 -> fourlines
+// rink = modern / solid -> rink-modern / rink-solid, arenas = 1 -> arenas, lines = 4 -> fourlines, overtime_skaters = 4 / 3 ->
+// nose4webovertime (the regular season's overtime only: leagueRuleEnv)
 // a league folder's format.ini [rules] ({} when it has none)
 function leagueRules(dir) {
     const fi = path.join(dir, 'format.ini');
@@ -343,13 +344,16 @@ function ruleModsOf(r) {
     if (r.rink === 'modern') out.push('rink-modern'); else if (r.rink === 'solid') out.push('rink-solid');
     if (Number(r.arenas) === 1) out.push('arenas');
     if (Number(r.lines) === 4) out.push('fourlines');
+    if (otFewer(r)) out.push('nose4webovertime');
     return out;
 }
+// overtime_skaters (5, 4 or 3: the regular season's overtime; the playoffs' stays 5 on 5) as skaters fewer: 0, 1, 2
+function otFewer(r) { const n = Number(r.overtime_skaters); return n === 4 ? 1 : n === 3 ? 2 : 0; }
 // the rosters' rules as LgFacts bytes (tools/league/multi.js, mods/rosters: each roster's own at run time): faceoff dots,
-// hybrid icing, rink (0 the cartridge's, 1 solid, 2 modern), arenas, 4 lines; 1 = on
+// hybrid icing, rink (0 the cartridge's, 1 solid, 2 modern), arenas, 4 lines, overtime skaters fewer; 1 = on
 function rulesBytes(r) {
     return [Number(r.faceoff_dots) === 1 ? 1 : 0, String(r.icing).toLowerCase() === 'hybrid' ? 1 : 0,
-        r.rink === 'modern' ? 2 : r.rink === 'solid' ? 1 : 0, Number(r.arenas) === 1 ? 1 : 0, Number(r.lines) === 4 ? 1 : 0];
+        r.rink === 'modern' ? 2 : r.rink === 'solid' ? 1 : 0, Number(r.arenas) === 1 ? 1 : 0, Number(r.lines) === 4 ? 1 : 0, otFewer(r)];
 }
 // the rule mods the league's rules tick: every roster's (several rosters: a mod any of them needs, which then follows each
 // roster's own rule at run time: mods/rosters)
@@ -361,6 +365,13 @@ function leagueRuleMods(mods, env = process.env) {
     // (rink-modern and rink-solid clash: the modern one, when rosters ask for both)
     if (out.includes('rink-modern') && out.includes('rink-solid')) out.splice(out.indexOf('rink-solid'), 1);
     return out.filter((n) => !mods.some((m) => m.name === n));
+}
+// the settings a rule mod ticked by the league plays with (tools/build.js puts them in the environment): overtime_skaters ->
+// nose4webovertime with the most skaters fewer of the rosters (each roster's own at run time: LgRuleOT), the regular season only
+function leagueRuleEnv(env = process.env) {
+    const sets = (env.LEAGUE_SET || '').split(';').map((x) => x.trim()).filter(Boolean);
+    const fewer = Math.max(0, ...sets.map((d) => otFewer(leagueRules(d))));
+    return fewer ? { N4W_OT_SKATERS: fewer === 2 ? '3' : '4', N4W_OT_LEAGUE: '1' } : {};
 }
 // the ROM's name for the boot screen (mods.config.json "romName"; '' = "MODDED ROM")
 function readRomName() {
@@ -823,4 +834,4 @@ function dropStock(mods, files, keep = new Set()) {
     return { dropped, kept, notes };
 }
 
-module.exports = { leagueRules, rulesBytes, lowFill, eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { leagueRules, leagueRuleEnv, rulesBytes, lowFill, eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

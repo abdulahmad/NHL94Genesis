@@ -48,7 +48,8 @@ LgRuleIcing	equ	LgNowRules+1	;hybrid icing
 LgRuleRink	equ	LgNowRules+2	;rink markings: 0 the cartridge's, 1 solid, 2 modern
 LgRuleArenas	equ	LgNowRules+3	;arena rinks
 LgRuleLines	equ	LgNowRules+4	;four lines
-LgArenaTeams	equ	LgNowRules+5	;3 bytes: the arenas' home teams (BOS, BUF, CHI; $FF none)
+LgRuleOT	equ	LgNowRules+5	;overtime skaters fewer in the regular season (0, 1: 4 on 4, 2: 3 on 3)
+LgArenaTeams	equ	LgNowRules+6	;3 bytes: the arenas' home teams (BOS, BUF, CHI; $FF none)
 
 LgTeamLimit							;ChangeOption, d4 = the limit of line d7: the team lines' is this roster's teams
 	cmpi.w	#4,d7

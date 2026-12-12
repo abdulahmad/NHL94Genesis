@@ -85,7 +85,9 @@ smozROM, which is GPL).
 Two of them are rules of a league rather than fixes: `nose4webfodots` (faceoffs on the dots) and `nose4webhybridicing`
 (hybrid icing). A league folder's `format.ini` turns them on, in its `[rules]` section (`faceoff_dots = 1`,
 `icing = hybrid`), and a build with that folder (the `expansion` mod, `LEAGUE_SET`) ticks them itself
-(`tools/mods.lib.js` `leagueRuleMods`). They can also be ticked by hand like any other mod.
+(`tools/mods.lib.js` `leagueRuleMods`). They can also be ticked by hand like any other mod. `overtime_skaters = 4` or `3`
+ticks `nose4webovertime` the same way, for the regular season's overtime only (`N4W_OT_LEAGUE`: the playoffs' stays 5 on 5;
+ticked by hand, its Overtime skaters setting is every overtime's).
 
 ## RAM
 

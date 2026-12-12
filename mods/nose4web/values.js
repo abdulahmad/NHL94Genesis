@@ -3,7 +3,7 @@
 //   { "env": a setting's environment variable (mod.json "settings"), "file": a file under modsrc/, "find": the text of one
 //     line (or lines) that must be in it exactly once, or "count" times (with the mods before this one laid over src/),
 //     "to": the new text }
-// (an entry with "when": [choices] only for those), and, when the setting is not its default (empty: the cartridge's own), puts "to" in place of every "find" with {v} the
+// (an entry with "when": [choices] only for those; "optional": true, left alone when "find" is not there), and, when the setting is not its default (empty: the cartridge's own), puts "to" in place of every "find" with {v} the
 // setting's value, {m} the entry's "map" for it, {h} it in hex, {h2} it as two hex digits and {nh} minus it as a 16-bit hex word (for a lower limit). Nothing changes when every setting is
 // the cartridge's.
 const fs = require('fs');
@@ -27,6 +27,7 @@ module.exports = function values(dir) {
         let t = fs.readFileSync(file, 'latin1');
         const want = e.count || 1;
         const parts = t.split(e.find);
+        if (e.optional && parts.length === 1) continue;   // ("optional": already changed by another mod, e.g. the fight mod's rtss21)
         if (parts.length - 1 !== want) {
             console.error(`${name}: modsrc/${e.file}: "${e.find.trim()}" is there ${parts.length - 1} times, not ${want} (another mod changed it?)`);
             process.exit(1);
