@@ -1,8 +1,9 @@
 {
   "title": "Hybrid icing",
-  "section": "cartbugs",
+  "section": "rosterpack",
   "about": "Icing is decided as the puck crosses the goal line, by who is nearer the end zone dot: a skater of the team that iced it waves it off, the other team (or a tie) gets it called. The cartridge calls it when the other team touches the puck first. A league rule: a league folder's format.ini [rules] icing = hybrid ticks it.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "include": [
     "n4w\\hybridicing94.asm"

@@ -3,6 +3,7 @@
   "section": "n4w-goalies",
   "about": "How long a goalie may hold the puck before the whistle (also after a dive catch), and how far a goalie you control may go: to either side of the net, out of the net without the puck, and up the ice with it before the whistle. Every setting's first choice is the cartridge's. Numbers only, in place: no ROM space.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "prebuild": "values.js",
   "settings": [

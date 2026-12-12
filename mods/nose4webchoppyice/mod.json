@@ -1,8 +1,9 @@
 {
   "title": "Choppy ice",
-  "section": "n4w-skating",
+  "section": "n4w-energy",
   "about": "The ice wears through each period: the puck slows a little more as the period goes on, up to a quarter more at its end, and the ice is fresh after each intermission. Skaters as before. A few bytes of code, run each frame for each object on the ice.",
   "credits": "An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
+  "source": "Option in NOSE4Web (Tickenest)",
   "recommended": false,
   "include": [
     "n4w\\choppy94.asm"

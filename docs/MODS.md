@@ -358,7 +358,7 @@ perfprobe can't share a ROM).
 
 The 8 KB from `PALflag` up to `Stack` is the stack, which grows down from the top. Mods keep their words at the
 bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `perf` at `PALflag+$640`, `fight` at `PALflag+$680`
-(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF`, `$A60`-`$C05` and `$C7C`-`$C7D` (`PcsWinNow6/7`), `ssffs` at `PALflag+$C10`-`$C7B`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `expansion` full-circle crest at `PALflag+$9A0`-`$9A3` (`XIceFirst`, `XIceExtra`), `nose4weborgan` at `PALflag+$A00`-`$A49`. A new mod
+(`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF`, `$A60`-`$C05` and `$C7C`-`$C7D` (`PcsWinNow6/7`), `ssffs` at `PALflag+$C10`-`$C7B`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `expansion` full-circle crest at `PALflag+$9A0`-`$9A3` (`XIceFirst`, `XIceExtra`), `nose4weborgan` at `PALflag+$A00`-`$A49`, `nose4webfightrules` (fight momentum) at `PALflag+$9B0`-`$9B5`. A new mod
 takes its own range, clear of these.
 
 ## Presets

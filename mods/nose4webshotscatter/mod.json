@@ -3,6 +3,7 @@
   "section": "n4w-scoring",
   "about": "A shot that is not dead on gets a random change to its aim. For shots at the bottom net the cartridge halved the up-and-down part, so they missed less than shots at the top net. Both nets now get the same. One instruction removed, in place.",
   "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web), with the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer); our own code.",
+  "source": "Found and fixed in NOSE4Web (Tickenest)",
   "recommended": false,
   "group": "nose4web"
 }

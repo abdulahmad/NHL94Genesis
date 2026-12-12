@@ -1055,3 +1055,283 @@ MODS += [
                 ('engine/penalty94.asm', 774, 774, '#jps',
                  f"{T}addi.w{T}#60,(Penaltytimer).w{T};nose4webrealtime: 60 a second (was #jps, 24)")]),
 ]
+
+# ---- group B batch 6 (2026-12-11): fight options for the fight mod.
+FIGHTRULES_ASM = f""";{T}nose4webfightrules (mods/nose4webfightrules): fight options for the fight mod. Our own code.
+;{T}The mod's values (mod.json "values") hook these in only for the settings that are not the fight mod's own.
+
+N4WFightMax{T}equ{T}0{T}{T}{T}{T}{T}{T};N4W_FIGHT_LIMIT: fights a game a player may have (0: no limit)
+N4WMomBonus{T}equ{T}0{T}{T}{T}{T}{T}{T};N4W_FIGHT_MOMENTUM: rating steps (of 0-6) the winner's team gains
+N4WMomTeam{T}equ{T}PALflag+$9B0{T}{T}{T};byte: 1 home, 2 visitors won the last fight (0 none)
+N4WMomGsp{T}equ{T}PALflag+$9B2{T}{T}{T};word: the period it was won in
+N4WMomEnd{T}equ{T}PALflag+$9B4{T}{T}{T};word: the game clock (seconds left) the boost ends at
+
+N4WFightOk{T}{T}{T}{T}{T}{T}{T};FightCheck, a2 / a3 the two players: Z set when either has had N4WFightMax fights
+{T}{T}{T}{T}{T}{T}{T}{T}{T};this game (fighting majors in the penalty log). Uses d0-d4, a0-a1 (FightCheck keeps them)
+{T}movea.l{T}a3,a0
+{T}bsr.s{T}N4WFights
+{T}cmpi.w{T}#N4WFightMax,d0
+{T}bhs.s{T}.no
+{T}movea.l{T}a2,a0
+{T}bsr.s{T}N4WFights
+{T}cmpi.w{T}#N4WFightMax,d0
+{T}bhs.s{T}.no
+{T}moveq{T}#1,d0{T}{T}{T}{T}{T}{T};Z clear: they may fight
+{T}rts
+.no{T}moveq{T}#0,d0{T}{T}{T}{T}{T}{T};Z set: no fight
+{T}rts
+
+N4WFights{T}{T}{T}{T}{T}{T}{T};d0 = the fighting majors (PenFighting, PenFighting2) the penalty log has for player a0
+{T}moveq{T}#0,d0
+{T}move.b{T}pnum(a0),d2
+{T}moveq{T}#0,d3{T}{T}{T}{T}{T}{T};d3 = the log's team bit: 0 home, $80 visitors
+{T}btst{T}#pfteam,pflags(a0)
+{T}beq.s{T}.h
+{T}move.b{T}#$80,d3
+.h{T}movea.w{T}#(PenSum-M68K_RAM),a1
+{T}move.w{T}(PenSumLength).w,d1
+{T}lsr.w{T}#2,d1{T}{T}{T}{T}{T}{T};entries
+{T}bra.s{T}.e
+.l{T}move.b{T}pspen(a1),d4
+{T}eor.b{T}d3,d4
+{T}bmi.s{T}.n{T}{T}{T}{T}{T}{T};the other team's
+{T}cmpi.b{T}#PenFighting,d4
+{T}beq.s{T}.f
+{T}cmpi.b{T}#PenFighting2,d4
+{T}bne.s{T}.n
+.f{T}cmp.b{T}psplayer(a1),d2
+{T}bne.s{T}.n
+{T}addq.w{T}#1,d0
+.n{T}addq.w{T}#pssize,a1
+.e{T}dbf{T}d1,.l
+{T}rts
+
+N4WMomStart{T}{T}{T}{T}{T}{T}{T};a fight's end, a0 = the winner: his team gains N4WMomBonus Agility and Speed steps
+{T}{T}{T}{T}{T}{T}{T}{T}{T};for the next 90 seconds of game clock this period (setplayer: from the next faceoff or change)
+{T}move.w{T}d0,-(sp)
+{T}moveq{T}#1,d0
+{T}btst{T}#pfteam,pflags(a0)
+{T}beq.s{T}.h
+{T}moveq{T}#2,d0
+.h{T}move.b{T}d0,(N4WMomTeam).w
+{T}move.w{T}(gsp).w,(N4WMomGsp).w
+{T}move.w{T}(gameclock).w,d0
+{T}subi.w{T}#90,d0
+{T}move.w{T}d0,(N4WMomEnd).w
+{T}move.w{T}(sp)+,d0
+{T}rts
+
+N4WMomentum{T}{T}{T}{T}{T}{T}{T};setplayer, after AttributeCalc for Agility or Speed: d3 (0-$1E) of player a3 plus
+{T}{T}{T}{T}{T}{T}{T}{T}{T};N4WMomBonus * 5 while his team has the fight's momentum. Every other register kept
+{T}tst.b{T}(N4WMomTeam).w
+{T}beq.s{T}.ex
+{T}move.w{T}d0,-(sp)
+{T}move.w{T}(gsp).w,d0
+{T}cmp.w{T}(N4WMomGsp).w,d0
+{T}bne.s{T}.off{T}{T}{T}{T}{T}{T};another period
+{T}move.w{T}(gameclock).w,d0
+{T}cmp.w{T}(N4WMomEnd).w,d0
+{T}ble.s{T}.off{T}{T}{T}{T}{T}{T};90 seconds gone
+{T}moveq{T}#1,d0
+{T}btst{T}#pfteam,pflags(a3)
+{T}beq.s{T}.h
+{T}moveq{T}#2,d0
+.h{T}cmp.b{T}(N4WMomTeam).w,d0
+{T}bne.s{T}.pop
+{T}addi.w{T}#N4WMomBonus*5,d3
+{T}cmpi.w{T}#$1E,d3
+{T}bls.s{T}.pop
+{T}moveq{T}#$1E,d3
+{T}bra.s{T}.pop
+.off{T}clr.b{T}(N4WMomTeam).w
+.pop{T}move.w{T}(sp)+,d0
+.ex{T}rts
+"""
+FR = 'n4w/fightrules94.asm'
+FA = 'engine/fight94.asm'
+MODS += [
+    dict(name='nose4webfightrules', recommended=False, section='fighting', title='Fight rules',
+         about="With the fight mod: who gets the instigator's minor, how many fights a player may have in a game, how often "
+               "the loser is hurt, how long fighters sit, whether fights leave the teams 4 on 4, and a lift for the "
+               "winner's team. Every setting's first choice is the fight mod's own, and nothing changes then.",
+         credits='Options in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         needs=['fight'], prebuild='values.js', extra={'values.js': VALUES_JS},
+         include=['n4w\\fightrules94.asm'], files={FR: FIGHTRULES_ASM},
+         settings=[
+             dict(env='N4W_INSTIGATOR', title='Instigator minor', choices=[
+                 choice('', 'Sometimes', "the fight mod's: 1 fight in 4 (NHL 93), or the shoulder checker who starts it (NHL 92)"),
+                 choice('always', 'Every fight', 'the player who started it'), choice('never', 'Never')]),
+             dict(env='N4W_FIGHT_LIMIT', title='Fights a game', choices=[
+                 choice('', 'No limit', "the fight mod's"), choice('1', 'One', 'a player who has fought fights no more that game'),
+                 choice('2', 'Two'), choice('3', 'Three')]),
+             dict(env='N4W_FIGHT_INJURIES', title='Loser hurt', choices=[
+                 choice('', 'By checking', "the fight mod's: the winner's Checking out of 60"),
+                 choice('often', 'Twice as often'), choice('always', 'Always'), choice('never', 'Never')]),
+             dict(env='N4W_FIGHT_SECONDS', title='Fighters sit', choices=[
+                 choice('', '5 minutes', "the fight mod's major"), choice('180', '3 minutes'), choice('120', '2 minutes'),
+                 choice('60', '1 minute')]),
+             dict(env='N4W_FIGHTS_FOUR', title='While they sit', choices=[
+                 choice('', 'Full teams', "the fight mod's: the majors cancel out"),
+                 choice('1', '4 on 4', 'each team a skater short while its fighter is in the box')]),
+             dict(env='N4W_FIGHT_MOMENTUM', title='Winner\'s team', choices=[
+                 choice('', 'As before', "the fight mod's"), choice('1', '+1 Agility and Speed', 'for 90 seconds of game clock'),
+                 choice('2', '+2 Agility and Speed', 'for 90 seconds (NOSE4Web\'s)')]),
+         ],
+         values=[
+             when(val('N4W_INSTIGATOR', FA, '\tandi.w\t#3,d0\n\tbne.w\tFightRts',
+                      '\tandi.w\t#0,d0\t\t\t\t\t;nose4webfightrules N4W_INSTIGATOR: every fight (was #3)\n\tbne.w\tFightRts'), ['always']),
+             when(val('N4W_INSTIGATOR', FA, '\tbsr.w\tFightInst92\n\texg\ta2,a3\n\tbsr.w\tFightInst92\n',
+                      '\tbsr.w\tFightInst92\t\t\t;nose4webfightrules N4W_INSTIGATOR: the one who started it, every fight\n\texg\ta2,a3\n\tnop\n'), ['always']),
+             when(val('N4W_INSTIGATOR', FA, '\tbne.w\tFightRts\t\t\t\t;not in a shoulder check\n',
+                      '\t\t\t\t\t\t\t\t\t;nose4webfightrules N4W_INSTIGATOR: shoulder check or not\n'), ['always']),
+             when(val('N4W_INSTIGATOR', FA, '\tandi.w\t#3,d0\n\tbne.w\tFightRts',
+                      '\tori.w\t#1,d0\t\t\t\t\t;nose4webfightrules N4W_INSTIGATOR: never (was andi.w #3)\n\tbne.w\tFightRts'), ['never']),
+             when(val('N4W_INSTIGATOR', FA, '\tcmpi.w\t#SPAshoulderchkl,SPA(a3)\n',
+                      '\tbra.w\tFightRts\t\t\t\t;nose4webfightrules N4W_INSTIGATOR: never\n\tcmpi.w\t#SPAshoulderchkl,SPA(a3)\n'), ['never']),
+             val('N4W_FIGHT_LIMIT', FR, 'N4WFightMax\tequ\t0', 'N4WFightMax\tequ\t{v}'),
+             val('N4W_FIGHT_LIMIT', FA, '\tmovea.l\ta2,a0\n\tbsr.w\t.away\n\tbeq.w\t.ex\n',
+                 '\tmovea.l\ta2,a0\n\tbsr.w\t.away\n\tbeq.w\t.ex\n\tjsr\t(N4WFightOk).l\t\t\t;nose4webfightrules N4W_FIGHT_LIMIT\n\tbeq.w\t.ex\n'),
+             when(val('N4W_FIGHT_INJURIES', FA, '\tmoveq\t#$3C,d0\n\tjsr\t(randomd0).l\n\tcmp.b\tchecking(a0),d0\n',
+                      '\tmoveq\t#$1E,d0\t\t\t\t\t;nose4webfightrules N4W_FIGHT_INJURIES: out of 30 (was 60)\n\tjsr\t(randomd0).l\n\tcmp.b\tchecking(a0),d0\n'), ['often']),
+             when(val('N4W_FIGHT_INJURIES', FA, '\tmoveq\t#$3C,d0\n\tjsr\t(randomd0).l\n\tcmp.b\tchecking(a0),d0\n\tbgt.w\t.noinj\n',
+                      '\t\t\t\t\t\t\t\t\t;nose4webfightrules N4W_FIGHT_INJURIES: always\n'), ['always']),
+             when(val('N4W_FIGHT_INJURIES', FA, '\tmoveq\t#$3C,d0\n\tjsr\t(randomd0).l\n\tcmp.b\tchecking(a0),d0\n\tbgt.w\t.noinj\n',
+                      '\tbra.w\t.noinj\t\t\t\t\t;nose4webfightrules N4W_FIGHT_INJURIES: never\n'), ['never']),
+             val('N4W_FIGHT_SECONDS', 'engine/penalty94.asm', '\tbset\t#$D,d2',
+                 '\tbtst\t#5,(sflags5).w\t\t\t;nose4webfightrules N4W_FIGHT_SECONDS: a major (a fight)\n\tbeq.s\t.n4wfs\n'
+                 '\tmove.w\t#{v},d2\t\t\t\t;sits this many seconds\n.n4wfs\n\tbset\t#$D,d2'),
+             val('N4W_FIGHTS_FOUR', 'engine/penalty94.asm', '\tbtst\t#5,(sflags5).w\t\t\t;coincidental for a 5 minute penalty only\n\tbeq.s\t.ctop\n',
+                 '\tbra.s\t.ctop\t\t\t\t\t;nose4webfightrules N4W_FIGHTS_FOUR: majors never cancel out (4 on 4)\n'),
+             val('N4W_FIGHT_MOMENTUM', FR, 'N4WMomBonus\tequ\t0', 'N4WMomBonus\tequ\t{v}'),
+             val('N4W_FIGHT_MOMENTUM', FA, '.nf\tmovem.l\t(sp)+,a1\n',
+                 '.nf\tmovem.l\t(sp)+,a1\n\tjsr\t(N4WMomStart).l\t\t\t;nose4webfightrules N4W_FIGHT_MOMENTUM: a0 won\n'),
+             val('N4W_FIGHT_MOMENTUM', 'engine/collide94.asm', '\tmove.b\td3,legstr(a3)',
+                 '\tjsr\t(N4WMomentum).l\t\t\t;nose4webfightrules N4W_FIGHT_MOMENTUM\n\tmove.b\td3,legstr(a3)'),
+             val('N4W_FIGHT_MOMENTUM', 'engine/collide94.asm', '\tmove.b\td3,legspd(a3)',
+                 '\tjsr\t(N4WMomentum).l\t\t\t;nose4webfightrules N4W_FIGHT_MOMENTUM\n\tmove.b\td3,legspd(a3)'),
+             val('N4W_FIGHT_MOMENTUM', 'engine/hockey94.asm', '\tclr.w\t(PenSumLength).w\n',
+                 '\tclr.w\t(PenSumLength).w\n\tclr.b\t(N4WMomTeam).w\t\t\t;nose4webfightrules: no fight won yet\n'),
+         ]),
+]
+
+# ---- group B batch 7 (2026-12-11): injury penalty names, the injured sit out the shootout.
+INJNAMES_ASM = f""";{T}nose4webinjurynames (mods/nose4webinjurynames): an injuring hit's penalty gets a name of its own. Our own code.
+
+N4WInjuryPen{T}{T}{T}{T}{T}{T}{T};FallDown: d0.l = the penalty for a hit that injured: Elbowing, Kneeing or Boarding at random
+{T}{T}{T}{T}{T}{T}{T}{T}{T};(the cartridge's: Roughing, $12). Every other register kept
+{T}moveq{T}#3,d0
+{T}jsr{T}(randomd0).l{T}{T}{T};0-2
+{T}add.w{T}d0,d0
+{T}addi.w{T}#PenElbowing,d0
+{T}ext.l{T}d0
+{T}rts
+"""
+SOINJ_ASM = f""";{T}nose4webshootoutinj (mods/nose4webshootoutinj): the injured sit out the shootout. Our own code.
+
+N4WSoHealthy{T}{T}{T}{T}{T}{T}{T};InitShooters: d1 = the roster index (0-based) for the list's slot d0 (5: the goalie, kept),
+{T}{T}{T}{T}{T}{T}{T}{T}{T};a1 just past its byte in the line sets, a0 the list so far (5 - d0 entries). A skater out
+{T}{T}{T}{T}{T}{T}{T}{T}{T};injured (tmpdst negative) gives way to the same place on the next line set that is healthy and
+{T}{T}{T}{T}{T}{T}{T}{T}{T};not on the list yet (up to 5 line sets on); none: he stays. Every other register kept
+{T}cmpi.w{T}#5,d0
+{T}beq.s{T}.ex
+{T}movem.l{T}d2-d4/a2-a3,-(sp)
+{T}movea.w{T}#(tmstruct-M68K_RAM),a2
+{T}tst.w{T}(shootoutteam).w
+{T}beq.s{T}.t
+{T}adda.w{T}#tmsize,a2
+.t{T}moveq{T}#0,d3{T}{T}{T}{T}{T}{T};the line set on from his
+{T}move.w{T}d1,-(sp){T}{T}{T}{T}{T};his own, if no one is found
+.try{T}move.w{T}d1,d2
+{T}add.w{T}d2,d2
+{T}tst.w{T}tmpdst(a2,d2.w)
+{T}bpl.s{T}.dup{T}{T}{T}{T}{T}{T};healthy
+.next{T}addq.w{T}#8,d3
+{T}cmpi.w{T}#8*5,d3
+{T}bhi.s{T}.none
+{T}clr.w{T}d1
+{T}move.b{T}-1(a1,d3.w),d1
+{T}subq.w{T}#1,d1
+{T}bmi.s{T}.next{T}{T}{T}{T}{T}{T};an empty place
+{T}bra.s{T}.try
+.dup{T}moveq{T}#4,d4
+{T}sub.w{T}d0,d4{T}{T}{T}{T}{T}{T};the list's entries - 1
+{T}bmi.s{T}.ok
+{T}movea.l{T}a0,a3
+.dl{T}cmp.w{T}(a3)+,d1
+{T}beq.s{T}.next{T}{T}{T}{T}{T}{T};on the list already
+{T}dbf{T}d4,.dl
+.ok{T}addq.w{T}#2,sp
+{T}movem.l{T}(sp)+,d2-d4/a2-a3
+.ex{T}rts
+.none{T}move.w{T}(sp)+,d1
+{T}movem.l{T}(sp)+,d2-d4/a2-a3
+{T}rts
+"""
+MODS += [
+    dict(name='nose4webinjurynames', recommended=False, section='n4w-penalties', title='Injury penalty names',
+         about="A hit that injures a player is called Elbowing, Kneeing or Boarding, at random, not always Roughing. The "
+               "same 2 minutes; the statistics show the name. A few bytes of code and three penalty texts.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         include=['n4w\\injnames94.asm'], files={'n4w/injnames94.asm': INJNAMES_ASM},
+         edits=[('tables94.asm', 231, 231, 'PenDatarough2',
+                 f"PenDataelbow{T}dc.w{T}$0a02{T}{T};nose4webinjurynames: as PenDatarough2, its own name\n{T}String{T}'Elbowing'\n"
+                 f"{T}dc.w{T}$0004,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,-$0101\n"
+                 f"PenDataknee{T}dc.w{T}$0a02\n{T}String{T}'Kneeing'\n"
+                 f"{T}dc.w{T}$0004,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,-$0101\n"
+                 f"PenDataboard{T}dc.w{T}$0a02\n{T}String{T}'Boarding'\n"
+                 f"{T}dc.w{T}$0004,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,$0d01,$0e01,-$0101\n"
+                 f"PenDatarough2{T}dc.w{T}$0a02{T}{T};ttmm: slow down $0a, 2 minutes"),
+                ('tables94.asm', 168, 168, 'PenDataslashps',
+                 f"{T}dc.w{T}PenDataslashps-Penaltylist\n"
+                 f"PenElbowing{T}equ{T}(*-Penaltylist){T};$3E nose4webinjurynames: an injuring hit\n{T}dc.w{T}PenDataelbow-Penaltylist\n"
+                 f"PenKneeing{T}equ{T}(*-Penaltylist){T};$40\n{T}dc.w{T}PenDataknee-Penaltylist\n"
+                 f"PenBoarding{T}equ{T}(*-Penaltylist){T};$42\n{T}dc.w{T}PenDataboard-Penaltylist"),
+                ('engine/collide94.asm', 941, 941, '#$12,d0',
+                 f"{T}jsr{T}(N4WInjuryPen).l{T}{T}{T};nose4webinjurynames: Elbowing, Kneeing or Boarding (was Roughing, $12)")]),
+    dict(name='nose4webshootoutinj', recommended=False, section='n4w-scoring', title='Injured sit out the shootout',
+         about="A skater out injured is not one of his team's shootout shooters: the same place on the next line takes his "
+               "turn. A few bytes of code, run as the shootout starts.",
+         credits='An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.',
+         include=['n4w\\soinj94.asm'], files={'n4w/soinj94.asm': SOINJ_ASM},
+         edits=[('front/shootout94.asm', 173, 173, 'roster index 0-based',
+                 f"{T}subq.w{T}#1,d1{T}{T}{T}{T}{T};roster index 0-based\n{T}jsr{T}(N4WSoHealthy).l{T}{T}{T};nose4webshootoutinj: an injured skater gives way")]),
+]
+
+# ---- menu sections and the one-line "source" each row shows (the mod build flow, 2026-12-11): set here for every mod.
+MV1 = 'Found by the NHL94 Match Viewer project; brought to ROMs by NOSE4Web (Tickenest)'
+OPT1 = 'Option in NOSE4Web (Tickenest)'
+FIX1 = 'Found and fixed in NOSE4Web (Tickenest)'
+PLACE = {
+    'n4w-scoring': ['comeback', 'assist', 'regainassist', 'onetimerassist', 'stickshots', 'sniping', 'shotscatter', 'shootoutinj'],
+    'n4w-checking': ['aggression', 'bcheck', 'repeatcheck', 'injuries'],
+    'n4w-penalties': ['pstable', 'penaltyshot', 'benchhop', 'shorthanded', 'penaltytime', 'referees', 'injurynames'],
+    'n4w-skating': ['awareness', 'rocketpass', 'runaway', 'centredefence', 'puckfriction'],
+    'n4w-energy': ['energy', 'hitenergy', 'clutch', 'crowd', 'choppyice'],
+    'n4w-teams': ['powerplay', 'hotcold', 'baseweight'],
+    'n4w-goalies': ['goalie', 'goalieturn', 'goalieblade', 'blindring'],
+    'n4w-lines': ['linebox', 'offlinesc1', 'shootoutsc1', 'restedlines'],
+    'n4w-league': ['noicing', 'realtime'],
+    'n4w-looks': ['greenfan'],
+    'rosterpack': ['fodots', 'hybridicing'],
+    'fighting': ['instigator', 'fightrules'],
+    'cartbugs': ['weightfix'],
+}
+SOURCE = {
+    'weightfix': 'C-then-B found by smozoma; fix by the NHL94 Match Viewer project',
+    'bcheck': 'Found by CoachMac and the NHL94 Match Viewer project; brought to ROMs by NOSE4Web',
+    'touch': 'Brought to ROMs by NOSE4Web (Tickenest)',
+    'centredefence': 'Found by chaos (NHL94 forums); fixed in NOSE4Web (Tickenest)',
+    'puckfriction': 'Option in NOSE4Web (Tickenest), from chaos (NHL94 forums)',
+    'injuries': 'Option in NOSE4Web (Tickenest), from chaos (NHL94 forums)',
+    'realtime': 'Option in NOSE4Web (Tickenest), from the NHL94 forums',
+}
+PARENT['source'] = 'NOSE4Web (Tickenest); fixes found by the NHL94 Match Viewer project and others'
+for _m in MODS:
+    _n = _m['name'][len('nose4web'):]
+    for _s, _ns in PLACE.items():
+        if _n in _ns:
+            _m['section'] = _s
+    _c = _m.get('credits', '')
+    _m['source'] = SOURCE.get(_n) or (MV1 if _c.startswith('Found by the NHL94 Match Viewer') else
+                                      FIX1 if _c.startswith('Found and fixed in NOSE4Web') else OPT1)
+    assert len(_m['source']) <= 90, _m['name']
