@@ -7,7 +7,8 @@
 ;	game not over (randomd0 picks it, on the game's own seed) is played on to its 3rd, and the losing side's score is
 ;	brought to one goal behind. A season game's ticker holds today's real results (gsflags bit 7): only a real game that
 ;	ended one goal apart can be played on, and its scores are left to TickerSetScore (the season mod), which stops it
-;	tied at the end of its 3rd and asks for the highlight, so the real result stays.
+;	tied at the end of its 3rd and asks for the highlight, which decides it (TickerHLResult). A season game the season
+;	mod gave no highlight in this human game (gsflags bit 6, GSNoHL: another human game's, or a human game) is left out.
 ;	The same steps, in the same order, as the native port's mods/ticker.c.
 
 TickerAfterInit						;the end of InitScores (gamelevel 0 or 1 only: InitScores returns before otherwise)
@@ -27,6 +28,8 @@ TickerAfterInit						;the end of InitScores (gamelevel 0 or 1 only: InitScores r
 .top
 	cmp.w	(gamenum).w,d1
 	beq.s	.next					;not the game being played
+	btst	#6,gsflags(a0)
+	bne.s	.next					;(a season game with no highlight: the season mod's GSNoHL)
 	btst	#gsfso,gsflags(a0)
 	bne.s	.next					;series over
 	cmpi.w	#3,gsper(a0)

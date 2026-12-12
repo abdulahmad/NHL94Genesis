@@ -1052,6 +1052,49 @@ RecordPlayoffGame_0	;In the playoffs (SeasonFlags bit 5): add the game a0 (teams
 .exit
 	rts
 
+UnrecordPlayoffGame	;RecordPlayoffGame's opposite (SeasonHLApply: a highlight changed the winner): the game a0's win out of its series
+	jsr	(SramIn).l
+	bsr.w	UnrecordPlayoffGame_0
+	jmp	(SramOut).l		;(keeps the flags)
+UnrecordPlayoffGame_0
+	btst	#5,(SeasonDay+1).w
+	beq.w	.exit
+	movem.l	d0-d7/a0-a6,-(sp)
+	clr.w	d0
+	move.b	(a0),d0
+	movea.l	#SaveRAM+2*SRPOSeries,a1
+.find
+	move.l	(a1),d1
+	cmp.b	d0,d1
+	beq.w	.found
+	move.l	4(a1),d1
+	cmp.b	d0,d1
+	beq.w	.found
+	adda.w	#$20,a1
+	bra.s	.find
+.found
+	move.b	3(a0),d1
+	cmp.b	2(a0),d1
+	blt.w	.winner
+	move.b	1(a0),d0
+.winner
+	move.l	(a1),d1
+	cmp.b	d0,d1
+	beq.w	.team1
+	move.l	$C(a1),d1
+	subq.b	#1,d1
+	move.l	d1,$C(a1)
+	bra.w	.done
+.team1
+	move.l	8(a1),d1
+	subq.b	#1,d1
+	move.l	d1,8(a1)
+.done
+	jsr	(MakeSRAMChecksum).l
+	movem.l	(sp)+,d0-d7/a0-a6
+.exit
+	rts
+
 CollectSeriesWinners	;CollectSeriesWinners_0 with the save RAM mapped in (mods/savemap: a ROM over 2 MB keeps the ROM at $200000 otherwise)
 	jsr	(SramIn).l
 	bsr.w	CollectSeriesWinners_0
