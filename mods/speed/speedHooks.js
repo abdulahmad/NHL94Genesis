@@ -121,6 +121,118 @@ if (on.playeracc) hook('engine/logic94.asm', 'playeracc', 'FastPlayerAcc', 2, 6)
     } else on.addframe2 = false, warn('addframe2\'s sprite loop is not the stock code: the stock loop runs for every frame');
 }
 
+// addframe2's head (up to the SpeedPieces call) and exit as one fast entry, FastAddFrame2, written from the build's own
+// addframe2: SpeedPieces is inline, and so are short hooks other mods put there (PC sprites' PcsFrameTable and
+// PcsAF2Exit): each was a jsr/rts (or jmp) per sprite object a frame. A changed frame goes back to the stock loop
+// (SpeedAF2Loop, an equate at its .sloop: no stock address moves). Only while SpeedPieces is in (on.addframe2).
+function modLines(name) {   // routine `name` from any mod file in modsrc/ (not the stock tree): its lines, label first
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : /\.asm$/i.test(e.name) ? [path.join(d, e.name)] : []);
+    for (const fp of walk(MODSRC)) {
+        if (fp.includes(`${path.sep}speed${path.sep}`)) continue;
+        const L = fs.readFileSync(fp, 'latin1').replace(/\r?\n$/, '').split(/\r?\n/);
+        const r = routine(L, name);
+        if (r) return L.slice(r[0], r[1]);
+    }
+    return null;
+}
+// a macro's lines when `c` (a code line) is a macro call with no arguments, from any mod file
+let macros = null;
+function macroOf(c) {
+    if (!macros) {
+        macros = {};
+        const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : /\.(asm|inc)$/i.test(e.name) ? [path.join(d, e.name)] : []);
+        for (const fp of walk(MODSRC)) {
+            const L = fs.readFileSync(fp, 'latin1').split(/\r?\n/);
+            for (let i = 0; i < L.length; i++) {
+                const m = /^([A-Za-z_]\w*)\s+macro\s*(;.*)?$/i.exec(L[i]);
+                if (!m) continue;
+                const b = [];
+                for (let j = i + 1; j < L.length && !/^\s+endm\b/i.test(L[j]); j++) b.push(L[j].replace(/;.*$/, '').replace(/\s+$/, ''));
+                macros[m[1]] = b.filter((l) => l.trim() !== '');
+            }
+        }
+    }
+    return /^\w+$/.test(c) && macros[c] ? macros[c] : null;
+}
+// a short routine's body, inline: local labels renamed (.x -> .<tag>_x), a last rts dropped (`keepRts`: kept), any
+// other rts -> a branch to its end. null if it calls anything (jsr/bsr) or reads its own return address
+function inlineBody(name, tag, keepRts) {
+    const L = modLines(name);
+    if (!L) return null;
+    let body = L.slice(1).map((l) => l.replace(/;.*$/, '').replace(/\s+$/, '')).filter((l) => l.trim() !== '');
+    for (let n = 0; n < 4; n++) body = body.flatMap((l) => { const m = macroOf(code(l)); return m || [l]; });   // (macros
+    // written out: lowFill may put this file before the mod's macro definitions)
+    body = body.flatMap((l) => { const m = /^(\.?\w+)\s+(\S.*)$/.exec(l); return m && labelOf(l) ? [m[1], `\t${m[2]}`] : [l]; });   // (a label
+    // with its instruction on the same line: two lines, so an rts there is seen)
+    if (body.some((l) => /\b(jsr|bsr|jmp)\b/i.test(l))) return null;
+    if (!keepRts && body.some((l) => /\(sp\)/.test(l) && !/^\s*movem|\ta0,-\(sp\)|\(sp\)\+,a0$/.test(l))) return null;
+    const ren = (l) => l.replace(/(^|[\s,(])\.(\w+)/g, (m, a, b) => `${a}.${tag}_${b}`);
+    let out = body.map(ren);
+    const last = out.length - 1;
+    if (code(out[last]) !== 'rts') return null;
+    if (!keepRts) {
+        out = out.slice(0, last).map((l) => (code(l) === 'rts' ? `\tbra.w\t.${tag}_end` : l));
+        out.push(`.${tag}_end`);
+    }
+    return out;
+}
+if (!on.addframe2 && !DRY) fs.writeFileSync(path.join(MODSRC, 'speed', 'addframe94.asm'), ';	speed mod: addframe2\'s fast entry is not used (see the build\'s warnings)\n', 'latin1');
+if (on.addframe2) {
+    const rel = 'engine/video94.asm', f = file(rel);
+    const [at, end] = routine(f.mod, 'addframe2');
+    const sp = f.mod.findIndex((l, i) => i > at && i < end && /jsr\s+\(SpeedPieces\)\.l/.test(l));
+    const sl = f.mod.findIndex((l, i) => i > at && i < end && labelOf(l) === '.sloop');
+    const ex = f.mod.findIndex((l, i) => i > at && i < end && labelOf(l) === '.exit');
+    const first2 = f.mod.slice(at + 1, sp).filter((l) => code(l) !== '').slice(0, 2).map(code);
+    let why = null;
+    if (sp < 0 || sl !== sp + 2 || ex < 0) why = 'its SpeedPieces call or .exit is not where expected';
+    else if (first2.join(' / ') !== 'move.w attribute(a3),-(sp) / movem.l d0-d5/a0-a2,-(sp)') why = 'its first two lines are not the stock ones';
+    const head = why ? [] : f.mod.slice(at + 1, sp).filter((l) => code(l) !== '');
+    const tail = why ? [] : f.mod.slice(ex, end).filter((l) => code(l) !== '');
+    // the head's labels must all be .exit (or none): it is copied as it is
+    if (!why && head.some((l) => labelOf(l))) why = 'it has labels before the sprite loop';
+    if (!why && tail.slice(1).some((l) => labelOf(l))) why = 'its exit has labels';
+    let inl = [];
+    // a jsr (head) or jmp (exit) to a short routine in another mod's file (PC sprites, fight, ...): written in
+    const sub = (lines, op, keep) => lines.flatMap((l) => {
+        const m = new RegExp(`^\\s+${op}\\s+\\((\\w+)\\)\\.l`).exec(l);
+        const b = m && modLines(m[1]) && modLines(m[1]).length <= 48 ? inlineBody(m[1], m[1].toLowerCase(), keep) : null;
+        if (!b) return [l];
+        inl.push(m[1]);
+        return [`;\t${m[1]}, inline`, ...b];
+    });
+    const h2 = sub(head, 'jsr', false);
+    const t2 = sub(tail, 'jmp', true);
+    if (why) warn(`addframe2: ${why}: the fast entry is not used`);
+    else {
+        const t = [
+            ';	addframe2 (engine/video94.asm) up to its sprite loop, and its exit: written by mods/speed/speedHooks.js from',
+            ';	the build\'s own addframe2, with SpeedPieces' + (inl.length ? ` and ${inl.join(', ')}` : '') + ' inline. The stock entry jumps here; a',
+            ';	changed frame goes on in the stock loop (SpeedAF2Loop = its .sloop).',
+            'FastAddFrame2',
+            ...h2,
+            '\tsubq.w\t#1,d5\t\t\t\t\t;SpeedPieces, inline',
+            '\tadda.w\t0(a2,d4.w),a2',
+            '\tclr.w\td3',
+            '\tclr.w\td4',
+            '\tmove.w\tframe(a3),d2',
+            '\tandi.w\t#$7FF,d2',
+            '\tcmp.w\toldframe(a3),d2',
+            '\tbne.s\t.stock\t\t\t\t\t;frame changed: the stock loop queues the tiles',
+            '\tjsr\t(SpeedFast).l',
+            '\tbra.s\t.exit',
+            '.stock',
+            '\tandi\t#$FE,ccr',
+            '\tjmp\t(SpeedAF2Loop).l',
+            ...t2, ''];
+        f.mod.splice(sl, 0, 'SpeedAF2Loop\tequ\t*\t\t\t;speed mod: FastAddFrame2 goes on here for a changed frame');
+        hook(rel, 'addframe2', 'FastAddFrame2', 2, 8);
+        on.addframe2fast = true;
+        if (!DRY) fs.writeFileSync(path.join(MODSRC, 'speed', 'addframe94.asm'), t.join('\n'), 'latin1');
+    }
+    if (why && !DRY) fs.writeFileSync(path.join(MODSRC, 'speed', 'addframe94.asm'), ';	speed mod: addframe2\'s fast entry is not used (see the build\'s warnings)\n', 'latin1');
+}
+
 // the fixed copies in speed/collide94.asm: GetHot inline only while it is stock, checkplcoll's fast copy only when on
 {
     const p = path.join(MODSRC, 'speed', 'collide94.asm');
