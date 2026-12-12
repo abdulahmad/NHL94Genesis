@@ -35,39 +35,42 @@ const ICE = 0xEE8, RED = 0x64C, LRED = 0x88E, CB1 = 0xEA8, CB2 = 0xEC8, BLUE = 0
 const MAX_GROW = 58;
 const KEEP_LAST = { IceRink94: 274, IceRink94Reverse: 277 };
 // benchstaff without pcsprites: the backup goalie on the cartridge's bench (bench rows 8-11, 16 x 32 px, facing the ice
-// on the forward rink: x 0 the bench's back), in jersey palette slots; '.' = the bench as it is. AdamCatalyst's 2024
-// goalie (after slapshot67's), his 4 back columns cropped as the PC goalie's (mods/benchstaff/benchGoalie.js).
+// on the forward rink: x 0 the bench's back), in jersey palette slots; '.' = the bench as it is. The PC goalie
+// (mods/benchstaff/benchGoalie.js GOALIE, mirrored) through the approved 95 PC -> 94 Genesis zone table
+// (EA-NHL-Tools Sprite-Tagger/palettes/pc_to_genesis_map.json): yoke A3 -> 10 (colour C, the cartridge men's yoke), jersey
+// A5/A6/A7 -> 12/11/13, cap 92 -> 12 with a B2 -> 10 peak, pants B1/B4 -> 3/4, pads 97/9B/9A -> 10/8/9 (ramp B, the arm
+// stripes' colours), skin 85/87 -> 6/7, black 2; the skate blade 15, the light blue (Abdul 2026-12-12).
 const GOALIE_GEN = [
     '................',
     '................',
-    '....88998.......',
-    '....88999.......',
-    'CCCB8888888.....',
-    'CCD9222726......',
-    'BD99227676......',
-    'CD9992777.......',
-    'CBD99999........',
-    'CCBDD9999.......',
+    '....AACCA.......',
+    '....AACCC.......',
+    'CCCBAAAAAAA.....',
+    'CCDA222726......',
+    'BDAA227676......',
+    'CDAAA2777.......',
+    'CBDAAAAA........',
+    'CCBDDAAAA.......',
     'CCCCBDDDD.......',
     'CCCBDBCCC22.....',
-    'CCBD9DCCB22.....',
-    'CBDBD9DB........',
-    '9B9CBD9.........',
-    '99CCCCB.........',
-    '44BCCCCD........',
-    '544AAADAD.......',
-    '9954AD9A9D......',
-    '5595DD99A9D.....',
-    '44595DD99ADA....',
-    '..555ADD9DAD....',
-    '.....AADDA95....',
-    '.....A9AA95D....',
-    '.....9AAA95A....',
-    '.....AAA95D.....',
-    '.....9AA9AA.....',
-    '.....2A95A......',
-    '.....22A99A.....',
-    '.....222AAA.....',
+    'CCBDADCCB22.....',
+    'CBDBDADB........',
+    'ABACBDA.........',
+    'AACCCCB.........',
+    '33BCCCCD........',
+    '4338A8CAC.......',
+    'AA438CCACC......',
+    '44A49CCCACC.....',
+    '334C49CCCAC8....',
+    '..44489CCC89....',
+    '.....AA9C8C4....',
+    '.....8CA8C49....',
+    '.....CA88C48....',
+    '.....8A8C49.....',
+    '.....C88C88.....',
+    '.....2AC48......',
+    '.....228CC8.....',
+    '.....222888.....',
     '.....FFFFFF.....',
     '................',
 ];
@@ -344,8 +347,8 @@ function redraw(jimBytes, name, opts = {}) {
         }
     }
     // 2c. benchstaff without pcsprites: the cartridge's last bench man (man 8, in front at the bench's foot) is the backup
-    // goalie, AdamCatalyst's 2024 goalie in the jersey palette's roles (GOALIE_GEN: cap 8/9, jersey 11-13, yoke 9, skin
-    // 6/7, pants 4/5, pads 10/13, black 2, skate blades 15: the cartridge's light blue). Both benches are drawn from the same tiles (home line 2, visitors 3),
+    // goalie, AdamCatalyst's 2024 goalie in the jersey palette's roles (GOALIE_GEN: cap 12 / 10, jersey 11-13, yoke 10, skin
+    // 6/7, pants 3/4, pads 10/8/9, black 2, skate blades 15: the cartridge's light blue). Both benches are drawn from the same tiles (home line 2, visitors 3),
     // so one picture serves both. From his row 12 down (bench y 76) the painted men are cleared first (as 2b), above it he
     // is drawn over the cartridge's man. Bench row 8 shares the middle rows' tile pair: it gets tiles of its own (2 more);
     // rows 9-11 change in place. Pixels in the row-11 cell drawn in the rink's own line (the bench's end) stay the rink's.
