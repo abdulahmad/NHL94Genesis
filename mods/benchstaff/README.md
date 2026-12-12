@@ -27,8 +27,8 @@ RAM: `PALflag+$D40`-`$D41`. ROM: about 1 KB. Frame time: none (10 tiles written 
 
 The cartridge paints its nine men into the bench tiles, both benches from the same tiles (home in palette line 2, the
 visitors in line 3). `rinkArt.js` step 2c draws the last man (bench rows 8-11) as AdamCatalyst's goalie in the jersey
-palette's slots (`GOALIE_GEN`: cap 8 / 9, jersey 11-13, yoke 9, skin 6 / 7, pants 4 / 5, pads 10 / 13, skate blades 15,
-the cartridge's light blue): from his row 12 down the painted men are cleared first, above it he is drawn over the
+palette's slots (`GOALIE_GEN`: the PC goalie through the approved PC-to-Genesis zone table: yoke 10 like the cartridge men's,
+jersey 11-13, cap 12 with a 10 peak, skin 6 / 7, pants 3 / 4, pads 10 / 8 / 9, skate blades 15, the cartridge's light blue): from his row 12 down the painted men are cleared first, above it he is drawn over the
 cartridge's man. Row 8 shares the middle rows' tile pair, so it gets 2 tiles of its own; rows 9-11 change in place (in the
 row-11 cell drawn in the rink's own line, the bench's end, his toe stays hidden, as with the PC goalie). Static: the pads
 shuffle runs with the PC sprites mod's bench animation. VRAM: 2 more tiles (12 with the coach). Checked in Genesis Plus GX
