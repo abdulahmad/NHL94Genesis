@@ -384,33 +384,81 @@ PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first
 	movem.l	(sp)+,d0-d1/a1
 	bra.w	PcsRomOut
 
-PcsBenchFix							;the team-line rink tiles (benches, box doors, bench ends: one copy drawn in line 2 for
-									;the home bench and line 3 for the visitors') through the pair's joint slot table,
-									;like the face-off close-up. Called before the crest, right after the rink tiles load
-	movem.l	d0-d3/a0-a3,-(sp)
-	bsr.w	PcsFoTab				;a1 = the pair's table
-	lea	PcsBenchN(pc),a3
+;	---- the benches. The cartridge draws both from one set of rink tiles (home in line 2, visitors in line 3); with the
+;	rink-art mod's pcsprites step (rinkArt.js) the visitors' bench has its own copy of the 12 bench tiles (RinkBench.asm),
+;	so each bench goes through its own jersey's slot table (PcsLut: each stock team colour to the nearest colour of the
+;	jersey's template, as the centre ice crest) and keeps the cartridge's look in its team's PC colours. (A fold by role,
+;	as the sprites', does not fit the bench art: the cartridge paints the benches with other slots than the players.)
+;	The box doors (267, wood only) stay shared: through the pair's joint table.
+
+PcsBenchFix							;called before the crest, right after the rink tiles load (PcsHomeGfx)
+	movem.l	d0-d6/a0-a4,-(sp)
+	moveq	#0,d6					;no crest hold copies
+	bra.s	PcsBenchGo
+PcsBenchFixHold						;the same for the full-circle crest (expansion XLoadHomeTeamGfx), after XIceFree: a
+	movem.l	d0-d6/a0-a4,-(sp)		;bench tile the crest overwrites lives on at its copy at char XIceHold
+	moveq	#1,d6
+PcsBenchGo
+	lea	-16(sp),sp					;two 8 byte nibble tables
 	movea.l	#Rinktiles+2,a2
+	lea	PcsBenchN(pc),a3
+	lea	RinkBenchV(pc),a4
 	btst	#4,(sflags4).w			;reverse angle replay: the reverse rink's tiles
-	beq.s	.l
-	lea	PcsBenchR(pc),a3
+	beq.s	.t
 	movea.l	#RevRinkTiles+2,a2
-.l	move.w	(a3)+,d2
+	lea	PcsBenchR(pc),a3
+	lea	RinkBenchVR(pc),a4
+.t	move.w	(HomeTeam).w,d0
+	moveq	#0,d1
+	movea.l	sp,a1
+	bsr.w	PcsNib
+	move.w	(VisTeam).w,d0
+	moveq	#1,d1
+	lea	8(sp),a1
+	bsr.w	PcsNib
+	movea.l	sp,a1					;home bench: its own fold
+	bsr.s	PcsBenchRun
+	movea.l	a4,a3					;visitors' copies (none: -1 at once, rink-art without the split)
+	lea	8(sp),a1
+	bsr.s	PcsBenchRun
+	bsr.w	PcsFoTab				;the box doors: the pair's joint table
+	lea	PcsBenchD(pc),a3
+	bsr.s	PcsBenchRun
+	lea	16(sp),sp
+	movem.l	(sp)+,d0-d6/a0-a4
+	rts
+
+PcsBenchRun							;a3 = tile list (-1 ends), a2 = the rink's tiles, a1 = nibble table, d6 = 1: chars the
+.l	move.w	(a3)+,d2				;full crest overwrote go to their copy at XIceHold
 	bmi.s	.x
 	movea.l	a2,a0
 	move.w	d2,d3
 	lsl.w	#5,d3
 	adda.w	d3,a0
 	add.w	(rinkvrcset).w,d2
+	if	EXPANSION
+	tst.w	d6
+	beq.s	.v
+	move.w	d2,d3
+	sub.w	(XIceFirst).w,d3
+	bcs.s	.v
+	cmp.w	(XIceExtra).w,d3
+	bcc.s	.v
+	addi.w	#XIceHold,d3
+	move.w	d3,d2
+.v
+	endif
 	move.w	d2,d1
 	lsl.w	#5,d1
 	moveq	#16,d0
 	jsr	(remap).l
 	bra.s	.l
-.x	movem.l	(sp)+,d0-d3/a0-a3
-	rts
-PcsBenchN	dc.w	257,258,259,260,261,262,263,267,268,269,270,271,274,-1
-PcsBenchR	dc.w	257,258,259,260,261,262,263,267,268,269,270,271,277,-1
+.x	rts
+
+PcsBenchN	dc.w	257,258,259,260,261,262,263,268,269,270,271,274,-1
+PcsBenchR	dc.w	257,258,259,260,261,262,263,268,269,270,271,277,-1
+PcsBenchD	dc.w	267,-1
+	include	..\Extracted\NHL94\Graphics\RinkBench.asm
 
 PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 byte nibble table)
 	movem.l	d0-d3/a0/a2,-(sp)

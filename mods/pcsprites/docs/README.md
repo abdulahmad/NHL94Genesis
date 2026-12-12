@@ -32,8 +32,8 @@ skater (NHL 95 PC's anthem frame 369 drawn in the jersey's template, as its in-g
 row 9 under the banner, pads stacked in their column from row 11. Lines 2 and 3 hold the skaters, so the pads and
 numbers are loaded through remaps into colours the screen leaves free in lines 0 and 1. The season file tests the
 `PCSPR` define (SNASM /e names are at most 8 letters). The choice is kept with its team and side (PcsJTeam/PcsJSel);
-PcsPick uses it everywhere (players, box men, crest, centre ice colours). The face-off close-up and bench tiles keep
-the home/away pair's joint table (pcsfolut.bin), so an alternate there is the nearest of its colours. Without the
+PcsPick uses it everywhere (players, box men, crest, centre ice colours, benches). The face-off close-up and the box
+doors keep the home/away pair's joint table (pcsfolut.bin), so an alternate there is the nearest of its colours. Without the
 season mod there is no selector (each side wears its own jersey).
 
 ## Frames
@@ -51,7 +51,14 @@ template. In play the home team's bank sits in window 6 ($300000), the visitors'
 
 ## Known
 
-Face-off close-up: one copy of its tiles serves both teams (no VRAM for a second), recoloured through a joint table per home/visitor pair (pcsfolut.bin). Bench doors still use the stock slot order. Shot blocks are in the data, no game code
+Face-off close-up: one copy of its tiles serves both teams (no VRAM for a second), recoloured through a joint table per home/visitor pair (pcsfolut.bin). Bench doors still use the stock slot order.
+
+Benches: the cartridge draws both benches from one set of rink tiles (home in palette line 2, visitors in line 3). This mod
+needs `rink-art`, whose `rinkArt.js` gives the visitors' bench its own copy of the 12 bench tiles (before the centre ice
+crest's 24; `Extracted/NHL94/Graphics/RinkBench.asm` names them). PcsBenchFix sends the home bench and the visitors' copy
+through each jersey's own slot table (PcsLut: each cartridge team colour to the nearest colour of the template, as the
+centre ice crest), so each bench looks like the cartridge's in its team's PC colours. A full-circle centre ice (expansion)
+that overwrites a copy has it redone at its XIceHold copy (PcsBenchFixHold, after XIceFree). Shot blocks are in the data, no game code
 uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.
 
 ## The prebuild

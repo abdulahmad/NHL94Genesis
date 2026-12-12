@@ -12,6 +12,9 @@
     "pcsprites\\pcspool.asm"
   ],
   "prebuild": "pcsprites.js",
+  "needs": [
+    "rink-art"
+  ],
   "defines": {
     "PCSPR": 1
   },

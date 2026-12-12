@@ -4,7 +4,7 @@ Redraws the cartridge's rink picture from your ROM at build time (rinkArt.js) fo
 
 ## How it works
 
-The shared part of the rink mods (hidden: ticked by `rink-solid`, `rink-modern`, `ice-white`, `bench-floor` and `arenas`).
+The shared part of the rink mods (hidden: ticked by `rink-solid`, `rink-modern`, `ice-white`, `bench-floor`, `arenas` and `pcsprites`).
 Its patch points the two `incbin` lines of the rink pictures in `graphics94.asm` at `IceRink94mod.map.jim` and
 `IceRink94Reversemod.map.jim`, and its prebuild `rinkArt.js` writes those from the cartridge's own pictures. The drawing is two
 pure functions, `redraw(jimBytes, name, {mods, crease})` and `arenaMaps(pictures)`, so NHL9X Studio's ROM mods page runs the same
@@ -45,7 +45,11 @@ loaded. New tiles first take the place of tiles the redrawn rink no longer uses;
 
 ## Build
 
-Hidden: not in the `npm run mods` menu. It comes with `arenas`, `bench-floor`, `ice-white`, `rink-modern`, `rink-solid`.
+Hidden: not in the `npm run mods` menu. It comes with `arenas`, `bench-floor`, `ice-white`, `rink-modern`, `rink-solid`, `pcsprites`.
+
+With `pcsprites`, the visitors' bench (the line 3 cells of the 12 bench tiles; the box door 267 stays shared) gets its own
+copy of those tiles, laid before the crest's 24 (12 more VRAM tiles), and `RinkBench.asm` lists them for pcsprites'
+PcsBenchFix, which colours each bench in its own team's jersey.
 
 What the build reads:
 
