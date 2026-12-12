@@ -10,6 +10,8 @@
 //   npm run mods -- --set LEAGUE_CREST=turned ...   a mod's setting ("settings" in its mod.json), kept with the picks
 //   npm run mods -- --name "MY ROM"  the ROM's name on the boot screen (in place of MODDED ROM), kept with the picks
 //   npm run mods -- --league NAME    the league: a folder in leagues/ (or a path) built in with the expansion mod; cartridge = its own
+//   npm run mods -- --also NAME,NAME  more rosters in the same ROM (the expansion mod: the same team count as --league's;
+//                                    each one an SSF2 bank, picked on the boot screen; a 7 MB ROM or bigger)
 //   npm run mods -- --sizes extended the ROM sizes with the PC sprites (default 4,10,32; extended 4,7,8,10,15,32; or a list)
 // Add --no-build to only save the picks. The picks are kept in mods.config.json (local, not committed).
 const { spawnSync } = require('child_process');
@@ -32,6 +34,13 @@ let leagueName = lib.readLeague();
     const li = args.findIndex((a) => a === '--league' || a.startsWith('--league='));
     if (li >= 0) { leagueName = args[li].includes('=') ? args[li].slice(9) : args[li + 1] || ''; args.splice(li, args[li].includes('=') ? 1 : 2); }
     try { leagueName = lib.league(leagueName).name; } catch (e) { console.error(e.message); process.exit(1); }
+}
+// --also NAME,NAME (or --also=...): more rosters in the ROM (expansion, LEAGUE_SET=A;B;...: tools/league/multi.js)
+let alsoLeagues = [];
+{
+    const ai = args.findIndex((a) => a === '--also' || a.startsWith('--also='));
+    if (ai >= 0) { alsoLeagues = (args[ai].includes('=') ? args[ai].slice(7) : args[ai + 1] || '').split(',').filter(Boolean); args.splice(ai, args[ai].includes('=') ? 1 : 2); }
+    try { alsoLeagues = alsoLeagues.map((n) => { const l = lib.league(n); if (!l.dir) throw new Error(`--also ${n}: not a league folder`); return l.dir; }); } catch (e) { console.error(e.message); process.exit(1); }
 }
 // --name "TEXT" (or --name=TEXT): the ROM's name on the boot screen; the saved one otherwise
 let romName = lib.readRomName();
@@ -253,7 +262,8 @@ function build(picks) {
     }
     let order, env;
     try { const r = lib.resolve(picks); order = r.map((m) => m.name); env = lib.settingsEnv(r, settings); } catch (e) { console.error(e.message); return 1; }
-    if (L.kind !== 'cartridge' && L.kind !== 'segacd' && L.dir) env.LEAGUE_SET = L.dir;
+    if (L.kind !== 'cartridge' && L.kind !== 'segacd' && L.dir) env.LEAGUE_SET = [L.dir, ...alsoLeagues].join(';');
+    if (alsoLeagues.length && !(env.LEAGUE_SET || '').includes(';')) { console.error('--also needs a league (--league NAME) built in with the expansion mod'); return 1; }
     env.ROM_NAME = romName;
     console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}${order.includes('pcsprites') ? ` + ${(process.env.ROM_SIZES || '4,10,32')} MB sizes (output/${romFileFor(picks).replace(/\.bin$/, '-<N>mb.bin')})` : ''}`);
     console.log(`  ${leagueText()}`);
