@@ -229,12 +229,12 @@ XLoadHomeTeamGfx	;LoadHomeTeamGfx when byte 0(a2) is 2 (ART_ICE_FULL, docs/CENTR
 		bsr.w	XIceLe
 		move.w	d0,d3				;forward patch count
 		lea	10(a3),a2			;tile bytes
-		if	PCSPR
-		jsr	(PcsRomIn).l			;the full path never enters PcsHomeGfx, which is
-		jsr	(PcsBenchFix).l			;where the bench tiles get the template's slots
-		jsr	(PcsRomOut).l
-		endif
 		bsr.w	XIceFree
+		if	PCSPR
+		jsr	(PcsRomIn).l			;the full path never enters PcsHomeGfx, which is where the
+		jsr	(PcsBenchFixHold).l		;bench tiles get each team's slots (after XIceFree: a bench
+		jsr	(PcsRomOut).l			;tile the crest overwrites is redone at its XIceHold copy)
+		endif
 		sub.w	d5,d4				;first main char = EASNcset - nMain
 		tst.w	d5
 		beq.s	.f6
