@@ -15,7 +15,9 @@ const set = process.env.LEAGUE_SET && (process.env.NHL94_MODS || 'expansion').sp
 const size = Number(process.env.PCS_SIZE || 0), want = size >= 999 ? 'max' : size > 4 ? (size - 4) * 2 : 0;   // (999: unlimited, every template)
 const bankCount = (d) => { const f = path.join(d, 'pcsbanks.bin'); return fs.existsSync(f) ? fs.statSync(f).size / 0x80000 : 0; };
 let src = path.join(out, `pcs-${set}`);
-if (want && bankCount(src) !== want) {
+// PCS_SIZE 4: the 4 MB file's own data, more base templates and no banks (npm run pcs:data -- <set> --base4 N)
+if (size === 4) src = path.join(src, 'base4');
+else if (want && bankCount(src) !== want) {
     const s2 = path.join(src, `ssf${want}`);
     if (!fs.existsSync(path.join(s2, 'pcsbanks.bin'))) {
         console.error(`pcsprites: no PC sprite data for a${want === 'max' ? 'n unlimited' : ` ${size} MB`} ROM (${want === 'max' ? 'every template' : want + ' SSF2 banks'}) of the ${set} league: make it with npm run pcs:data -- ${set} --banks ${want} (mods/pcsprites/docs/PIPELINE.md)`);

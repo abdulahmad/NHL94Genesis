@@ -80,7 +80,7 @@ Step 5 runs `gen7.py`, `box.py` and `anthem7.py` in one Python (they use gen7's 
 | Variable | Option B (the league cart, 12-08) | Meaning |
 | --- | --- | --- |
 | `PCS_SET` | `current` | `93-94` = the cartridge's 26 teams and stock palettes; `current` = the league in `PCS_LEAGUE` |
-| `PCS_NBASE` | `5` (npm run pcs:data) | base templates (in the 4 MB cartridge); the rest go to SSF2 banks |
+| `PCS_NBASE` | `5` (npm run pcs:data; `--base4 N`: the 4 MB file's own data, N base templates, `output/pcs-<set>/base4/`) | base templates (in the 4 MB cartridge); the rest go to SSF2 banks |
 | `PCS_EXTRA` | `12` (default) | SSF2 templates, one per 512 KB bank (`npm run pcs:data -- SET --banks 6,8,22,56` makes the data for the other ROM sizes in `output/pcs-SET/ssfN/`; `--reuse` runs only step 5 when steps 1-3's files are there) |
 | `PCS_TABHIGH` | `1` | the jersey tables past 2 MB, beside the pool (a league cartridge has no room below 2 MB) |
 | `MAXP` | `6` | most sprite pieces in a frame's layout |

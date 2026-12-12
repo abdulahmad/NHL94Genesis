@@ -320,7 +320,7 @@ const romFile = modded ? modsLib.romFile(modList.filter((m) => m.name !== 'ssffs
     dev: !seg && mode === 'dev', league: !!league }) : null;
 const final = romFile ? romFile.file : `nhl94${!seg && mode === 'dev' ? '-dev' : ''}.bin`;
 const sizeName = (f, mb) => f.replace(/\.bin$/, mb === UNLIMITED ? '-unlimited.bin' : `-${mb}mb.bin`);
-const mod = path.join(OUT, childSize ? sizeName(final, childSize) : final);
+const mod = path.join(OUT, childSize ? sizeName(final, childSize) : final);   // (4: the 4 MB file's own build, -4mb.bin, then put in place of the base one)
 
 // output/obj/ is shared by all builds: empty it so this build cannot pick up another build's intermediates.
 fs.rmSync(OBJ, { recursive: true, force: true });
@@ -453,7 +453,7 @@ fs.mkdirSync(OBJ, { recursive: true });
         const lst = () => { const a = path.join(BUILD, `${oname}.lst`), b = path.join(BUILD, `${oname} .lst`); if (fs.existsSync(a)) fs.renameSync(a, b); };
         return Promise.resolve(r).then((x) => { lst(); return x; });
     };
-    const defs = { CHECKSUM: checksum, LEAGUE: league, MEASURE: 0 };   // the mods' own switches are in modsrc/moddefs.inc; MEASURE 1 = lowFill's measuring assemble (past the room checks)
+    const defs = { CHECKSUM: checksum, LEAGUE: league, MEASURE: 0, PCS4MB: childSize === 4 ? 1 : 0 };   // the mods' own switches are in modsrc/moddefs.inc; MEASURE 1 = lowFill's measuring assemble (past the room checks)
     // a mod with "relocate" (expansion: the league's pointers into the first 1 MB) gets the stock and this build's
     // listings when the other mods move that megabyte: the stock src/ is assembled, this build once, the mod's script
     // moves its pointers, then the real assemble
@@ -563,7 +563,9 @@ fs.mkdirSync(OBJ, { recursive: true });
     if (modList.some((x) => x.name === 'pcsprites')) {
         const { ssf2 } = require(path.join(ROOT, 'mods', 'pcsprites', 'ssf2.js'));
         const have = fs.existsSync(path.join(OUT, 'pcs', 'pcsbanks.bin')) ? fs.statSync(path.join(OUT, 'pcs', 'pcsbanks.bin')).size / 0x80000 : 0;
-        if (childSize) {
+        if (childSize === 4) {
+            both = `\n4 MB cartridge ${rel(mod)} (its own base templates, output/pcs-<set>/base4/)`;
+        } else if (childSize) {
             try {
                 const s = ssf2(fs.readFileSync(mod));
                 fs.writeFileSync(mod, s.rom);
@@ -572,6 +574,9 @@ fs.mkdirSync(OBJ, { recursive: true });
         } else {
             for (const f of fs.readdirSync(OUT)) if (f.startsWith(final.replace(/\.bin$/, '-')) && /-(\d+mb|ssf2)\.bin$/.test(f)) fs.unlinkSync(path.join(OUT, f));
             const lines = [`4 MB cartridge ${rel(mod)}`];
+            // a 4 MB file with its own data (more base templates past $300000: no banks to page): built again after this
+            const setTxt = path.join(OUT, 'pcs', 'SET.txt'), pcsSet = fs.existsSync(setTxt) ? fs.readFileSync(setTxt, 'utf8').trim() : '93-94';
+            if (romSizes.includes(4) && fs.existsSync(path.join(OUT, `pcs-${pcsSet}`, 'base4', 'pcspool.bin'))) { sizeJobs.push(4); lines[0] += ' (base for the bigger sizes; its own 4 MB build next)'; }
             for (const mb of romSizes.filter((x) => x > 4)) {
                 if ((mb - 4) * 2 === have && mb < 32) {
                     const out = path.join(OUT, sizeName(final, mb));
@@ -606,9 +611,13 @@ if (!seg && (mode === 'dev' || mode === 'season' || modded)) {
 
 // 8. the other ROM sizes (--sizes): this build again for each, with that size's PC sprite data (PCS_SIZE)
 for (const mb of sizeJobs) {
-    console.log(`\n${c.bold(`${sizeLabel(mb)} cartridge`)} (${mb === UNLIMITED ? 'every' : (mb - 4) * 2} SSF2 template banks${mb >= 32 ? ', ssf-fs' : ''})`);
+    console.log(`\n${c.bold(`${sizeLabel(mb)} cartridge`)} (${mb === 4 ? 'its own base templates, no' : mb === UNLIMITED ? 'every' : (mb - 4) * 2} SSF2 template banks${mb >= 32 ? ', ssf-fs' : ''})`);
     const r = require('child_process').spawnSync(process.execPath, [__filename, ...args.filter((a, k) => a !== '--sizes' && args[k - 1] !== '--sizes')],
         { cwd: ROOT, env: { ...process.env, PCS_SIZE: String(mb) }, stdio: 'inherit' });
-    if (r.status !== 0) console.log(c.yellow(`warning: no ${sizeLabel(mb)} cartridge (its build stopped: above)`));
+    if (r.status !== 0) console.log(c.yellow(`warning: no ${sizeLabel(mb)} cartridge (its build stopped: above)${mb === 4 ? `; ${rel(mod)} keeps the base templates` : ''}`));
+    else if (mb === 4 && fs.existsSync(path.join(OUT, sizeName(final, 4)))) {
+        fs.renameSync(path.join(OUT, sizeName(final, 4)), mod);
+        console.log(`4 MB cartridge ${rel(mod)}: its own base templates`);
+    }
 }
 })();

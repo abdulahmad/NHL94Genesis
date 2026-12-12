@@ -27,7 +27,11 @@ const argv = process.argv.slice(2);
 const bi = argv.indexOf('--banks');
 const banks = bi >= 0 ? argv[bi + 1].split(',').map((n) => (n === 'max' ? 'max' : Number(n))).filter((n) => n === 'max' || (n > 0 && n !== 12)) : [];   // (max: every template, the unlimited ROM)
 const reuse = argv.includes('--reuse');
-const sets = argv.filter((a, k) => !a.startsWith('--') && argv[k - 1] !== '--banks');
+// --base4 N: also the data for the 4 MB file alone, N base templates and no SSF2 banks (output/pcs-<SET>/base4/): with no
+// banks to page, its pool and tables may pass $300000 (the build's 4 MB size uses it when it is there)
+const b4 = argv.indexOf('--base4');
+const base4 = b4 >= 0 ? Number(argv[b4 + 1]) : 0;
+const sets = argv.filter((a, k) => !a.startsWith('--') && argv[k - 1] !== '--banks' && argv[k - 1] !== '--base4');
 if (!sets.length) sets.push('93-94');
 const run = (args, env) => {
     console.log(`  ${py} ${args.join(' ')}`);
@@ -61,6 +65,10 @@ for (const set of sets) {
     }
     if (!done || !fs.existsSync(path.join(out, 'pcsbanks.bin'))) run(['rom.py'], env);
     console.log(`pcs:data ${set}: output/pcs-${set}/`);
+    if (base4) {
+        run(['rom.py'], { ...env, PCS_NBASE: String(base4), PCS_EXTRA: '0', PCS_OUT: path.join(out, 'base4') });
+        console.log(`pcs:data ${set}: output/pcs-${set}/base4/ (${base4} base templates, the 4 MB file)`);
+    }
     for (const n of banks) {
         const o = path.join(out, `ssf${n}`);
         run(['rom.py'], { ...env, PCS_EXTRA: n === 'max' ? '999' : String(n), PCS_OUT: o });
