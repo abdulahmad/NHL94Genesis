@@ -21,7 +21,7 @@ RAM_OFF_OptPen = 0xD056
 TEAM_OFF_pchecks = 0x11C
 
 pf2fight = 0
-pfteam = 3
+pfteam = 6  # (ram94.asm: 0 home, 1 away)
 
 
 @dataclass
@@ -42,6 +42,11 @@ class Players:
     pchecks_away: dict[int, int] | None = None
     pf2fight_a3: int = 0
     pf2fight_a2: int = 0
+    position_a3: int = 4  # 0 goalie, 1 l.def, 2 r.def, 3 l.wing, 4 centre, 5 r.wing
+    position_a2: int = 4
+    alock_a3: int = 0  # pfalock: knocked down
+    alock_a2: int = 0
+    clock_stopped: int = 0  # gmode gmclock
 
     def __post_init__(self):
         if self.pchecks_home is None:
@@ -82,14 +87,9 @@ def setinst(need: int, pl: Players, mov: str) -> None:
 
 def roll92(pl: Players, mode: int, rand_raw: int) -> bool:
     """Port 92 roll (mode 2 or 3). rand_raw is randomd0(range) before +64."""
-    if mode == 3 and (pl.fighting_a3 < 2 or pl.fighting_a2 < 2):
-        return False
     agg = (0x28 - pl.aggress_a3 - pl.aggress_a2) & 0xFFFF
     range_ = (agg << 7) & 0xFFFF
-    if range_ <= 0:
-        r = 0
-    else:
-        r = rand_raw
+    r = rand_raw % (range_ + 1)  # (the harness's randomd0 stub: the same draw reduced to the range)
     roll = (r + 64) & 0xFFFF
     impact_sum = (pl.impact_a3 + pl.impact_a2) & 0xFFFF
     if roll <= impact_sum:
@@ -121,13 +121,16 @@ def decide_start(
     pl.pf2fight_a3 = 0
     pl.pf2fight_a2 = 0
     fight = False
-    if mode != 2 and pl.impact_a3 >= 10 and pl.impact_a2 >= 10:
+    # each game's own tests (hockey93.asm / hockey.asm checkfight)
+    ok93 = not pl.alock_a3 and not pl.alock_a2 and pl.position_a3 != 0 and pl.position_a2 != 0 and not pl.clock_stopped
+    ok92 = (pl.position_a3 & pl.position_a2) != 0
+    if mode != 2 and ok93 and pl.impact_a3 >= 10 and pl.impact_a2 >= 10:
         need = max(0, 0x28 - chk_cnt)
         need = (need >> 2) + 0xA
         setinst(need, pl, "a3")
         setinst(need, pl, "a2")
         fight = pl.pf2fight_a3 != 0
-    if not fight and mode != 1:
+    if not fight and mode != 1 and ok92:
         if rand_raw is not None:
             fight = roll92(pl, mode, rand_raw)
         elif rng is not None:
