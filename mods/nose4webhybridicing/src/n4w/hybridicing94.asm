@@ -4,6 +4,13 @@
 ;	it is called. Goalies and players off the ice are not in the race. The cartridge waits for a touch instead.
 
 N4WHybridIcing						;PuckIChk, the puck past the goal line outside the crease width
+	IF ROSTERS
+	tst.b	(LgRuleIcing).l			;(several rosters: this roster's rule; touch icing, the cartridge's)
+	bne.s	.hybrid
+	bset	#ifcgl,(iflags).w
+	rts
+.hybrid
+	ENDIF
 	movem.l	d0-d7/a0-a3,-(sp)
 	move.w	#$46,d4				;the dot: x +-70 on the puck's side, y +-206 at this end
 	tst.w	(puckx).w

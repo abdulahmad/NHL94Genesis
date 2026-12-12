@@ -28,7 +28,11 @@ arSTop	equ	14
 arSBot	equ	16
 arRev	equ	18
 
+	IF ROSTERRINKS
+	include	expansion\league_arenas.asm	;(several rosters: each one's arena rinks, in its league: getLeague.js)
+	ELSE
 	include	..\Extracted\NHL94\Graphics\Arenas.asm
+	ENDIF
 
 ArenaSetup							;setupice: st (Zamx).w and move.w #$800,d0, and this game's arena from the
 									;home team
@@ -36,6 +40,26 @@ ArenaSetup							;setupice: st (Zamx).w and move.w #$800,d0, and this game's are
 	movem.l	d1/a0-a1,-(sp)
 	suba.l	a1,a1					;no arena
 	movea.l	#ArenaTeams,a0
+	IF ROSTERS
+	tst.b	(LgRuleArenas).l		;(several rosters: this roster's rule, and its own BOS, BUF and CHI: LgArenaTeams)
+	beq.s	.set
+	movem.l	d2/a2,-(sp)
+	lea	(LgArenaTeams).l,a2
+.rloop
+	tst.w	(a0)+
+	bmi.s	.rset
+	moveq	#0,d2
+	move.b	(a2)+,d2
+	cmp.w	(HomeTeam).w,d2
+	bne.s	.rnext
+	movea.l	(a0),a1
+.rnext
+	addq.w	#4,a0
+	bra.s	.rloop
+.rset
+	movem.l	(sp)+,d2/a2
+	bra.s	.set
+	ENDIF
 .loop								;each arena's home team
 	move.w	(a0)+,d1
 	bmi.s	.set
@@ -56,7 +80,11 @@ ArenaGet							;a1 = the record of the view: the arena's, or its reverse angle r
 	movea.l	(ArenaRec).w,a1
 	btst	#4,(sflags4).w			;reverse angle replay
 	beq.s	.x
+	IF ROSTERRINKS
+	adda.l	arRev(a1),a1			;(several rosters: an offset, getLeague.js)
+	ELSE
 	movea.l	arRev(a1),a1
+	ENDIF
 .x									;done
 	rts
 
@@ -230,7 +258,11 @@ ArenaMapRev							;updatescroll's movea.l #RevRinkTilelist,a0: the arena's rever
 	tst.l	(ArenaRec).w
 	beq.s	.x
 	movea.l	(ArenaRec).w,a0
+	IF ROSTERRINKS
+	adda.l	arRev(a0),a0			;(several rosters: an offset)
+	ELSE
 	movea.l	arRev(a0),a0
+	ENDIF
 .x									;done
 	move.w	(sp)+,ccr
 	rts

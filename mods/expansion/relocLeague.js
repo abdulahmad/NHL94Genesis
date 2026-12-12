@@ -40,7 +40,10 @@ function sourceLabels(file) {
 }
 const R = sourceLabels(retailLst), B = sourceLabels(buildLst);
 const pairs = [];
-for (const [k, v] of R) if (B.has(k) && v < 0x100000) pairs.push([v, B.get(k), k]);
+// (a stock label the build made an equ of, elsewhere: the rinks with several rosters, in each roster's league. Only the
+// directory may point there, as at dropped art: such a pointer becomes 0)
+const GONE = new Set(['Rinktilelist', 'RevRinkTilelist']);
+for (const [k, v] of R) if (v < 0x100000 && (B.has(k) || GONE.has(k))) pairs.push([v, B.has(k) ? B.get(k) : null, k]);
 pairs.sort((a, b) => a[0] - b[0]);
 if (pairs.length < 100) { console.error(`relocLeague: only ${pairs.length} labels in both listings`); process.exit(1); }
 const MOD_DATA = new Set(['Rinktilelist', 'RevRinkTilelist', 'Sprites', 'Spritetiles', 'frameSprData']);   // (pcsprites' spriteTrim.js cuts the sprite tiles)
@@ -70,7 +73,7 @@ function map(p, where = -1) {
     let lo = 0, hi = pairs.length - 1, k = -1;
     while (lo <= hi) { const mid = (lo + hi) >> 1; if (pairs[mid][0] <= p) { k = mid; lo = mid + 1; } else hi = mid - 1; }
     if (k < 0) throw new Error(`$${p.toString(16)}: no label below it`);
-    if (dropped.has(pairs[k][2])) {
+    if (dropped.has(pairs[k][2]) || pairs[k][1] === null) {
         if (where >= dirFrom && where < dirTo) { zeroed++; return 0; }   // (a tool's pointer to stock art this build dropped)
         throw new Error(`$${p.toString(16)} (${pairs[k][2]}) was dropped from the build (mod.json "drops") but the league reads it`);
     }

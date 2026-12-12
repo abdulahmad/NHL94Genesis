@@ -28,7 +28,7 @@ const MOST = ['LgTeams', 'LgPlayoffTeams'];
 const MARKS = new Set(['LgSeasonScheduleEnd']);
 // LgFacts: each roster's own numbers, at the same place in every roster's league (after its tables; window 2 follows the
 // roster, so the code reads them there): +0 teams (word), +2 playoff teams (word), +4 the schedule's end (long), +8 the
-// rules (FACT_RULES bytes: rulesBytes)
+// rules (5 bytes: mods.lib.js rulesBytes), +13 the arenas' home teams (3 bytes)
 const FACT_RULES = 8, FACT_BYTES = 8 + FACT_RULES;
 
 function readRoster(dir) {
@@ -66,7 +66,11 @@ function photoRecords(raw) {
 }
 
 // rules: one array of FACT_RULES bytes a roster (getLeague.js: rulesBytes of its format.ini), else zeros
-function layout(dirs, outDir, rules = []) {
+// (the teams by number, from league.inc's notes: the PC sprites mod's jerseys are roster 1's, by team number)
+const abbrs = (r) => [...r.inc.matchAll(/^;\s*team\s+\d+ (\w+):/gm)].map((m) => m[1]).join(' ');
+// parts: { names: [label...], bufs: [[Buffer a name] a roster], dma: [label...] }: more data each roster has its own of, after LgFacts (the
+// rink pictures: getLeague.js); each part at one place in every roster (the biggest one's size), named in league.inc
+function layout(dirs, outDir, rules = [], parts = null) {
     if (dirs.length < 2) throw new Error('multi.js: two rosters or more');
     const R = dirs.map(readRoster);
     const first = R[0];
@@ -95,7 +99,17 @@ function layout(dirs, outDir, rules = []) {
         p += sizes[i];
     }
     const factsAt = (newFrom[newFrom.length - 1] + sizes[sizes.length - 1] + 1) & ~1;
-    const bytes = factsAt + FACT_BYTES - BASE;
+    // (the parts: each even; those parts.dma names (the rink's tiles: the VDP's DMA reads them) cross no 128 KB boundary)
+    const partAt = [];
+    let pend = factsAt + FACT_BYTES;
+    if (parts) parts.names.forEach((nm, j) => {
+        const n = Math.max(...parts.bufs.map((b) => b[j].length));
+        let p = (pend + 1) & ~1;
+        if ((parts.dma || []).includes(nm) && (p >>> 17) !== ((p + n - 1) >>> 17)) p = ((p >>> 17) + 1) << 17;
+        partAt.push(p);
+        pend = p + n;
+    });
+    const bytes = pend - BASE;
     const most = Object.fromEntries(MOST.map((k) => [k, Math.max(...R.map((r) => r.eq.get(k) || 0))]));
     if (bytes > 0x80000) throw new Error(`the common layout is ${bytes} bytes: past window 2's 512 KB`);
     // the photos: every roster's records, each one stored once
@@ -127,7 +141,11 @@ function layout(dirs, outDir, rules = []) {
         dest.writeUInt16BE(r.eq.get('LgPlayoffTeams') || 0, f + 2);
         const se = r.eq.get('LgSeasonScheduleEnd');
         dest.writeUInt32BE(se ? move(se - 1) + 1 : 0, f + 4);   // (the end of the schedule: its last byte moved, plus one)
-        Buffer.from(rules[k] || []).subarray(0, FACT_RULES).copy(dest, f + 8);
+        Buffer.from(rules[k] || []).subarray(0, 5).copy(dest, f + 8);
+        // (+13: the arenas mod's home teams, Boston Garden, the Aud, Chicago Stadium: this roster's BOS, BUF, CHI, $FF none)
+        if (parts) parts.names.forEach((nm, j) => parts.bufs[k][j].copy(dest, partAt[j] - BASE));
+        const ab = abbrs(r).split(' ');
+        ['BOS', 'BUF', 'CHI'].forEach((a, j) => { const t = ab.indexOf(a); dest[f + 13 + j] = t < 0 ? 0xFF : t; });
         const rel = [];
         for (const [kind, off] of r.rel) {
             const at = BASE + off, nat = move(at);
@@ -155,7 +173,8 @@ function layout(dirs, outDir, rules = []) {
             const m = line.match(/^(Lg\w+) equ \$([0-9A-F]+)\s*$/);
             if (!m) return line;
             const v = parseInt(m[2], 16);
-            if (m[1] === 'LgBytes') return `LgBytes equ $${bytes.toString(16).toUpperCase()}\nLgFacts equ $${factsAt.toString(16).toUpperCase()}`;
+            if (m[1] === 'LgBytes') return `LgBytes equ $${bytes.toString(16).toUpperCase()}\nLgFacts equ $${factsAt.toString(16).toUpperCase()}` +
+                (parts ? parts.names.map((nm, j) => `\n${nm} equ $${partAt[j].toString(16).toUpperCase()}`).join('') : '');
             if (m[1] === 'LgEnd') return `LgEnd equ $${(BASE + bytes).toString(16).toUpperCase()}`;
             if (m[1] === 'LgPhotoBytes') return `LgPhotoBytes equ $${mergedLen.toString(16).toUpperCase().padStart(6, '0')}`;
             if (v >= BASE && v <= BASE + r.bin.length) return `${m[1]} equ $${move(v).toString(16).toUpperCase().padStart(6, '0')}`;
@@ -176,8 +195,6 @@ function layout(dirs, outDir, rules = []) {
         const d = a.findIndex((l, i) => l !== b[i]);
         throw new Error(`${o}: league.inc differs from roster 1's: ${a[d]} / ${b[d]}`);
     }
-    // (the teams by number, from league.inc's notes: the PC sprites mod's jerseys are roster 1's, by team number)
-    const abbrs = (r) => [...r.inc.matchAll(/^;\s*team\s+\d+ (\w+):/gm)].map((m) => m[1]).join(' ');
     const differ = R.slice(1).filter((r) => abbrs(r) !== abbrs(first)).map((r) => r.dir);
     return { rosters: out, bytes, facts: factsAt, teams: R.map((r) => r.eq.get('LgTeams')), photos: mergedLen, photosEach: R.map((r) => r.photos.length), teamsDiffer: differ };
 }

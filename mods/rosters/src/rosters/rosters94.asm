@@ -48,6 +48,7 @@ LgRuleIcing	equ	LgNowRules+1	;hybrid icing
 LgRuleRink	equ	LgNowRules+2	;rink markings: 0 the cartridge's, 1 solid, 2 modern
 LgRuleArenas	equ	LgNowRules+3	;arena rinks
 LgRuleLines	equ	LgNowRules+4	;four lines
+LgArenaTeams	equ	LgNowRules+5	;3 bytes: the arenas' home teams (BOS, BUF, CHI; $FF none)
 
 LgTeamLimit							;ChangeOption, d4 = the limit of line d7: the team lines' is this roster's teams
 	cmpi.w	#4,d7
@@ -114,7 +115,19 @@ LgRosterBoot						;Begin, after InitSaveRAM: the save's roster in window 2
 	move.w	d2,(LgRosterNow).w
 	move.w	d2,d0
 	bsr.s	LgRosterPage
+	bsr.w	LgRosterRules
 	movem.l	(sp)+,d0-d2/a0-a1
+	rts
+
+LgRosterRules						;the menu lines this roster's rules set (format.ini [rules]): Lines (fourlines)
+	IF FOURLINES
+	move.w	d0,-(sp)
+	moveq	#0,d0
+	move.b	(LgRuleLines).l,d0
+	move.w	d0,(L4Opt).w
+	move.w	#L4KEY,(L4Magic).w
+	move.w	(sp)+,d0
+	ENDIF
 	rts
 
 LgRosterMine						;eq: the roster in window 2 is the save's. Keeps every register
@@ -172,7 +185,8 @@ LgRosterSet							;play roster d0: its bank, the lines and playoffs it may use, 
 .1	cmp.w	(Opt2team).w,d1
 	bhi.s	.2
 	clr.w	(Opt2team).w
-.2	move.w	#-1,(setuphome).w
+.2	bsr.w	LgRosterRules
+	move.w	#-1,(setuphome).w
 	move.w	#-1,(setupvis).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts

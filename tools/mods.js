@@ -10,8 +10,8 @@
 //   npm run mods -- --set LEAGUE_CREST=turned ...   a mod's setting ("settings" in its mod.json), kept with the picks
 //   npm run mods -- --name "MY ROM"  the ROM's name on the boot screen (in place of MODDED ROM), kept with the picks
 //   npm run mods -- --league NAME    the league: a folder in leagues/ (or a path) built in with the expansion mod; cartridge = its own
-//   npm run mods -- --also NAME,NAME  more rosters in the same ROM (the expansion mod: the same team count as --league's;
-//                                    each one an SSF2 bank, picked on the boot screen; a 7 MB ROM or bigger)
+//   npm run mods -- --also NAME,NAME  more rosters in the same ROM (the expansion mod; any team count, each with its own
+//                                    format.ini rules): each one an SSF2 bank, picked on the setup menu's Roster line
 //   npm run mods -- --sizes extended the ROM sizes with the PC sprites (default 4,10,32; extended 4,7,8,10,15,32; or a list)
 // Add --no-build to only save the picks. The picks are kept in mods.config.json (local, not committed).
 const { spawnSync } = require('child_process');

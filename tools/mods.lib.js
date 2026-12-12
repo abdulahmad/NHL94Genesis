@@ -91,7 +91,11 @@ function resolve(names) {
 function clashes(names) {
     const all = new Map(list().map((m) => [m.name, m]));
     const out = [];
-    for (const n of names) for (const c of (all.get(n) && all.get(n).conflicts) || []) if (names.includes(c)) out.push([n, c]);
+    // (mod.json "conflictsUnless": {"other": "mod"}: no clash with other when mod is there too)
+    for (const n of names) for (const c of (all.get(n) && all.get(n).conflicts) || []) {
+        const unless = ((all.get(n).conflictsUnless) || {})[c];
+        if (names.includes(c) && !(unless && names.includes(unless))) out.push([n, c]);
+    }
     return out;
 }
 
