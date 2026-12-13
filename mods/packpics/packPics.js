@@ -108,14 +108,15 @@ function leaguePointers() {
     return ptrs.filter((v) => v && v < 0x100000);
 }
 const LEAGUE = leaguePointers();
-const RETAIL = LEAGUE && [path.join(ROOT, 'nhl94retail.bin'), path.join(MODSRC, '..', 'nhl94retail.bin')].find((f) => fs.existsSync(f));
-const retailRom = RETAIL ? fs.readFileSync(RETAIL) : null;
+let RETAIL = null;
+if (LEAGUE) { try { RETAIL = require('../../tools/roms.js').romPath('retail'); } catch (e) { /* (said below) */ } }   // (the retail ROM under any name)
+const retailRom = RETAIL && fs.existsSync(RETAIL) ? fs.readFileSync(RETAIL) : null;
 /** why a picture stays raw for the league ('' = it can pack) */
 function leagueHolds(jim) {
     if (!LEAGUE || !LEAGUE.length) return '';
     if (!retailRom) return 'a league, and no nhl94retail.bin to find its pointers in';
     const at = retailRom.indexOf(jim);
-    if (at < 0 || at >= 0x100000) return 'a league, and the picture is not the cartridge\'s own bytes';
+    if (at < 0 || at >= 0x100000) return '';   // (not the cartridge's own bytes, a season screen's from NHL 95: no league pointer can land in it)
     const hit = LEAGUE.find((v) => v >= at && v < at + jim.length);
     return hit === undefined ? '' : `the league points into it ($${hit.toString(16).toUpperCase()})`;
 }
