@@ -7,7 +7,7 @@
   "include": [
     "deluxe\\deluxe94.asm"
   ],
-  "includeHigh": [
+  "includeBoot": [
     "deluxe\\deluxedata94.asm"
   ],
   "prebuild": "deluxeTitle.js",

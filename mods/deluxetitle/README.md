@@ -34,4 +34,4 @@ npm run build -- --mods deluxetitle
 DELUXE_ERA=current npm run build -- --mods deluxetitle
 ```
 
-About 25 KB of data (above the first MB) and 0.5 KB of code; the stock title's 4 pictures are dropped.
+About 25 KB of data and 0.5 KB of code; the stock title's 4 pictures are dropped. The data is `includeBoot`: the title is shown only at power-on (Opening, from Begin), before any SSF2 window is paged, so it goes after the PC sprites pool and its tables and never takes their room below `$300000`.
