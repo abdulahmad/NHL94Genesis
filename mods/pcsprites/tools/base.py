@@ -23,7 +23,13 @@ def bases(j): return {v:unshade(j['col'][v],K[v]) for v in ZZ}
 d=json.load(open(paths.here('tdef.json')))
 LAY={tn:{p:[v for v in d['M'][p][0] if v in ZZ] for p in comps} for tn,comps in d['T']}
 _RC={}
+def _setdir(name):
+    # 'current' = the league the data is made for (PCS_LEAGUE, makeData.js: any set's folder), not always sets/current
+    # (2025-26 sets failed: their extra national teams are not in sets/current; laptop run 2026-12-13)
+    if name == 'current' and paths.LEAGUE and os.path.isdir(paths.LEAGUE): return os.path.basename(os.path.normpath(paths.LEAGUE))
+    return name
 def _romcrests(name):
+    name = _setdir(name)
     if name in _RC: return _RC[name]
     R=paths.rosters(); d={}
     ini=open(f'{R}/sets/{name}/rosters.ini').read().split('\n')
@@ -35,6 +41,7 @@ def _romcrests(name):
             if f.startswith('crestpx='): d[(p[1],p[2])]=f[8:].split(',')
     _RC[name]=d; return d
 def load_set(name):
+    name = _setdir(name)
     if name=='93-94':
         return [dict(name=f"{PCN[t]} {'home' if s==0 else 'away'}", team=PCN[t], side=s, rec=RECS[s][t], col=colours(RECS[s][t])) for s in (0,1) for t in range(28)]
     out=[]; seen=set()
