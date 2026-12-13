@@ -1,7 +1,7 @@
 # The face-off close-up in NHL 95 PC's jersey parts (Abdul 2026-12-12): every pixel of the cartridge's six player frames
-# (FaceOff.anim frames 1-6) is given a part of the PC's player (jersey, yoke, arm stripes, waist lines, pants, socks,
-# helmet: faceoff-parts.json, Abdul's approved map) and drawn through each template as the in-game frames are, so each
-# player wears his own jersey's colours. Frames 1-3 (the front player) wear the jersey's crest: the league's logo for that
+# (FaceOff.anim frames 1-6) is given an NHL 95 PC colour number (jersey, yoke, arm stripes, waist lines, pants, socks,
+# helmet, each shade its own: faceoff-map.json, the map Abdul painted in the mapper, 2026-12-13) and drawn in each jersey's
+# own colours: each colour number goes to the nearest of that jersey's 16 (pcsfolog.bin, pcsfojt.bin). Frames 1-3 (the front player) wear the jersey's crest: the league's logo for that
 # jersey, fitted to 10 x 8, turned 40 degrees clockwise, drawn only on jersey and yoke pixels and one pixel clear of the arm.
 # Exec'd after gen7.py (needs TPL, JREC, KEYS, OUT, np, struct, paths).
 #   pcsfomap.bin : 180 bytes: per cartridge tile of FaceOff.anim (179) its place in a template's block (0-74 frames 1-3,
@@ -10,6 +10,8 @@
 #                  takers are of one hand: the visitors' man's frame packed into the other hand's chars ($FFFF none)
 #   pcsfo.bin    : per base template (TPL order) its block: 151 tiles (4832 bytes) in the template's slots; an SSF2 template's
 #                  block is in its own bank of pcsbanks.bin at $7E000 (its window: $300000 home, $380000 visitors)
+#   pcsfolog.bin : the block (151 tiles) as logical colours, a byte a pixel: 0 blank, 1 shadow, 2 + n the n-th of _PCV
+#   pcsfojt.bin  : per jersey (KEYS order) 2 x 64 bytes: logical colour -> slot, its SSF2 half (its full template) then its base
 #   pcsfocr.bin  : the crest: per jersey (KEYS order) two longs, the file offset of its SSF2 half's list and its base half's;
 #                  a list is word nibble number in the block (2 x byte + 1 for an odd x), byte slot, byte 0, ended by $FFFF
 import json as _json, os as _os, os
@@ -115,14 +117,10 @@ def _pack(fs, other):
 _PAK = {**_pack((1, 2, 3), _SETB), **_pack((4, 5, 6), _SETA)}
 open(f'{OUT}/pcsfopak.bin', 'wb').write(b''.join(struct.pack('>H', _PAK.get(t, 0xFFFF)) for t in range(179)))
 
-_MAP = _json.load(open(paths.here('faceoff-parts.json')))
-_LBL = {f: {(x, y): (p, s) for x, y, p, s in _MAP[str(f)]} for f in range(1, 7)}
-from base import LAY as _LAY, PARTS as _PARTS
-_L = _LAY['universal']
-def _pcv(part, sh):
-    """the PC colour number of a part's shade (light 0, mid 1, dark 2): its colours by brightness, as the mock-ups"""
-    vs = sorted(_L[part], key=lambda v: -_PARTS[v][1])
-    return vs[min(sh, len(vs) - 1)] if len(vs) >= 3 else vs[0] if len(vs) == 1 else vs[1 if sh == 2 else 0]
+_MAP = _json.load(open(paths.here('faceoff-map.json')))['frames']
+_LBL = {f: {(x, y): v for x, y, v in _MAP[str(f)]} for f in range(1, 7)}
+_CRESTV = {0xA1, 0xA2, 0xA3, 0xA5, 0xA6, 0xA7}          # (the crest goes on the body and the yoke lines)
+_ARMV = set(range(0x90, 0x9F))                         # (forearm, arm stripes, upper arm: the crest stays 1 px clear)
 _SKIN, _STICK, _BLACK = {6: 0x85, 7: 0x86}, 0x88, 0x00
 _TAPE = {}
 for _f in range(1, 7):
@@ -131,7 +129,7 @@ for _f in range(1, 7):
 
 def _pcof(f, q, v):
     """the PC colour number a pixel is drawn in"""
-    if q in _LBL[f]: return _pcv(*_LBL[f][q])
+    if q in _LBL[f]: return _LBL[f][q]
     if v in _SKIN: return _SKIN[v]
     if v == 14: return _BLACK if _TAPE[f][0] <= q[0] <= _TAPE[f][1] else _STICK   # (the blade taped black, as the PC's)
     if v in (1, 2): return _BLACK
@@ -195,7 +193,31 @@ def _lab(c):
     h = lambda t: t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
     return (116 * h(Y) - 16, 500 * (h(X) - h(Y)), 200 * (h(Y) - h(Z)))
 
-def _crest_list(T, pal, turned):
+# ---- each jersey's own colours (Abdul 2026-12-12: a template's slots hold no yoke, upper arm or pants of their own) ------
+_PCV = [0x00, 0x85, 0x86, 0x88] + list(range(0x90, 0xC0))
+_LID = {v: 2 + k for k, v in enumerate(_PCV)}; _LID[None] = 1
+assert 2 + len(_PCV) <= 64
+_lg = np.zeros((151, 8, 8), np.uint8)
+for f in range(1, 7):
+    for q, (v, tn, px, py) in _W[f].items(): _lg[_PLACE[tn], py, px] = _LID[_pcof(f, q, v)]
+open(f'{OUT}/pcsfolog.bin', 'wb').write(_lg.tobytes())
+def _jt(j, T, pal):
+    """logical colour -> slot for one half: a jersey colour number to the nearest of the jersey's slots 1-14, skin, stick and
+    black to the template's own slots"""
+    labs = {k: _lab(_rgb(pal[k])) for k in range(1, 15)}
+    out = [0, 15] + [0] * 62
+    for v in _PCV:
+        if v < 0x90: out[_LID[v]] = int(T['lut'][v]); continue
+        lc = _lab(tuple(int(x) for x in j['col'][v]))
+        out[_LID[v]] = min(range(1, 15), key=lambda k: sum((a - b) ** 2 for a, b in zip(lc, labs[k])))
+    return out
+_JT = {}
+for k in KEYS:
+    r = JREC[k]; j = by[f'{k[0]} {k[1]}']
+    _JT[k] = (_jt(j, TPL[r['full'] if r['full'] >= 0 else r['base']], r['pf'] if r['full'] >= 0 else r['pb']), _jt(j, TPL[r['base']], r['pb']))
+open(f'{OUT}/pcsfojt.bin', 'wb').write(b''.join(bytes(a) + bytes(b) for a, b in (_JT[k] for k in KEYS)))
+
+def _crest_list(T, pal, turned, jt):
     """one half's crest pixels: (nibble number, slot), in nibble order"""
     cols = [_rgb(c) for c in pal]; labs = [_lab(c) for c in cols]
     out = []
@@ -205,12 +227,12 @@ def _crest_list(T, pal, turned):
             for xx in range(16):
                 r, g, b, a = turned.getpixel((xx, yy)); q = (cx - 8 + xx, cy - 8 + yy)
                 if a < 24 or q not in _W[f]: continue
-                if not lab.get(q, ('',))[0].startswith(('jersey', 'yolk')): continue          # (behind the arm, glove, stick, waist)
-                if any(lab.get((q[0] + d, q[1]), ('',))[0].startswith(('arm', 'forearm')) for d in (-1, 1)): continue   # (clear of the arm)
-                v, tn, px, py = _W[f][q]; under = cols[int(T['lut'][_pcof(f, q, v)])]
+                if lab.get(q) not in _CRESTV: continue                                         # (behind the arm, glove, stick, waist)
+                if any(lab.get((q[0] + d, q[1])) in _ARMV for d in (-1, 1)): continue          # (clear of the arm)
+                v, tn, px, py = _W[f][q]; us = jt[_LID[_pcof(f, q, v)]]; under = cols[us]
                 c = tuple((k * a + u * (255 - a)) / 255 for k, u in zip((r, g, b), under)); lc = _lab(c)
                 s = min(range(1, 15), key=lambda k: sum((x - y) ** 2 for x, y in zip(lc, labs[k])))
-                if s == int(T['lut'][_pcof(f, q, v)]): continue                                 # (the jersey's own colour: nothing to put in)
+                if s == us: continue                                 # (the jersey's own colour: nothing to put in)
                 out.append(((_PLACE[tn] * 32 + py * 4 + px // 2) * 2 + (px & 1), s))
     return sorted(out)
 
@@ -218,10 +240,10 @@ _cr_head = b''; _cr_lists = []; _seen = {}; _ncrest = 0
 _base_off = len(KEYS) * 8
 for k in KEYS:
     r = JREC[k]; offs = []
-    for half, ti, pal in (('full', r['full'] if r['full'] >= 0 else r['base'], r['pf'] if r['full'] >= 0 else r['pb']), ('base', r['base'], r['pb'])):
+    for hi, (half, ti, pal) in enumerate((('full', r['full'] if r['full'] >= 0 else r['base'], r['pf'] if r['full'] >= 0 else r['pb']), ('base', r['base'], r['pb']))):
         T = TPL[ti]; light = sum(_rgb(pal[int(T['lut'][0xA5])])) > 380
         p = _logo_of(k[0], k[1], light) if _KIND else None
-        lst = _crest_list(T, pal, _turned(p)) if p else []
+        lst = _crest_list(T, pal, _turned(p), _JT[k][hi]) if p else []
         if p: _ncrest += 1
         key = tuple(lst)
         if key not in _seen:
