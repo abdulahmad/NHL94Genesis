@@ -5,6 +5,8 @@
 //                                    Enter/Right open a section or tick a mod, Left/Esc back, Space ticks, B builds, S saves only, Q quits
 //   npm run mods -- organ perf       no menu: build these (and save them as the picks)
 //   npm run mods -- --list           list the mods and the saved picks
+//   npm run mods -- --credits        the credits of the saved picks (or of --preset NAME, or of the mods named): who each
+//                                    mod comes from and the title screen's credit pages (tools/credits.js, mods/credits.json)
 //   npm run mods -- --saved          build the saved picks (mods.config.json) without the menu
 //   npm run mods -- --preset NAME    build a preset's mods (mods/presets.json: cartridge, all-mods, ...)
 //   npm run mods -- --set LEAGUE_CREST=turned ...   a mod's setting ("settings" in its mod.json), kept with the picks
@@ -18,6 +20,7 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 const readline = require('readline');
 const lib = require('./mods.lib');
+const credits = require('./credits');
 // --web: the same picker in your web browser (tools/modsweb.js)
 if (process.argv.includes('--web')) { require('./modsweb').main(); return; }
 
@@ -287,6 +290,24 @@ function walkTree(onNode, onMod) {
 }
 const treeOrder = []; walkTree(() => {}, (m) => treeOrder.push(m));
 
+// the credits of a build: who each ticked mod comes from, then the title screen's pages (the same list the game shows)
+function creditLines(picks, w = 100) {
+    const out = [c.bold('Where these mods come from'), ''];
+    const info = credits.byMod(picks).filter((x) => x.source && !/^Our own/.test(x.source));
+    for (const x of info) {
+        out.push(`  ${x.title}`);
+        out.push(...wrapText(x.source, w - 6).map((l) => '      ' + c.cyan(l)));
+        if (x.credits && x.credits !== x.source) out.push(...wrapText(x.credits, w - 6).map((l) => '      ' + c.dim(l)));
+    }
+    const own = credits.byMod(picks).filter((x) => !x.source || /^Our own/.test(x.source)).map((x) => x.title);
+    if (own.length) out.push('', ...wrapText(`Our own: ${own.join(', ')}`, w - 2).map((l) => '  ' + c.dim(l)));
+    const sizes = (process.env.ROM_SIZES || '4,10,32').split(',').map(Number);
+    const ps = credits.pages(picks, { modern: lib.leagueIsModern(leagueName), ssffs: picks.includes('pcsprites') && sizes.some((n) => n >= 32) });
+    out.push('', c.bold(`The title screen's credits (${ps.length} pages)`), '');
+    ps.forEach((p, i) => out.push(`  ${String(i + 1).padStart(2)}. ${p.lines.filter(Boolean).join(' / ')}` + c.dim(`   ${p.why.length > 60 ? p.why.slice(0, 57) + '...' : p.why}`)));
+    return out;
+}
+
 function printList() {
     const saved = lib.readConfig();
     if (!mods.length) { console.log('No mods in mods/.'); return; }
@@ -367,7 +388,7 @@ function keyMenu(ticked) {
         const list = rowsOf();
         if (at >= list.length) at = list.length - 1;
         const crumb = ['NHL 94 mods', ...path_.map((n) => n.title)].join(' › ');
-        const keys = 'Up/Down move  Enter/Right open  Left/Esc back  Space tick  ,/. setting  N name  B build  S save  Q quit  R recommended';
+        const keys = 'Up/Down move  Enter/Right open  Left/Esc back  Space tick  ,/. setting  N name  C credits  B build  S save  Q quit  R recommended';
         const head = [cut(c.bold(crumb)), ...wrapText(keys, width() - 2).map((l) => '  ' + c.dim(l)), c.cyan(cut('      ' + romNameText())), ''];
         const rows = list.map((r, i) => {
             const sel = i === at, mark = sel ? '>' : ' ';
@@ -445,7 +466,7 @@ function keyMenu(ticked) {
     // N: type the ROM's name (the boot screen shows it in place of MODDED ROM; empty = none)
     // (while the name is typed, the picker's keys are off: before, each letter typed was also a picker key, so an n, b, s or
     // q in the name re-asked, built, saved or quit, and arrows moved the list underneath)
-    let naming = false;
+    let naming = false, showing = false;
     const askName = () => {
         naming = true;
         process.stdin.setRawMode(false);
@@ -486,6 +507,14 @@ function keyMenu(ticked) {
     process.stdin.on('keypress', (s, k) => {
         if (naming) return;
         k = k || {};
+        // C: the credits of the ticked mods (any key back)
+        if (showing) { showing = false; return draw(); }
+        if (k.name === 'c' && !k.ctrl) {
+            showing = true;
+            const ls = creditLines([...ticked], width());
+            out.write('\x1b[H\x1b[2J' + [...ls.slice(0, Math.max(3, (out.rows || 40) - 1)), c.cyan('  Any key: back to the mods')].map((l) => cut(l)).join('\n'));
+            return;
+        }
         const list = rowsOf(), r = list[at] || {};
         dropped = k.name === 'space' || k.name === 'return' || k.name === 'enter' ? dropped : [];
         presetError = '';
@@ -526,6 +555,12 @@ function wrapText(t, w) {
 }
 
 if (flags.has('--list')) printList();
+else if (flags.has('--credits')) {
+    let picks = names.length ? names : lib.readConfig();
+    if (presetName != null) { try { const p = lib.preset(presetName); const l = lib.presetLeague(p, leagueName); if (l != null) leagueName = l; picks = lib.presetMods(p.name, leagueName); } catch (e) { console.error(e.message); process.exit(1); } }
+    try { picks = lib.resolve(picks).map((m) => m.name); } catch (e) { /* (named as given) */ }
+    console.log(creditLines(Array.isArray(picks) ? picks : [...picks], process.stdout.columns || 100).join('\n'));
+}
 else if (presetName != null) {
     let p;
     try { p = lib.preset(presetName); const l = lib.presetLeague(p, leagueName); if (l != null) leagueName = l; lib.resolve(lib.applyLeagueToPicks(lib.presetMods(p.name, leagueName), leagueName)); } catch (e) { console.error(e.message); process.exit(1); }

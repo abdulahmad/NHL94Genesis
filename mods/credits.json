@@ -1,0 +1,174 @@
+{
+  "about": "The credits a modded build shows on the title screen, and the Credits list of the mod builders (npm run mods, NHL9X Studio's Build page): tools/credits.js. Pages are 3 lines; 'when' picks the builds a page is in (always, native, rom, current, refixes, ssffs, segacd); a page with 'from' is filled from the ticked mods' source and credits text (people, games). The cartridge's own pages come from src/teamdata94.asm (Credits, CreditsPages). The disc's pages show only who the cartridge's pages don't already credit in the same role (discRoles maps the disc's role names to the cartridge's); a page left with no one is dropped.",
+  "people": [
+    {
+      "name": "NHL94 Match Viewer project",
+      "match": "Match Viewer",
+      "page": "projects"
+    },
+    {
+      "name": "NOSE4Web (Tickenest)",
+      "match": "NOSE4Web",
+      "page": "projects"
+    },
+    {
+      "name": "CoachMac",
+      "match": "CoachMac",
+      "page": "names"
+    },
+    {
+      "name": "smozoma",
+      "match": "smozoma",
+      "page": "names"
+    },
+    {
+      "name": "chaos",
+      "match": "chaos",
+      "page": "names"
+    },
+    {
+      "name": "AdamCatalyst",
+      "match": "AdamCatalyst",
+      "page": "names"
+    },
+    {
+      "name": "slapshot67",
+      "match": "slapshot67",
+      "page": "names"
+    }
+  ],
+  "games": [
+    {
+      "name": "NHL 95",
+      "match": "From NHL 95 \\(Genesis"
+    },
+    {
+      "name": "NHL 95 PC",
+      "match": "NHL 95 PC"
+    },
+    {
+      "name": "NHLPA 93",
+      "match": "NHLPA"
+    },
+    {
+      "name": "NHL Hockey",
+      "match": "NHL Hockey|NHL 92"
+    }
+  ],
+  "segacdMods": "^segacd-|^msu$",
+  "pages": [
+    {
+      "when": "always",
+      "lines": ["NHL 94 Deluxe Edition", "by", "Abdul Ahmad"]
+    },
+    {
+      "when": "always",
+      "lines": ["Disassembly, mods, art", "and direction by", "Abdul Ahmad"]
+    },
+    {
+      "when": "always",
+      "lines": ["Disassembly support", "chaos   StaticEck", "McMarkis   Drezz"]
+    },
+    {
+      "when": "native",
+      "lines": ["Native C port", "powered by", "Overbar"]
+    },
+    {
+      "when": "native",
+      "lines": ["Overbar by", "Abdul Ahmad", ""]
+    },
+    {
+      "when": "native",
+      "lines": ["Original native C port", "and PulseMan by", "1nputs"]
+    },
+    {
+      "from": "projects",
+      "head": "Original fixes and mods by"
+    },
+    {
+      "from": "names"
+    },
+    {
+      "when": "refixes",
+      "lines": ["Fixes re-coded for this edition", "from their descriptions, not", "copied from their patches"]
+    },
+    {
+      "when": "ssffs",
+      "lines": ["SD card banks", "ssf-fs by krikzz", ""]
+    },
+    {
+      "when": "current",
+      "lines": ["Uniform and rink references", "nhluniforms.com", "thefaceoff.net"]
+    },
+    {
+      "when": "always",
+      "lines": ["Special Thanks to", "kingraph", "INDIO (iDNi Studios)"]
+    },
+    {
+      "when": "always",
+      "lines": ["Special Thanks to", "the NHL94.com community", "and everyone still playing"]
+    },
+    {
+      "from": "games",
+      "head": "Features from"
+    },
+    {
+      "when": "always",
+      "lines": ["Built with the help of", "Claude (Anthropic)", "Grok (xAI)"]
+    },
+    {
+      "when": "current",
+      "lines": ["NHL, team names and logos", "are trademarks of the NHL", "and its teams"]
+    },
+    {
+      "when": "always",
+      "lines": ["The original NHL 94", "was made by", ""]
+    },
+    {
+      "from": "cartridge"
+    },
+    {
+      "when": "segacd",
+      "lines": ["Also on the", "Sega CD edition", ""]
+    },
+    {
+      "from": "disc"
+    }
+  ],
+  "disc": [
+    ["Design Adapted by:", "Michael Brook"],
+    ["Original Programming:", "Mark Lesser"],
+    ["SEGA CD Programming:", "Paul Halmshaw", "Pete Veys", "Jim Sproul"],
+    ["Graphics By:", "Mike Swanson", "Doug Wike"],
+    ["Music and Sound by:", "Rob Hubbard", "Mike Sokyrka"],
+    ["Organ Music by:", "Dieter Ruehle"],
+    ["Announcer:", "Ron Barr"],
+    ["Executive Producer:", "Scott Orr"],
+    ["Produced by:", "Michael Brook"],
+    ["Assistant Producer:", "Scott Probin"],
+    ["Technical Directors:", "Scott Cronce", "Rob Harris"],
+    ["Development Manager:", "Nana Chambers"],
+    ["Testing:", "Ken Rogers", "Jeff Hasson", "Harvey Bush"],
+    ["Post Production Video by:", "Mike Swanson"],
+    ["NHL Database Transcription:", "Liz Breiz", "Jane Balenbin", "Nina Breiz"],
+    ["Player Ratings:", "Igor Kuperman"],
+    ["Player Card Photos:", "Steve Babineau"],
+    ["Special Thanks:", "Gary Roberts", "Walt Stein", "EA Media Lab"],
+    ["Special Thanks:", "Bob Borgen", "Bill Lee", "Richard Hilleman", "Yun Shin"]
+  ],
+  "discRoles": {
+    "Design Adapted by:": "Design adapted by",
+    "Original Programming:": "Programmed by",
+    "Graphics By:": "Graphics by",
+    "Music and Sound by:": "Music and Sound by",
+    "Organ Music by:": "Organ Music by",
+    "Executive Producer:": "Executive Producer",
+    "Produced by:": "Produced by",
+    "Assistant Producer:": "Assistant Producer",
+    "Technical Directors:": "Technical Directors",
+    "Testing:": "Testing by",
+    "Player Ratings:": "Player Ratings by",
+    "Player Card Photos:": "Player Card Photos by",
+    "Special Thanks:": "Special Thanks to"
+  }
+}
