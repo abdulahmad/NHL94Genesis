@@ -40,7 +40,7 @@ function state() {
         presets: lib.MENU_PRESETS,
         leagues: lib.leagues().map((l) => ({ name: l.name, title: l.title, kind: l.kind })),
         saved: { picks: lib.readConfig(), league: lib.readLeague(), romName: lib.readRomName(), settings: lib.readSettings(), preset: cfg.activePreset || 'custom' },
-        sizes: process.env.ROM_SIZES || '4,10,32',
+        sizes: process.env.ROM_SIZES || '4,7,15,32,unlimited',
     };
 }
 
@@ -158,7 +158,7 @@ pre#log { max-height:30vh; overflow:auto; background:#0b0c0f; margin:6px 0 0; pa
   <label>League <select id="league"></select></label>
   <div class="presets" id="presets"></div>
   <label>ROM name <input id="romName" maxlength="24" placeholder="MODDED ROM" size="14"></label>
-  <label>Sizes (MB) <input id="sizes" size="12" title="ROM sizes written when PC sprites are in: 4,7,10,32,unlimited or extended"></label>
+  <label>Sizes (MB) <input id="sizes" size="12" title="ROM sizes written when PC sprites are in: 4,7,15,32,unlimited (default) or extended (adds 8, 10)"></label>
   <button class="build" id="build">Build ROM</button>
 </header>
 <main><nav id="nav"></nav><div id="list"></div><div id="detail"></div></main>
