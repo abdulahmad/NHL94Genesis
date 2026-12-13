@@ -9,6 +9,10 @@
 // in an equ, or near a raw tile read (jimtiles); the in-game pictures (rink, refs, fonts read by the pad
 // display, team blocks, face-off) are never packed, so play never unpacks anything new.
 //
+// With a league (the expansion mod), a picture its tables point into stays as it is: the league's pointers are the
+// cartridge's addresses (league.bin + league.rel, league.inc, each roster's in rosters/K), found in the retail ROM, and
+// relocLeague.js checks the bytes at each one. The rest of the pictures pack as without a league.
+//
 // Writes output/packpics/<label>.jim and points the incbin lines of the build's source (modsrc/) at them; the
 // stock files in Extracted/ are untouched. output/packpics/packed.txt lists each picture's sizes.
 'use strict';
@@ -81,6 +85,41 @@ function safe(label, depth = 0) {
     return '';
 }
 
+// the league's pointers into the cartridge's first 1 MB (retail addresses), and where each picture sits in the retail ROM
+const OBJ = path.join(ROOT, 'output', 'obj');
+function leaguePointers() {
+    if (!fs.existsSync(path.join(OBJ, 'league.inc'))) return null;
+    const ptrs = [];
+    const dirs = [OBJ, ...(fs.existsSync(path.join(OBJ, 'rosters')) ? fs.readdirSync(path.join(OBJ, 'rosters')).map((k) => path.join(OBJ, 'rosters', k)) : [])];
+    for (const d of dirs) {
+        if (!fs.existsSync(path.join(d, 'league.rel'))) continue;
+        const lb = fs.readFileSync(path.join(d, 'league.bin'));
+        for (const line of fs.readFileSync(path.join(d, 'league.rel'), 'latin1').split(/\r?\n/)) {
+            const r = line.match(/^(abs|rel) ([0-9A-F]+)$/);
+            if (!r) continue;
+            const off = parseInt(r[2], 16), v = lb.readUInt32BE(off), at = 0x100000 + off;
+            ptrs.push(r[1] === 'abs' ? v : (at + (v | 0)) >>> 0);
+        }
+    }
+    for (const line of fs.readFileSync(path.join(OBJ, 'league.inc'), 'latin1').split(/\r?\n/)) {
+        const r = line.match(/^(Lg[A-Za-z0-9_]+) equ \$([0-9A-F]+)$/);
+        if (r && r[1] !== 'LgBytes') ptrs.push(parseInt(r[2], 16));
+    }
+    return ptrs.filter((v) => v && v < 0x100000);
+}
+const LEAGUE = leaguePointers();
+const RETAIL = LEAGUE && [path.join(ROOT, 'nhl94retail.bin'), path.join(MODSRC, '..', 'nhl94retail.bin')].find((f) => fs.existsSync(f));
+const retailRom = RETAIL ? fs.readFileSync(RETAIL) : null;
+/** why a picture stays raw for the league ('' = it can pack) */
+function leagueHolds(jim) {
+    if (!LEAGUE || !LEAGUE.length) return '';
+    if (!retailRom) return 'a league, and no nhl94retail.bin to find its pointers in';
+    const at = retailRom.indexOf(jim);
+    if (at < 0 || at >= 0x100000) return 'a league, and the picture is not the cartridge\'s own bytes';
+    const hit = LEAGUE.find((v) => v >= at && v < at + jim.length);
+    return hit === undefined ? '' : `the league points into it ($${hit.toString(16).toUpperCase()})`;
+}
+
 fs.mkdirSync(OUT, { recursive: true });
 const report = [];
 let before = 0, after = 0;
@@ -93,6 +132,8 @@ for (const p of pics) {
     const jim = fs.readFileSync(path.join(MODSRC, p.file.replace(/\\/g, '/')));
     const pal = jim.readUInt32BE(0), map = jim.readUInt32BE(4), count = jim.readUInt16BE(8);
     if (count & 0x8000) { report.push(`skip ${p.label}: packed already`); continue; }
+    const held = leagueHolds(jim);
+    if (held) { report.push(`skip ${p.label}: ${held}`); continue; }
     const tilesEnd = 10 + count * 32;
     if (pal < tilesEnd || map < tilesEnd || jim.length < tilesEnd) { report.push(`skip ${p.label}: palette or map inside the tiles`); continue; }
     const tiles = jim.subarray(10, tilesEnd);
