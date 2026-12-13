@@ -14,6 +14,9 @@ const set = process.env.LEAGUE_SET && (process.env.NHL94_MODS || 'expansion').sp
 // has that many; its jersey tables pick from those templates only
 const size = Number(process.env.PCS_SIZE || 0), want = size >= 999 ? 'max' : size > 4 ? (size - 4) * 2 : 0;   // (999: unlimited, every template)
 const bankCount = (d) => { const f = path.join(d, 'pcsbanks.bin'); return fs.existsSync(f) ? fs.statSync(f).size / 0x80000 : 0; };
+// Abdul 2026-12-13 (turnkey): the data is made, or made again, here when it is missing or older than its inputs (the
+// face-off map, his jersey fixes, the roster sets, the data tools: freshness.js)
+require('./freshness').ensure(set, { banks: want ? [want] : [] });
 let src = path.join(out, `pcs-${set}`);
 // PCS_SIZE 4: the 4 MB file's own data, more base templates and no banks (npm run pcs:data -- <set> --base4 N)
 if (size === 4) src = path.join(src, 'base4');
