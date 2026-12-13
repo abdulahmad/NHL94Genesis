@@ -62,6 +62,11 @@ CdWaitFrame							;wait for the next vblank (vb2 counts Vcount)
 	rts
 
 CdTitleScreen						;Called from Opening in place of TitleScreen
+	if	DELUXETITLE
+	jsr	(TitleScreen).l			;with mods/deluxetitle: the Deluxe Edition title and the cartridge's credits in
+	bclr	#df32c,(disflags).w		;place of the disc's title page (back to 40 cells), then the license page
+	bra.w	CdLicenseScreen
+	endif
 	move	#$2700,sr
 	move.w	(HVcount).l,(seed).w	;seed the random numbers from the beam position, as TitleScreen does
 	move.w	(HVcount).l,(seed+2).w

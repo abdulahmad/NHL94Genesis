@@ -1,0 +1,12 @@
+diff --git a/src/front/title94.asm b/src/front/title94.asm
+index 7b581b4..9a95b10 100644
+--- a/src/front/title94.asm
++++ b/src/front/title94.asm
+@@ -4,6 +4,7 @@ TitleScreen							;the title screen (TitleScreenImg, NHLShieldImg, PAlogoImg, Ti
+ 									;the vblank VBlank_TitleScreen, song $78, then the
+ 									;scrolling credits (Credits, CreditsPages text; CreditsPrintRow,
+ 									;CreditsWait) until start. Called from Opening
++	jmp	(DeluxeTitleScreen).l	;the NHL 94 Deluxe Edition title (mods/deluxetitle)
+ 	move	#$2700,sr				;interrupts off
+ 	move.w	(HVcount).l,(seed).w	;seed the random numbers from the beam position
+ 	move.w	(HVcount).l,(seed+2).w
