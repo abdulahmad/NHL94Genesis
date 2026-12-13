@@ -9,7 +9,7 @@
 // pixel, facing left as the box man is stored, in NHL 95 PC's sprite colours as our seated man wears them: jersey A5 with
 // its shades A6 / A7, shoulders A3 edged in A1 as the seated man's are (Abdul 2026-12-12: the edge was A7), skin 85 / 87, cap 92 with a B2 peak, pants B1 / B4 with a B2 stripe, pads 97 / 9B /
 // 9A with 92, 9C and B4 stripes, blade 08. No stick (Abdul 2026-12-12). Every colour he uses is one the seated man (MAN below: the C port's XBOX.PPV picture 26
-// with the stick mods/pcsprites/tools/box.py gives him) already has, so no template's colour table is needed: a goalie
+// with the stick and the PC seated man 382's yoke mods/pcsprites/tools/box.py gives him) already has, so no template's colour table is needed: a goalie
 // pixel takes the palette slot the man's pixel of the same PC colour has in that template's pcsbox.bin.
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', '..', 'output', 'pcs');
@@ -20,13 +20,13 @@ const MAN = [
     '.. .. .. .. .. .. .. .. BF BF BF BE BE .. .. ..',
     '.. .. .. .. .. .. .. .. BF BE BE BE BE .. .. ..',
     '.. .. .. .. .. .. .. .. 87 87 BF BE BF .. .. ..',
-    '.. .. 88 .. .. .. .. .. 85 00 87 BF BF .. .. ..',
-    '.. .. 88 .. .. .. .. .. 85 87 87 87 87 .. .. ..',
-    '.. .. .. 88 .. .. .. .. .. 87 87 87 A3 A3 A1 ..',
-    '.. .. .. 88 .. .. .. .. .. .. 87 A2 A3 A1 91 ..',
-    '.. .. .. 88 .. .. .. .. .. A3 A3 A3 A1 A5 A5 ..',
-    '.. .. .. 88 .. .. .. .. .. A1 A1 9F A5 A5 A5 A6',
-    '.. .. .. .. 88 .. .. .. .. A5 9C 9C 9C A5 A5 A6',
+    '.. .. 88 .. .. .. .. .. 85 00 87 BF BF .. A2 ..',
+    '.. .. 88 .. .. .. .. .. 85 87 87 87 87 .. A2 A3',
+    '.. .. .. 88 .. .. .. .. .. 87 87 87 A3 A2 A2 A3',
+    '.. .. .. 88 .. .. .. .. .. .. 87 A3 A2 A2 A2 A3',
+    '.. .. .. 88 .. .. .. .. .. A3 A3 A3 A2 A2 A3 A1',
+    '.. .. .. 88 .. .. .. .. .. A1 A1 9F A3 A3 A3 A1',
+    '.. .. .. .. 88 .. .. .. .. A5 9C 9C 9C A5 A1 A6',
     '.. .. .. .. 88 .. .. .. .. A6 9C 9C 9C A5 A6 A5',
     '.. .. .. .. 88 .. .. .. .. A6 9A 9C 9C A6 A5 A6',
     '.. .. .. .. 88 .. .. .. .. A6 97 9A 9B A6 A7 91',

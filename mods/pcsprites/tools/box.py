@@ -24,6 +24,16 @@ _SV=_XB[26][0].copy()
 for _y in range(6,17):
     _x=2+(_y>=8)+(_y>=12)
     if _SV[_y,_x]==0xFF: _SV[_y,_x]=0x88
+# and wears the PC seated man's yoke (Abdul 2026-12-12: "none of the players have a yoke": this picture's few yoke pixels
+# under the chin are hidden by the man in front): NHL 95 PC's seated man 382, two rows higher there (his face is our rows
+# 6-7), shows the yoke (A1-A3) rising behind his head; those pixels go on our man wherever he has jersey, skin or nothing
+_PM=PF[382]; _YK={0xA1,0xA2,0xA3}; _ON={0xA1,0xA2,0xA3,0xA5,0xA6,0xA7,0x91,0x9F,0xFF}
+for _y in range(4,14):
+    for _x in range(16):
+        _v=int(_PM[_y-2,_x]) if _y-2<_PM.shape[0] and _x<_PM.shape[1] else 0xFF
+        if _v in _YK and int(_SV[_y,_x]) in _ON|{0x87}:
+            if int(_SV[_y,_x])==0x87 and not any(int(_PM[_y-2,_x+_d]) in _YK for _d in (-1,1) if 0<=_x+_d<_PM.shape[1]): continue
+            _SV[_y,_x]=_v
 _box=b''
 for T in TPL:
     a,_=_tiles(_SV,T['lut']); b,cmap=_tiles(_XB[57][0],T['lut'],True)
