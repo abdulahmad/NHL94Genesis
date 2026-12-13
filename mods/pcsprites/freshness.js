@@ -1,0 +1,75 @@
+// The PC sprite data's inputs (Abdul 2026-12-13: "this should be a turnkey solution": a build always uses the current
+// map, palettes and roster sets with nothing to run by hand). makeData.js writes output/pcs-<SET>/INPUTS.json with the
+// two fingerprints below; ensure() (pcsprites.js, before a build; ensureData.js, for the native port) remakes the data
+// when it is missing or made from other inputs:
+//   full  : the disc, Abdul's jersey fixes (pcpalfix.c), the set's roster files, every data tool but fo7.py
+//   step5 : the face-off close-up's map and tool (faceoff-map.json, fo7.py): only step 5 (rom.py) runs again
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { spawnSync } = require('child_process');
+const ROOT = path.join(__dirname, '..', '..');
+const TOOLS = path.join(__dirname, 'tools');
+const OUT = path.join(ROOT, 'output');
+const first = (l) => l.filter(Boolean).find((p) => fs.existsSync(p));
+function inputs() {
+    const iso = first([process.env.NHL95_ISO, path.join(ROOT, 'NHL95.iso'), path.join(ROOT, '..', 'NHL94Genesis-C-Port', 'build', 'NHL95.iso')]);
+    const rosters = first([process.env.PCS_ROSTERS, ...['NHLClassic', 'nhl-classic'].map((d) => path.join(ROOT, '..', d, 'classic', 'rosters-modern'))]);
+    const palfix = first([process.env.PCS_PALFIX, rosters && path.join(rosters, '..', 'draw', 'pcpalfix.c')]);
+    return { iso, rosters, palfix };
+}
+const STEP5 = ['fo7.py', 'faceoff-map.json'];
+function fingerprint(set) {
+    const { iso, rosters, palfix } = inputs();
+    const h = () => crypto.createHash('sha1'), full = h(), s5 = h();
+    const add = (hh, f) => { if (f && fs.existsSync(f)) { hh.update(path.basename(f) + '\0'); hh.update(fs.readFileSync(f)); } else hh.update('-\0'); };
+    if (iso) full.update('iso ' + fs.statSync(iso).size + '\0');
+    add(full, palfix);
+    if (set !== '93-94' && rosters) for (const f of ['pcjerseys.csv', 'colours.csv', 'teams.csv', 'pcsprites.csv']) add(full, path.join(rosters, 'sets', set, f));
+    for (const f of fs.readdirSync(TOOLS).sort()) {
+        if (!/\.(py|json)$/.test(f)) continue;
+        add(STEP5.includes(f) ? s5 : full, path.join(TOOLS, f));
+    }
+    add(full, path.join(__dirname, 'makeData.js'));
+    return { full: full.digest('hex'), step5: s5.digest('hex') };
+}
+const stampOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'INPUTS.json'), 'utf8')); } catch (_) { return null; } };
+function writeStamp(dir, set, extra) {
+    fs.writeFileSync(path.join(dir, 'INPUTS.json'), JSON.stringify({ set, ...fingerprint(set), ...extra, made: new Date().toISOString() }, null, 1) + '\n');
+}
+// what to do for output/pcs-<set>/: null (up to date), 'step5', 'full'
+function staleness(set) {
+    const dir = path.join(OUT, `pcs-${set}`), st = stampOf(dir), fp = fingerprint(set);
+    if (!st || !fs.existsSync(path.join(dir, 'pcsteams.bin'))) return 'full';
+    if (st.full !== fp.full) return 'full';
+    if (st.step5 !== fp.step5) return 'step5';
+    for (const sub of ['base4', ...fs.readdirSync(dir).filter((d) => /^ssf/.test(d))]) {
+        const s2 = stampOf(path.join(dir, sub));
+        if (fs.existsSync(path.join(dir, sub, 'pcsteams.bin')) && (!s2 || s2.full !== fp.full || s2.step5 !== fp.step5)) return 'step5';
+    }
+    return null;
+}
+// make output/pcs-<set>/ current (and its base4 / ssfN folders, plus `banks` when asked): runs makeData.js when needed.
+// -> true when the data is there and current. Without the disc or the roster sets it says so and leaves what is there.
+function ensure(set, { banks = [], quiet = false } = {}) {
+    const dir = path.join(OUT, `pcs-${set}`);
+    let why = staleness(set);
+    const subs = fs.existsSync(dir) ? fs.readdirSync(dir).filter((d) => /^ssf/.test(d)).map((d) => d.slice(3)) : [];
+    const want = [...new Set([...subs, ...banks.map(String)])].filter((n) => n !== '12');   // (12 banks: the set's own data)
+    if (!why && want.some((n) => !fs.existsSync(path.join(dir, `ssf${n}`, 'pcsbanks.bin')))) why = 'step5';
+    if (!why) { if (!quiet) console.log(`pcsprites: the ${set} PC sprite data is up to date`); return true; }
+    const { iso, rosters } = inputs();
+    if (!iso || !rosters || !fs.existsSync(path.join(ROOT, 'Extracted', 'NHL94', 'Graphics'))) {
+        console.warn(`pcsprites: the ${set} PC sprite data is ${fs.existsSync(dir) ? 'out of date' : 'not made'} and can't be made here ` +
+            `(${!iso ? 'no NHL95.iso' : !rosters ? 'no roster sets' : 'no Extracted/: npm run build:retail'})`);
+        return fs.existsSync(path.join(dir, 'pcsteams.bin'));
+    }
+    const st = stampOf(dir) || {};
+    const args = [path.join(__dirname, 'makeData.js'), set];
+    if (why === 'step5') args.push('--reuse', '--step5');
+    if (want.length) args.push('--banks', want.join(','));
+    const b4 = st.base4 || (fs.existsSync(path.join(dir, 'base4', 'pcsteams.bin')) ? Number((stampOf(path.join(dir, 'base4')) || {}).base4 || 0) : 0);
+    if (b4) args.push('--base4', String(b4));
+    console.log(`pcsprites: the ${set} PC sprite data is ${why === 'full' ? (fs.existsSync(dir) ? 'from older inputs' : 'not made yet') : 'from an older face-off map'}: making it (${why === 'full' ? 'about 10 minutes' : 'about a minute'})`);
+    const r = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit' });
+    return r.status === 0;
+}
+module.exports = { fingerprint, writeStamp, staleness, ensure, inputs };

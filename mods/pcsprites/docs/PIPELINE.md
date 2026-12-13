@@ -33,6 +33,15 @@ mod's prebuild copies `output/pcs-<league>/` (93-94 for the cartridge's and the 
 name) to `output/pcs/` and writes `output/pcs/SET.txt`. A preset (npm run mods) leaves pcsprites and shot block out, with a
 note, when the league's set is not there.
 
+**You don't have to run it (turnkey, Abdul 2026-12-13).** Every output folder gets `INPUTS.json`, a fingerprint of what
+it was made from (`freshness.js`): the disc, Abdul's jersey fixes (`PCS_PALFIX`, NHL Classic's `draw/pcpalfix.c`), the
+set's roster files, every data tool and the face-off map. The ROM build's prebuild (`pcsprites.js`) checks it and remakes
+the data when it is missing or older than its inputs: only step 5 (about a minute) when just `tools/faceoff-map.json` or
+`tools/fo7.py` changed, the whole pipeline (about 10 minutes) otherwise. The native port and NHL Classic run
+`node mods/pcsprites/ensureData.js --into <their build folder>`, which does the same and copies the 93-94 data to
+`build/pcs` and each league set to `build/rosters/<set>/pcs`. With no disc, roster sets or `Extracted/` it says so and the
+build keeps the data that is there.
+
 ## What you need
 
 - Python 3 with `numpy` and `pycdlib` (`pip install numpy pycdlib`).

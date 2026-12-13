@@ -33,6 +33,10 @@ const argv = process.argv.slice(2);
 const bi = argv.indexOf('--banks');
 const banks = bi >= 0 ? argv[bi + 1].split(',').map((n) => (n === 'max' ? 'max' : Number(n))).filter((n) => n === 'max' || (n > 0 && n !== 12)) : [];   // (max: every template, the unlimited ROM)
 const reuse = argv.includes('--reuse');
+// --step5: with --reuse, step 5 (rom.py) runs again even when its output is there (freshness.js: only the face-off map
+// or fo7.py changed). Every output folder gets INPUTS.json (freshness.js: what it was made from)
+const step5 = argv.includes('--step5');
+const { writeStamp } = require('./freshness');
 // --base4 N: also the data for the 4 MB file alone, N base templates and no SSF2 banks (output/pcs-<SET>/base4/): with no
 // banks to page, its pool and tables may pass $300000 (the build's 4 MB size uses it when it is there)
 const b4 = argv.indexOf('--base4');
@@ -69,15 +73,18 @@ for (const set of sets) {
         run(['group3.py'], env);
         run(['fallback2.py', '1.6'], env);
     }
-    if (!done || !fs.existsSync(path.join(out, 'pcsbanks.bin'))) run(['rom.py'], env);
+    if (!done || step5 || !fs.existsSync(path.join(out, 'pcsbanks.bin'))) run(['rom.py'], env);
+    writeStamp(out, set, base4 ? { base4 } : {});
     console.log(`pcs:data ${set}: output/pcs-${set}/`);
     if (base4) {
         run(['rom.py'], { ...env, PCS_NBASE: String(base4), PCS_EXTRA: '0', PCS_OUT: path.join(out, 'base4') });
+        writeStamp(path.join(out, 'base4'), set, { base4 });
         console.log(`pcs:data ${set}: output/pcs-${set}/base4/ (${base4} base templates, the 4 MB file)`);
     }
     for (const n of banks) {
         const o = path.join(out, `ssf${n}`);
         run(['rom.py'], { ...env, PCS_EXTRA: n === 'max' ? '999' : String(n), PCS_OUT: o });
+        writeStamp(o, set);
         console.log(`pcs:data ${set}: output/pcs-${set}/ssf${n}/ (${n === 'max' ? 'every template, the unlimited ROM' : `${n} SSF2 banks, a ${4 + n / 2} MB ROM`})`);
     }
 }
