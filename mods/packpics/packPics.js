@@ -98,14 +98,20 @@ function leaguePointers() {
             const r = line.match(/^(abs|rel) ([0-9A-F]+)$/);
             if (!r) continue;
             const off = parseInt(r[2], 16), v = lb.readUInt32BE(off), at = 0x100000 + off;
-            ptrs.push(r[1] === 'abs' ? v : (at + (v | 0)) >>> 0);
+            ptrs.push({ v: r[1] === 'abs' ? v : (at + (v | 0)) >>> 0, at, dir: d });
         }
     }
+    const inc = new Map();
     for (const line of fs.readFileSync(path.join(OBJ, 'league.inc'), 'latin1').split(/\r?\n/)) {
         const r = line.match(/^(Lg[A-Za-z0-9_]+) equ \$([0-9A-F]+)$/);
-        if (r && r[1] !== 'LgBytes') ptrs.push(parseInt(r[2], 16));
+        if (r && r[1] !== 'LgBytes') { inc.set(r[1], parseInt(r[2], 16)); ptrs.push({ v: parseInt(r[2], 16), at: -1 }); }
     }
-    return ptrs.filter((v) => v && v < 0x100000);
+    // (the league directory, for tools that read a built ROM back: its pointers to a whole picture, at its start, still
+    // find it packed, as they find EA's own packed pictures; relocLeague.js takes those as they are)
+    const dirFrom = inc.get('LgDirectory') || Infinity;
+    const dirTo = Math.min(...[...inc.values()].filter((v) => v > dirFrom), 0x100000 + fs.readFileSync(path.join(OBJ, 'league.bin')).length);
+    for (const q of ptrs) q.inDir = q.dir === OBJ && q.at >= dirFrom && q.at < dirTo;
+    return ptrs.filter((q) => q.v && q.v < 0x100000);
 }
 const LEAGUE = leaguePointers();
 let RETAIL = null;
@@ -117,8 +123,8 @@ function leagueHolds(jim) {
     if (!retailRom) return 'a league, and no nhl94retail.bin to find its pointers in';
     const at = retailRom.indexOf(jim);
     if (at < 0 || at >= 0x100000) return '';   // (not the cartridge's own bytes, a season screen's from NHL 95: no league pointer can land in it)
-    const hit = LEAGUE.find((v) => v >= at && v < at + jim.length);
-    return hit === undefined ? '' : `the league points into it ($${hit.toString(16).toUpperCase()})`;
+    const hit = LEAGUE.find((q) => q.v >= at && q.v < at + jim.length && !(q.inDir && q.v === at));
+    return hit === undefined ? '' : `the league points into it ($${hit.v.toString(16).toUpperCase()})`;
 }
 
 fs.mkdirSync(OUT, { recursive: true });

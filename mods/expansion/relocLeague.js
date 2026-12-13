@@ -51,6 +51,9 @@ const rb = fs.readFileSync(retailBin), bb = fs.readFileSync(buildBin);
 const droppedFile = path.join(dir, 'dropped.txt');
 const dropped = new Set(fs.existsSync(droppedFile) ? fs.readFileSync(droppedFile, 'latin1').split(/\r?\n/).filter(Boolean) : []);
 const { dirFrom, dirTo } = leagueRefs(dir);
+// the pictures packpics packed (output/packpics/packed.txt: label, sizes, file a line)
+const packedFile = path.join(dir, '..', 'packpics', 'packed.txt');
+const PACKED = new Set(fs.existsSync(packedFile) ? fs.readFileSync(packedFile, 'latin1').split(/\r?\n/).filter((l) => /\t/.test(l)).map((l) => l.split('\t')[0]) : []);
 let zeroed = 0;
 // the photos in colour (romleague --photos cart): in league-photos.bin at LgPhotoBase, laid by the build in pieces
 // (getLeague.js: league-photos.json [offset, bytes], piece k at label LgPhotosK, in the first MB or after the code)
@@ -78,8 +81,10 @@ function map(p, where = -1) {
         throw new Error(`$${p.toString(16)} (${pairs[k][2]}) was dropped from the build (mod.json "drops") but the league reads it`);
     }
     const q = pairs[k][1] + (p - pairs[k][0]);
-    // (inside a table a mod rewrites, the bytes differ by design: rink-art redraws the rink's tile list)
-    if (!MOD_DATA.has(pairs[k][2]) && !rb.subarray(p, p + 16).equals(bb.subarray(q, q + 16))) throw new Error(`$${p.toString(16)} (${pairs[k][2]}+${p - pairs[k][0]}) is not the same bytes at $${q.toString(16)} in the build`);
+    // (inside a table a mod rewrites, the bytes differ by design: rink-art redraws the rink's tile list; and the directory's
+    // pointer to the start of a picture packpics packed: a tool reading the ROM back finds it packed, as EA's own)
+    const packedPic = p === pairs[k][0] && where >= dirFrom && where < dirTo && PACKED.has(pairs[k][2]);
+    if (!MOD_DATA.has(pairs[k][2]) && !packedPic && !rb.subarray(p, p + 16).equals(bb.subarray(q, q + 16))) throw new Error(`$${p.toString(16)} (${pairs[k][2]}+${p - pairs[k][0]}) is not the same bytes at $${q.toString(16)} in the build`);
     return q;
 }
 const base = 0x100000;
