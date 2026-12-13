@@ -39,19 +39,20 @@ const KEEP_LAST = { IceRink94: 274, IceRink94Reverse: 277 };
 // (mods/benchstaff/benchGoalie.js GOALIE, mirrored) through the approved 95 PC -> 94 Genesis zone table
 // (EA-NHL-Tools Sprite-Tagger/palettes/pc_to_genesis_map.json): yoke A3 -> 10 (colour C, the cartridge men's yoke), jersey
 // A5/A6/A7 -> 12/11/13, cap 92 -> 12 with a B2 -> 10 peak, pants B1/B4 -> 3/4, pads 97/9B/9A -> 10/8/9 (ramp B, the arm
-// stripes' colours), skin 85/87 -> 6/7, black 2; the skate blade 15, the light blue (Abdul 2026-12-12).
+// stripes' colours), skin 85/87 -> 6/7, black 2; the skate blade 15, the light blue (Abdul 2026-12-12). The yoke's outer
+// edge is 9, the line the cartridge's skaters draw under their yoke (Abdul 2026-12-12: the border was 13).
 const GOALIE_GEN = [
     '................',
     '................',
     '....AACCA.......',
     '....AACCC.......',
     'CCCBAAAAAAA.....',
-    'CCDA222726......',
-    'BDAA227676......',
-    'CDAAA2777.......',
-    'CBDAAAAA........',
-    'CCBDDAAAA.......',
-    'CCCCBDDDD.......',
+    'CC9A222726......',
+    'B9AA227676......',
+    'C9AAA2777.......',
+    'CB9AAAAA........',
+    'CCB99AAAA.......',
+    'CCCCB9999.......',
     'CCCBDBCCC22.....',
     'CCBDADCCB22.....',
     'CBDBDADB........',
