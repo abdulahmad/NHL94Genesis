@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What each mod costs: speed (missed frames, raster lines a frame) and ROM space, each mod alone against the stock
-game. Writes the numbers into each mods/<name>/mod.json as "cost", which npm run mods and NHL9X Studio show.
+game. Writes the numbers into each mod's mod.json as "cost", which npm run mods and NHL9X Studio show.
 
 usage: python3 tools/modcost.py [--mods a,b] [--frames N] [--seeds 1,7] [--jobs N] [--dry]
 
@@ -24,6 +24,23 @@ os.environ.setdefault('ROM_SIZES', '4')   # (one 4 MB ROM a build: the other siz
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+
+
+def mod_json(name):
+    """a mod's mod.json: mods/<name>/, or in a family (mods/<family>/group.json) mods/<family>/<folder>/ (tools/mods.lib.js list())"""
+    top = os.path.join(ROOT, 'mods')
+    for d in sorted(os.listdir(top)):
+        p = os.path.join(top, d)
+        if os.path.isfile(os.path.join(p, 'mod.json')):
+            if d == name:
+                return os.path.join(p, 'mod.json')
+        elif os.path.isfile(os.path.join(p, 'group.json')):
+            prefix = json.load(open(os.path.join(p, 'group.json'), encoding='utf-8')).get('prefix', '')
+            for e in sorted(os.listdir(p)):
+                q = os.path.join(p, e, 'mod.json')
+                if os.path.isfile(q) and (json.load(open(q, encoding='utf-8')).get('name') or prefix + e) == name:
+                    return q
+    raise SystemExit(f'modcost: no mod {name} in mods/')
 OUT = '/tmp/modcost'
 ap = argparse.ArgumentParser()
 ap.add_argument('--mods'); ap.add_argument('--frames', type=int, default=18000)
@@ -173,7 +190,7 @@ for n in names:
         cost['note'] = 'its overlay cannot be measured with perfprobe: speed not measured' if built[n][2] else 'the scripted game was not reached: speed not measured'
     print(f'{n:28s} {" / ".join(f"{x[0]:.1f}" for x in r if x) or "-":>16s} {cost.get("lines", float("nan")):6.1f} {cost.get("ownLines", float("nan")):5.1f} {cost["lowBytes"] / 1024:7.1f} {cost["codeBytes"] / 1024:8.1f} {cost["highBytes"] / 1024:8.1f}')
     if not a.dry:
-        p = os.path.join(ROOT, 'mods', n, 'mod.json')
+        p = mod_json(n)
         j = json.load(open(p, encoding='utf-8'))
         j['cost'] = cost
         txt = re.sub(r'\[\s*([0-9.\-]+(?:,\s*[0-9.\-]+)*)\s*\]', lambda m: '[' + ', '.join(x.strip() for x in m.group(1).split(',')) + ']',

@@ -1,0 +1,42 @@
+{
+  "name": "nose4web",
+  "title": "NOSE4Web recommended fixes",
+  "about": "Not all of NOSE4Web: a switch that ticks only the fixes NOSE4Web's \"recommended fixes\" button turns on that are built here: bugs in the cartridge's own code, mostly found by the NHL94 Match Viewer project. Each one is also a mod of its own (mods/nose4web/<folder>/, named nose4web<folder>), so you can pick only some. NOSE4Web's options that are not recommended are separate mods marked \"not recommended\" and are never ticked by this. Our own code, written from the bug descriptions; credit to Tickenest (NOSE4Web) and each fix's finders (docs/NOSE4WEB.md).",
+  "credits": "NOSE4Web by Tickenest; fixes found by the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer), smozoma, CoachMac and others (docs/NOSE4WEB.md).",
+  "source": "NOSE4Web (Tickenest); fixes found by the NHL94 Match Viewer project and others",
+  "parent": true,
+  "recommended": true,
+  "needs": [
+    "nose4webaggression",
+    "nose4webassist",
+    "nose4webawareness",
+    "nose4webbcheck",
+    "nose4webbenchhop",
+    "nose4webcomeback",
+    "nose4webgreenfan",
+    "nose4webonetimerassist",
+    "nose4webpenaltyshot",
+    "nose4webpowerplay",
+    "nose4webpstable",
+    "nose4webregainassist",
+    "nose4webrepeatcheck",
+    "nose4webrocketpass",
+    "nose4webshorthanded",
+    "nose4webstickshots",
+    "nose4webweightfix"
+  ],
+  "section": "cartbugs",
+  "cost": {
+    "lowBytes": -86,
+    "codeBytes": 716,
+    "highBytes": 0,
+    "frames": 18000,
+    "seeds": [1, 7],
+    "measured": "2026-12-12",
+    "commit": "d7c1f57",
+    "missedPct": [6.8, 6.3],
+    "missedStockPct": [6.6, 7.8],
+    "lines": -11.4,
+    "ownLines": 0.0
+  }
+}

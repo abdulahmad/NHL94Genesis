@@ -29,7 +29,7 @@ function catalog() {
         return o;
     };
     return {
-        about: 'Made by NHL94Genesis tools/catalog.js (npm run catalog) from mods/*/mod.json, mods/sections.json and mods/presets.json: do not edit. The one mod list for npm run mods, the NHL9X Studio, the native port and NHL Classic.',
+        about: 'Made by NHL94Genesis tools/catalog.js (npm run catalog) from every mod.json under mods/ (mods/*/ and the families mods/nose4web/*/, mods/segacd/*/), mods/sections.json and mods/presets.json: do not edit. The one mod list for npm run mods, the NHL9X Studio, the native port and NHL Classic.',
         sections: lib.sections().map((s) => ({ id: s.id, title: s.title, ...(s.parent ? { parent: s.parent } : {}) })),
         mods: mods.filter((m) => !m.hidden && !m.parent).map(row),
         groups: mods.filter((m) => m.parent).map((m) => ({ name: m.name, title: m.title, section: m.section, mods: m.needs || [] })),

@@ -4,6 +4,14 @@
 code and no switches for any mod. Every change to the game lives in its own folder under `mods/`, on `main`, and a
 build lays the mods you pick over a copy of `src/`.
 
+A mod's folder is `mods/<name>/`, except in a family: the NOSE4Web mods sit in `mods/nose4web/` and the Sega CD ones in
+`mods/segacd/`, one folder each, named without the family's prefix (`mods/nose4web/weightfix/` is the mod
+`nose4webweightfix`, `mods/segacd/skating/` is `segacd-skating`). A family folder has a `group.json` (its title and
+the prefix its mods' names start with) and a README instead of a `mod.json`. Its `recommended/` folder is the family's
+switch: the mod `nose4web` (or `segacd`), which only ticks the family's recommended mods, not all of them. Mods are
+always picked by name (`--mods`, presets, `mods.config.json`, the NHL9X Studio, the native port), never by folder, so
+moving a mod into or out of a family changes no ROM and no saved pick.
+
 | Mod | What it does |
 | --- | --- |
 | `arenas` | The shorter rinks of 1993 for their home teams: Boston Garden, Buffalo's Memorial Auditorium and Chicago Stadium. Whole tile rows of ice are left out and play skips over them, so no game constant, tile or line moves. Not with `expansion`. About 50 KB. See "Rink" below. |
@@ -17,7 +25,7 @@ build lays the mods you pick over a copy of `src/`.
 | `fakeshot` | NHL 95's fake shot: let go of A in the attacking zone and the carrier swings as for a slap shot but keeps the puck (95 Genesis code). |
 | `fourlines` | NHL 95 PC's four forward lines, with a Lines line on the game setup menu: 3 lines (the cartridge) or 4 lines. With 4 lines and Line Changes On, the forward lines Ln1 to Ln4 roll on their own and the three defence pairs rotate under them (a new pair with each new forward line), the coach changes the lines' order as the clock runs down and the score changes, the line change box offers the three forward lines that are off the ice (and names the next pair), and EDIT LINES edits the four forward lines, the three defence pairs and the power play and penalty kill units each on their own. A league's `lines.csv` F4 row is the fourth line (with `expansion`); without one the build makes it from the best forwards left. |
 | `ice-white` | The ice near white instead of pale blue, with white glimmer and starbursts. Two palette words. See "Rink" below. |
-| `nose4web` | Fixes for the cartridge's own bugs that NOSE4Web (Tickenest) brought to NHL 94 ROMs, mostly found by the NHL94 Match Viewer project: each is a mod of its own (`nose4web...`), marked recommended or not; the parent ticks the recommended ones. Our own code, credits in each mod. [docs/NOSE4WEB.md](NOSE4WEB.md) |
+| `nose4web` | The switch for NOSE4Web's recommended fixes (`mods/nose4web/recommended/`): fixes for the cartridge's own bugs that NOSE4Web (Tickenest) brought to NHL 94 ROMs, mostly found by the NHL94 Match Viewer project. Each is a mod of its own in `mods/nose4web/` (`nose4web...`), marked recommended or not; this ticks only the recommended ones. Our own code, credits in each mod. [docs/NOSE4WEB.md](NOSE4WEB.md) |
 | `msu` | Sega CD music through MegaSD MD+ or MSU-MD (one ROM finds which at boot), with a CD Music line on the options screen. [mods/msu/docs/msu.md](../mods/msu/docs/msu.md) |
 | `organ` | The in-game organ tunes on a Hammond-style FM patch with a hardware FM echo. About 66 KB. |
 | `perf` | An on-screen frame stats overlay during play. [mods/perf/docs/perf.md](../mods/perf/docs/perf.md) |
@@ -30,7 +38,7 @@ build lays the mods you pick over a copy of `src/`.
 | `speed` | Faster versions of the busiest routines (sprite loop, player update, collisions, replay), same results bit for bit; hooks go in only where other mods left the stock code. [mods/speed/README.md](../mods/speed/README.md) |
 | `ticker` | The score ticker's highlights from the pregame, as the native port's Ticker highlights row: the other games may already be in their 3rd period when yours starts (0-3 periods played before it, the cartridge 0-2), and one is played on to a close 3rd when none is, so the pregame always has a highlight. Changes the other games' scores. 4 bytes in the first MB. Proven against the port: 400 seeded pregames give the same games, scores and seed. |
 | `season` | NHL 95's season mode, in the 94 look. Needs an NHL 95 Genesis ROM for its art: put it in the repo folder under any file name (or set `NHL95_ROM`). [mods/season/docs/](../mods/season/docs/) |
-| `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own (`segacd-...`): ticks every one that suits a cartridge. See "Sega CD" below. |
+| `segacd` | The Sega CD's differences from the cartridge, each also a mod of its own in `mods/segacd/` (`segacd-...`): this switch (`mods/segacd/recommended/`) ticks every one that suits a cartridge. See "Sega CD" below. |
 | `teamblock` | Team banners loaded per team instead of the whole set, which lifts the VRAM limit on teams. [mods/teamblock/docs/README.md](../mods/teamblock/docs/README.md) |
 
 Each mod's own `mod.json` has the full description, and its folder a README (`mods/<name>/README.md`, or `docs/README.md`) that says how it works, what it reads and, for any data it makes, every step's command ("A mod's own docs" below). `setuplines` is not in the list: it is a part of `msu`, `fight`, `cpu` and `fourlines`
@@ -220,7 +228,7 @@ a page with more than 9 mods.
 ## Making or changing a mod
 
 1. Build it once (`npm run build -- --mods <name>`), so `modsrc/` holds `src/` with only this mod in it.
-2. Put new files in `mods/<name>/src/`. Make the changes to stock files in a copy of `src/` (or in `modsrc/`), then
+2. Put new files in `mods/<name>/src/` (in a family, `mods/<family>/<folder>/src/`). Make the changes to stock files in a copy of `src/` (or in `modsrc/`), then
    write the patch from the stock file to the changed one, with paths `a/src/...` and `b/src/...`:
    `git diff --no-index --no-prefix a/src b/src > mods/<name>/src.patch`.
 3. Keep hooks small: one `jsr (Routine).l` into the mod's own code is the usual shape, so the stock code moves as
@@ -253,9 +261,9 @@ folder, `tools/` or `make/`. Generators kept in the mods today:
 
 | Mod | Generator | What it writes |
 | --- | --- | --- |
-| `nose4web` | `python3 mods/nose4web/tools/mkmods.py [name ...]` (from `tools/modspec.py`), `tools/doc.py` | every `nose4web*` mod's `mod.json`, `src.patch`, `src/` and prebuild; the table in docs/NOSE4WEB.md |
+| `nose4web` | `python3 mods/nose4web/tools/mkmods.py [name ...]` (from `tools/modspec.py`), `tools/doc.py` | every `mods/nose4web/*/` mod's `mod.json`, `src.patch`, `src/` and prebuild; the table in docs/NOSE4WEB.md |
 | `scorebox92` | `python3 mods/scorebox92/tools/fetchLogos.py OUT`, then `node mods/scorebox92/scoreBox92.js --logos OUT` | `logos/*.png` |
-| `segacd-rosters` | `make/genrosters.py`, `make/featured.py`, then a `git diff` | `src.patch` |
+| `segacd-rosters` | `mods/segacd/rosters/make/genrosters.py`, `make/featured.py`, then a `git diff` | `src.patch` |
 | `bootinfo` | `python3 mods/bootinfo/tools/font.py` | `src/bootinfo/bootfont94.asm` |
 | `pcsprites` | the scripts in `mods/pcsprites/tools/` (its docs/) | `output/pcs/` (never committed) |
 

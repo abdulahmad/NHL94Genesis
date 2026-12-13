@@ -362,7 +362,7 @@ fs.mkdirSync(OBJ, { recursive: true });
             if (!m.prebuild) continue;
             // (NHL94_MODS: the mods of this build, for a prebuild whose checks depend on them: the expansion's league with the season)
             const r3 = await run(process.execPath, [path.join(m.dir, m.prebuild)], { env: { ...process.env, NHL94_MODS: modList.map((x) => x.name).join(',') } });
-            if (r3.status !== 0) fail('mods', `mod ${m.name} (mods/${m.name}/${m.prebuild})`, r3.out);
+            if (r3.status !== 0) fail('mods', `mod ${m.name} (${m.rel}/${m.prebuild})`, r3.out);
             if (verbose) detail(r3.out);
             else detail(r3.out.split('\n').filter((l) => /^warning /.test(l)).join('\n'), true);   // (what a mod leaves out: always said)
         }
@@ -490,7 +490,7 @@ fs.mkdirSync(OBJ, { recursive: true });
         for (const m of modList.filter((x) => x.relocate)) {
             await stockref();
             const u = await run(process.execPath, [path.join(m.dir, m.relocate), '--uses', path.join(BUILD, 'stockref .lst'), BUILD]);
-            if (u.status !== 0) fail('assemble', `mod ${m.name}'s uses of the stock data (mods/${m.name}/${m.relocate} --uses)`, u.out);
+            if (u.status !== 0) fail('assemble', `mod ${m.name}'s uses of the stock data (${m.rel}/${m.relocate} --uses)`, u.out);
             for (const l of JSON.parse(u.out.trim().split(/\r?\n/).pop())) keep.add(l);
         }
         const files = [];
@@ -517,7 +517,7 @@ fs.mkdirSync(OBJ, { recursive: true });
         const b = await assemble(name, SRCDIR, defs);
         if (!fs.existsSync(bin)) fail('assemble', `the first assemble for mod ${m.name}'s addresses`, b.out.split(/\r?\n/).filter((l) => /error/i.test(l)).slice(0, 8).join('\n'));
         const rl = await run(process.execPath, [path.join(m.dir, m.relocate), path.join(BUILD, 'stockref .lst'), path.join(BUILD, 'stockref.raw.bin'), lst, bin, BUILD]);
-        if (rl.status !== 0) fail('assemble', `mod ${m.name}'s addresses (mods/${m.name}/${m.relocate})`, rl.out);
+        if (rl.status !== 0) fail('assemble', `mod ${m.name}'s addresses (${m.rel}/${m.relocate})`, rl.out);
         detail(rl.out);
     }
     const r = await assemble(name, SRCDIR, defs);

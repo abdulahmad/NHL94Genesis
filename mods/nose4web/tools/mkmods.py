@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the nose4web mods into NHL94Genesis/mods/: mod.json, src.patch (from edits to src/, then reverted), include files.
+"""Write the nose4web mods into NHL94Genesis/mods/nose4web/<folder>/ (the mod nose4web<folder>): mod.json, src.patch (from edits to src/, then reverted), include files.
 Our own code, written from the bug descriptions (NOSE4Web's, GPL, and the NHL94 Match Viewer project's, MIT); none of
 NOSE4Web's bytes or code is copied."""
 import json, os, re, subprocess, sys
@@ -24,7 +24,7 @@ def sh(*a):
 for m in MODS:
     if only and m['name'] not in only:
         continue
-    d = os.path.join(R, 'mods', m['name'])
+    d = os.path.join(R, 'mods', 'nose4web', m['name'][len('nose4web'):])  # (mods/nose4web/weightfix/ is the mod nose4webweightfix)
     os.makedirs(d, exist_ok=True)
     patch = ''
     if m.get('edits'):
@@ -66,8 +66,9 @@ for m in MODS:
             j['cost'] = was['cost']  # measured by tools/modcost.py, kept as it is
     open(os.path.join(d, 'mod.json'), 'w').write(dump(j))
     print('wrote', m['name'], 'patch' if patch else '', ','.join(m.get('files', {})))
-d = os.path.join(R, 'mods', 'nose4web')
+d = os.path.join(R, 'mods', 'nose4web', 'recommended')  # (the parent mod, named nose4web: it ticks the recommended ones)
 os.makedirs(d, exist_ok=True)
+PARENT = {'name': 'nose4web', **PARENT}
 PARENT['needs'] = sorted(m['name'] for m in MODS if m.get('recommended'))
 old = os.path.join(d, 'mod.json')
 if os.path.exists(old):

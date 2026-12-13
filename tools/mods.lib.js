@@ -1,8 +1,8 @@
-// mods.lib.js: the ROM mods in mods/<name>/ and how a build applies them.
+// mods.lib.js: the ROM mods in mods/<name>/ (or mods/<family>/<folder>/, see list()) and how a build applies them.
 //
-// src/ is the stock ROM and nothing else. A mod lives in mods/<name>/:
+// src/ is the stock ROM and nothing else. A mod lives in mods/<name>/ (a family's in mods/<family>/<folder>/):
 //   mod.json     {"title": "...", "about": "...", "include": ["file.asm"] (its new code: included at the end of
-//                 nhl94.asm, after the 1 MB fill), "prebuild": "x.js" (optional, run from mods/<name>/; "prebuildLast": true runs it after every other mod's),
+//                 nhl94.asm, after the 1 MB fill), "prebuild": "x.js" (optional, in the mod's folder; "prebuildLast": true runs it after every other mod's),
 //                 "needs": ["other mod"] (optional), "defines": {"NAME": 1} (optional: assembler /e defines, 0 when the
 //                 mod is not picked), "includeTop": [...] (included before the stock code), "first": true (its include
 //                 files first, at $100000), "relocate": "x.js" (run between a first and the real assemble with the
@@ -38,12 +38,40 @@ const MODS = path.join(ROOT, 'mods');
 const MODSRC = path.join(ROOT, 'modsrc');
 const CONFIG = path.join(ROOT, 'mods.config.json');   // the picks of `npm run mods` (local, not committed)
 
+// Every mod: mods/<name>/mod.json, or in a family folder mods/<family>/<folder>/mod.json. A family folder has a
+// group.json ({"title", "about", "prefix"}) instead of a mod.json: its mods are named prefix + folder
+// (mods/nose4web/weightfix/ is the mod nose4webweightfix, mods/segacd/skating/ is segacd-skating), unless their
+// mod.json says "name" (mods/nose4web/recommended/ is the mod nose4web). A mod's name never depends on where it sits:
+// presets, mods.config.json, ROM names, the Studio and the native port all use the name. m.dir is its folder,
+// m.rel that folder from the repo ("mods/nose4web/weightfix"). (The include lines a build adds to nhl94.asm still say
+// ";mods/<name>": lowFill reads the mod name from them.)
 function list() {
     if (!fs.existsSync(MODS)) return [];
+    const out = [];
+    const read = (dir, folder, prefix) => {
+        const j = JSON.parse(fs.readFileSync(path.join(dir, 'mod.json'), 'utf8'));
+        out.push({ ...j, name: j.name || prefix + folder, dir, rel: path.relative(ROOT, dir).replace(/\\/g, '/') });
+    };
+    for (const d of fs.readdirSync(MODS, { withFileTypes: true })) {
+        if (!d.isDirectory()) continue;
+        const dir = path.join(MODS, d.name);
+        if (fs.existsSync(path.join(dir, 'mod.json'))) { read(dir, d.name, ''); continue; }
+        const g = path.join(dir, 'group.json');
+        if (!fs.existsSync(g)) continue;
+        const prefix = JSON.parse(fs.readFileSync(g, 'utf8')).prefix || '';
+        for (const e of fs.readdirSync(dir, { withFileTypes: true }))
+            if (e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'mod.json'))) read(path.join(dir, e.name), e.name, prefix);
+    }
+    const seen = new Map();
+    for (const m of out) { if (seen.has(m.name)) throw new Error(`two mods named ${m.name}: ${seen.get(m.name)} and ${m.rel}`); seen.set(m.name, m.rel); }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+// the mod families (mods/<family>/group.json): [{ id: folder, dir, title, about, prefix }]
+function groups() {
+    if (!fs.existsSync(MODS)) return [];
     return fs.readdirSync(MODS, { withFileTypes: true })
-        .filter((d) => d.isDirectory() && fs.existsSync(path.join(MODS, d.name, 'mod.json')))
-        .map((d) => ({ name: d.name, dir: path.join(MODS, d.name), ...JSON.parse(fs.readFileSync(path.join(MODS, d.name, 'mod.json'), 'utf8')) }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .filter((d) => d.isDirectory() && fs.existsSync(path.join(MODS, d.name, 'group.json')))
+        .map((d) => ({ id: d.name, dir: path.join(MODS, d.name), ...JSON.parse(fs.readFileSync(path.join(MODS, d.name, 'group.json'), 'utf8')) }));
 }
 
 // the menu tree every mod menu shares (mods/sections.json): sections() its list, sectionTree(mods) the tree with each
@@ -545,7 +573,7 @@ function prepare(mods) {
         if (fs.existsSync(extra)) { const n0 = count(extra); copyTree(extra, MODSRC); added = n0; }
         const p = path.join(m.dir, 'src.patch');
         const fuzzed = [];
-        if (fs.existsSync(p)) changed = applyPatch(fs.readFileSync(p, 'latin1'), MODSRC, `mods/${m.name}/src.patch`, { fuzz: mods.indexOf(m) > 0, fuzzed });
+        if (fs.existsSync(p)) changed = applyPatch(fs.readFileSync(p, 'latin1'), MODSRC, `${m.rel}/src.patch`, { fuzz: mods.indexOf(m) > 0, fuzzed });
         if (fuzzed.length) changed.fuzz = fuzzed;
         notes.push(`${m.name}: ${added} files added, ${changed.length} stock files patched${changed.fuzz ? ` (${changed.fuzz.length} hunks fitted around earlier mods)` : ''}${(m.include || []).length ? `, ${m.include.length} includes` : ''}`);
     }
@@ -834,4 +862,4 @@ function dropStock(mods, files, keep = new Set()) {
     return { dropped, kept, notes };
 }
 
-module.exports = { leagueRules, leagueRuleEnv, rulesBytes, lowFill, eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { leagueRules, leagueRuleEnv, rulesBytes, lowFill, eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, groups, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };

@@ -426,7 +426,7 @@ function keyMenu(ticked) {
             if (cl.length) foot.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
             if (m.settings) foot.push('  ' + c.cyan(settingText(m)) + c.dim('  (, and . to change)'));
             if (m.needsEnv) foot.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
-            foot.push('  ' + c.dim(`mods/${m.name}`));
+            foot.push('  ' + c.dim(m.rel));
         }
         if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with it`));
         if (presetError) foot.push(...wrapText(presetError, width() - 2).map((l) => '  ' + c.yellow(l)));
