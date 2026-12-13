@@ -34,6 +34,14 @@ for _y in range(4,14):
         if _v in _YK and int(_SV[_y,_x]) in _ON|{0x87}:
             if int(_SV[_y,_x])==0x87 and not any(int(_PM[_y-2,_x+_d]) in _YK for _d in (-1,1) if 0<=_x+_d<_PM.shape[1]): continue
             _SV[_y,_x]=_v
+# (Abdul 2026-12-12 on the first cut: a gap between the yoke and the neck, the yoke's outer edge missing, the stick not in his
+# hand) the PC man's neck (87) fills the gap beside the yoke; where his yoke's A1 edge falls one column past our 16 the
+# yoke's last pixel is that edge; the stick runs on one more pixel, into the glove
+for _y in range(4,14):
+    for _x in range(16):
+        if int(_SV[_y,_x])==0xFF and int(_PM[_y-2,_x])==0x87 and _x+1<16 and int(_SV[_y,_x+1]) in _YK: _SV[_y,_x]=0x87
+    if _PM.shape[1]>16 and int(_PM[_y-2,16])==0xA1 and int(_SV[_y,15]) in _YK: _SV[_y,15]=0xA1
+if _SV[17,5]==0xFF: _SV[17,5]=0x88
 _box=b''
 for T in TPL:
     a,_=_tiles(_SV,T['lut']); b,cmap=_tiles(_XB[57][0],T['lut'],True)

@@ -40,12 +40,18 @@ def groups_of(fd):
     return tuple(key[p] for p in PARTSL),cols
 def shades(c,n):
     """Abdul's rule (generateJerseyPalette.js): medium = the flat colour, light +36, dark -36 on its non-zero channels (all three
-    for a grey), moved one step inward when a shade would clip (white 252/216/180, black 72/36/0). Returns [light, medium, dark];
+    for a grey); see the edges note below (white 252/216/180, black 72/36/0). Returns [light, medium, dark];
     2 shades: [medium, dark]; flat: [medium]."""
     m=np.array(c,int); grey=(m==m[0]).all(); mask=np.ones(3,bool) if grey else m>0
-    if n>=2 and (m-36*mask<0).any(): m=np.clip(m+36*mask,0,252)
-    if n==3 and (m+36*mask>252).any(): m=np.clip(m-36*mask,0,252)
-    hi=tuple(int(x) for x in np.clip(m+36*mask,0,252)); lo=tuple(int(x) for x in np.clip(m-36*mask,0,252)); md=tuple(int(x) for x in m)
+    # Edges (Abdul 2026-12-12: values near 0 or 252 must not change the colour): the medium stays the flat colour, each shade
+    # moves the non-zero channels 36 and stops at the edge, a channel never drops to 0 (so orange (252,72,0) is light
+    # (252,108,0), dark (216,36,0); gold (252,216,0) light (252,252,0); purple (36,0,144) dark (36,0,108)). Only when a shade
+    # would equal the medium (every channel at the edge: white, black, pure 252 colours) does the medium step inward as before.
+    floor=np.where(mask,36 if not grey else 0,0)
+    up=lambda v: np.minimum(v+36*mask,252); dn=lambda v: np.maximum(v-36*mask,floor)
+    if n==3 and (up(m)==m).all(): m=np.clip(m-36*mask,0,252)
+    if n>=2 and (dn(m)==m).all(): m=np.clip(m+36*mask,0,252)
+    hi=tuple(int(x) for x in up(m)); lo=tuple(int(x) for x in dn(m)); md=tuple(int(x) for x in m)
     return [hi,md,lo] if n==3 else ([md,lo] if n==2 else [tuple(int(x) for x in c)])
 BUDGET=9          # 16 - transparent, shadow, black, white, grey, skin light, skin dark
 def allocate(tkey):

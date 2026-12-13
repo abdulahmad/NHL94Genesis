@@ -166,8 +166,10 @@ def fitwrap(_fam0):
                     cands.add(tuple(int(x) for x in np.clip(base+d*(base>0 if not (base==base[0]).all() else 1),0,252)))
             for v,s in lst:                  # (per-channel nearest too: Lab-nearest 3-bit runs light on saturated colours)
                 cands.add(tuple(int(min(252,round(x/36)*36)) for x in j['col'][v]))
-            mx=np.max([j['col'][v] for v,s in lst],axis=0)      # a channel the family barely has (red's green) stays 0:
-            weak=[k for k in range(3) if mx[k]<0.3*mx.max()]      # 36 there turns +-36 shading orange / purple
+            dom=np.array(j['col'][max(lst,key=lambda vs:W[vs[0]])[0]],float)   # a channel the family barely has (red's green)
+            weak=[k for k in range(3) if dom[k]<18]               # stays 0: 36 there turns +-36 shading orange / purple. The test
+            # is the family's most painted colour rounding to 0 (Abdul 2026-12-12): the old one (under 30% of the strongest channel
+            # over all the family's shades) dropped orange's green, so Edmonton's E22000 / D24000 / FF4400 came out red (216,0,0)
             cands={tuple(0 if k in weak else c[k] for k in range(3)) for c in cands}
             def err(m):                      # RGB distance: what the eye compares side by side with the PC's colours
                 sh=rule_shades(m,3); return sum(W[v]*float(np.linalg.norm(np.subtract(sh[s],j['col'][v]))) for v,s in lst)
