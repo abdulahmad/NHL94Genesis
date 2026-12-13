@@ -1,12 +1,34 @@
 diff --git a/src/front/title94.asm b/src/front/title94.asm
-index 7b581b4..9a95b10 100644
+index 7b581b4..91dd45f 100644
 --- a/src/front/title94.asm
 +++ b/src/front/title94.asm
-@@ -4,6 +4,7 @@ TitleScreen							;the title screen (TitleScreenImg, NHLShieldImg, PAlogoImg, Ti
+@@ -4,6 +4,8 @@ TitleScreen							;the title screen (TitleScreenImg, NHLShieldImg, PAlogoImg, Ti
  									;the vblank VBlank_TitleScreen, song $78, then the
  									;scrolling credits (Credits, CreditsPages text; CreditsPrintRow,
  									;CreditsWait) until start. Called from Opening
-+	jmp	(DeluxeTitleScreen).l	;the NHL 94 Deluxe Edition title (mods/deluxetitle)
++	jmp	(DeluxeTitleScreen).l	;the NHL 94 Deluxe Edition title (mods/deluxetitle); the stock title below is not built
++	if 0						;(the stock title, its vblank and line scroll: unused with the Deluxe title)
  	move	#$2700,sr				;interrupts off
  	move.w	(HVcount).l,(seed).w	;seed the random numbers from the beam position
  	move.w	(HVcount).l,(seed+2).w
+@@ -157,6 +159,7 @@ TitleScreen							;the title screen (TitleScreenImg, NHLShieldImg, PAlogoImg, Ti
+ 	tst.w	2(a1)					;until the end marker
+ 	bpl.s	.loop3
+ 	rts
++	endif
+ CreditsPrintRow						;Credits: clear the row below the screen (Vscroll / 8 + $1C) and print the
+ 									;Strings from a1 centred there
+ 	move.w	(Vscroll).w,d0
+@@ -201,6 +204,7 @@ CreditsWait							;Credits: wait for Vcount, run the clampcounter count down; st
+ 	addq.w	#4,sp					;start: drop the caller's return address and leave his loop too
+ .x									;exit (also the end of the code above)
+ 	rts
++	if 0						;(VBlank_TitleScreen, CreditsLineScroll, CreditsScrollStep: the Deluxe title has its own)
+ VBlank_TitleScreen					;TitleScreen vblank: line scroll table (SortCords) and Vscroll,
+ 									;sprites, cramfade, CreditsScrollStep, p_music_vblank
+ 	movem.l	d0-d7/a0-a6,-(sp)
+@@ -282,3 +286,4 @@ CreditsScrollStep					;Credits: line scroll step, every TempWord2 frames
+ 	dbf	d0,.loop					;loop
+ 	movem.l	(sp)+,d0-d2/a0
+ 	rts
++	endif

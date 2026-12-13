@@ -39,6 +39,18 @@ const SEASON = /\\Extracted\\NHL94\\Season\\[^\\]+\.map\.jim$/i;
 // never: read raw somewhere (or in play)
 const NEVER = /^(Rinktilelist|RevRinkTilelist|IceRinkHorMap|NHLPALogoMap|SmallFontMap|FaceOffMap|RefsMap|RefMap2|EnergyBarMap|EASportsMap|Arrowsmap|ReplayMap|FramerMap|HotMap|ColdMap)$/;
 
+// the pictures this build's mods drop (mod.json "drops"; tools/build.js removes them after the prebuilds): not packed,
+// so packed.txt counts only what the ROM carries
+const DROPS = [];
+for (const name of (process.env.NHL94_MODS || '').split(',').filter(Boolean)) {
+    const mj = path.join(ROOT, 'mods', name, 'mod.json');
+    if (!fs.existsSync(mj)) continue;
+    for (const d of JSON.parse(fs.readFileSync(mj, 'utf8')).drops || []) {
+        const r = /^\/(.*)\/$/.exec(d);
+        DROPS.push({ mod: name, test: r ? ((x) => new RegExp(r[1]).test(x)) : ((x) => x === d) });
+    }
+}
+
 function walk(dir) {
     const r = [];
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -134,6 +146,8 @@ const edits = new Map();   // file -> lines
 for (const p of pics) {
     if (NEVER.test(p.label)) continue;
     if (!PACK.has(p.label) && !SEASON.test(p.file)) continue;
+    const drop = DROPS.find((d) => d.test(p.label));
+    if (drop) { report.push(`skip ${p.label}: dropped by ${drop.mod}`); continue; }
     const why = safe(p.label);
     if (why) { report.push(`skip ${p.label}: ${why}`); continue; }
     const jim = fs.readFileSync(path.join(MODSRC, p.file.replace(/\\/g, '/')));

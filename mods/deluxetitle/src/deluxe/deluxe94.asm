@@ -10,6 +10,9 @@
 
 DeluxeTitleScreen					;TitleScreen jumps here (mods/deluxetitle src.patch); start returns from it
 	move	#$2700,sr				;interrupts off
+	IF MSU
+	jsr	(MsuPrimeTitle).l		;msu: CD track 4 while the picture is drawn, as TitleScreen calls it
+	ENDIF
 	move.w	(HVcount).l,(seed).w	;seed the random numbers from the beam position, as TitleScreen does
 	move.w	(HVcount).l,(seed+2).w
 	move.l	#DeluxeVBlank,(VBint).l
@@ -98,7 +101,7 @@ DeluxeTitleScreen					;TitleScreen jumps here (mods/deluxetitle src.patch); star
 	bpl.s	.loop3
 	rts
 
-DeluxeVBlank						;VBlank_TitleScreen with DeluxeScrollStep
+DeluxeVBlank						;the stock VBlank_TitleScreen (not built with this mod) with DeluxeScrollStep
 	movem.l	d0-d7/a0-a6,-(sp)
 	btst	#dfng,(disflags).w		;screen off?
 	bne.w	.1
