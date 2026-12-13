@@ -180,14 +180,6 @@ def _logo_of(team, side, light):
     tries += [_os.path.join(_LDIR, 'rgba' if light else 'dark', team + '.png'), _os.path.join(_LDIR, 'rgba', team + '.png')]
     return next((p for p in tries if _os.path.exists(p)), None)
 
-def _turned(path):
-    im = _Image.open(path).convert('RGBA'); bb = im.getbbox()
-    if not bb: return None
-    im = im.crop(bb); big = 16
-    s = min(10 / im.width, 8 / im.height); W_, H_ = max(1, int(round(im.width * s * big))), max(1, int(round(im.height * s * big)))
-    N = 16 * big; cv = _Image.new('RGBA', (N, N), (0, 0, 0, 0)); cv.alpha_composite(im.resize((W_, H_), _Image.LANCZOS), ((N - W_) // 2, (N - H_) // 2))
-    return cv.rotate(-_ANG, _Image.BICUBIC).resize((16, 16), _Image.BOX)
-
 def _lab(c):
     def f(u):
         u /= 255; return ((u + 0.055) / 1.055) ** 2.4 if u > 0.04045 else u / 12.92
@@ -220,37 +212,78 @@ for k in KEYS:
     _JT[k] = (_jt(j, TPL[r['full'] if r['full'] >= 0 else r['base']], r['pf'] if r['full'] >= 0 else r['pb']), _jt(j, TPL[r['base']], r['pb']))
 open(f'{OUT}/pcsfojt.bin', 'wb').write(b''.join(bytes(a) + bytes(b) for a, b in (_JT[k] for k in KEYS)))
 
-def _crest_list(T, pal, turned, jt):
-    """one half's crest pixels: (nibble number, slot), in nibble order"""
-    cols = [_rgb(c) for c in pal]; labs = [_lab(c) for c in cols]
+# How each crest is drawn (Abdul 2026-12-13): mods/pcsprites/crest-engine.js (the same engine Studio's previews use) makes
+# the 16 x 16 cell in the jersey's colours with the league's pick (default M6, point sample); a hand-made cell
+# (<crests>/faceoff/<TEAM>_<jersey>.png, made in Studio's Jersey editor) takes the engine's place. Picks:
+# <crests>/faceoff/picks.csv (team,jersey,method,rink). <crests> = the league's art/logos, or for 1993-94 the season crests.
+# (Rink colours need the ROM's rink crest sprite, not built yet: on the cartridge the crest uses the jersey's colours only.)
+import base64 as _b64, subprocess as _sp, csv as _csv
+_ENGINE = _os.path.join(_os.path.dirname(paths.here('fo7.py')), '..', 'crest-engine.js')
+_FODIR = _LDIR and _os.path.join(_LDIR, 'faceoff')
+_PICKS = {}
+if _FODIR and _os.path.exists(_os.path.join(_FODIR, 'picks.csv')):
+    for _r in _csv.DictReader(open(_os.path.join(_FODIR, 'picks.csv'))): _PICKS[(_r['team'], _r['jersey'])] = _r
+_DEFAULT_METHOD = _os.environ.get('FO_CREST_METHOD', 'M6')
+def _cands(jt):
     # (never the skin's or the stick's slots unless a jersey colour shares them: a light crest on a dark jersey went pink, ASW 12-13)
     skin = {jt[_LID[v]] for v in (0x85, 0x86, 0x88)} - {jt[_LID[v]] for v in range(0x90, 0xC0)}
-    cand = [k for k in range(1, 15) if k not in skin]
+    return [k for k in range(1, 15) if k not in skin]
+def _manual(team, side):
+    p = _FODIR and _os.path.join(_FODIR, '%s_%s.png' % (team, side))
+    return _Image.open(p).convert('RGBA').resize((16, 16), _Image.NEAREST) if p and _os.path.exists(p) else None
+def _cells(reqs):
+    """crest-engine.js on a batch: [(id, logo path, method, pal, under)] -> {id: [256 indices, -1 clear]}"""
+    if not reqs: return {}
+    pics = {}; lines = []
+    for rid, path, m, pal, under in reqs:
+        if path not in pics:
+            im = _Image.open(path).convert('RGBA'); pics[path] = dict(width=im.width, height=im.height, rgba=_b64.b64encode(im.tobytes()).decode())
+        lines.append(_json.dumps(dict(id=rid, logo=pics[path], method=m, pal=pal, under=under, rink=False)))
+    out = _sp.run(['node', _ENGINE], input='\n'.join(lines), capture_output=True, text=True)
+    if out.returncode: raise SystemExit('crest-engine.js: ' + out.stderr[-2000:])
+    return {tuple(a['id']): a['idx'] for a in map(_json.loads, out.stdout.splitlines())}
+def _crest_list(pal, cell, jt):
+    """one half's crest pixels from its 16 x 16 cell (a slot a pixel, 0 = clear): (nibble number, slot), in nibble order"""
     out = []
     for f in (1, 2, 3):
         lab = _LBL[f]; cx, cy = _CREST[f]
         for yy in range(16):
             for xx in range(16):
-                r, g, b, a = turned.getpixel((xx, yy)); q = (cx - 8 + xx, cy - 8 + yy)
-                if a < 24 or q not in _W[f]: continue
+                s = cell[yy * 16 + xx]; q = (cx - 8 + xx, cy - 8 + yy)
+                if not s or q not in _W[f]: continue
                 if lab.get(q) not in _CRESTV: continue                                         # (behind the arm, glove, stick, waist)
                 if any(lab.get((q[0] + d, q[1])) in _ARMV for d in (-1, 1)): continue          # (clear of the arm)
-                v, tn, px, py = _W[f][q]; us = jt[_LID[_pcof(f, q, v)]]; under = cols[us]
-                c = tuple((k * a + u * (255 - a)) / 255 for k, u in zip((r, g, b), under)); lc = _lab(c)
-                s = min(cand, key=lambda k: sum((x - y) ** 2 for x, y in zip(lc, labs[k])))
-                if s == us: continue                                 # (the jersey's own colour: nothing to put in)
+                v, tn, px, py = _W[f][q]
+                if s == jt[_LID[_pcof(f, q, v)]]: continue                                     # (the jersey's own colour there: nothing to put in)
                 out.append(((_PLACE[tn] * 32 + py * 4 + px // 2) * 2 + (px & 1), s))
     return sorted(out)
 
+_halves = {}; _reqs = []
+for k in KEYS:
+    r = JREC[k]
+    for hi, (ti, pal) in enumerate(((r['full'] if r['full'] >= 0 else r['base'], r['pf'] if r['full'] >= 0 else r['pb']), (r['base'], r['pb']))):
+        T = TPL[ti]; jt = _JT[k][hi]; under = jt[_LID[0xA5]]; light = sum(_rgb(pal[under])) > 380
+        p = _logo_of(k[0], k[1], light) if _KIND else None
+        cand = _cands(jt); cols = [list(_rgb(pal[c])) for c in cand]
+        pick = _PICKS.get((k[0], k[1]), {}); m = pick.get('method') or _DEFAULT_METHOD
+        _halves[(k, hi)] = (p, cand, cols, jt, under)
+        if p and _manual(k[0], k[1]) is None: _reqs.append(((k[0], k[1], hi), p, m, cols, list(_rgb(pal[under]))))
+_CELLS = _cells(_reqs)
 _cr_head = b''; _cr_lists = []; _seen = {}; _ncrest = 0
 _base_off = len(KEYS) * 8
 for k in KEYS:
-    r = JREC[k]; offs = []
-    for hi, (half, ti, pal) in enumerate((('full', r['full'] if r['full'] >= 0 else r['base'], r['pf'] if r['full'] >= 0 else r['pb']), ('base', r['base'], r['pb']))):
-        T = TPL[ti]; light = sum(_rgb(pal[int(T['lut'][0xA5])])) > 380
-        p = _logo_of(k[0], k[1], light) if _KIND else None
-        lst = _crest_list(T, pal, _turned(p), _JT[k][hi]) if p else []
-        if p: _ncrest += 1
+    offs = []
+    for hi in (0, 1):
+        p, cand, cols, jt, under = _halves[(k, hi)]; man = _manual(k[0], k[1]); cell = None
+        if man is not None:                               # (a hand-made cell: each pixel to the nearest of this half's colours)
+            labs = [_lab(tuple(c)) for c in cols]; cell = []
+            for (rr, gg, bb, aa) in man.getdata():
+                if aa < 128: cell.append(0); continue
+                lc = _lab((rr, gg, bb)); cell.append(cand[min(range(len(cand)), key=lambda i: sum((a - b) ** 2 for a, b in zip(lc, labs[i])))])
+        elif p:
+            cell = [cand[i] if i >= 0 else 0 for i in _CELLS[(k[0], k[1], hi)]]
+        lst = _crest_list(None, cell, jt) if cell else []
+        if cell: _ncrest += 1
         key = tuple(lst)
         if key not in _seen:
             _seen[key] = _base_off + sum(len(x) for x in _cr_lists)
