@@ -107,6 +107,28 @@ function compute(set, picks, o = {}) {
     return out;
 }
 
+// compute()'s pages as a table for a build that knows its mods only when it runs (the native port's Deluxe Edition title:
+// tools/catalog.js puts it in the catalog). Each entry: { lines, when } shown when 'always' / 'native' / 'rom' / 'current' is
+// true, { lines, anyOf: [mods] } when one of those mods is on, or { head, names: [{ name, anyOf }] }: the names whose mods are
+// on, put on pages as namePages does (3 names a line at most, 28 characters, 2 lines a page under the head, 3 with none)
+function table(set) {
+    const d = set.data, ea = set.cartridge, names = set.mods.map((m) => m.name);
+    const info = whoOf(set, names);
+    const who = (name) => info.filter((x) => x.people.includes(name) || x.games.includes(name)).map((x) => x.mod);
+    const segacd = names.filter((n) => new RegExp(d.segacdMods).test(n));
+    const refixes = info.filter((x) => /our own code/i.test(x.credits) && x.people.length).map((x) => x.mod);
+    const cond = { refixes, segacd };
+    const out = ea.copyright.map((lines) => ({ lines, when: 'always' }));
+    for (const p of d.pages) {
+        if (p.when) { out.push(cond[p.when] ? { lines: p.lines, anyOf: cond[p.when] } : { lines: p.lines, when: p.when }); continue; }
+        if (p.from === 'cartridge') { for (const lines of ea.rest) out.push({ lines, when: 'always' }); continue; }
+        if (p.from === 'disc') { for (const lines of discOnly(d, ea)) out.push({ lines, anyOf: segacd }); continue; }
+        const list = p.from === 'games' ? d.games.filter((g) => g.page !== 'none').map((g) => g.name) : d.people.filter((x) => x.page === p.from).map((x) => x.name);
+        out.push({ head: p.head || '', names: list.map((n) => ({ name: n, anyOf: who(n) })).filter((x) => x.anyOf.length) });
+    }
+    return out.map((e) => (e.lines ? { ...e, lines: e.lines.filter((l) => l !== '').map((l) => l.replace(/^\u00a9 /, '$ ')) } : e));
+}
+
 // this checkout's files
 function load() {
     const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
@@ -126,7 +148,7 @@ function byLabel(set, m) {
     return who === own ? `by ${own}` : `Originally created by ${who}`;
 }
 
-module.exports = { pages, byMod, by, compute, whoOf, builtBy, byLabel, load, cartridgeFrom };
+module.exports = { pages, byMod, by, compute, table, whoOf, builtBy, byLabel, load, cartridgeFrom };
 
 if (typeof require !== 'undefined' && require.main === module) {
     const a = process.argv.slice(2);
