@@ -29,7 +29,7 @@ for (const set of todo) {
     let n = 0;
     for (const f of fs.readdirSync(src)) {
         const a = path.join(src, f), b = path.join(dst, f);
-        if (!fs.statSync(a).isFile()) continue;
+        if (!fs.statSync(a).isFile() || /\.pkl$/.test(f)) continue;   // (the pipeline's own work files stay)
         if (fs.existsSync(b) && fs.readFileSync(b).equals(fs.readFileSync(a))) continue;
         fs.copyFileSync(a, b); n++;
     }
