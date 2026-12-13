@@ -8,6 +8,8 @@
 ;	The picture: the 4 palette lines (line 1 has black at 1 and white at 13: the credits' shadow and face), the
 ;	tiles from VRAM tile 0 (0 blank), the small font after them. Data: deluxe/deluxedata94.asm (deluxeTitle.js).
 
+	include	deluxe\deluxeequ94.asm		;DeluxeStrip (deluxeTitle.js), here so the ifs below see it in pass 1 wherever the build places this file
+
 DeluxeTitleScreen					;TitleScreen jumps here (mods/deluxetitle src.patch); start returns from it
 	move	#$2700,sr				;interrupts off
 	IF MSU
