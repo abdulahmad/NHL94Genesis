@@ -211,8 +211,14 @@ function main() {
     const asm = [`;\tmods/deluxetitle: the ${e} Deluxe Edition title (written by deluxeTitle.js from ${path.basename(dir)}/${e})`,
         `DeluxeSplit\tequ\t${r.split}\t\t\t\t;lines 0-${r.split} slide in from the left, the rest from the right`,
         `DeluxeTileCount\tequ\t${tiles.length}`,
+        `DeluxeStrip\tequ\t${e === '1993-94' ? 1 : 0}\t\t\t\t;1: the credits come up on a strip the VDP's shadow darkens, drawn as sprites (Abdul: the 1993-94 photo)`,
         'DeluxePalette\t\t\t\t\t\t\t;the 4 palette lines'];
     for (let l = 0; l < 4; l++) asm.push(`\tdc.w\t${pal.slice(l * 16, l * 16 + 16).map(hex).join(',')}`);
+    // the small font's colours for the credits sprites, a byte (2 pixels) at a time: 1 (face) -> 13 (white), 2 (shadow) -> 1
+    // (black), 3 -> 0, as the remap the picture loads the font with ($0D104567,$89ABCDEF)
+    const nib = [0, 13, 1, 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    asm.push('DxNibbles\t\t\t\t\t\t\t;the small font\'s bytes for the credits sprites (DxRender)');
+    for (let r = 0; r < 16; r++) asm.push('\tdc.b\t' + Array.from({ length: 16 }, (_, c) => hex((nib[r] << 4) | nib[c]).replace('$0', '$')).join(','));
     asm.push('DeluxeTiles\t\t\t\t\t\t\t;tiles, packed (DecompressGraphics)', '\tincbin\t..\\Extracted\\Deluxe\\tiles.bin', '\teven',
         `\tif\t((*+${winPacked.length})>>17)<>(*>>17)\t;a DMA from the ROM cannot cross a 128 KB block`, '\tcnop\t0,$20000', '\tendif',
         `DeluxeWindowMap\t\t\t\t\t\t;the window: rows 0-22 (at $F000, 64 bytes a row), for DecompressGraphics (${winPacked.length < win.length + 2 ? 'packed' : 'as it is: packing does not shrink it'})`, '\tincbin\t..\\Extracted\\Deluxe\\window.bin', '\teven',
