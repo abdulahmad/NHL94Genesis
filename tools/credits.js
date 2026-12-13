@@ -1,10 +1,10 @@
 'use strict';
 // The credits of a modded build (mods/credits.json): the title screen's pages, and the Credits list the mod builders show
-// (npm run mods: the C key and --credits; NHL9X Studio's ROM mods page, which runs a copy of this file in the browser:
-// its tools/sync-rom-mods.js). One list for all of them, so what the builders say is what the game shows.
+// (each mod's row in npm run mods, its browser picker and NHL9X Studio's Build page says who built it: by()).
 //   const credits = require('./credits');
 //   credits.pages(picks, { modern, native, ssffs })  -> [{ lines: [...], why }]   (this checkout's files)
 //   credits.byMod(picks)                              -> [{ mod, title, source, credits, people, games }]
+//   credits.by(mod)                                   -> who built it, for its row in the mod builders ('Tickenest, CoachMac')
 //   credits.compute(set, picks, o) / credits.whoOf(set, picks): the same from set = credits.load()
 //     ({ data: mods/credits.json, cartridge: the cartridge's pages, mods: [{ name, title, source, credits }] }): no files
 //   node tools/credits.js [--native] [--current] [--ssffs] [--why] mod,mod...   prints the pages
@@ -40,6 +40,21 @@ function whoOf(set, picks) {
             games: d.games.filter((g) => new RegExp(g.match).test(m.source || '')).map((g) => g.name),
         };
     });
+}
+
+// who built a mod, for its row in the mod builders: the people its source and credits name (NOSE4Web's fixes: Tickenest,
+// then who found the bug), else the EA game it comes from, else ours
+function builtBy(set, m) {
+    // (a family's parent with no source of its own: who built the mods it ticks)
+    if (m.parent && !m.source && !m.credits && m.needs) {
+        const kids = m.needs.map((n) => set.mods.find((x) => x.name === n)).filter(Boolean).map((x) => builtBy(set, x));
+        return [...new Set(kids.flatMap((k) => k.split(', ')))].join(', ');
+    }
+    const d = set.data, text = `${m.source || ''} ${m.credits || ''}`;
+    const people = d.people.filter((p) => new RegExp(p.match).test(text)).map((p) => p.short || p.name);
+    const games = d.games.filter((g) => new RegExp(g.match).test(m.source || '')).map((g) => g.name);
+    const out = [...(games.length ? [`EA (${games.join(', ')})`] : []), ...new Set(people)];
+    return out.length ? out.join(', ') : d.own || 'Abdul Ahmad';
 }
 
 // 3 lines a page: names up to three to a line (28 characters at most), as many pages as it takes
@@ -84,7 +99,7 @@ function compute(set, picks, o = {}) {
         if (p.when) { if (on[p.when]) out.push({ lines: p.lines, why: why[p.when] }); continue; }
         if (p.from === 'cartridge') { for (const lines of ea.rest) out.push({ lines, why: "EA's own page" }); continue; }
         if (p.from === 'disc') { if (on.segacd) for (const lines of discOnly(d, ea)) out.push({ lines, why: "the disc's page, new names only" }); continue; }
-        const list = p.from === 'games' ? d.games.map((g) => g.name) : d.people.filter((x) => x.page === p.from).map((x) => x.name);
+        const list = p.from === 'games' ? d.games.filter((g) => g.page !== 'none').map((g) => g.name) : d.people.filter((x) => x.page === p.from).map((x) => x.name);
         const names = list.filter((n) => who(n).length);
         if (!names.length) continue;
         for (const lines of namePages(p.head, names)) out.push({ lines, why: 'mods: ' + [...new Set(names.flatMap(who))].join(', ') });
@@ -99,13 +114,14 @@ function load() {
     return {
         data: JSON.parse(fs.readFileSync(path.join(root, 'mods', 'credits.json'), 'utf8')),
         cartridge: cartridgeFrom(fs.readFileSync(path.join(root, 'src', 'teamdata94.asm'), 'latin1')),
-        mods: lib.list().map((m) => ({ name: m.name, title: m.title, source: m.source, credits: m.credits })),
+        mods: lib.list().map((m) => ({ name: m.name, title: m.title, source: m.source, credits: m.credits, parent: m.parent, needs: m.needs })),
     };
 }
 const pages = (picks, o) => compute(load(), picks, o);
 const byMod = (picks) => whoOf(load(), picks);
+const by = (m, set = load()) => builtBy(set, m);
 
-module.exports = { pages, byMod, compute, whoOf, load, cartridgeFrom };
+module.exports = { pages, byMod, by, compute, whoOf, builtBy, load, cartridgeFrom };
 
 if (typeof require !== 'undefined' && require.main === module) {
     const a = process.argv.slice(2);

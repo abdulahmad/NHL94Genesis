@@ -1,10 +1,11 @@
 {
-  "about": "The credits a modded build shows on the title screen, and the Credits list of the mod builders (npm run mods, NHL9X Studio's Build page): tools/credits.js. Pages are 3 lines (4 at most, as EA's own); 'when' picks the builds a page is in (always, native, rom, current, refixes, ssffs, segacd); a page with 'from' is filled from the ticked mods' source and credits text (people, games). The cartridge's own pages come from src/teamdata94.asm (Credits, CreditsPages). The disc's pages show only who the cartridge's pages don't already credit in the same role (discRoles maps the disc's role names to the cartridge's); a page left with no one is dropped.",
+  "about": "The credits a modded build shows on the title screen, and who built each mod in the mod builders (the 'by' on each row of npm run mods, its browser picker and NHL9X Studio's Build page): tools/credits.js. Pages are 3 lines (4 at most, as EA's own); 'when' picks the builds a page is in (always, native, rom, current, refixes, ssffs, segacd); a page with 'from' is filled from the ticked mods' source and credits text (people, games). The cartridge's own pages come from src/teamdata94.asm (Credits, CreditsPages). The disc's pages show only who the cartridge's pages don't already credit in the same role (discRoles maps the disc's role names to the cartridge's); a page left with no one is dropped.",
   "people": [
     {
       "name": "NOSE4Web (Tickenest)",
       "match": "NOSE4Web|Match Viewer",
-      "page": "projects"
+      "page": "projects",
+      "short": "Tickenest"
     },
     {
       "name": "CoachMac",
@@ -30,6 +31,11 @@
       "name": "slapshot67",
       "match": "slapshot67",
       "page": "names"
+    },
+    {
+      "name": "krikzz",
+      "match": "krikzz",
+      "page": "none"
     }
   ],
   "games": [
@@ -48,6 +54,11 @@
     {
       "name": "NHL Hockey",
       "match": "NHL Hockey|NHL 92"
+    },
+    {
+      "name": "NHL '94 Sega CD",
+      "match": "Sega CD",
+      "page": "none"
     }
   ],
   "segacdMods": "^segacd-|^msu$",

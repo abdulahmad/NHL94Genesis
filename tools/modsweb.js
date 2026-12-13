@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const lib = require('./mods.lib');
+const credits = require('./credits');
 
 const args = process.argv.slice(2);
 const portArg = args.find((a) => a.startsWith('--port='));
@@ -29,9 +30,10 @@ function state() {
         return out;
     };
     const cfg = lib.readConfigObj();
+    const cred = credits.load();   // (who built each mod: its row's 'by')
     return {
         mods: Object.fromEntries(shown.map((m) => [m.name, {
-            title: m.title || m.name, code: m.code || '', about: m.about || '', source: m.source || '', section: m.section,
+            title: m.title || m.name, code: m.code || '', about: m.about || '', source: m.source || '', by: credits.builtBy(cred, m), section: m.section,
             recommended: m.recommended === true ? 1 : m.recommended === false ? -1 : 0, parent: !!m.parent, group: m.group || null,
             needs: m.needs || [], conflicts: m.conflicts || [], cost: m.cost || null, previews: pics(m.name),
             settings: (m.settings || []).map((s) => ({ env: s.env, title: s.title, choices: s.choices.map((c) => ({ value: c.value, title: c.title })) })),
@@ -144,7 +146,7 @@ nav div { display:flex; justify-content:space-between; gap:8px; padding:4px 12px
 #list { padding:6px 0; } .row { display:flex; gap:10px; align-items:center; padding:6px 14px; cursor:pointer; border-left:3px solid transparent; }
 .row:hover { background:#20242c; } .row.sel { border-left-color:var(--acc); background:#22262f; } .row input { width:16px; height:16px; }
 .row .t { flex:1; } .row .code { font:12px ui-monospace, monospace; color:var(--dim); } .row.pulled .t::after { content:" (needed)"; color:var(--dim); font-size:12px; }
-.badge { font-size:11px; padding:1px 6px; border-radius:9px; } .rec { background:#143a28; color:var(--ok); } .notrec { background:#3a2e14; color:var(--warn); }
+.by { color:var(--dim); font-size:11px; margin-left:8px; } .badge { font-size:11px; padding:1px 6px; border-radius:9px; } .rec { background:#143a28; color:var(--ok); } .notrec { background:#3a2e14; color:var(--warn); }
 .cost { font:12px ui-monospace, monospace; color:var(--dim); } .groupbar { display:flex; gap:6px; padding:6px 14px; } .groupbar button { font-size:12px; }
 #detail { padding:14px; border-right:0; } #detail h2 { margin:0 0 4px; font-size:16px; } .src { color:var(--dim); font-size:12px; margin-bottom:10px; }
 .pics { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; } .pics figure { margin:0; } .pics img { width:100%; image-rendering:pixelated; border:1px solid var(--line); }
@@ -191,7 +193,7 @@ function draw() {
     for (const n of node.mods.filter((m) => !S.mods[m].parent)) {
       const m = S.mods[n], on = picks.has(n), pulled = !on && need.has(n);
       const cost = m.cost ? (m.cost.lines != null ? (m.cost.lines > 0 ? '+' : '') + m.cost.lines.toFixed(1) + ' ln ' : '') + kb(m.cost.lowBytes + m.cost.codeBytes + m.cost.highBytes) : '';
-      h += '<div class="row' + (n === sel ? ' sel' : '') + (pulled ? ' pulled' : '') + '" data-m="' + n + '"><input type="checkbox" ' + (on || pulled ? 'checked' : '') + (pulled ? ' disabled' : '') + '><span class="t">' + esc(m.title) + '</span>' +
+      h += '<div class="row' + (n === sel ? ' sel' : '') + (pulled ? ' pulled' : '') + '" data-m="' + n + '"><input type="checkbox" ' + (on || pulled ? 'checked' : '') + (pulled ? ' disabled' : '') + '><span class="t">' + esc(m.title) + '</span><span class="by">by ' + esc(m.by) + '</span>' +
         (m.recommended > 0 ? '<span class="badge rec">recommended</span>' : m.recommended < 0 ? '<span class="badge notrec">not recommended</span>' : '') + '<span class="code">' + esc(m.code) + '</span><span class="cost">' + cost + '</span></div>';
     }
   }
@@ -201,7 +203,7 @@ function detail() {
   const m = sel && S.mods[sel];
   if (!m) { $('detail').innerHTML = '<p style="color:var(--dim)">Pick a mod to see what it does.</p>'; return; }
   const pv = m.previews[view] || m.previews.rom || m.previews.native;
-  let h = '<h2>' + esc(m.title) + '</h2><div class="src">' + esc(m.code) + (m.source ? ' · ' + esc(m.source) : '') + '</div>';
+  let h = '<h2>' + esc(m.title) + '</h2><div class="src">' + esc(m.code) + ' · by ' + esc(m.by) + (m.source ? ' · ' + esc(m.source) : '') + '</div>';
   if (m.previews.rom || m.previews.native) h += '<div class="tabs">' + ['rom', 'native'].filter((k) => m.previews[k]).map((k) => '<button data-v="' + k + '"' + (view === k ? ' disabled' : '') + '>' + (k === 'rom' ? 'Cartridge' : 'Native port') + '</button>').join('') + '</div>';
   if (pv) h += '<div class="pics">' + ['before', 'after'].filter((w) => pv[w]).map((w) => '<figure><img src="' + pv[w] + '"><figcaption>' + (w === 'before' ? 'Before (off)' : 'After (on)') + '</figcaption></figure>').join('') + '</div>';
   else h += '<p class="src">No pictures yet (node tools/modpreview.js ' + esc(sel) + ').</p>';

@@ -76,7 +76,6 @@ Without the menu:
 npm run mods -- organ season          build these (and keep them as the picks)
 npm run mods -- --saved               build the saved picks
 npm run mods -- --list                list the mods and the saved picks
-npm run mods -- --credits             who the saved picks (or --preset NAME, or the mods named) come from, and the title screen's credit pages
 npm run build -- --mods organ,season  the same build, straight through tools/build.js
 npm run mods -- expansion --set LEAGUE_CREST=turned   a mod's setting (kept with the picks)
 ```
@@ -446,9 +445,9 @@ takes its own range, clear of these.
 A modded build's title screen credits the people its mods come from, then EA's own pages (and the Sega CD team, less
 anyone the cartridge already credits in the same job, when a Sega CD mod is on). `mods/credits.json` holds the pages;
 `tools/credits.js` works them out from the ticked mods' `source` and `credits` text (the people and games it names), so a
-new mod that names someone there is credited with no other change. The builders show the same list: `npm run mods` (the C
-key, or `--credits`) and NHL9X Studio's ROM mods page (its copy of `tools/credits.js`: `node tools/sync-rom-mods.js` there).
-`node tools/credits.js --why --current mod,mod` prints the pages and why each is there.
+new mod that names someone there is credited with no other change. The same file says who built each mod: the "by" on its
+row in `npm run mods`, its browser picker and NHL9X Studio's Build page (the people its text names, else the EA game it
+comes from, else ours). `node tools/credits.js --why --current mod,mod` prints the title screen's pages.
 
 ## Presets
 
