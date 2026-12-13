@@ -42,10 +42,10 @@ const NEVER = /^(Rinktilelist|RevRinkTilelist|IceRinkHorMap|NHLPALogoMap|SmallFo
 // the pictures this build's mods drop (mod.json "drops"; tools/build.js removes them after the prebuilds): not packed,
 // so packed.txt counts only what the ROM carries
 const DROPS = [];
-for (const name of (process.env.NHL94_MODS || '').split(',').filter(Boolean)) {
-    const mj = path.join(ROOT, 'mods', name, 'mod.json');
-    if (!fs.existsSync(mj)) continue;
-    for (const d of JSON.parse(fs.readFileSync(mj, 'utf8')).drops || []) {
+const PICKED = new Set((process.env.NHL94_MODS || '').split(',').filter(Boolean));
+for (const m of PICKED.size ? require('../../tools/mods.lib.js').list().filter((x) => PICKED.has(x.name)) : []) {   // (family folders too)
+    const name = m.name;
+    for (const d of m.drops || []) {
         const r = /^\/(.*)\/$/.exec(d);
         DROPS.push({ mod: name, test: r ? ((x) => new RegExp(r[1]).test(x)) : ((x) => x === d) });
     }

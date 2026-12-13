@@ -42,6 +42,16 @@ the data when it is missing or older than its inputs: only step 5 (about a minut
 `build/pcs` and each league set to `build/rosters/<set>/pcs`. With no disc, roster sets or `Extracted/` it says so and the
 build keeps the data that is there.
 
+**The face-off crest (`crest-engine.js`, Abdul 2026-12-13).** Step 5 (`tools/fo7.py`) draws each jersey's crest with
+`node mods/pcsprites/crest-engine.js` (one JSON request a line on stdin, one answer a line on stdout): the logo fit in
+10 x 8, turned 40 degrees, in a 16 x 16 cell, drawn in the jersey's colours by a method (M6 point sample by default; M1
+snap, M3 Floyd-Steinberg, M4 ordered, M5 majority, M7 2x then majority, `now`, `full` colour) with the rink fallback
+(rink colours of the same hue for logo colours the jersey can't show; not on the cartridge until its rink crest sprite).
+NHL9X Studio's previews use a copy of the same file. A league picks a method per jersey in
+`<crests>/faceoff/picks.csv` (`team,jersey,method,rink`) and may hand-make a cell, `<crests>/faceoff/<TEAM>_<jersey>.png`
+(16 x 16, each pixel snapped to the jersey's colours at every ROM size). `<crests>` is the league's `art/logos`, or
+for 1993-94 NHL Classic's `look/art/crests`. Both are in the step 5 fingerprint.
+
 ## What you need
 
 - Python 3 with `numpy` and `pycdlib` (`pip install numpy pycdlib`).

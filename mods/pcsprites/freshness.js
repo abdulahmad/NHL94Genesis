@@ -3,7 +3,8 @@
 // two fingerprints below; ensure() (pcsprites.js, before a build; ensureData.js, for the native port) remakes the data
 // when it is missing or made from other inputs:
 //   full  : the disc, Abdul's jersey fixes (pcpalfix.c), the set's roster files, every data tool but fo7.py
-//   step5 : the face-off close-up's map and tool (faceoff-map.json, fo7.py): only step 5 (rom.py) runs again
+//   step5 : the face-off close-up's map, tool and crests (faceoff-map.json, fo7.py, crest-engine.js, the crest pictures,
+//           the crest picks and hand-made cells in <crests>/faceoff/): only step 5 (rom.py) runs again
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
@@ -29,6 +30,11 @@ function fingerprint(set) {
         add(STEP5.includes(f) ? s5 : full, path.join(TOOLS, f));
     }
     add(full, path.join(__dirname, 'makeData.js'));
+    add(s5, path.join(__dirname, 'crest-engine.js'));   // (the crest's drawing: fo7.py runs it)
+    // the face-off close-up's crests (fo7.py): the season crests for 93-94, else the league's logos
+    const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))
+        .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(png|svg|csv)$/i.test(e.name) ? [path.join(d, e.name)] : [])) : []);
+    if (rosters) for (const f of walk(set === '93-94' ? path.join(rosters, '..', 'look', 'art', 'crests') : path.join(rosters, 'sets', set, 'art', 'logos'))) add(s5, f);
     return { full: full.digest('hex'), step5: s5.digest('hex') };
 }
 const stampOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'INPUTS.json'), 'utf8')); } catch (_) { return null; } };

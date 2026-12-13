@@ -45,7 +45,7 @@ for (const m of mods) {
     const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'mod-'));
     try {
         fs.cpSync(path.join(lib.ROOT, 'src'), tmp, { recursive: true });
-        const files = lib.applyPatch(fs.readFileSync(p, 'latin1'), tmp, `mods/${m.name}/src.patch`);
+        const files = lib.applyPatch(fs.readFileSync(p, 'latin1'), tmp, `${m.rel}/src.patch`);
         say(true, `${m.name}: src.patch applies to src/ (${files.length} files)`);
     } catch (e) { say(false, e.message); }
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -92,7 +92,7 @@ for (const m of lib.list()) for (const st of m.settings || []) {
 // anyone can make the data again (docs/MODS.md "A mod's own docs")
 for (const m of mods) {
     const readme = ['README.md', 'docs/README.md'].map((f) => path.join(m.dir, f)).find((f) => fs.existsSync(f));
-    if (!readme) { say(false, `${m.name}: no README.md (or docs/README.md) in mods/${m.name}/`); continue; }
+    if (!readme) { say(false, `${m.name}: no README.md (or docs/README.md) in ${m.rel}/`); continue; }
     const mds = [];
     const walkMd = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'src') walkMd(p); } else if (/\.md$/i.test(e.name)) mds.push(fs.readFileSync(p, 'utf8')); } };
     walkMd(m.dir);

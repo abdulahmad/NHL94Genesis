@@ -12,7 +12,7 @@
 //   npm run mods -- --league NAME    the league: a folder in leagues/ (or a path) built in with the expansion mod; cartridge = its own
 //   npm run mods -- --also NAME,NAME  more rosters in the same ROM (the expansion mod; any team count, each with its own
 //                                    format.ini rules): each one an SSF2 bank, picked on the setup menu's Roster line
-//   npm run mods -- --sizes extended the ROM sizes with the PC sprites (default 4,10,32; extended 4,7,8,10,15,32; or a list)
+//   npm run mods -- --sizes extended the ROM sizes with the PC sprites (default 4,7,15,32,unlimited; extended adds 8 and 10; or a list)
 // Add --no-build to only save the picks. The picks are kept in mods.config.json (local, not committed).
 const { spawnSync } = require('child_process');
 const path = require('path');
@@ -266,7 +266,7 @@ function build(picks) {
     if (L.kind !== 'cartridge' && L.kind !== 'segacd' && L.dir) env.LEAGUE_SET = [L.dir, ...alsoLeagues].join(';');
     if (alsoLeagues.length && !(env.LEAGUE_SET || '').includes(';')) { console.error('--also needs a league (--league NAME) built in with the expansion mod'); return 1; }
     env.ROM_NAME = romName;
-    console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}${order.includes('pcsprites') ? ` + ${(process.env.ROM_SIZES || '4,10,32')} MB sizes (output/${romFileFor(picks).replace(/\.bin$/, '-<N>mb.bin')})` : ''}`);
+    console.log(`Building with ${order.join(', ')} -> output/${romFileFor(picks)}${order.includes('pcsprites') ? ` + ${(process.env.ROM_SIZES || '4,7,15,32,unlimited')} MB sizes (output/${romFileFor(picks).replace(/\.bin$/, '-<N>mb.bin')})` : ''}`);
     console.log(`  ${leagueText()}`);
     console.log(`  ${romNameText()}`);
     for (const m of lib.resolve(picks)) if (m.settings) console.log(`  ${m.name}: ${settingText(m)}`);
@@ -432,7 +432,7 @@ function keyMenu(ticked) {
             if (cl.length) foot.push('  ' + c.dim(`not with ${cl.join(', ')}: ticking one unticks the other`));
             if (m.settings) foot.push('  ' + c.cyan(settingText(m)) + c.dim('  (, and . to change)'));
             if (m.needsEnv) foot.push('  ' + c.dim(`needs ${m.needsEnv.join(', ')} set${m.needsEnv.some((e) => !process.env[e]) ? ' (not set now)' : ''}`));
-            foot.push('  ' + c.dim(`mods/${m.name}`));
+            foot.push('  ' + c.dim(m.rel));
         }
         if (dropped.length) foot.push('  ' + c.yellow(`unticked ${dropped.join(', ')}: cannot be built with it`));
         if (presetError) foot.push(...wrapText(presetError, width() - 2).map((l) => '  ' + c.yellow(l)));

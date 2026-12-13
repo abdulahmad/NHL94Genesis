@@ -50,14 +50,15 @@ if (modsIdx >= 0) {
     if (!modList.length) { console.error('--mods needs a list, e.g. --mods organ (npm run mods lists them)'); process.exit(1); }
 }
 if (modsIdx < 0 && mode === 'season') modList = modsLib.resolve(['season']);   // build:season = --mods season
-// ROM sizes (Abdul 2026-12-11) for a build with the PC sprites: --sizes 4,10,32 (the default), --sizes extended
-// (4,7,8,10,15,32,unlimited), or a list of MB. Default 4,7,10,32,unlimited (Abdul 2026-12-11: 4, 7, 32 and unlimited are the key ones). 4 MB: the plain cartridge (the base templates); past 4 MB the SSF2 mapper pages one
+// ROM sizes (Abdul 2026-12-11) for a build with the PC sprites: --sizes default, --sizes extended
+// (4,7,8,10,15,32,unlimited), or a list of MB. Default 4,7,15,32,unlimited (Abdul 2026-12-13: 4 and 7 matter most, then 32 and
+// unlimited; 8 and 10 are optional, not built unless asked). 4 MB: the plain cartridge (the base templates); past 4 MB the SSF2 mapper pages one
 // more jersey template per 512 KB bank: (size - 4) x 2 banks. A size whose bank count is not the data's own is built
 // again with that size's data (PCS_SIZE, mods/pcsprites/pcsprites.js), and the 32 MB one with the ssffs mod (krikzz's
 // ssf-fs: banks past 8 MB from the SD card on a Mega EverDrive Pro). docs/MODS.md "ROM sizes".
 // "unlimited" (999 here): every template the league has, past 32 MB if need be, for a Mega EverDrive Pro with ssf-fs
 const UNLIMITED = 999;
-const SIZE_SETS = { default: [4, 7, 10, 32, UNLIMITED], extended: [4, 7, 8, 10, 15, 32, UNLIMITED] };
+const SIZE_SETS = { default: [4, 7, 15, 32, UNLIMITED], extended: [4, 7, 8, 10, 15, 32, UNLIMITED] };
 const sizeLabel = (mb) => (mb === UNLIMITED ? 'unlimited' : `${mb} MB`);
 const sizesIdx = args.indexOf('--sizes');
 const sizeArg = sizesIdx >= 0 ? args[sizesIdx + 1] : env('ROM_SIZES') || 'default';
@@ -361,7 +362,7 @@ fs.mkdirSync(OBJ, { recursive: true });
             if (!m.prebuild) continue;
             // (NHL94_MODS: the mods of this build, for a prebuild whose checks depend on them: the expansion's league with the season)
             const r3 = await run(process.execPath, [path.join(m.dir, m.prebuild)], { env: { ...process.env, NHL94_MODS: modList.map((x) => x.name).join(',') } });
-            if (r3.status !== 0) fail('mods', `mod ${m.name} (mods/${m.name}/${m.prebuild})`, r3.out);
+            if (r3.status !== 0) fail('mods', `mod ${m.name} (${m.rel}/${m.prebuild})`, r3.out);
             if (verbose) detail(r3.out);
             else detail(r3.out.split('\n').filter((l) => /^warning /.test(l)).join('\n'), true);   // (what a mod leaves out: always said)
         }
@@ -489,7 +490,7 @@ fs.mkdirSync(OBJ, { recursive: true });
         for (const m of modList.filter((x) => x.relocate)) {
             await stockref();
             const u = await run(process.execPath, [path.join(m.dir, m.relocate), '--uses', path.join(BUILD, 'stockref .lst'), BUILD]);
-            if (u.status !== 0) fail('assemble', `mod ${m.name}'s uses of the stock data (mods/${m.name}/${m.relocate} --uses)`, u.out);
+            if (u.status !== 0) fail('assemble', `mod ${m.name}'s uses of the stock data (${m.rel}/${m.relocate} --uses)`, u.out);
             for (const l of JSON.parse(u.out.trim().split(/\r?\n/).pop())) keep.add(l);
         }
         const files = [];
@@ -516,7 +517,7 @@ fs.mkdirSync(OBJ, { recursive: true });
         const b = await assemble(name, SRCDIR, defs);
         if (!fs.existsSync(bin)) fail('assemble', `the first assemble for mod ${m.name}'s addresses`, b.out.split(/\r?\n/).filter((l) => /error/i.test(l)).slice(0, 8).join('\n'));
         const rl = await run(process.execPath, [path.join(m.dir, m.relocate), path.join(BUILD, 'stockref .lst'), path.join(BUILD, 'stockref.raw.bin'), lst, bin, BUILD]);
-        if (rl.status !== 0) fail('assemble', `mod ${m.name}'s addresses (mods/${m.name}/${m.relocate})`, rl.out);
+        if (rl.status !== 0) fail('assemble', `mod ${m.name}'s addresses (${m.rel}/${m.relocate})`, rl.out);
         detail(rl.out);
     }
     const r = await assemble(name, SRCDIR, defs);
