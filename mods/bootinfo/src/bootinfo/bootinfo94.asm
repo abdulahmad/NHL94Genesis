@@ -89,19 +89,19 @@ BootInfo							;Begin: the two pages
 	movem.l	(sp)+,d5/a2
 .pn	addq.w	#8,a2
 	dbf	d5,.pg
-	bsr.w	BiSetup
+	bsr.w	BiSetup					;(rows 4-20: centred in the rows above the countdown on row 26)
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,2,1,10,6,'THIS ROM IS FREE.'
+	String	CC_SetMapAndPosition,2,1,10,4,'THIS ROM IS FREE.'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,4,10,'IT IS MADE FREELY AVAILABLE IN'
+	String	CC_SetMapAndPosition,0,1,4,8,'IT IS MADE FREELY AVAILABLE IN'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,0,1,4,12,'THE NHL94.COM COMMUNITY.'
+	String	CC_SetMapAndPosition,0,1,4,10,'THE NHL94.COM COMMUNITY.'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,3,1,4,16,'IF YOU PAID FOR IT,'
+	String	CC_SetMapAndPosition,3,1,4,14,'IF YOU PAID FOR IT,'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,3,1,4,18,'YOU WERE SCAMMED.'
+	String	CC_SetMapAndPosition,3,1,4,16,'YOU WERE SCAMMED.'
 	jsr	(printsmallz).l
-	String	CC_SetMapAndPosition,1,1,4,22,'GET IT FREE AT NHL94.COM'
+	String	CC_SetMapAndPosition,1,1,4,20,'GET IT FREE AT NHL94.COM'
 	moveq	#0,d4
 	bsr.w	BiWait
 	movem.l	(sp)+,d0-d7/a0-a6
