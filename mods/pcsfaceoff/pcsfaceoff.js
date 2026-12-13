@@ -1,5 +1,5 @@
-// pcsfaceoff prebuild: checks the face-off close-up's data (the base templates' blocks in pcsfo.bin, each SSF2 template's in
-// its bank of pcsbanks.bin at $7E000) that mods/pcsprites/tools/fo7.py made with the rest of the PC
+// pcsfaceoff prebuild: checks the face-off close-up's data (the tiles as logical colours in pcsfolog.bin, each jersey's
+// table in pcsfojt.bin, Abdul's map 2026-12-13) that mods/pcsprites/tools/fo7.py made with the rest of the PC
 // sprite data (output/pcs/, copied there by the pcsprites prebuild) and makes the two small tables fo94.asm walks:
 //   pcsforun.bin : per set (0 = frames 1-3, 1 = frames 4-6) its runs of chars: word offset of set 1's list, then each list:
 //                  word count, then per run word first cartridge tile, word tiles, word place (in a template's block)
@@ -8,27 +8,22 @@
 // and checks the crest lists touch at most FO_CT tiles (fo94.asm's RAM buffers: PcsFoMaxCt).
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', '..', 'output', 'pcs');
-const FILES = ['pcsfo.bin', 'pcsfomap.bin', 'pcsfopak.bin', 'pcsfocr.bin'];
+const FILES = ['pcsfolog.bin', 'pcsfojt.bin', 'pcsfomap.bin', 'pcsfopak.bin', 'pcsfocr.bin'];
 const miss = FILES.filter((f) => !fs.existsSync(path.join(dir, f)));
 if (miss.length) {
     console.error(`pcsfaceoff: output/pcs/ has no ${miss.join(', ')}: the PC sprite data was made before the face-off close-up; ` +
-        'make it again with npm run pcs:data (mods/pcsprites/docs/PIPELINE.md)');
+        'make it again with npm run pcs:data (mods/pcsprites/docs/PIPELINE.md; the per-jersey tables came 2026-12-13)');
     process.exit(1);
 }
 const rd = (f) => fs.readFileSync(path.join(dir, f));
 const FO_A = 75, FO_B = 76, BLOCK = FO_A + FO_B, TILES = 179, FO_CT = 12;
-const tpl = rd('pcstpl.bin'), njer = rd('pcsteams.bin').length / 68;
-let nbase = 0;
-for (let k = 0; k < tpl.length; k += 2) if (tpl.readUInt16BE(k) === 0) nbase++;   // (the base templates: bank 0)
-const BANK_AT = 0x7E000, banks = fs.existsSync(path.join(dir, 'pcsbanks.bin')) ? rd('pcsbanks.bin') : Buffer.alloc(0);
-const fo = rd('pcsfo.bin'), map = rd('pcsfomap.bin'), cr = rd('pcsfocr.bin'), pak = rd('pcsfopak.bin');
+const njer = rd('pcsteams.bin').length / 68;
+const log = rd('pcsfolog.bin'), jt = rd('pcsfojt.bin'), map = rd('pcsfomap.bin'), cr = rd('pcsfocr.bin'), pak = rd('pcsfopak.bin');
 const bad = (m) => { console.error('pcsfaceoff: ' + m + ' (npm run pcs:data again)'); process.exit(1); };
-if (fo.length !== nbase * BLOCK * 32) bad(`pcsfo.bin is ${fo.length} bytes, ${nbase} base templates want ${nbase * BLOCK * 32}`);
-// each SSF2 bank holds its template's block at $7E000 (fo7.py): not the 0xFF of an empty bank
-for (let b = 0; (b + 1) * 0x80000 <= banks.length; b++) {
-    const at = b * 0x80000 + BANK_AT;
-    if (banks.subarray(at, at + BLOCK * 32).every((x) => x === 0xFF)) bad(`SSF2 bank ${8 + b} has no face-off tiles at $7E000`);
-}
+if (log.length !== BLOCK * 64) bad(`pcsfolog.bin is ${log.length} bytes, not ${BLOCK * 64}`);
+if (log.some((x) => x > 63)) bad('pcsfolog.bin: a logical colour past 63');
+if (jt.length !== njer * 128) bad(`pcsfojt.bin is ${jt.length} bytes, ${njer} jerseys want ${njer * 128}`);
+if (jt.some((x) => x > 15)) bad('pcsfojt.bin: a slot past 15');
 if (map.length < TILES || pak.length < 2 * TILES) bad('pcsfomap.bin / pcsfopak.bin too short');
 if (cr.length < njer * 8) bad(`pcsfocr.bin has no table for ${njer} jerseys`);
 let most = 0;
@@ -62,4 +57,4 @@ fs.writeFileSync(path.join(dir, 'pcsfocrb.bin'), cr.subarray(hl));
 const inv = Buffer.alloc(2 * BLOCK);
 for (let t = 0; t < TILES; t++) if (map[t] < BLOCK) inv.writeUInt16BE(t, 2 * map[t]);
 fs.writeFileSync(path.join(dir, 'pcsfoinv.bin'), inv);
-console.log(`pcsfaceoff: ${nbase} base templates x ${BLOCK} tiles (${fo.length} bytes) + one in each of ${banks.length / 0x80000} SSF2 banks, crests of ${njer} jerseys (at most ${most} tiles)`);
+console.log(`pcsfaceoff: ${BLOCK} tiles as logical colours (${log.length} bytes), tables of ${njer} jerseys (${jt.length} bytes), crests (at most ${most} tiles)`);
