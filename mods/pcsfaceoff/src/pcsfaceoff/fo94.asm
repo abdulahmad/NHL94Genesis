@@ -8,9 +8,11 @@
 ;	pieces packed there), and PcsFoTile moves his pieces there. No VRAM past the cartridge's tiles: plane B's map starts
 ;	right after them. The referee keeps the pair's colours. The native port does the same (NHL94Genesis-C-Port
 ;	mods/pcsprites.c pcs_fo_men).
-;	Where the tiles are: an SSF2 template's block in its own bank at $7E000 (his window holds it: $300000 home, $380000
-;	visitors), sent on the frame's DMA list; a base template's in fodata94.asm (mod.json "includeWindow": past the pool, it
-;	may pass $300000), sent from PcsFoDl, which VBlank sends with SSF2 windows 6 and 7 paged home (PcsFoDma).
+;	Each taker in his own jersey's colours (Abdul 2026-12-13: his hand-painted map, each pixel an NHL 95 PC colour number):
+;	the tiles are kept as logical colours (PcsFoLog, a byte a pixel) and made for a taker through his jersey's table
+;	(PcsFoJtT: logical colour -> his slot; the half for the template his ROM draws him in) as they are sent: written to
+;	VRAM a tile at a time, interrupts off (PcsFoQs), and his crest tiles made the same way into RAM at load. Both tables
+;	are in fodata94.asm (mod.json "includeWindow": past the pool, it may pass $300000), read with SSF2 windows 6 and 7 home.
 
 PcsFoRam	equ	PALflag+$F00		;to $1503
 PcsFoBlk0	equ	PcsFoRam			;2 longs: each side's block of 151 tiles
@@ -27,11 +29,11 @@ PcsFoBuf	equ	PcsFoRam+$80		;2 x 12 tiles: each side's crest tiles (frames 1-3's 
 PcsFoDl		equ	PcsFoRam+$380		;48 DMA entries (source long, words, VRAM address): sent with the windows home
 PcsFoDn		equ	PcsFoRam+$500		;word: entries in PcsFoDl for VBlank (PcsFoDma clears it)
 PcsFoDb		equ	PcsFoRam+$502		;word: entries being added (PcsFoMen)
+PcsFoJt0	equ	PcsFoRam+$504		;2 longs: each side's jersey table (PcsFoJtT + 128 x jersey, + 64 for a base template)
+PcsFoTmp	equ	PcsFoRam+$520		;32 bytes: a tile being made (PcsFoQs)
 PcsFoMaxCt	equ	12					;(pcsfaceoff.js checks every crest fits)
 PcsFoMaxPk	equ	16
 PcsFoMaxDl	equ	48
-PcsFoBlkSz	equ	151*32
-PcsFoBank	equ	$7E000				;an SSF2 template's block in its bank (fo7.py FO_BANK_AT)
 
 PcsFoTabs							;the small tables (pcsfaceoff.js), read every frame: here with the code
 PcsFoInv							;per place in a block the cartridge tile there (word)
@@ -61,27 +63,25 @@ PcsFoInit							;PcsFoLoad (pcs94.asm), the ROM mapped: the stock tiles were jus
 	move.w	#'FO',(PcsFoOK).w
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
-.side								;d0 = team, d1 = side: his block, his crest tiles
+.side								;d0 = team, d1 = side: his jersey's table, his crest tiles
 	move.w	d1,d5
 	jsr	(PcsPick).l				;d2 = bank (0 = base template), d3 = jersey
 	movea.w	#(PcsFoHome-M68K_RAM),a3
+	st	0(a3,d5.w)				;(the tables are read with the windows home)
+	moveq	#0,d4
+	move.w	d3,d4
+	lsl.l	#7,d4					;his jersey's 128 bytes
 	tst.w	d2
-	seq	0(a3,d5.w)
-	beq.s	.base
-	movea.l	#$300000+PcsFoBank,a2	;an SSF2 template: in its bank, which his window holds (home 6, visitors 7)
-	tst.w	d5
-	beq.s	.cr
-	movea.l	#$380000+PcsFoBank,a2
-	bra.s	.cr
-.base	move.w	d3,d4
-	mulu.w	#68,d4
-	lea	PcsTeams+34,a0			;his base template (TPL order)
-	adda.l	d4,a0
-	move.w	(a0),d4
-	mulu.w	#PcsFoBlkSz,d4
-	movea.l	#PcsFoBlk,a2
+	bne.s	.full
+	addi.l	#64,d4					;the base template's half
+.full	movea.l	#PcsFoJtT,a2
 	adda.l	d4,a2
-.cr	move.w	d5,d0
+	move.w	d5,d0
+	lsl.w	#2,d0
+	movea.w	#(PcsFoJt0-M68K_RAM),a3
+	move.l	a2,0(a3,d0.w)
+	suba.l	a2,a2					;(a "block" address is now its place x 32)
+	move.w	d5,d0
 	lsl.w	#2,d0
 	movea.w	#(PcsFoBlk0-M68K_RAM),a3
 	move.l	a2,0(a3,d0.w)
@@ -133,11 +133,7 @@ PcsFoCrest							;d5 = side, a1 = his crest list, a2 = his block: his crest draw
 	bra.s	.cn
 .cl	moveq	#0,d0
 	move.b	(a5)+,d0
-	lsl.w	#5,d0
-	lea	0(a2,d0.w),a6
-	moveq	#7,d7
-.cp	move.l	(a6)+,(a0)+
-	dbf	d7,.cp
+	bsr.w	PcsFoMk					;the tile at that place in his colours -> (a0)+
 .cn	dbf	d6,.cl
 	jsr	(PcsWinHome).l			;pass 2: the crest's pixels into them
 	moveq	#-1,d3					;(the place of the tile being drawn into)
@@ -396,26 +392,68 @@ PcsFoPkCr							;a visitor's piece packed: d2 = its first tile, d1 = its packed 
 	movem.l	(sp)+,d0-d5/a0-a3
 	rts
 
-PcsFoQs								;a0 = source in side d5's block, d0 = tiles, d1 = char: onto the list his block is sent
-	movem.l	d2/a5,-(sp)				;from: a base template's on PcsFoDl (the windows home), an SSF2 one's on the frame's
-	movea.w	#(PcsFoHome-M68K_RAM),a5
-	tst.b	0(a5,d5.w)
-	beq.s	.f
-	movea.w	#(PcsFoDl-M68K_RAM),a5
-	move.w	(PcsFoDb).w,d2
-	cmpi.w	#PcsFoMaxDl-2,d2		;(full: dropped; 40 at most are made)
-	bhs.s	.r
-	lsl.w	#3,d2
-	adda.w	d2,a5
-	bsr.s	PcsFoQ
-	suba.w	#(PcsFoDl-M68K_RAM),a5
-	move.l	a5,d2
-	lsr.w	#3,d2
-	move.w	d2,(PcsFoDb).w
-.r	movem.l	(sp)+,d2/a5
+PcsFoQs								;a0 = place x 32 in side d5's block, d0 = tiles, d1 = char: made in his colours and written
+	movem.l	d0-d7/a0-a1,-(sp)		;to VRAM a tile at a time, interrupts off for each (the SSF2 windows home while it is made)
+	move.l	a0,d6
+	lsr.l	#5,d6					;the first tile's place
+	move.w	d0,d7
+	move.w	d1,d2
+	lsl.w	#5,d2					;its VRAM address
+	bra.s	.n
+.l	move	sr,-(sp)
+	move	#$2700,sr
+	movea.w	#(PcsFoTmp-M68K_RAM),a0
+	move.w	d6,d0
+	bsr.s	PcsFoMk
+	moveq	#0,d1
+	move.w	d2,d1
+	andi.w	#$3FFF,d1
+	ori.w	#$4000,d1
+	swap	d1
+	move.w	d2,d0
+	rol.w	#2,d0
+	andi.w	#3,d0
+	move.w	d0,d1					;VRAM write command
+	move.w	#$8F02,(Vctrl).l		;(a word at a time)
+	move.l	d1,(Vctrl).l
+	movea.w	#(PcsFoTmp-M68K_RAM),a0
+	moveq	#7,d0
+.w	move.l	(a0)+,(Vdata).l
+	dbf	d0,.w
+	jsr	(PcsWinBack).l
+	move	(sp)+,sr
+	addq.w	#1,d6
+	addi.w	#32,d2
+.n	dbf	d7,.l
+	movem.l	(sp)+,d0-d7/a0-a1
 	rts
-.f	movem.l	(sp)+,d2/a5
-;	(fall into PcsFoQ: the frame's list)
+
+PcsFoMk								;d0 = a place, d5 = side, a0 = where: the tile there in his jersey's colours -> (a0)+
+	movem.l	d0-d4/a1-a2,-(sp)		;(32 bytes). Windows 6 and 7 home here, interrupts off by the caller
+	jsr	(PcsWinHome).l
+	movea.l	#PcsFoLog,a1
+	lsl.w	#6,d0
+	adda.w	d0,a1					;its 64 logical colours
+	move.w	d5,d0
+	lsl.w	#2,d0
+	movea.w	#(PcsFoJt0-M68K_RAM),a2
+	movea.l	0(a2,d0.w),a2			;his table
+	moveq	#31,d4
+.b	moveq	#0,d1
+	move.b	(a1)+,d1
+	andi.w	#63,d1
+	move.b	0(a2,d1.w),d2
+	lsl.b	#4,d2
+	moveq	#0,d1
+	move.b	(a1)+,d1
+	andi.w	#63,d1
+	move.b	0(a2,d1.w),d3
+	andi.b	#15,d3
+	or.b	d3,d2
+	move.b	d2,(a0)+
+	dbf	d4,.b
+	movem.l	(sp)+,d0-d4/a1-a2
+	rts
 
 PcsFoQ								;a0 = source, d0 = tiles, d1 = char: onto the DMA list at a5 (DoDMA splits it at a
 	move.l	a0,(a5)+				;64 KB boundary of the source)
