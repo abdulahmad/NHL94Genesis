@@ -445,7 +445,7 @@ takes its own range, clear of these.
 A modded build's title screen credits the people its mods come from, then EA's own pages (and the Sega CD team, less
 anyone the cartridge already credits in the same job, when a Sega CD mod is on). `mods/credits.json` holds the pages;
 `tools/credits.js` works them out from the ticked mods' `source` and `credits` text (the people and games it names), so a
-new mod that names someone there is credited with no other change. The same file says who built each mod: the "by" on its
+new mod that names someone there is credited with no other change. The same file says who built each mod ("Originally created by" someone else, re-made here, or "by" us) on its
 row in `npm run mods`, its browser picker and NHL9X Studio's Build page (the people its text names, else the EA game it
 comes from, else ours). `node tools/credits.js --why --current mod,mod` prints the title screen's pages.
 

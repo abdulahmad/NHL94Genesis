@@ -4,7 +4,7 @@
 //   const credits = require('./credits');
 //   credits.pages(picks, { modern, native, ssffs })  -> [{ lines: [...], why }]   (this checkout's files)
 //   credits.byMod(picks)                              -> [{ mod, title, source, credits, people, games }]
-//   credits.by(mod)                                   -> who built it, for its row in the mod builders ('Tickenest, CoachMac')
+//   credits.by(mod)                                   -> its row's words in the mod builders ('Originally created by Tickenest, CoachMac', 'by Abdul Ahmad')
 //   credits.compute(set, picks, o) / credits.whoOf(set, picks): the same from set = credits.load()
 //     ({ data: mods/credits.json, cartridge: the cartridge's pages, mods: [{ name, title, source, credits }] }): no files
 //   node tools/credits.js [--native] [--current] [--ssffs] [--why] mod,mod...   prints the pages
@@ -119,9 +119,14 @@ function load() {
 }
 const pages = (picks, o) => compute(load(), picks, o);
 const byMod = (picks) => whoOf(load(), picks);
-const by = (m, set = load()) => builtBy(set, m);
+const by = (m, set = load()) => byLabel(set, m);
+// the row's words: someone else's work we re-made says so ('Originally created by Tickenest, CoachMac'); ours is 'by Abdul Ahmad'
+function byLabel(set, m) {
+    const who = builtBy(set, m), own = set.data.own || 'Abdul Ahmad';
+    return who === own ? `by ${own}` : `Originally created by ${who}`;
+}
 
-module.exports = { pages, byMod, by, compute, whoOf, builtBy, load, cartridgeFrom };
+module.exports = { pages, byMod, by, compute, whoOf, builtBy, byLabel, load, cartridgeFrom };
 
 if (typeof require !== 'undefined' && require.main === module) {
     const a = process.argv.slice(2);

@@ -33,7 +33,7 @@ function state() {
     const cred = credits.load();   // (who built each mod: its row's 'by')
     return {
         mods: Object.fromEntries(shown.map((m) => [m.name, {
-            title: m.title || m.name, code: m.code || '', about: m.about || '', source: m.source || '', by: credits.builtBy(cred, m), section: m.section,
+            title: m.title || m.name, code: m.code || '', about: m.about || '', source: m.source || '', by: credits.byLabel(cred, m), section: m.section,
             recommended: m.recommended === true ? 1 : m.recommended === false ? -1 : 0, parent: !!m.parent, group: m.group || null,
             needs: m.needs || [], conflicts: m.conflicts || [], cost: m.cost || null, previews: pics(m.name),
             settings: (m.settings || []).map((s) => ({ env: s.env, title: s.title, choices: s.choices.map((c) => ({ value: c.value, title: c.title })) })),
@@ -203,7 +203,7 @@ function detail() {
   const m = sel && S.mods[sel];
   if (!m) { $('detail').innerHTML = '<p style="color:var(--dim)">Pick a mod to see what it does.</p>'; return; }
   const pv = m.previews[view] || m.previews.rom || m.previews.native;
-  let h = '<h2>' + esc(m.title) + '</h2><div class="src">' + esc(m.code) + ' · by ' + esc(m.by) + (m.source ? ' · ' + esc(m.source) : '') + '</div>';
+  let h = '<h2>' + esc(m.title) + '</h2><div class="src">' + esc(m.code) + ' · ' + esc(m.by) + (m.source ? ' · ' + esc(m.source) : '') + '</div>';
   if (m.previews.rom || m.previews.native) h += '<div class="tabs">' + ['rom', 'native'].filter((k) => m.previews[k]).map((k) => '<button data-v="' + k + '"' + (view === k ? ' disabled' : '') + '>' + (k === 'rom' ? 'Cartridge' : 'Native port') + '</button>').join('') + '</div>';
   if (pv) h += '<div class="pics">' + ['before', 'after'].filter((w) => pv[w]).map((w) => '<figure><img src="' + pv[w] + '"><figcaption>' + (w === 'before' ? 'Before (off)' : 'After (on)') + '</figcaption></figure>').join('') + '</div>';
   else h += '<p class="src">No pictures yet (node tools/modpreview.js ' + esc(sel) + ').</p>';

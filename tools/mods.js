@@ -290,7 +290,7 @@ const treeOrder = []; walkTree(() => {}, (m) => treeOrder.push(m));
 
 // who built a mod (tools/credits.js: the people its source and credits name, the EA game, or ours): shown on its row
 const credSet = credits.load();
-const byText = (m) => '· by ' + credits.builtBy(credSet, m);
+const byText = (m) => '· ' + credits.byLabel(credSet, m);
 
 function printList() {
     const saved = lib.readConfig();
@@ -422,7 +422,7 @@ function keyMenu(ticked) {
             foot.push('  ' + c.dim(`${r.node.title}: ${lib.sectionMods(r.node).map((m) => m.title || m.name).join(', ')}`));
         } else if (r.mod) {
             const m = r.mod, by2 = by.get(m.name);
-            foot.push('  ' + c.cyan('Built by ' + credits.builtBy(credSet, m)));
+            foot.push('  ' + c.cyan(credits.byLabel(credSet, m)));
             if (m.source) foot.push(...wrapText('Source: ' + m.source, width() - 2).map((l) => '  ' + c.cyan(l)));
             foot.push(...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l)));
             if (m.credits) foot.push(...wrapText('Credits: ' + m.credits, width() - 2).map((l) => '  ' + c.dim(l)));
