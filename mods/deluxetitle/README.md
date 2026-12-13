@@ -1,6 +1,6 @@
 # NHL 94 Deluxe Edition title (`deluxetitle`)
 
-The title screen becomes NHL 94 Deluxe Edition. With the cartridge's rosters (or any 1993-94 league) it shows a 1993-94 picture with the classic NHL shield and NHLPA logo; with a current league it shows today's picture with the current NHL shield and NHLPA logo. The logos and the NHL 94 Deluxe Edition lock-up slide in with their shadows the way the cartridge brings in its shield, NHLPA logo and title, then the cartridge's credits roll under the picture. The finished screen is the art pixel for pixel. On in both Recommended presets.
+The title screen becomes NHL 94 Deluxe Edition. With the cartridge's rosters (or any 1993-94 league) it shows a 1993-94 picture with the classic NHL shield and NHLPA logo; with a current league it shows today's picture with the current NHL shield and NHLPA logo. The logos and the NHL 94 Deluxe Edition lock-up slide in with their shadows the way the cartridge brings in its shield, NHLPA logo and title, then this ROM's credits roll under the picture: the copyright page, the Deluxe Edition's people, who made each included mod, High Score Productions and Mark Lesser, EA's own pages and, with Sega CD mods, the disc's new names (deluxeTitle.js writes deluxe/deluxecredits94.asm from tools/credits.js and mods/credits.json). The finished screen is the art pixel for pixel. On in both Recommended presets.
 
 ## How it works
 
