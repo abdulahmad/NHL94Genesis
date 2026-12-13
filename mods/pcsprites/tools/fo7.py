@@ -180,13 +180,18 @@ def _logo_of(team, side, light):
     tries += [_os.path.join(_LDIR, 'rgba' if light else 'dark', team + '.png'), _os.path.join(_LDIR, 'rgba', team + '.png')]
     return next((p for p in tries if _os.path.exists(p)), None)
 
+# a jersey's own diagonal wordmark (season crests/jersey/<season>_<TEAM>_<side>.png: PIT away, NYR; Abdul 2026-12-13): the art is
+# already slanted, so it is not turned again (FO_WM_ANG), and it spans the chest (FO_WM_W x FO_WM_H, not the crest's 10 x 8)
+_WM = (int(_os.environ.get('FO_WM_W', '20')), int(_os.environ.get('FO_WM_H', '18')), float(_os.environ.get('FO_WM_ANG', '0')))
+def _is_wordmark(path): return _KIND == 'season' and _os.path.basename(_os.path.dirname(path)) == 'jersey' and _os.path.basename(path).count('_') >= 2
 def _turned(path):
     im = _Image.open(path).convert('RGBA'); bb = im.getbbox()
     if not bb: return None
     im = im.crop(bb); big = 16
-    s = min(10 / im.width, 8 / im.height); W_, H_ = max(1, int(round(im.width * s * big))), max(1, int(round(im.height * s * big)))
-    N = 16 * big; cv = _Image.new('RGBA', (N, N), (0, 0, 0, 0)); cv.alpha_composite(im.resize((W_, H_), _Image.LANCZOS), ((N - W_) // 2, (N - H_) // 2))
-    return cv.rotate(-_ANG, _Image.BICUBIC).resize((16, 16), _Image.BOX)
+    fw, fh, ang, cell = (_WM[0], _WM[1], _WM[2], 24) if _is_wordmark(path) else (10, 8, _ANG, 16)
+    s = min(fw / im.width, fh / im.height); W_, H_ = max(1, int(round(im.width * s * big))), max(1, int(round(im.height * s * big)))
+    N = cell * big; cv = _Image.new('RGBA', (N, N), (0, 0, 0, 0)); cv.alpha_composite(im.resize((W_, H_), _Image.LANCZOS), ((N - W_) // 2, (N - H_) // 2))
+    return cv.rotate(-ang, _Image.BICUBIC).resize((cell, cell), _Image.BOX)
 
 def _lab(c):
     def f(u):
@@ -229,9 +234,10 @@ def _crest_list(T, pal, turned, jt):
     out = []
     for f in (1, 2, 3):
         lab = _LBL[f]; cx, cy = _CREST[f]
-        for yy in range(16):
-            for xx in range(16):
-                r, g, b, a = turned.getpixel((xx, yy)); q = (cx - 8 + xx, cy - 8 + yy)
+        n = turned.width
+        for yy in range(n):
+            for xx in range(n):
+                r, g, b, a = turned.getpixel((xx, yy)); q = (cx - n // 2 + xx, cy - n // 2 + yy)
                 if a < 24 or q not in _W[f]: continue
                 if lab.get(q) not in _CRESTV: continue                                         # (behind the arm, glove, stick, waist)
                 if any(lab.get((q[0] + d, q[1])) in _ARMV for d in (-1, 1)): continue          # (clear of the arm)
