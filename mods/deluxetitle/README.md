@@ -21,7 +21,7 @@ The pictures and logos are not ours to publish, so they are not in this repo. Th
 - `logo.png`: 256 x 224 RGBA, the logos and shadows (alpha 255).
 - `title.json`: `split` (the last line that slides from the left), plus, when the greedy packing finds no palettes, `backdrop` and `palettes` (4 lists of [r,g,b], the first with black and white) worked out ahead.
 
-It writes `Extracted/Deluxe/` (the packed tiles and the two name tables) and `modsrc/deluxe/deluxedata94.asm`. The tiles take VRAM from tile 0 up to $A000, less the 94 tiles of the small font.
+It writes `Extracted/Deluxe/` (the tiles in EA's own packing, plane B's name table packed the same way, and the window's, which that packing does not shrink, as it is: all three unpacked or DMAd by the game's DecompressGraphics) and `modsrc/deluxe/deluxedata94.asm`. The tiles take VRAM from tile 0 up to $A000, less the 94 tiles of the small font.
 
 ## Settings
 

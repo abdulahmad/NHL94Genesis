@@ -169,8 +169,21 @@ function main() {
     const h = Buffer.alloc(2); h.writeUInt16BE(tiles.length | 0x8000);
     const packed = Buffer.concat([h, encode(Buffer.concat(tiles))]);
     fs.writeFileSync(path.join(OUTDIR, 'tiles.bin'), packed);
-    fs.writeFileSync(path.join(OUTDIR, 'window.bin'), win);
-    fs.writeFileSync(path.join(OUTDIR, 'planeb.bin'), planeB);
+    // the name tables packed too, unpacked by the same DecompressGraphics straight into VRAM: the window's rows 0-22
+    // are one run at $F000 (32 cells, 64 bytes a row), plane B's rows 0-27 one run at $A000 when written whole (128
+    // cells, 256 bytes a row; cells 32-127 blank, tile 0)
+    // (a table EA's packing does not shrink is kept as it is, the tile count word without bit 15: DecompressGraphics
+    // DMAs it from the ROM. The window's photo cells, nearly all different, are such a table)
+    const pack = (b) => {
+        const hh = Buffer.alloc(2), p = encode(b);
+        if (p.length < b.length) { hh.writeUInt16BE((b.length / 32) | 0x8000); return Buffer.concat([hh, p]); }
+        hh.writeUInt16BE(b.length / 32); return Buffer.concat([hh, b]);
+    };
+    const planeBRows = Buffer.alloc(28 * 256);
+    for (let y = 0; y < 28; y++) planeB.copy(planeBRows, y * 256, y * 64, y * 64 + 64);
+    const winPacked = pack(win), planeBPacked = pack(planeBRows);
+    fs.writeFileSync(path.join(OUTDIR, 'window.bin'), winPacked);
+    fs.writeFileSync(path.join(OUTDIR, 'planeb.bin'), planeBPacked);
     const hex = (v) => '$' + v.toString(16).toUpperCase().padStart(3, '0');
     const asm = [`;\tmods/deluxetitle: the ${e} Deluxe Edition title (written by deluxeTitle.js from ${path.basename(dir)}/${e})`,
         `DeluxeSplit\tequ\t${r.split}\t\t\t\t;lines 0-${r.split} slide in from the left, the rest from the right`,
@@ -178,11 +191,12 @@ function main() {
         'DeluxePalette\t\t\t\t\t\t\t;the 4 palette lines'];
     for (let l = 0; l < 4; l++) asm.push(`\tdc.w\t${pal.slice(l * 16, l * 16 + 16).map(hex).join(',')}`);
     asm.push('DeluxeTiles\t\t\t\t\t\t\t;tiles, packed (DecompressGraphics)', '\tincbin\t..\\Extracted\\Deluxe\\tiles.bin', '\teven',
-        'DeluxeWindowMap\t\t\t\t\t\t;the window: rows 0-22, 32 cells each', '\tincbin\t..\\Extracted\\Deluxe\\window.bin',
-        'DeluxePlaneBMap\t\t\t\t\t\t;plane B: the logos (rows 0-22, high priority), the photo (rows 23-27)', '\tincbin\t..\\Extracted\\Deluxe\\planeb.bin', '');
+        `\tif\t((*+${winPacked.length})>>17)<>(*>>17)\t;a DMA from the ROM cannot cross a 128 KB block`, '\tcnop\t0,$20000', '\tendif',
+        `DeluxeWindowMap\t\t\t\t\t\t;the window: rows 0-22 (at $F000, 64 bytes a row), for DecompressGraphics (${winPacked.length < win.length + 2 ? 'packed' : 'as it is: packing does not shrink it'})`, '\tincbin\t..\\Extracted\\Deluxe\\window.bin', '\teven',
+        'DeluxePlaneBMap\t\t\t\t\t\t;plane B rows 0-27 whole (at $A000, 256 bytes a row): the logos (rows 0-22, high priority), the photo (rows 23-27), packed', '\tincbin\t..\\Extracted\\Deluxe\\planeb.bin', '\teven', '');
     fs.mkdirSync(path.join(MODSRC, 'deluxe'), { recursive: true });
     fs.writeFileSync(path.join(MODSRC, 'deluxe', 'deluxedata94.asm'), asm.join('\r\n'), 'latin1');
-    console.log(`deluxetitle: ${e}, ${tiles.length} tiles (${packed.length} bytes packed), backdrop ${hex(cram(r.bd))}${nHoles ? ` (${nHoles} logo pixels show it)` : ''}, split ${r.split}`);
+    console.log(`deluxetitle: ${e}, ${tiles.length} tiles (${packed.length} bytes packed; maps ${winPacked.length + planeBPacked.length} bytes packed, ${win.length + planeB.length} raw), backdrop ${hex(cram(r.bd))}${nHoles ? ` (${nHoles} logo pixels show it)` : ''}, split ${r.split}`);
     return { r, slots, pal, tiles, win, planeB, era: e };
 }
 if (require.main === module) main();

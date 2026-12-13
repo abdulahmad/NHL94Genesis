@@ -39,16 +39,12 @@ DeluxeTitleScreen					;TitleScreen jumps here (mods/deluxetitle src.patch); star
 	moveq	#0,d4
 	jsr	(DecompressGraphicsPlain).l	;d4 = past the last
 	move.w	d4,-(sp)
-	lea	(DeluxeWindowMap).l,a1		;the window: rows 0-22, 64 bytes a row
-	move.w	#$F000,d6
-	moveq	#64,d7
-	moveq	#22,d2
-	bsr.w	DeluxeMapRows
-	lea	(DeluxePlaneBMap).l,a1		;plane B: rows 0-27, 256 bytes a row
-	move.w	#$A000,d6
-	move.w	#256,d7
-	moveq	#27,d2
-	bsr.w	DeluxeMapRows
+	movea.l	#DeluxeWindowMap,a2		;the window's rows 0-22, packed, unpacked straight to $F000
+	move.w	#$F000/32,d4
+	jsr	(DecompressGraphicsPlain).l
+	movea.l	#DeluxePlaneBMap,a2		;plane B's rows 0-27 whole, packed, to $A000
+	move.w	#$A000/32,d4
+	jsr	(DecompressGraphicsPlain).l
 	lea	(DeluxePalette).l,a0		;the colours to fade to
 	movea.w	#(palfadenew-M68K_RAM),a1
 	moveq	#$1F,d0
@@ -100,19 +96,6 @@ DeluxeTitleScreen					;TitleScreen jumps here (mods/deluxetitle src.patch); star
 	dbf	d4,.loop5
 	tst.w	2(a1)					;until the end marker
 	bpl.s	.loop3
-	rts
-
-DeluxeMapRows						;a1 = name table (32 words a row), rows 0 to d2 to VRAM d6, d7 bytes a row
-	moveq	#0,d1
-.row	move.w	d1,d0
-	mulu.w	d7,d0
-	add.w	d6,d0
-	jsr	(Vmaddr).l				;a0 = Vdata
-	moveq	#31,d3
-.col	move.w	(a1)+,(a0)
-	dbf	d3,.col
-	addq.w	#1,d1
-	dbf	d2,.row
 	rts
 
 DeluxeVBlank						;VBlank_TitleScreen with DeluxeScrollStep
