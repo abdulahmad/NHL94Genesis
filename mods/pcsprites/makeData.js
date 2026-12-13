@@ -17,10 +17,14 @@ const TOOLS = path.join(__dirname, 'tools');
 const first = (l) => l.filter(Boolean).find((p) => fs.existsSync(p));
 const iso = first([process.env.NHL95_ISO, path.join(ROOT, 'NHL95.iso'), path.join(ROOT, '..', 'NHL94Genesis-C-Port', 'build', 'NHL95.iso')]);
 const rosters = first([process.env.PCS_ROSTERS, ...['NHLClassic', 'nhl-classic'].map((d) => path.join(ROOT, '..', d, 'classic', 'rosters-modern'))]);
+// Abdul's fixes to NHL 95 PC's HOMEPALS/AWAYPALS (crests, colours): PCS_PALFIX, else the pcpalfix.c beside the roster sets
+// (../draw/pcpalfix.c from them). Without it the 93-94 data uses the disc's stock records (Abdul 2026-12-12).
+const palfix = first([process.env.PCS_PALFIX, rosters && path.join(rosters, '..', 'draw', 'pcpalfix.c')]);
 const py = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const die = (t) => { console.error(`pcs:data: ${t}`); process.exit(1); };
 if (!iso) die('no NHL 95 PC disc: set NHL95_ISO, or put NHL95.iso in this folder');
 if (!rosters) die('no roster sets: set PCS_ROSTERS (a folder with sets/<set>/pcjerseys.csv ...), or clone the roster sets beside this repo');
+if (!palfix) console.warn('pcs:data: no PCS_PALFIX: the PC jerseys are the disc\'s own records (without the fixes)');
 if (!fs.existsSync(path.join(ROOT, 'Extracted', 'NHL94', 'Graphics'))) die('no Extracted/NHL94/Graphics: npm run build:retail first');
 // --banks 6,8,22,56,max: also the data for ROMs with that many SSF2 banks (a 7, 8, 15, 32 MB ROM: (MB - 4) x 2), each in
 // output/pcs-<SET>/ssf<N>/ (its jersey tables pick from those templates); 12 (10 MB) is the set's own data.
@@ -42,7 +46,7 @@ const run = (args, env) => {
 };
 for (const set of sets) {
     const work = path.join(ROOT, 'output', `pcs-work-${set}`), out = path.join(ROOT, 'output', `pcs-${set}`);
-    const env = { PCS_ROSTERS: rosters, PCS_SET: set === '93-94' ? '93-94' : 'current', PCS_WORK: work, PCS_OUT: out };
+    const env = { PCS_ROSTERS: rosters, ...(palfix ? { PCS_PALFIX: palfix } : {}), PCS_SET: set === '93-94' ? '93-94' : 'current', PCS_WORK: work, PCS_OUT: out };
     if (set !== '93-94') {
         const lg = path.join(rosters, 'sets', set);
         if (!fs.existsSync(path.join(lg, 'teams.csv'))) die(`no roster set ${set} in ${rosters}/sets`);
