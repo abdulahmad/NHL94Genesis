@@ -83,7 +83,7 @@ function compute(set, picks, o = {}) {
     for (const p of d.pages) {
         if (p.when) { if (on[p.when]) out.push({ lines: p.lines, why: why[p.when] }); continue; }
         if (p.from === 'cartridge') { for (const lines of ea.rest) out.push({ lines, why: "EA's own page" }); continue; }
-        if (p.from === 'disc') { if (on.segacd) for (const lines of discOnly(d, ea)) out.push({ lines, why: "the disc's own page (people new to the Sega CD edition)" }); continue; }
+        if (p.from === 'disc') { if (on.segacd) for (const lines of discOnly(d, ea)) out.push({ lines, why: "the disc's page, new names only" }); continue; }
         const list = p.from === 'games' ? d.games.map((g) => g.name) : d.people.filter((x) => x.page === p.from).map((x) => x.name);
         const names = list.filter((n) => who(n).length);
         if (!names.length) continue;
