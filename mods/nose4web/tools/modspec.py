@@ -712,26 +712,28 @@ fs.writeFileSync(path.join(dir, 'Hotlistmod.bin'), d);
 console.log('nose4webgoalieblade: the bottom goalie\'s stick blade (9 frames)');
 """
 
-RING_ASM = f""";{T}nose4webblindring (mods/nose4webblindring): the goalie's five-hole ring. Our own code.
+RING_ASM = f""";{T}nose4webblindring (mods/nose4webblindring): the goalie's five-hole ring. Our own code, written fresh
+;{T}from the bug's description (2026-12-13: an audit found the first version followed NOSE4Web's routine line for line).
 ;{T}checkpuckcoll hands a puck in a player's stick reach (14 from the blade) to puckstick and skips the body test. For a
 ;{T}goalie and a loose puck puckstick does nothing past 8 from the blade, so a puck 8 to 14 from it touched nothing: the
 ;{T}butterfly and kick saves put the blade 10 to 13 to the side, the goalie's middle in that ring. Such a puck now goes on
 ;{T}to the body test. In: a2 = the player, d0 = distance squared to the blade. Out: Z set = the body test, clear = done.
 
 N4WBlindRing
-{T}tst.w{T}position(a2){T}{T}{T};a goalie,
-{T}bne.s{T}.stick
-{T}tst.w{T}(puckc).w{T}{T}{T}{T};a loose puck,
-{T}bpl.s{T}.stick
-{T}btst{T}#gmhl,(gmode).w{T}{T};not a highlight (the goalie lets it in),
-{T}bne.s{T}.stick
-{T}cmpi.l{T}#$40,d0{T}{T}{T}{T};past 8 from the blade:
-{T}bls.s{T}.stick
-{T}ori{T}#4,ccr{T}{T}{T}{T}{T};Z: the body test
-{T}rts
-.stick
+{T}cmpi.l{T}#$40,d0{T}{T}{T}{T};8 or nearer: the blade has it, as on the cartridge
+{T}bls.s{T}.blade
+{T}btst{T}#gmhl,(gmode).w{T}{T};a highlight (the goalie lets it in) stays the cartridge's
+{T}bne.s{T}.blade
+{T}tst.w{T}position(a2){T}{T}{T};skaters too
+{T}bne.s{T}.blade
+{T}tst.w{T}(puckc).w{T}{T}{T}{T};a goalie in the ring with a loose puck (no carrier): his body
+{T}bmi.s{T}.body
+.blade
 {T}jsr{T}(puckstick).l
-{T}andi{T}#$FB,ccr{T}{T}{T}{T};not Z: done
+{T}move{T}#0,ccr{T}{T}{T}{T}{T};Z clear: checkpuckcoll is done
+{T}rts
+.body
+{T}move{T}#4,ccr{T}{T}{T}{T}{T};Z set: on to the body test
 {T}rts
 """
 
