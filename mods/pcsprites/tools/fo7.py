@@ -170,8 +170,11 @@ def _rgb(gw): return ((gw & 15) // 2 * 36, (gw >> 4 & 15) // 2 * 36, (gw >> 8 & 
 def _logo_of(team, side, light):
     """the picture of a jersey's crest (RGBA), None when there is none"""
     if _KIND == 'season':
-        p = _os.path.join(_LDIR, '1993-94_%s.png' % team)
-        return p if _os.path.exists(p) else None
+        # (a jersey's own crest first: crests/jersey/1993-94_<TEAM>_<side>.png, then _<TEAM>.png: PIT away and NYR's diagonal
+        # wordmarks, the All-Stars' 1994 conference logos (Abdul 2026-12-13); then the team's crest)
+        tries = [_os.path.join(_LDIR, 'jersey', '1993-94_%s_%s.png' % (team, side)), _os.path.join(_LDIR, 'jersey', '1993-94_%s.png' % team),
+                 _os.path.join(_LDIR, '1993-94_%s.png' % team)]
+        return next((p for p in tries if _os.path.exists(p)), None)
     tries = [_os.path.join(_LDIR, 'source', 'jersey', '%s_%s.png' % (team, side))]          # (the jersey's own crest: a wordmark ...)
     if side.startswith('alt'): tries.append(_os.path.join(_LDIR, 'dark', '%s_%s.png' % (team, side)))
     tries += [_os.path.join(_LDIR, 'rgba' if light else 'dark', team + '.png'), _os.path.join(_LDIR, 'rgba', team + '.png')]
@@ -220,6 +223,9 @@ open(f'{OUT}/pcsfojt.bin', 'wb').write(b''.join(bytes(a) + bytes(b) for a, b in 
 def _crest_list(T, pal, turned, jt):
     """one half's crest pixels: (nibble number, slot), in nibble order"""
     cols = [_rgb(c) for c in pal]; labs = [_lab(c) for c in cols]
+    # (never the skin's or the stick's slots unless a jersey colour shares them: a light crest on a dark jersey went pink, ASW 12-13)
+    skin = {jt[_LID[v]] for v in (0x85, 0x86, 0x88)} - {jt[_LID[v]] for v in range(0x90, 0xC0)}
+    cand = [k for k in range(1, 15) if k not in skin]
     out = []
     for f in (1, 2, 3):
         lab = _LBL[f]; cx, cy = _CREST[f]
@@ -231,7 +237,7 @@ def _crest_list(T, pal, turned, jt):
                 if any(lab.get((q[0] + d, q[1])) in _ARMV for d in (-1, 1)): continue          # (clear of the arm)
                 v, tn, px, py = _W[f][q]; us = jt[_LID[_pcof(f, q, v)]]; under = cols[us]
                 c = tuple((k * a + u * (255 - a)) / 255 for k, u in zip((r, g, b), under)); lc = _lab(c)
-                s = min(range(1, 15), key=lambda k: sum((x - y) ** 2 for x, y in zip(lc, labs[k])))
+                s = min(cand, key=lambda k: sum((x - y) ** 2 for x, y in zip(lc, labs[k])))
                 if s == us: continue                                 # (the jersey's own colour: nothing to put in)
                 out.append(((_PLACE[tn] * 32 + py * 4 + px // 2) * 2 + (px & 1), s))
     return sorted(out)
