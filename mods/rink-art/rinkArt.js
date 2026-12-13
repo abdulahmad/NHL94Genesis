@@ -328,7 +328,8 @@ function redraw(jimBytes, name, opts = {}) {
     // slot 1 is a jersey colour (the Panthers' red, the Sharks' teal on the floor): there slot 2, black in every PC
     // jersey palette, which the bench tiles' joint slot table (PcsBenchFix, pcsfolut.bin) keeps at 2.
     // 2b. pcsprites: the benches' painted men cleared (their seat's tan end and, in the bench's last tile, the boards' edge on
-    // the ice side kept: elsewhere those ice-side pixels are the painted men's stick blades, blue dots with the PC palettes), so the
+    // the ice side kept: elsewhere those ice-side pixels are the painted men's stick blades, blue dots with the PC palettes;
+    // with benchstaff that last tile's edge is the cartridge's last man's skate, in front of the goalie's pad: cleared), so the
     // PC's men go on the floor (step 4, PcsBenchFix); bench-floor below then paints the cleared floor
     const BENCHT = new Set([257, 258, 259, 260, 261, 262, 263, 268, 269, 270, 271, KEEP_LAST[name]]);
     if (SPLIT) {
@@ -342,7 +343,7 @@ function redraw(jimBytes, name, opts = {}) {
             done.add(t);
             const px = tiles[t];
             for (let i = 0; i < 64; i++) {
-                const x = i & 7, p = px[i], edge = t === KEEP_LAST[name] && col === iceCol && (iceCol ? x >= 4 : x < 4);
+                const x = i & 7, p = px[i], edge = !STAFF && t === KEEP_LAST[name] && col === iceCol && (iceCol ? x >= 4 : x < 4);
                 if (!(p === 0xE || (edge && [1, 2, 3, 0xF].includes(p)))) px[i] = 0;
             }
         }
@@ -353,6 +354,7 @@ function redraw(jimBytes, name, opts = {}) {
     // so one picture serves both. From his row 12 down (bench y 76) the painted men are cleared first (as 2b), above it he
     // is drawn over the cartridge's man. Bench row 8 shares the middle rows' tile pair: it gets tiles of its own (2 more);
     // rows 9-11 change in place. Pixels in the row-11 cell drawn in the rink's own line (the bench's end) stay the rink's.
+    // (the cartridge's last man's skate in the bench's end tile goes too: Abdul 2026-12-12, "half a skate ahead of the pad")
     if (STAFF && !SPLIT) {
         const iceCol = rev ? 0 : 1;
         let left = w;
@@ -371,8 +373,7 @@ function redraw(jimBytes, name, opts = {}) {
             for (let i = 0; i < 64; i++) {
                 const x = i & 7, gy = (k - 8) * 8 + (i >> 3), bx = j * 8 + x, gx = rev ? 15 - bx : bx;
                 if (gy >= 12) {
-                    const edge = t === KEEP_LAST[name] && j === iceCol && (iceCol ? x >= 4 : x < 4);
-                    if (!(px[i] === 0xE || (edge && [1, 2, 3, 0xF].includes(px[i])))) px[i] = 0;
+                    if (px[i] !== 0xE) px[i] = 0;
                 }
                 const g = GOALIE_GEN[gy][gx];
                 if (g !== '.') px[i] = parseInt(g, 16);
