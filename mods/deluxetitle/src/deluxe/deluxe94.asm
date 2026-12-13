@@ -60,7 +60,7 @@ DeluxeTitleScreen					;TitleScreen jumps here (mods/deluxetitle src.patch); star
 	dc.l	$0D104567,$89ABCDEF		;font colour 1 (face) -> 13, 2 (shadow) -> 1: line 1's white and black
 	jsr	(printz).l					;map 1 at the top left
 	String	CC_Font1Pal1,0,0
-	movea.l	#Credits,a1				;the first credits page
+	movea.l	#DeluxeCredits,a1		;the first credits page (deluxecredits94.asm: tools/credits.js's pages for this ROM's mods)
 	jsr	(CreditsPrintRow).l
 	addi.w	#$20,(Vscroll).w		;scroll down 32 lines
 	move.w	#$104,(logoslide).w		;how long the first page stays
@@ -83,7 +83,7 @@ DeluxeTitleScreen					;TitleScreen jumps here (mods/deluxetitle src.patch); star
 	dbf	d3,.loop2
 	jsr	(printz).l
 	String	CC_Font1Pal1,0,0
-	movea.l	#CreditsPages,a1
+	movea.l	#DeluxeCreditsPages,a1
 .loop3								;each credits entry
 	jsr	(CreditsPrintRow).l
 	adda.w	(a1),a1

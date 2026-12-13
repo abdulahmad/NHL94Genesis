@@ -118,8 +118,31 @@ function holes(r) {
     return n;
 }
 
+// the credits this ROM rolls under the title (tools/credits.js: EA's copyright page first, then ours, the mods' makers,
+// EA's own pages, the disc's for Sega CD mods) as the cartridge's Credits / CreditsPages Strings: deluxe/deluxecredits94.asm
+function credits(e) {
+    const C = require('../../tools/credits.js');
+    const picks = (process.env.NHL94_MODS || '').split(',').filter(Boolean);
+    const pages = C.compute(C.load(), picks, { modern: e === 'current' }).map((p) => p.lines.filter((l) => l !== ''));
+    const str = (l) => {
+        const t = l.replace(/\u00a9/g, '$');                        // (the small font's (c) is '$', as EA's page has it)
+        if (t.length > 32) throw new Error(`deluxetitle: the credits line '${l}' is over 32 characters`);
+        if (!/^[ -~]*$/.test(t)) throw new Error(`deluxetitle: the credits line '${l}' has a character the font lacks`);
+        return `\tString\t'${t.replace(/'/g, "''")}'`;
+    };
+    const page = (p) => [...p.map(str), '\tString\tCC_PageEnd', ''];
+    const asm = [';\tmods/deluxetitle: the credits under the title (written by deluxeTitle.js from tools/credits.js and mods/credits.json)',
+        'DeluxeCredits\t\t\t\t\t\t;the first page (EA\'s copyright), then DeluxeCreditsPages', ...page(pages[0]),
+        'DeluxeCreditsPages\t\t\t\t\t;the rest, ended as CreditsPages is', ...pages.slice(1).flatMap(page),
+        '\tdc.w\t2', '\tString\tCC_PageEnd', '', '\tString\tCC_PageEnd', '\teven', ''];
+    fs.mkdirSync(path.join(MODSRC, 'deluxe'), { recursive: true });
+    fs.writeFileSync(path.join(MODSRC, 'deluxe', 'deluxecredits94.asm'), asm.join('\r\n'), 'latin1');
+    console.log(`deluxetitle: ${pages.length} credits pages`);
+}
+
 function main() {
     const dir = artDir(), e = era();
+    credits(e);
     const r = build(path.join(dir, e));
     const nHoles = holes(r);
     while (r.bins.length < 4) r.bins.push(new Set());
@@ -200,4 +223,4 @@ function main() {
     return { r, slots, pal, tiles, win, planeB, era: e };
 }
 if (require.main === module) main();
-module.exports = { main };
+module.exports = { main, credits };
