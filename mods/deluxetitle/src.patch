@@ -32,3 +32,37 @@ index 7b581b4..91dd45f 100644
  	movem.l	(sp)+,d0-d2/a0
  	rts
 +	endif
+diff --git a/src/graphics94.asm b/src/graphics94.asm
+index 66adabf..b629be1 100644
+--- a/src/graphics94.asm
++++ b/src/graphics94.asm
+@@ -699,7 +699,7 @@ NHLPALogoMap						;read in the high ROM near NoNameTxt and by SkipOtherUserName
+ 	incbin	..\Extracted\NHL94\Graphics\NHLPALogo.map.jim
+ 	even
+ StanleyCupSprite					;PlayoffScreen and DrawPlayoffSprite
+-	incbin	..\Extracted\NHL94\Graphics\StanleyCup.anim
++	incbin	..\Extracted\NHL94\Graphics\StanleyCup.anim,0,$12E0	;mods/deluxetitle: without the High Score Productions background after it (4032 bytes)
+ 	even
+ HiScoreImg						;HiScoreScreen (high ROM)
+ 	incbin	..\Extracted\NHL94\Graphics\HiScoreImg.map.jim
+diff --git a/src/ui94.asm b/src/ui94.asm
+index 9ce2a42..d09148e 100644
+--- a/src/ui94.asm
++++ b/src/ui94.asm
+@@ -299,6 +299,8 @@ DrawPlayoffSprite					;The StanleyCupSprite sprite at playoffspritex / playoffsp
+ 	rts
+ HiScoreScreen						;vb2, the bitmap and HiScoreImg, then wait up to $50 * 4 frames or a
+ 									;button (waitx). Called from Begin (attract mode)
++	rts						;mods/deluxetitle: no High Score Productions page (the Deluxe title credits them); the stock screen below is not built
++	if 0
+ 	move.l	#vb2,(VBint).w			;plain vblank
+ 	bclr	#df32c,(disflags).w		;40 cell mode
+ 	move.w	#5,(Map3col).w			;map layout of this screen
+@@ -356,6 +358,7 @@ HiScoreScreen						;vb2, the bitmap and HiScoreImg, then wait up to $50 * 4 fram
+ .0									;timed out or a button
+ 	move	#$2700,sr				;interrupts off
+ 	rts
++	endif
+ GetTeamStruct						;a2 = tmstruct, or awtmstruct when team d2 is not tmteam of tmstruct.
+ 									;Called from PrintStartingLine
+ 	movea.l	#tmstruct,a2

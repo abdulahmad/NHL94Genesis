@@ -131,6 +131,10 @@
       "lines": ["The original NHL 94", "was made by", ""]
     },
     {
+      "when": "always",
+      "lines": ["Developed by", "High Score Productions", "and Mark Lesser"]
+    },
+    {
       "from": "cartridge"
     },
     {

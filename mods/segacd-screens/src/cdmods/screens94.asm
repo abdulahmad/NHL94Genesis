@@ -12,6 +12,7 @@ CdPlaneA	=	$C000					;title: plane A (64 x 32), plane B, window
 CdPlaneB	=	$E000
 CdWindow	=	$B000
 
+	if	DELUXETITLE=0			;(with mods/deluxetitle the High Score Productions page is gone: HiScoreScreen only returns)
 CdHspPicture						;HiScoreScreen: the disc's page on plane A (Map1col 7: 128 wide)
 	movem.l	d0-d7/a0-a6,-(sp)
 	lea	(CdPageHsp).l,a3
@@ -23,6 +24,8 @@ CdHspPicture						;HiScoreScreen: the disc's page on plane A (Map1col 7: 128 wid
 	bsr.w	CdPageNames
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+
+	endif
 
 CdLoadPage							;a3 = page (CdPage...): its tiles (packed) to VRAM tile 1, its colours to palfadenew
 	movea.l	(a3),a2
@@ -55,18 +58,20 @@ CdPageNames							;a3 = page: its name table rows d1 to d1 + d2 - 1 (tiles + 1) 
 	dbf	d2,.row
 	rts
 
+	if	DELUXETITLE=0			;(only the disc's title waits on it)
 CdWaitFrame							;wait for the next vblank (vb2 counts Vcount)
 	move.w	(Vcount).w,d0
 .w	cmp.w	(Vcount).w,d0
 	beq.s	.w
 	rts
+	endif
 
 CdTitleScreen						;Called from Opening in place of TitleScreen
 	if	DELUXETITLE
 	jsr	(TitleScreen).l			;with mods/deluxetitle: the Deluxe Edition title and the cartridge's credits in
 	bclr	#df32c,(disflags).w		;place of the disc's title page (back to 40 cells), then the license page
 	bra.w	CdLicenseScreen
-	endif
+	else						;(the disc's title, its frame, scroll and credits pages: not built with mods/deluxetitle)
 	move	#$2700,sr
 	move.w	(HVcount).l,(seed).w	;seed the random numbers from the beam position, as TitleScreen does
 	move.w	(HVcount).l,(seed+2).w
@@ -210,6 +215,8 @@ CdCreditsPage						;Print the page at a3 on the rows just below the screen (scro
 	moveq	#0,d0
 .x	movem.l	(sp)+,d0-d4/d6/a0-a2
 	rts
+
+	endif
 
 CdLicenseScreen						;The license page over the goalie, 10 s or a button, then a fade out
 	move.l	#vb2,(VBint).l
