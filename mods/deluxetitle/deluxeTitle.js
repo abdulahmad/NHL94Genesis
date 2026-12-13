@@ -211,7 +211,6 @@ function main() {
     const asm = [`;\tmods/deluxetitle: the ${e} Deluxe Edition title (written by deluxeTitle.js from ${path.basename(dir)}/${e})`,
         `DeluxeSplit\tequ\t${r.split}\t\t\t\t;lines 0-${r.split} slide in from the left, the rest from the right`,
         `DeluxeTileCount\tequ\t${tiles.length}`,
-        `DeluxeStrip\tequ\t${e === '1993-94' ? 1 : 0}\t\t\t\t;1: the credits come up on a strip the VDP's shadow darkens, drawn as sprites (Abdul: the 1993-94 photo)`,
         'DeluxePalette\t\t\t\t\t\t\t;the 4 palette lines'];
     for (let l = 0; l < 4; l++) asm.push(`\tdc.w\t${pal.slice(l * 16, l * 16 + 16).map(hex).join(',')}`);
     // the small font's colours for the credits sprites, a byte (2 pixels) at a time: 1 (face) -> 13 (white), 2 (shadow) -> 1
@@ -224,6 +223,9 @@ function main() {
         `DeluxeWindowMap\t\t\t\t\t\t;the window: rows 0-22 (at $F000, 64 bytes a row), for DecompressGraphics (${winPacked.length < win.length + 2 ? 'packed' : 'as it is: packing does not shrink it'})`, '\tincbin\t..\\Extracted\\Deluxe\\window.bin', '\teven',
         'DeluxePlaneBMap\t\t\t\t\t\t;plane B rows 0-27 whole (at $A000, 256 bytes a row): the logos (rows 0-22, high priority), the photo (rows 23-27), packed', '\tincbin\t..\\Extracted\\Deluxe\\planeb.bin', '\teven', '');
     fs.mkdirSync(path.join(MODSRC, 'deluxe'), { recursive: true });
+    // the switches deluxe94.asm's ifs test, in their own file included before it (SNASM68k needs an if's value in pass 1)
+    fs.writeFileSync(path.join(MODSRC, 'deluxe', 'deluxeequ94.asm'), [`;\tmods/deluxetitle: the ${e} title's switches (written by deluxeTitle.js)`,
+        `DeluxeStrip\tequ\t${e === '1993-94' ? 1 : 0}\t\t\t\t;1: the credits come up on a strip the VDP's shadow darkens, drawn as sprites (Abdul: the 1993-94 photo)`, ''].join('\r\n'), 'latin1');
     fs.writeFileSync(path.join(MODSRC, 'deluxe', 'deluxedata94.asm'), asm.join('\r\n'), 'latin1');
     console.log(`deluxetitle: ${e}, ${tiles.length} tiles (${packed.length} bytes packed; maps ${winPacked.length + planeBPacked.length} bytes packed, ${win.length + planeB.length} raw), backdrop ${hex(cram(r.bd))}${nHoles ? ` (${nHoles} logo pixels show it)` : ''}, split ${r.split}`);
     return { r, slots, pal, tiles, win, planeB, era: e };

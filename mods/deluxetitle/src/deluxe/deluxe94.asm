@@ -351,7 +351,7 @@ DxSprites							;the sprite table in Satt: the mask over the 32 lines above the 
 	move.w	(a1,d0.w),d2			;x
 	addi.w	#128,d2
 	move.w	d4,d0
-	bsr.s	DxSlotVram
+	bsr.w	DxSlotVram
 	lsr.w	#5,d1					;the slot's first tile
 	ori.w	#$A000,d1				;high priority, palette line 1
 .spr	cmpi.w	#64,d7					;64 sprites at most
