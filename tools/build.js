@@ -50,14 +50,15 @@ if (modsIdx >= 0) {
     if (!modList.length) { console.error('--mods needs a list, e.g. --mods organ (npm run mods lists them)'); process.exit(1); }
 }
 if (modsIdx < 0 && mode === 'season') modList = modsLib.resolve(['season']);   // build:season = --mods season
-// ROM sizes (Abdul 2026-12-11) for a build with the PC sprites: --sizes 4,10,32 (the default), --sizes extended
-// (4,7,8,10,15,32,unlimited), or a list of MB. Default 4,7,10,32,unlimited (Abdul 2026-12-11: 4, 7, 32 and unlimited are the key ones). 4 MB: the plain cartridge (the base templates); past 4 MB the SSF2 mapper pages one
+// ROM sizes (Abdul 2026-12-11) for a build with the PC sprites: --sizes default, --sizes extended
+// (4,7,8,10,15,32,unlimited), or a list of MB. Default 4,7,15,32,unlimited (Abdul 2026-12-13: 4 and 7 matter most, then 32 and
+// unlimited; 8 and 10 are optional, not built unless asked). 4 MB: the plain cartridge (the base templates); past 4 MB the SSF2 mapper pages one
 // more jersey template per 512 KB bank: (size - 4) x 2 banks. A size whose bank count is not the data's own is built
 // again with that size's data (PCS_SIZE, mods/pcsprites/pcsprites.js), and the 32 MB one with the ssffs mod (krikzz's
 // ssf-fs: banks past 8 MB from the SD card on a Mega EverDrive Pro). docs/MODS.md "ROM sizes".
 // "unlimited" (999 here): every template the league has, past 32 MB if need be, for a Mega EverDrive Pro with ssf-fs
 const UNLIMITED = 999;
-const SIZE_SETS = { default: [4, 7, 10, 32, UNLIMITED], extended: [4, 7, 8, 10, 15, 32, UNLIMITED] };
+const SIZE_SETS = { default: [4, 7, 15, 32, UNLIMITED], extended: [4, 7, 8, 10, 15, 32, UNLIMITED] };
 const sizeLabel = (mb) => (mb === UNLIMITED ? 'unlimited' : `${mb} MB`);
 const sizesIdx = args.indexOf('--sizes');
 const sizeArg = sizesIdx >= 0 ? args[sizesIdx + 1] : env('ROM_SIZES') || 'default';

@@ -347,9 +347,9 @@ SSF2 mapper pages in one more jersey template per 512 KB bank, so a bigger ROM s
 and fewer fall back to the nearest base template. Every size has the same game: the same code, rosters, rules and data.
 Only the jersey templates differ, so no size cuts anything that changes how the game plays.
 
-`npm run mods` (or `--sizes default`) writes 4, 7, 10 and 32 MB and unlimited: Abdul's key sizes are 4 and 7 MB (what
-most flash carts take), then 32 MB, then unlimited (2026-12-11); 10 MB costs no extra build. `--sizes extended` adds 8 and
-15 MB. A list (`--sizes 4,15,unlimited`) or `ROM_SIZES` works too. Files: `output/<name>.bin` (4 MB),
+`npm run mods` (or `--sizes default`) writes 4, 7, 15 and 32 MB and unlimited: Abdul's key sizes are 4 and 7 MB (what
+most flash carts take), then 32 MB and unlimited, with 15 MB for the EverDrive X7 and the Pro without ssf-fs (2026-12-13).
+`--sizes extended` adds 8 and 10 MB (optional, not built by default). A list (`--sizes 4,15,unlimited`) or `ROM_SIZES` works too. Files: `output/<name>.bin` (4 MB),
 `output/<name>-<N>mb.bin` and `output/<name>-unlimited.bin`.
 
 | Size | For | Keeps |
