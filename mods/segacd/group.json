@@ -1,0 +1,5 @@
+{
+  "title": "Sega CD",
+  "about": "Every Sega CD difference mod: one folder each. A mod's name is \"segacd-\" + its folder (skating/ is the mod segacd-skating). recommended/ is the mod named segacd, which only ticks the ones that suit a cartridge.",
+  "prefix": "segacd-"
+}

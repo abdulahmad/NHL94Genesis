@@ -1,0 +1,5 @@
+{
+  "title": "NOSE4Web",
+  "about": "Every NOSE4Web mod: one folder each. A mod's name is \"nose4web\" + its folder (weightfix/ is the mod nose4webweightfix). recommended/ is the mod named nose4web, which only ticks the recommended ones.",
+  "prefix": "nose4web"
+}

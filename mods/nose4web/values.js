@@ -1,5 +1,5 @@
 // nose4web values: the prebuild of the nose4web mods that change numbers (mod.json "values"). Our own code.
-// A mod's prebuild is one line, require('../nose4web/values.js')(__dirname): this reads that mod's mod.json "values", each
+// A mod's prebuild is one line, require('../values.js')(__dirname): this reads that mod's mod.json "values", each
 //   { "env": a setting's environment variable (mod.json "settings"), "file": a file under modsrc/, "find": the text of one
 //     line (or lines) that must be in it exactly once, or "count" times (with the mods before this one laid over src/),
 //     "to": the new text }
@@ -11,8 +11,8 @@ const path = require('path');
 
 module.exports = function values(dir) {
     const mod = JSON.parse(fs.readFileSync(path.join(dir, 'mod.json'), 'utf8'));
-    const name = path.basename(dir);
-    const src = path.join(dir, '..', '..', 'modsrc');
+    const name = mod.name || 'nose4web' + path.basename(dir);   // (mods/nose4web/<folder>/ is the mod nose4web<folder>)
+    const src = path.join(__dirname, '..', '..', 'modsrc');
     const done = [];
     for (const e of mod.values || []) {
         const raw = (process.env[e.env] || '').trim();

@@ -4,9 +4,9 @@ BY = 'Brought to NHL 94 ROMs by NOSE4Web (Tickenest, github.com/nhl94dotcom/NOSE
 MV = 'the NHL94 Match Viewer project (github.com/nhl94dotcom/NHL94MatchViewer)'
 
 PARENT = {
-    'title': 'NOSE4Web fixes',
-    'about': "Ticks every fix NOSE4Web's \"recommended fixes\" button turns on that is built here: bugs in the cartridge's "
-             "own code, mostly found by the NHL94 Match Viewer project. Each one is also a mod of its own (nose4web...), "
+    'title': 'NOSE4Web recommended fixes',
+    'about': "Not all of NOSE4Web: a switch that ticks only the fixes NOSE4Web's \"recommended fixes\" button turns on that are built here: bugs in the cartridge's "
+             "own code, mostly found by the NHL94 Match Viewer project. Each one is also a mod of its own (mods/nose4web/<folder>/, named nose4web<folder>), "
              "so you can pick only some. NOSE4Web's options that are not recommended are separate mods marked "
              "\"not recommended\" and are never ticked by this. Our own code, written from the bug descriptions; "
              "credit to Tickenest (NOSE4Web) and each fix's finders (docs/NOSE4WEB.md).",
@@ -15,7 +15,7 @@ PARENT = {
     'recommended': True,
 }
 
-RUNAWAY_ASM = f""";{T}nose4webrunaway: the runaway speed fix (mods/nose4webrunaway). Our own code.
+RUNAWAY_ASM = f""";{T}nose4webrunaway: the runaway speed fix (mods/nose4web/runaway). Our own code.
 ;{T}pfdoff (pflags bit 0) makes a skater slow by 1/512 of his speed a frame instead of 1/64. These clear it where the
 ;{T}cartridge forgets to: at the end of a fall, and when a one-timer ends (hit or miss).
 
@@ -43,7 +43,7 @@ POWERPLAY_JS = r"""// nose4webpowerplay prebuild: the cartridge's teams play wit
 const fs = require('fs');
 const path = require('path');
 const mods = (process.env.NHL94_MODS || '').split(',');
-const file = path.join(__dirname, '..', '..', 'modsrc', 'teamdata94.asm');
+const file = path.join(__dirname, '..', '..', '..', 'modsrc', 'teamdata94.asm');
 let t = fs.readFileSync(file, 'latin1');
 let n = 0;
 t = t.replace(/(\n\.sr[^\n]*\n(?:;[^\n]*\n)*\s*dc\.w\s+\$[0-9A-Fa-f]{2})([0-9A-Fa-f])([0-9A-Fa-f])/g, (all, head, hi, lo) => { n++; return head + lo + hi; });
@@ -58,7 +58,7 @@ INSTIG_JS = r"""// nose4webinstigator prebuild: with the fight mod, the instigat
 // Our own code.
 const fs = require('fs');
 const path = require('path');
-const file = path.join(__dirname, '..', '..', 'modsrc', 'engine', 'fight94.asm');
+const file = path.join(__dirname, '..', '..', '..', 'modsrc', 'engine', 'fight94.asm');
 let t = fs.readFileSync(file, 'latin1');
 const at = t.indexOf('\nFightSetInst');
 const roll = /\tbne\.w\tFightRts[^\r\n]*3 of 4 times no penalty[^\r\n]*\r?\n/.exec(t.slice(at));
@@ -83,7 +83,7 @@ AWARE_JS = r"""// nose4webawareness prebuild: asswingo and asscentero reload the
 // Our own code.
 const fs = require('fs');
 const path = require('path');
-const file = path.join(__dirname, '..', '..', 'modsrc', 'engine', 'logic94.asm');
+const file = path.join(__dirname, '..', '..', '..', 'modsrc', 'engine', 'logic94.asm');
 let t = fs.readFileSync(file, 'latin1');
 const tag = ';nose4webawareness: OfA, as offence jobs read (was aidef)';
 let n = 0;
@@ -211,7 +211,7 @@ MODS = [
 ]
 
 TOUCH_ASM = f""";{T}nose4webtouch: the touch list that credits the scorer and the assists, shared by the nose4web assist fixes
-;{T}(mods/nose4webtouch). Our own code. With none of N4W_ASSIST2, N4W_REGAIN, N4W_ONETIMER set it does what the
+;{T}(mods/nose4web/touch). Our own code. With none of N4W_ASSIST2, N4W_REGAIN, N4W_ONETIMER set it does what the
 ;{T}cartridge does. d0 = the player's roster offset (word), a0 = his team's struct.
 
 N4WTouchList{T}{T}{T}{T}{T}{T}{T};a2touchpuck's list: a new last touch moves the others down
@@ -250,7 +250,7 @@ N4WOneTimerTouch{T}{T}{T}{T}{T}{T};onetimershot's list
 {T}endif
 """
 
-STICK_ASM = f""";{T}nose4webstickshots: a shot the goalie's stick knocks away counts as a shot (mods/nose4webstickshots). Our own code.
+STICK_ASM = f""";{T}nose4webstickshots: a shot the goalie's stick knocks away counts as a shot (mods/nose4web/stickshots). Our own code.
 
 N4WStickShot{T}{T}{T}{T}{T}{T}{T};a2 = the player whose stick the puck hit
 {T}tst.w{T}position(a2){T}{T}{T};the goalie?
@@ -268,7 +268,7 @@ N4WStickShot{T}{T}{T}{T}{T}{T}{T};a2 = the player whose stick the puck hit
 {T}rts
 """
 
-PASS_ASM = f""";{T}nose4webrocketpass: the pass time in 1/64 s (mods/nose4webrocketpass). Our own code.
+PASS_ASM = f""";{T}nose4webrocketpass: the pass time in 1/64 s (mods/nose4web/rocketpass). Our own code.
 ;{T}passtoa0 works out when the puck meets the receiver in whole 1/8 s and then sends the puck at the speed that
 ;{T}covers the distance in that time; cutting a time of 1.9 eighths down to 1 sends the puck at nearly twice its speed.
 ;{T}This works the time out in 1/64 s, the same way, and passtoa0 uses it in 1/64 s.
@@ -385,7 +385,7 @@ MODS += [
                 ('engine/logic94.asm', 1635, 1635, 'mulu.w', f"{T}mulu.w{T}#$F,d2{T}{T}{T}{T}{T};nose4webrocketpass: 60*2/8 for 1/64 s")]),
 ]
 
-FODOTS_ASM = f""";{T}nose4webfodots: every faceoff on one of the nine dots (mods/nose4webfodots). Our own code.
+FODOTS_ASM = f""";{T}nose4webfodots: every faceoff on one of the nine dots (mods/nose4web/fodots). Our own code.
 ;{T}After a goal: centre ice (the cartridge's own). After a penalty: the end zone dot of the penalised player's own end,
 ;{T}on the side the puck was. Any other stoppage: the nearest of the four neutral zone dots or the four end zone dots.
 ;{T}Dots: end zones x +-70, y +-206; neutral zone x +-70, y +-65 (the cartridge's own .xspot/.yspot and .nux/.nuy).
@@ -441,7 +441,7 @@ N4WFoDots{T}{T}{T}{T}{T}{T}{T};Stop4Pen: d0/d1 = the cartridge's spot (x clamped
 {T}rts
 """
 
-HYBRID_ASM = f""";{T}nose4webhybridicing: hybrid icing (mods/nose4webhybridicing). Our own code.
+HYBRID_ASM = f""";{T}nose4webhybridicing: hybrid icing (mods/nose4web/hybridicing). Our own code.
 ;{T}When an iced puck crosses the goal line, the linesman looks at once: if a skater of the team that iced it is nearer
 ;{T}the end zone dot on the puck's side than every skater of the other team, icing is waved off; otherwise (a tie too)
 ;{T}it is called. Goalies and players off the ice are not in the race. The cartridge waits for a touch instead.
@@ -542,7 +542,7 @@ GREENFAN_JS = r"""// nose4webgreenfan prebuild: the fan in green in the crowd be
 // Our own code.
 const fs = require('fs');
 const path = require('path');
-const dir = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
+const dir = path.join(__dirname, '..', '..', '..', 'Extracted', 'NHL94', 'Graphics');
 const d = Buffer.from(fs.readFileSync(path.join(dir, 'IceRinkHor.map.jim')));
 const mo = d.readUInt32BE(4), w = d.readUInt16BE(mo);
 for (const [col, row, was, now] of [[2, 13, 0x0063, 0x206A], [2, 14, 0x006E, 0x2074]]) {
@@ -567,7 +567,7 @@ MODS += [
 # ---- batch 1 (2026-12-11): NOSE4Web's number settings, as mods with settings (mod.json "settings" + "values", read by
 # mods/nose4web/values.js at build time). Each choice's value is the number put in the cartridge's instruction; the first
 # choice (empty) keeps the cartridge's own.
-VALUES_JS = "// the nose4web values prebuild (mods/nose4web/values.js): this mod's mod.json \"values\". Our own code.\nrequire('../nose4web/values.js')(__dirname);\n"
+VALUES_JS = "// the nose4web values prebuild (mods/nose4web/values.js): this mod's mod.json \"values\". Our own code.\nrequire('../values.js')(__dirname);\n"
 OPT = 'An option in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.'
 
 
@@ -698,7 +698,7 @@ BLADE_JS = r"""// nose4webgoalieblade prebuild: the bottom goalie's stick blade 
 // which this mod's src.patch includes in its place. Our own code.
 const fs = require('fs');
 const path = require('path');
-const dir = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
+const dir = path.join(__dirname, '..', '..', '..', 'Extracted', 'NHL94', 'Graphics');
 const name = fs.readdirSync(dir).find(f => f.toLowerCase() === 'hotlist.bin');
 const d = Buffer.from(fs.readFileSync(path.join(dir, name)));
 if (d.length !== 838 * 2) { console.error('nose4webgoalieblade: Hotlist.bin is not the cartridge\'s (838 frames)'); process.exit(1); }
@@ -712,7 +712,7 @@ fs.writeFileSync(path.join(dir, 'Hotlistmod.bin'), d);
 console.log('nose4webgoalieblade: the bottom goalie\'s stick blade (9 frames)');
 """
 
-RING_ASM = f""";{T}nose4webblindring (mods/nose4webblindring): the goalie's five-hole ring. Our own code.
+RING_ASM = f""";{T}nose4webblindring (mods/nose4web/blindring): the goalie's five-hole ring. Our own code.
 ;{T}checkpuckcoll hands a puck in a player's stick reach (14 from the blade) to puckstick and skips the body test. For a
 ;{T}goalie and a loose puck puckstick does nothing past 8 from the blade, so a puck 8 to 14 from it touched nothing: the
 ;{T}butterfly and kick saves put the blade 10 to 13 to the side, the goalie's middle in that ring. Such a puck now goes on
@@ -815,7 +815,7 @@ MODS += [
 
 # ---- group B batch 2 (2026-12-11): referees, calls on a delayed penalty, shootout shooters, energy lost to hits and holds.
 C = 'engine/collide94.asm'
-ENERGY_ASM = f""";{T}nose4webhitenergy (mods/nose4webhitenergy): energy lost when knocked down or held. Our own code.
+ENERGY_ASM = f""";{T}nose4webhitenergy (mods/nose4web/hitenergy): energy lost when knocked down or held. Our own code.
 ;{T}The amounts are set at build time (mods/nose4web/values.js: N4W_HIT_ENERGY, N4W_HOLD_ENERGY); $1000 is full energy.
 
 N4WHitEnergy{T}{T}{T}{T}{T}{T};FallDown: a2 knocked down
@@ -917,7 +917,7 @@ MODS += [
 ]
 
 # ---- group B batch 4 (2026-12-11): the computer's most rested line, clutch time, choppy ice.
-CLUTCH_ASM = f""";{T}nose4webclutch (mods/nose4webclutch): clutch time. Our own code.
+CLUTCH_ASM = f""";{T}nose4webclutch (mods/nose4web/clutch): clutch time. Our own code.
 ;{T}In the last 2:00 of the third period with the score within a goal, everyone on the ice plays half a rating point
 ;{T}better: +3 (of 0-30) to each working rating setplayer builds, but Aggression (attribute $F). setplayer runs at each
 ;{T}faceoff, change on the fly and return from the box, so the bonus comes and goes there.
@@ -946,7 +946,7 @@ N4WClutch
 {T}rts
 """
 
-RESTED_ASM = f""";{T}nose4webrestedlines (mods/nose4webrestedlines): the computer's most rested line. Our own code.
+RESTED_ASM = f""";{T}nose4webrestedlines (mods/nose4web/restedlines): the computer's most rested line. Our own code.
 ;{T}CompLine at even strength: tmline(a2) = whichever of lines 0-2 has the most energy (getlinee), on a tie the lower.
 ;{T}a2 = the team. d0-d1 changed (CompLine saved them).
 
@@ -970,7 +970,7 @@ N4WRestedLine
 {T}rts
 """
 
-CHOPPY_ASM = f""";{T}nose4webchoppyice (mods/nose4webchoppyice): choppy ice. Our own code.
+CHOPPY_ASM = f""";{T}nose4webchoppyice (mods/nose4web/choppyice): choppy ice. Our own code.
 ;{T}The ice wears through each period: the puck on the ice slows a little more as the period goes on, up to a quarter
 ;{T}more at its end, and fresh ice after each intermission. Called after updateplayers has slowed a3 by its speed >> d2.
 ;{T}For the puck on the ice only: Xvel and Yvel lose (their speed >> d2) x L / 16 more, L the quarters of the period gone
@@ -1058,7 +1058,7 @@ MODS += [
 ]
 
 # ---- group B batch 6 (2026-12-11): fight options for the fight mod.
-FIGHTRULES_ASM = f""";{T}nose4webfightrules (mods/nose4webfightrules): fight options for the fight mod. Our own code.
+FIGHTRULES_ASM = f""";{T}nose4webfightrules (mods/nose4web/fightrules): fight options for the fight mod. Our own code.
 ;{T}The mod's values (mod.json "values") hook these in only for the settings that are not the fight mod's own.
 
 N4WFightMax{T}equ{T}0{T}{T}{T}{T}{T}{T};N4W_FIGHT_LIMIT: fights a game a player may have (0: no limit)
@@ -1216,7 +1216,7 @@ MODS += [
 ]
 
 # ---- group B batch 7 (2026-12-11): injury penalty names, the injured sit out the shootout.
-INJNAMES_ASM = f""";{T}nose4webinjurynames (mods/nose4webinjurynames): an injuring hit's penalty gets a name of its own. Our own code.
+INJNAMES_ASM = f""";{T}nose4webinjurynames (mods/nose4web/injurynames): an injuring hit's penalty gets a name of its own. Our own code.
 
 N4WInjuryPen{T}{T}{T}{T}{T}{T}{T};FallDown: d0.l = the penalty for a hit that injured: Elbowing, Kneeing or Boarding at random
 {T}{T}{T}{T}{T}{T}{T}{T}{T};(the cartridge's: Roughing, $12). Every other register kept
@@ -1227,7 +1227,7 @@ N4WInjuryPen{T}{T}{T}{T}{T}{T}{T};FallDown: d0.l = the penalty for a hit that in
 {T}ext.l{T}d0
 {T}rts
 """
-SOINJ_ASM = f""";{T}nose4webshootoutinj (mods/nose4webshootoutinj): the injured sit out the shootout. Our own code.
+SOINJ_ASM = f""";{T}nose4webshootoutinj (mods/nose4web/shootoutinj): the injured sit out the shootout. Our own code.
 
 N4WSoHealthy{T}{T}{T}{T}{T}{T}{T};InitShooters: d1 = the roster index (0-based) for the list's slot d0 (5: the goalie, kept),
 {T}{T}{T}{T}{T}{T}{T}{T}{T};a1 just past its byte in the line sets, a0 the list so far (5 - d0 entries). A skater out
@@ -1299,7 +1299,7 @@ MODS += [
 ]
 
 # ---- group B batch 8 (2026-12-11): overtime skaters and length.
-OT_ASM = f""";{T}nose4webovertime (mods/nose4webovertime): overtime 4 on 4 or 3 on 3. Our own code.
+OT_ASM = f""";{T}nose4webovertime (mods/nose4web/overtime): overtime 4 on 4 or 3 on 3. Our own code.
 ;{T}The mod's values hook these in only with N4W_OT_SKATERS set. A team's skaters in overtime: the fewer, less one for
 ;{T}each of its players in the box, never below 3 (the cartridge's floor): a penalty in 3 on 3 sends him off with no
 ;{T}power play. A player out of the box comes back on only while his team is under that count.

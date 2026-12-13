@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write mods/<name>/README.md for nose4web mods from their mod.json, src.patch, src/ and prebuild files.
+"""Write mods/nose4web/<folder>/README.md for nose4web mods (the mod nose4web<folder>) from their mod.json, src.patch, src/ and prebuild files.
 python3 mods/nose4web/tools/readme.py nose4webgreenfan [...]  (run mkmods.py first)."""
 import json, os, re, sys
 R = os.environ.get('NHL94G_DIR') or os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -16,7 +16,7 @@ def first_comment(text):
 
 
 for name in sys.argv[1:]:
-    d = os.path.join(R, 'mods', name)
+    d = os.path.join(R, 'mods', 'nose4web', name[len('nose4web'):])
     j = json.load(open(os.path.join(d, 'mod.json')))
     patch = open(os.path.join(d, 'src.patch'), encoding='latin1').read() if os.path.exists(os.path.join(d, 'src.patch')) else ''
     src = []
@@ -24,10 +24,10 @@ for name in sys.argv[1:]:
         for f in sorted(files):
             src.append(os.path.relpath(os.path.join(root, f), d).replace(os.sep, '/'))
     L = [f"# {j['title']} (`{name}`)", '', j['about'], '', f"Credits: {j['credits']}", '', '## How it works', '',
-         "[docs/NOSE4WEB.md](../../docs/NOSE4WEB.md) lists every NOSE4Web fix, who found it and which mod builds it. This mod is "
+         "[docs/NOSE4WEB.md](../../../docs/NOSE4WEB.md) lists every NOSE4Web fix, who found it and which mod builds it. This mod is "
          "written by the nose4web generator: its `mod.json`, `src.patch` and other files come from "
-         f"[../nose4web/tools/modspec.py](../nose4web/tools/modspec.py) (`python3 mods/nose4web/tools/mkmods.py {name}`; "
-         "[../nose4web/README.md](../nose4web/README.md)). Change the spec and run the generator, not the files here.", '']
+         f"[../tools/modspec.py](../tools/modspec.py) (`python3 mods/nose4web/tools/mkmods.py {name}`; "
+         "[../README.md](../README.md)). Change the spec and run the generator, not the files here.", '']
     for f in src + ([j['prebuild']] if j.get('prebuild') else []):
         c = first_comment(open(os.path.join(d, f), encoding='latin1').read())
         if c:
