@@ -1186,6 +1186,9 @@ PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): 
 	movea.l	(sp)+,a1
 	jsr	(DecompressGraphics).l
 	clr.l	(remapTablePtr).w
+	if	PCSFO
+	jsr	(PcsFoInit).l			;the pcsfaceoff mod: each taker's tiles in his own template (from the next frame)
+	endif
 	bra.w	PcsRomOut
 
 ;	---- the penalty box men (crowd frames 1Ah-1Fh side view, 39h-3Eh front view on the penalty screens): the PC-style
@@ -1488,6 +1491,9 @@ PcsDoDMAlist						;dodmalist with the ROM past 2 MB mapped in (the pool sits the
 	move	#$2700,sr
 	addq.b	#1,(MapRomWanted).w
 	PcsMapRom
+	if	PCSFO
+	jsr	(PcsFoDma).l			;the pcsfaceoff mod's DMA list (sent with SSF2 windows 6 and 7 home)
+	endif
 	jsr	(dodmalist_0).l
 	subq.b	#1,(MapRomWanted).w		;the save RAM back only if the main code wants it and no other reader the ROM
 	bne.s	.k

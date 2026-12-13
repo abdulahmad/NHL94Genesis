@@ -1,0 +1,16 @@
+diff -r -U2 a/src/engine/video94.asm b/src/engine/video94.asm
+--- a/src/engine/video94.asm	2026-12-13 01:30:00.000000000 +0000
++++ b/src/engine/video94.asm	2026-12-13 01:30:00.000000000 +0000
+@@ -234,4 +234,5 @@
+ 	btst	#dffaceoff,(disflags).w	;face off flag
+ 	beq.w	rtss2
++	jsr	(PcsFoMen).l			;pcsfaceoff mod: each taker's tiles in his own jersey template
+ 	movea.w	#(fofdata2-M68K_RAM),a3
+ 	moveq	#2,d0
+@@ -274,5 +275,5 @@
+ 	andi.w	#$F800,d1
+ 	eor.w	d1,d2
+-	add.w	(faceoffvrcset).w,d2
++	jsr	(PcsFoTile).l			;pcsfaceoff mod: add faceoffvrcset (the visitor's packed frame: its chars)
+ 	move.w	d2,satTile(a6)
+ 	addq.w	#1,d6
