@@ -1,0 +1,83 @@
+diff --git a/src/engine/collide94.asm b/src/engine/collide94.asm
+index 95bf474..0a6ac14 100644
+--- a/src/engine/collide94.asm
++++ b/src/engine/collide94.asm
+@@ -464,8 +464,8 @@ checkagr							;use Agression attribute and RNG to determine if there will be a
+ 									;distance in y from the goal line; and d0 = $7F (no penalty) while the
+ 									;other team has a delayed penalty (DelayedPen). The callers call a penalty
+ 									;when d0 is small. Called from CCStart, holdcheck and Bcheck
+-	move.w	#$28,d0					;Start calculation with 40 decimal (28 hex)
+-	sub.b	aggress(a3),d0			;Agr(a3) - subtract Agr from d0
++	jsr	(DfRefAgr).l			;difficulty: d0 = $28 - Agr(a3), Ref Leans' change
++	nop
+ 	lsr.b	#1,d0					;divide result by 2
+ 	mulu.w	#$D,d0					;multiply d0 with 13 decimal
+ 	btst	#pfjoycon,pflags(a3)	;test if player controlled
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..72d57f3 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -778,7 +778,7 @@ PeriodOver_sp						;reset the clock, song $79, ticker scores, playoff stats at t
+ 	bsr.w	AddPlayoffTeamStats
+ .1									;playoff stats added at the end of the game
+ 	bsr.w	Intermission
+-	cmpi.w	#4,(gsp).w				;game over?
++	jsr	(DfGameEnd).l			;difficulty: game over? (and Auto Level's step change)
+ 	beq.w	GameOver
+ 	jmp	(StartPer).w
+ GameOver							;EncodePW (save the password), then in playoff mode PlayoffStatsScreen
+diff --git a/src/front/cards94.asm b/src/front/cards94.asm
+index de7b1a8..00d92f6 100644
+--- a/src/front/cards94.asm
++++ b/src/front/cards94.asm
+@@ -1362,8 +1362,8 @@ UpdateTeamRecord					;After a game: add the game to team record block d1 (games,
+ 	st	d7
+ 	move.b	d5,(a0)					;new goals record
+ 	move.b	d3,urgoalsteam(a0)
+-	move.b	d4,urgoalsopp(a0)
+-	move.b	d2,urgoalsoppuser(a0)
++	jsr	(DfRecGoals).l			;difficulty mod: and the step (in place of the opponent's team and user)
++	nop
+ .2									;goals record kept or set: check the saves record
+ 	move.w	tmscore(a2),d5			;opponent goals
+ 	move.w	(a2),d6					;shots - goals = saves of the other goalie
+@@ -1373,8 +1373,8 @@ UpdateTeamRecord					;After a game: add the game to team record block d1 (games,
+ 	st	d7
+ 	move.b	d6,ursaves(a0)
+ 	move.b	d3,ursavesteam(a0)
+-	move.b	d4,ursavesopp(a0)
+-	move.b	d2,ursavesoppuser(a0)
++	jsr	(DfRecSaves).l			;difficulty mod: and the step (in place of the opponent's team and user)
++	nop
+ .write								;write the block back to save RAM
+ 	bsr.w	WriteTeamRecord
+ 	movem.l	(sp)+,d0-d7/a0-a6
+diff --git a/src/front/crowd94.asm b/src/front/crowd94.asm
+index 10b71b0..2b9a34b 100644
+--- a/src/front/crowd94.asm
++++ b/src/front/crowd94.asm
+@@ -230,8 +230,7 @@ AttributeCalc						;Attribute d3 of player a3 * 5 plus his hot / cold value / 3,
+ 	move.w	d3,-(sp)				;push d3 onto stack
+ 	asl.w	#2,d3					;shift left 2 bits (mult. by 4)
+ 	add.w	(sp)+,d3				;Pop off d3 value and add to d3 (attrib X 5)
+-	add.w	d1,d3					;add d1 (H/C value) to d3
+-	bmi.w	.LowerLimit				;below 0: clamp to 0
++	jsr	(DfAdd).l				;difficulty mod: + this team's boost (in place of add.w d1,d3 / bmi.w .LowerLimit)
+ .UpperLimitCheck					;not below 0: check the top
+ 	cmp.w	#$1E,d3					;check if above upper limit (1E or 30 decimal)
+ 	blt.w	.MaskAttribMathResult
+diff --git a/src/front/records94.asm b/src/front/records94.asm
+index 49d84e0..a1ed0fe 100644
+--- a/src/front/records94.asm
++++ b/src/front/records94.asm
+@@ -1275,8 +1275,8 @@ PrintPlayerRecords					;Record Holders: the rows of the other page (PrintRecordN
+ .6									;page 2: the saves opponent
+ 	move.b	ursavesopp(a2,d0.w),d0
+ .7									;opponent chosen
+-	andi.w	#$FF,d0
+-	bsr.w	AppendTeamName			;append the team name
++	jsr	(DfRecOpp).l				;difficulty mod: the team name and the record's step
++	nop
+ 	bra.w	.print
+ .none								;no record: "( )"
+ 	movea.l	#RecParenTxt,a1

@@ -4,6 +4,7 @@
  * Prints each period's score, shots and the probe mod's counters (idle spins, game loops, lag frames).
  * usage: harness CORE ROM FRAMES MASK SEED [PERIOD_SECONDS] [LEVEL]
  *   MASK: the teams that play the CPU Opponent level (1 home, 2 away, 3 both; CpuBench), -1 no pokes at all
+ *   POKE=off=val,off=val (hex): words written at PALflag+off with the bench's pokes (e.g. the difficulty mod's step)
  *   SEED: XORed into the game's random seed at the first game frame, so each game plays out differently
  *   LEVEL: CpuLevel to poke (0 Original, 1 Human-like); left out, none (a ROM without the mod)
  * The RAM addresses are the stock ROM's (ram94.asm; PALflag from the listing). */
@@ -101,6 +102,7 @@ int main(int argc, char **argv)
     int off = argc > 5 ? atoi(argv[5]) : 0;
     int secs = argc > 6 ? atoi(argv[6]) : 300;
     int level = argc > 7 ? atoi(argv[7]) : -1;
+    int start = getenv("START") ? atoi(getenv("START")) : 30;   /* the period clock at a period's start: 30 (the old setup), 600 (10 minutes) */
     void *h = dlopen(argv[1], RTLD_NOW);
     if (!h) { fprintf(stderr, "%s\n", dlerror()); return 1; }
 #define L(v, n) *(void **)&v = dlsym(h, n)
@@ -136,10 +138,11 @@ int main(int argc, char **argv)
         if (bench >= 0) {
             wr16(CONT1, 0); wr16(CONT2, 0); wr16(C1P, 0xFFFF); wr16(C2P, 0xFFFF);
             wr16(PALFLAG + 0x720, 0xB700 | bench); if (level >= 0) { wr16(PALFLAG + 0x702, level); wr16(PALFLAG + 0x704, 0xC9A1); }
+            if (getenv("POKE")) for (char *p = getenv("POKE"); *p; ) { unsigned o = (unsigned)strtoul(p, &p, 16); if (*p == '=') p++; unsigned v = (unsigned)strtoul(p, &p, 16); wr16(PALFLAG + o, v); if (*p == ',') p++; else break; }
         }
         if (!seeded) { seeded = 1; uint32_t sd = rd32(SEED) ^ (uint32_t)off * 0x9E3779B1u; wr16(SEED, sd >> 16); wr16(SEED + 2, sd); }
         int clock = (int16_t)rd16(CLOCK);
-        if (clock == 30 && last_clock != 30 && last_clock != 31 && !playing) {
+        if (clock == start && last_clock != start && last_clock != start + 1 && !playing) {
             wr16(CLOCK, secs); clock = secs; playing = 1;
             pi0 = idle; pl0 = loops; pg0 = lag;
         }
