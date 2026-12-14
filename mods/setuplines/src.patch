@@ -87,7 +87,7 @@ diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
  	beq.w	.0
  	cmpi.w	#4,(OptPlayMode).w		;shootout?
  	beq.w	.0
-@@ -791,7 +800,29 @@
+@@ -791,7 +800,26 @@
  	String	'Goalies      '
  	String	'User Records '
  	String	'Penalties    '
@@ -101,9 +101,6 @@ diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
 +		IF CPU
 +		IF DIFFICULTY
 +		String	'Difficulty   '
-+		String	'Catch-up     '
-+		String	'Auto Level   '
-+		String	'Ref Leans    '
 +		ELSE
 +		String	'CPU Opponent '
 +		ENDIF

@@ -15,11 +15,11 @@
 
 SMRows	equ	6							;menu rows on the screen
 	IF ROSTERS
-SMRoster	equ	$12+2*(MSU+FIGHT+CPU+3*DIFFICULTY+FOURLINES)	;the rosters mod's Roster line (setuplines' last), in every Play Mode,
+SMRoster	equ	$12+2*(MSU+FIGHT+CPU+FOURLINES)	;the rosters mod's Roster line (setuplines' last), in every Play Mode,
 									;shown above Team 1 (SMKey)
 SMLast	equ	SMRoster
 	ELSE
-SMLast	equ	$10+2*(MSU+FIGHT+CPU+3*DIFFICULTY)	;the last line's d7 (Line Changes, or the last extra line)
+SMLast	equ	$10+2*(MSU+FIGHT+CPU)	;the last line's d7 (Line Changes, or the last extra line)
 	ENDIF
 
 SeasonSetupMenu						;GameSetUpMenu with the shown lines. Jumped to from GameSetUpSeason
@@ -106,6 +106,27 @@ SeasonSetupMenu						;GameSetUpMenu with the shown lines. Jumped to from GameSet
 	bsr.w	SMFix
 	bra.w	.loop
 .lr									;left / right: change the option (as GameSetUp)
+	IF DIFFICULTY
+	btst	#abut,d1				;(the difficulty mod: A on its Difficulty line opens its page)
+	beq.s	.lra
+	jsr	(DfIsLine).l
+	bne.s	.lra
+	jsr	(DfPage).l
+	jsr	(setoptions).l			;then this menu built again, on the same line
+	moveq	#0,d0
+	bsr.w	SMMove
+	bsr.w	SMFix
+	move.w	(HomeTeam).w,(setuphome).w
+	move.w	(HomeTeam).w,(logoteam).w
+	jsr	(DrawHomeBlock).l
+	move.w	(VisTeam).w,(setupvis).w
+	move.w	(VisTeam).w,(logoteam).w
+	jsr	(DrawVisBlock).l
+	move.w	#$18,(palcount).w
+	bclr	#dfng,(disflags).w		;fade in
+	bra.w	.loop
+.lra
+	ENDIF
 	moveq	#1,d2
 	btst	#rbut,d1
 	bne.w	.change
@@ -186,16 +207,16 @@ SMShown								;d0 = 1 when line d7 is in the menu in this Play Mode, else 0
 	bra.w	.no
 .0
 	IF DIFFICULTY
-	cmp.w	#6,d0					;New / Continue Season: also the difficulty mod's Difficulty line (the season's step) and add-ons
+	cmp.w	#6,d0					;New / Continue Season: also the difficulty mod's Difficulty line (the season's step; A
+									;opens its page, with the add-ons)
 	blt.s	.nd
 	cmp.w	#7,d0
 	bgt.s	.nd
 	move.w	d0,-(sp)
 	jsr	(SXReal).l
-	sub.w	#$12+2*(MSU+FIGHT),d0	;the Difficulty line and its 3 add-ons
-	cmp.w	#6,d0
+	cmp.w	#$12+2*(MSU+FIGHT),d0	;the Difficulty line
 	movem.w	(sp)+,d0				;(keeps the flags)
-	bls.w	.yes
+	beq.w	.yes
 .nd
 	ENDIF
 	cmp.w	#5,d0

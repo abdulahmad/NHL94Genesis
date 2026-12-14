@@ -1,8 +1,20 @@
 # Difficulty ladder (`difficulty`)
 
-A Difficulty line on the game setup menu, in place of the cpu mod's CPU Opponent line: Original (the cartridge's computer), 1 Human-like (the cpu mod's smarter computer), then steps 2 to 10 (6 Pro, 10 All-Star). Each step adds to the computer team's ratings and takes from yours as each player comes on the ice, and leans the computer's play: from step 3 it shoots more, from 5 it reacts quicker, from 6 it hits more, at 9 and 10 it pulls its goalie 30 seconds earlier, and 10 rides its stars. Three more lines: Catch-up (the computer's next line +2 while it is two goals or more behind), Auto Level (a win by 3 or more moves this play mode's step up one for the next game, a loss by 3 or more down one) and Ref Leans (the computer's penalties called less often, yours a little more). Every line's Original or Off is the cartridge's game.
+A Difficulty line on the game setup menu, in place of the cpu mod's CPU Opponent line: Original (the cartridge's computer), 1 Human-like (the cpu mod's smarter computer), then steps 2 to 10 (6 Pro, 10 All-Star), and Custom. Each step adds to the computer team's ratings and takes from yours as each player comes on the ice, and leans the computer's play: from step 3 it shoots more, from 5 it reacts quicker, from 6 it hits more, at 9 and 10 it pulls its goalie 30 seconds earlier, and 10 rides its stars. A on the Difficulty line opens the Difficulty page (below), which holds the Custom values and three add-ons (Abdul 2026-12-14: no longer setup lines of their own): Catch-up (the computer's next line +2 while it is two goals or more behind), Auto Level (a win by 3 or more moves this play mode's step up one for the next game, a loss by 3 or more down one) and Ref Leans (the computer's penalties called less often, yours a little more). Every line's Original or Off is the cartridge's game.
 
 The step is kept per play mode in the battery save: the exhibition step (Regular Season, Shootout), the playoffs' (picked when the playoffs start, kept with the playoff run) and, with the season mod, the season's (kept with the season; the standings show "Difficulty 6   Lowest played 4", the lowest step a game of that season was played on). Each user record keeps the step it was set on, and the Record Holders screen shows it after the opponent (" S6"; nothing for Original, so the cartridge's records read as before).
+
+## The Difficulty page
+
+A on the setup menu's Difficulty line (its value reads `... A: Edit`) opens a page, drawn like the boot screen (bootinfo's `BiSetup` / `BiText`; the setup screen is built again on the way back, on the same line):
+
+- **Difficulty**: the step, Original ... 10 All-Star or Custom (the same as the line).
+- **Custom**: CPU Offence, Defence, Goalie, Speed; Your Offence, Defence, Goalie, Speed; CPU Shoots More, Hits More, Reacts Quicker, Rides Its Stars. Each -10 ... +10 (0 to start), added as it is to the group's ratings (AttributeCalc's 0 ... $1E scale, no curve: the C port's Custom), and used only while the step is Custom (grey otherwise). Changing one picks Custom for this play mode (not in Continue Playoffs, whose step stays).
+- **Add-ons**: Catch-up, Auto Level, Ref Leans, On / Off, on every step. Custom takes no Auto Level step change.
+
+Up / Down a row, Left / Right change it, Start or B back. Each change goes to the battery.
+
+Custom is step 11 everywhere a step is kept (exhibition, playoffs, season); a record set on it shows ` SC`, the standings `Difficulty Custom`, and it is not counted as the season's lowest step. Steps 9 and 10's earlier goalie pull is not part of Custom.
 
 ## How it works
 
@@ -10,9 +22,9 @@ From `src/engine/difficulty94.asm`: setplayer copies a player's roster ratings i
 
 Which team is which: a team with a pad on it against one with none: the padless team is the computer's. Two pad teams, or none: nothing changes.
 
-Other hooks (`src.patch`): checkagr's `move.w #$28,d0 / sub.b aggress(a3),d0` -> `jsr DfRefAgr` (Ref Leans: the computer's checker's penalty range +8, yours -4); setup94's game-over compare -> `jsr DfGameEnd` (Auto Level); the user records' goals and saves pairs and the Record Holders' opponent name. The cpu mod's CpuPull asks `DfPullTime` for its clock. setuplines lists the four lines; the season mod calls `DfSeasonNew`, `DfSeasonGame` and `DfStandText`.
+Other hooks (`src.patch`): checkagr's `move.w #$28,d0 / sub.b aggress(a3),d0` -> `jsr DfRefAgr` (Ref Leans: the computer's checker's penalty range +8, yours -4); setup94's game-over compare -> `jsr DfGameEnd` (Auto Level); the user records' goals and saves pairs and the Record Holders' opponent name. The cpu mod's CpuPull asks `DfPullTime` for its clock. setuplines lists the Difficulty line; GameSetUp's `moveq #1,d2 / btst #rbut,d1` -> `jsr DfSetupKey` (A on that line opens the page; the season mod's own menu calls `DfIsLine` and `DfPage` the same way); the season mod calls `DfSeasonNew`, `DfSeasonGame` and `DfStandText`.
 
-RAM: `PALflag+$9C0` to `PALflag+$9D7`. Battery: `LineDataBase+$100` (`SRLineData+$100` with the season mod) +0 the exhibition step, +1 the playoffs', +2 the add-on lines' bits (+3 the C port keeps the Game page row's value there); the season's step and lowest step in the season mark's free bytes 2 and 3.
+RAM: `PALflag+$9C0` to `PALflag+$9E9` (`DfCus` the Custom values at `$9D8`, `DfRow` the page's row at `$9E8`). Battery: `LineDataBase+$100` (`SRLineData+$100` with the season mod) +0 the exhibition step, +1 the playoffs', +2 the add-on lines' bits (+3 the C port keeps the Game page row's value there); the season's step and lowest step in the season mark's free bytes 2 and 3. The Custom values (12 bytes, `DfCusMap`): without the season mod at `LineDataBase-$10` (free bytes below the line data); with it at `DfSave+4`, the season mark's free bytes 4 to 7 and the Cup winner's free bytes 1 to 7.
 
 ## The steps
 
