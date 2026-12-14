@@ -1,0 +1,13 @@
+diff --git a/src/engine/penalty94.asm b/src/engine/penalty94.asm
+index 842569f..ca838c6 100644
+--- a/src/engine/penalty94.asm
++++ b/src/engine/penalty94.asm
+@@ -557,7 +557,7 @@ UpdatePA							;animate ref in ref window. Runs ShowThreeStars for game over, an
+ 	bsr.w	ClearPenaltyMessage		;with the penalized player's name (TempPlOffset) at x $11, row $B
+ 	bsr.w	printz
+ 	String	CC_Font1Pri,$11,$B
+-	bsr.w	GetPlayerName
++	jsr	(PenNameFit).l			;penname: the name shortened to fit the line (mods/penname)
+ 	move.w	(a1),d0
+ 	lsr.w	#1,d0
+ 	sub.w	d0,(printx).w			;center it
