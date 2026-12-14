@@ -262,12 +262,15 @@ _PK3 = {**_PK3a, **_PK3b}
 _need = [max(_PK3a.values()) + 1, max(_PK3b.values()) + 1]
 open(f'{OUT}/pcsfopk3.bin', 'wb').write(b''.join(struct.pack('>H', _PK3.get(t, 0xFFFF)) for t in range(179)) + struct.pack('>HH', *_need))
 print('face-off whole-set pack: frames 1-3 need %d chars, frames 4-6 %d' % tuple(_need))
-_ICE = set(range(0xB5, 0xBE))   # (socks and their two stripes: the slot the on-ice men wear them in. Abdul 2026-12-14: EDM's
-# black third jersey's close-up socks had no orange while its men on the ice had; NHL 95 PC's own sock stripes for it are grey,
-# and its template shows them in the orange slot, so the nearest colour gave grey. The socks are drawn as the template draws them)
+_ICE = set(range(0x90, 0xC0))   # (every jersey colour: the slot the on-ice men wear it in, Abdul 2026-12-14: "when it crunches
+# down the on-ice sprite to a specific template, it should do the exact same thing to the face-off sprite". His map gives each
+# close-up pixel an NHL 95 PC colour number, so the template's own table (T['lut'], the one every on-ice frame is drawn
+# through) places it: a part the template merges (a yoke into the body, socks into the yoke) is merged on the close-up too,
+# and the close-up always matches the skaters on the ice. Before, each colour went to its nearest slot, which could show a
+# yoke or sock stripe the on-ice template doesn't have)
 def _jt(j, T, pal, near=False):
-    """logical colour -> slot for one half: a jersey colour number to the nearest of the jersey's slots 1-14 (the socks to the
-    template's own slot, as on the ice), skin, stick and black to the template's own slots"""
+    """logical colour -> slot for one half: a jersey colour number to the template's own slot (as on the ice; near=True: the
+    nearest of the jersey's slots 1-14, for the crests' colour choice), skin, stick and black to the template's own slots"""
     labs = {k: _lab(_rgb(pal[k])) for k in range(1, 15)}
     out = [0, 15] + [0] * 62
     for v in _PCV:
