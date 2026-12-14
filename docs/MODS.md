@@ -54,6 +54,9 @@ The rink mods (`rink-solid`, `rink-modern`, `ice-white`, `bench-floor`, `arenas`
 like `setuplines`): its `rinkArt.js` reads the rink picture from your ROM at build time, redraws it in the cartridge's
 own colours and writes the copy the build uses. Nothing of the picture is in the repo. Its drawing is two pure
 functions (`redraw`, `arenaMaps`), so a tool can preview a set of mods from a ROM's own rink.
+The side-on rink picture (pause, the walk to the penalty box, the intermission) has one writer too, `rinkhor` (hidden):
+`rink-solid` / `rink-modern` draw its red centre line without its dither and `nose4webgreenfan` fixes its fan in green, both
+through `rinkhor`'s `horRink.js`, so they build together.
 
 - `rink-solid` and `rink-modern` only change what is painted on the ice. Boards, nets, dots, circles and every line
   the rules use stay where they are, so the game plays exactly the same. Lines keep their shape and lose only their

@@ -7,7 +7,7 @@ index 66adabf..61ec357 100644
  ;ReplayMap+8: the tiles (ReplayMode)
  IceRinkHorMap						;SetHor
 -	incbin	..\Extracted\NHL94\Graphics\IceRinkHor.map.jim
-+	incbin	..\Extracted\NHL94\Graphics\IceRinkHormod.map.jim	;nose4webgreenfan
++	incbin	..\Extracted\NHL94\Graphics\IceRinkHormod.map.jim	;rinkhor
  	even
  IceRinkHorTiles	equ	IceRinkHorMap+8	;the tiles (SetHor)
  PrintFont2Map						;the second print font (print, printsmall)

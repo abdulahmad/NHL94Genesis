@@ -6,7 +6,9 @@
   "credits": "Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4Web); our own code.",
   "source": "Found and fixed in NOSE4Web (Tickenest)",
   "recommended": true,
-  "prebuild": "greenfan.js",
+  "needs": [
+    "rinkhor"
+  ],
   "group": "nose4web",
   "cost": {
     "lowBytes": 0,
