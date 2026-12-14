@@ -30,6 +30,8 @@ PcsFoDl		equ	PcsFoRam+$380		;48 DMA entries (source long, words, VRAM address): 
 PcsFoDn		equ	PcsFoRam+$500		;word: entries in PcsFoDl for VBlank (PcsFoDma clears it)
 PcsFoDb		equ	PcsFoRam+$502		;word: entries being added (PcsFoMen)
 PcsFoJt0	equ	PcsFoRam+$504		;2 longs: each side's jersey table (PcsFoJtT + 128 x jersey, + 64 for a base template)
+PcsFoRk0	equ	PcsFoRam+$50C		;2 longs: each side's rink crest tiles (PcsFoRkB: 3 frames x 4 tiles), 0 none
+PcsFoRkF	equ	PcsFoRam+$514		;2 words: the frame (1-3) whose rink crest tiles each side has in VRAM, 0 none
 PcsFoTmp	equ	PcsFoRam+$520		;32 bytes: a tile being made (PcsFoQs)
 PcsFoBo		equ	PcsFoRam+$61E		;word: bytes used in PcsFoBt this frame
 PcsFoBt		equ	PcsFoRam+$620		;32 tiles, to $191F: the visitor's packed frame, made here and sent in the vertical
@@ -38,6 +40,8 @@ PcsFoMaxBt	equ	32
 PcsFoMaxCt	equ	12					;(pcsfaceoff.js checks every crest fits)
 PcsFoMaxPk	equ	16
 PcsFoMaxDl	equ	48
+PcsFoRkV	equ	$F800				;VRAM: the rink crest sprites' tiles, 4 a side (chars $7C0-$7C7): the window's map past its
+									;32 x 32 cells, unused in the close-up (Abdul 2026-12-14)
 
 PcsFoTabs							;the small tables (pcsfaceoff.js), read every frame: here with the code
 PcsFoInv							;per place in a block the cartridge tile there (word)
@@ -51,6 +55,11 @@ PcsFoCrH							;per jersey two longs: its SSF2 half's crest list, its base half'
 PcsFoMap							;per cartridge tile its place in a block (255 the referee's)
 	incbin	..\output\pcs\pcsfomap.bin
 	even
+PcsFoRkH							;per jersey two longs: its SSF2 half's rink crest tiles, its base half's (from PcsFoRkB,
+	incbin	..\output\pcs\pcsforkh.bin	;$FFFFFFFF none)
+PcsFoRkXY							;the rink crest sprite's place on frames 1-3: word x, word y (as a piece's seX, seY)
+	incbin	..\output\pcs\pcsforkxy.bin
+	even
 
 PcsFoInit							;PcsFoLoad (pcs94.asm), the ROM mapped: the stock tiles were just loaded. Each side's block,
 	movem.l	d0-d7/a0-a6,-(sp)		;his crest tiles; nothing in place
@@ -58,6 +67,7 @@ PcsFoInit							;PcsFoLoad (pcs94.asm), the ROM mapped: the stock tiles were jus
 	st	(PcsFoCopy).w
 	clr.w	(PcsFoNP).w
 	clr.w	(PcsFoDn).w
+	clr.l	(PcsFoRkF).w
 	move.w	(HomeTeam).w,d0
 	moveq	#0,d1
 	bsr.s	.side
@@ -93,7 +103,17 @@ PcsFoInit							;PcsFoLoad (pcs94.asm), the ROM mapped: the stock tiles were jus
 	tst.w	d2
 	bne.s	.sc
 	addq.w	#4,d3					;the base half's list
-.sc	movea.l	#PcsFoCrH,a1
+.sc	movea.l	#PcsFoRkH,a1			;his rink crest tiles
+	move.l	0(a1,d3.w),d4
+	bmi.s	.nr
+	addi.l	#PcsFoRkB,d4
+	bra.s	.rk
+.nr	moveq	#0,d4
+.rk	move.w	d5,d0
+	lsl.w	#2,d0
+	movea.w	#(PcsFoRk0-M68K_RAM),a3
+	move.l	d4,0(a3,d0.w)
+	movea.l	#PcsFoCrH,a1
 	move.l	0(a1,d3.w),d4
 	movea.l	#PcsFoCrB,a1
 	adda.l	d4,a1					;his crest list
@@ -207,9 +227,99 @@ PcsFoMen							;checkfo, before it draws: a5 = the DMA list (advanced past what 
 	bsr.w	PcsFoPack				;one hand: the visitor's frame in the other hand's chars
 	bra.s	.done
 .none	st	(PcsFoCopy).w
-.done	move.w	(PcsFoDb).w,(PcsFoDn).w	;(VBlank sends them with this frame's list)
+.done	bsr.w	PcsFoRink
+	move.w	(PcsFoDb).w,(PcsFoDn).w	;(VBlank sends them with this frame's list)
 	jsr	(PcsRomOut).l
 	movem.l	(sp)+,d0-d7/a0-a4/a6
+.x	rts
+
+PcsFoRink							;the rink crest sprites (Abdul 2026-12-13: the crest may take the rink's colours, palette line
+	moveq	#0,d5					;0): each taker's tiles for his frame (1-3) onto PcsFoDl when his frame changed (VBlank
+.l	move.w	d5,d0					;sends them with SSF2 windows home: PcsFoRkB may pass $300000)
+	add.w	d0,d0
+	move.w	d0,d1
+	add.w	d1,d1
+	movea.w	#(PcsFoRk0-M68K_RAM),a0
+	move.l	0(a0,d1.w),d2			;his tiles, 0 none
+	beq.s	.no
+	movea.w	#(fofdata2-M68K_RAM),a0
+	move.w	0(a0,d1.w),d3			;his frame
+	subq.w	#1,d3
+	cmpi.w	#3,d3
+	blo.s	.ok						;(frames 1-3: his chest shows)
+.no	moveq	#-1,d3
+.ok	addq.w	#1,d3					;-> 1-3, 0 none
+	movea.w	#(PcsFoRkF-M68K_RAM),a0
+	cmp.w	0(a0,d0.w),d3
+	beq.s	.n						;(in VRAM already)
+	tst.w	d3
+	beq.s	.set
+	move.w	(PcsFoDb).w,d1
+	cmpi.w	#PcsFoMaxDl,d1
+	bhs.s	.n						;(no room: the next frame)
+	addq.w	#1,(PcsFoDb).w
+	lsl.w	#3,d1
+	movea.w	#(PcsFoDl-M68K_RAM),a1
+	adda.w	d1,a1
+	move.w	d3,d1
+	subq.w	#1,d1
+	lsl.w	#7,d1					;his frame's 4 tiles
+	ext.l	d1
+	add.l	d1,d2
+	move.l	d2,(a1)+				;source
+	move.w	#64,(a1)+				;words
+	move.w	d5,d1
+	lsl.w	#7,d1
+	addi.w	#PcsFoRkV,d1
+	move.w	d1,(a1)					;VRAM
+.set	move.w	d3,0(a0,d0.w)
+.n	addq.w	#1,d5
+	cmpi.w	#2,d5
+	blo.w	.l
+	rts
+
+PcsFoRkSpr							;checkfo, a taker's frame (d4 = frame x 2, a3 = his entry, a2 = his first piece, a6 = the
+	cmpa.w	#(fofdata2+8-M68K_RAM),a3	;sprite table, d6 = link): his rink crest sprite, before his pieces (over them), on
+	bhs.w	.x						;palette line 0 with his flip and priority, when his rink tiles for this frame are in
+	movem.l	d0-d2/a0,-(sp)			;VRAM (PcsFoRink sent them in this frame's vertical blank). Not the referee
+	move.w	a3,d0
+	subi.w	#(fofdata2-M68K_RAM),d0
+	lsr.w	#1,d0					;side x 2
+	movea.w	#(PcsFoRkF-M68K_RAM),a0
+	move.w	0(a0,d0.w),d1
+	beq.s	.r
+	add.w	d1,d1
+	cmp.w	d4,d1
+	bne.s	.r
+	add.w	d1,d1
+	lea	(PcsFoRkXY-4).l,a0
+	adda.w	d1,a0
+	move.w	2(a0),d2				;Y
+	addi.w	#$80,d2
+	add.w	(fodropy).w,d2
+	move.w	d2,(a6)
+	move.w	(a0),d2					;X (flipped: -16 - x)
+	btst	#3,foattr(a3)
+	beq.s	.0
+	neg.w	d2
+	subi.w	#16,d2
+.0	addi.w	#$80,d2
+	add.w	(fodropx).w,d2
+	move.w	d2,satX(a6)
+	move.b	#5,satSize(a6)			;2 x 2 chars
+	move.b	d6,satLink(a6)
+	move.w	seAttr(a2),d2
+	andi.w	#$8000,d2
+	move.w	foattr(a3),d1
+	andi.w	#$8800,d1
+	eor.w	d1,d2					;his priority and flip, palette line 0
+	add.w	d0,d0
+	addi.w	#PcsFoRkV/32,d0
+	or.w	d0,d2
+	move.w	d2,satTile(a6)
+	addq.w	#1,d6
+	addq.w	#8,a6
+.r	movem.l	(sp)+,d0-d2/a0
 .x	rts
 
 PcsFoWant							;d0 = a taker's frame -> d0 = 0 (frames 1-3), 1 (4-6), -1 none

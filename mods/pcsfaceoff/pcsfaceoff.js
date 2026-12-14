@@ -5,6 +5,10 @@
 //                  word count, then per run word first cartridge tile, word tiles, word place (in a template's block)
 //   pcsfoinv.bin : per place (151) the cartridge tile there (word), so a crest tile goes to faceoffvrcset + that
 //   pcsfocrh.bin, pcsfocrb.bin : pcsfocr.bin split: its table (offsets now from the lists) and the lists
+//   pcsforkh.bin, pcsforkb.bin : pcsforink.bin split the same way (the rink crest sprite's tiles: per jersey two longs, offset
+//                  from pcsforkb.bin or $FFFFFFFF none; each 3 frames x 4 tiles). PCSFO_RINK=off (the mod's setting "Crest
+//                  colours: jersey only"): no rink sprite, and the crest drawn without rink colours (pcsfocr0.bin), as before.
+//                  Data made before 2026-12-14 has neither file: the crest as it was, no rink sprite.
 // and checks the crest lists touch at most FO_CT tiles (fo94.asm's RAM buffers: PcsFoMaxCt).
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', '..', 'output', 'pcs');
@@ -18,7 +22,13 @@ if (miss.length) {
 const rd = (f) => fs.readFileSync(path.join(dir, f));
 const FO_A = 75, FO_B = 76, BLOCK = FO_A + FO_B, TILES = 179, FO_CT = 12;
 const njer = rd('pcsteams.bin').length / 68;
-const log = rd('pcsfolog.bin'), jt = rd('pcsfojt.bin'), map = rd('pcsfomap.bin'), cr = rd('pcsfocr.bin'), pak = rd('pcsfopak.bin');
+const RINK = (process.env.PCSFO_RINK || '') !== 'off';
+const has = (f) => fs.existsSync(path.join(dir, f));
+if (!has('pcsforink.bin') || !has('pcsfocr0.bin'))
+    console.warn('pcsfaceoff: output/pcs/ has no rink crest data (pcsforink.bin, made from 2026-12-14): the crests in the jersey\'s colours only (npm run pcs:data again for rink colours)');
+const RK = RINK && has('pcsforink.bin') && has('pcsfocr0.bin');
+const log = rd('pcsfolog.bin'), jt = rd('pcsfojt.bin'), map = rd('pcsfomap.bin'), pak = rd('pcsfopak.bin');
+const cr = rd(!RINK && has('pcsfocr0.bin') ? 'pcsfocr0.bin' : 'pcsfocr.bin');
 const bad = (m) => { console.error('pcsfaceoff: ' + m + ' (npm run pcs:data again)'); process.exit(1); };
 if (log.length !== BLOCK * 64) bad(`pcsfolog.bin is ${log.length} bytes, not ${BLOCK * 64}`);
 if (log.some((x) => x > 63)) bad('pcsfolog.bin: a logical colour past 63');
@@ -54,7 +64,25 @@ const hl = njer * 8, crh = Buffer.alloc(hl);
 for (let k = 0; k < njer * 2; k++) crh.writeUInt32BE(cr.readUInt32BE(4 * k) - hl, 4 * k);
 fs.writeFileSync(path.join(dir, 'pcsfocrh.bin'), crh);
 fs.writeFileSync(path.join(dir, 'pcsfocrb.bin'), cr.subarray(hl));
+// the rink crest sprite's tiles: the same split (none: every jersey $FFFFFFFF, one empty set of tiles so the label is there)
+const rkh = Buffer.alloc(hl, 0xFF); let rkb = Buffer.alloc(0), nrk = 0;
+if (RK) {
+    const rk = rd('pcsforink.bin');
+    if (rk.length < hl || (rk.length - hl) % 384) bad(`pcsforink.bin is ${rk.length} bytes: not ${njer} jerseys' table and 384-byte sets of tiles`);
+    for (let k = 0; k < njer * 2; k++) {
+        const o = rk.readUInt32BE(4 * k);
+        if (o === 0xFFFFFFFF) continue;
+        if (o < hl || o + 384 > rk.length || (o - hl) % 384) bad('pcsforink.bin: a jersey\'s rink tiles out of place');
+        rkh.writeUInt32BE(o - hl, 4 * k); nrk++;
+    }
+    rkb = rk.subarray(hl);
+}
+fs.writeFileSync(path.join(dir, 'pcsforkh.bin'), rkh);
+fs.writeFileSync(path.join(dir, 'pcsforkb.bin'), rkb.length ? rkb : Buffer.alloc(2));
+if (!RK || !has('pcsforkxy.bin')) fs.writeFileSync(path.join(dir, 'pcsforkxy.bin'), Buffer.alloc(12));   // (no rink sprite: its place unused)
+else if (rd('pcsforkxy.bin').length !== 12) bad('pcsforkxy.bin is not 3 places');
 const inv = Buffer.alloc(2 * BLOCK);
 for (let t = 0; t < TILES; t++) if (map[t] < BLOCK) inv.writeUInt16BE(t, 2 * map[t]);
 fs.writeFileSync(path.join(dir, 'pcsfoinv.bin'), inv);
-console.log(`pcsfaceoff: ${BLOCK} tiles as logical colours (${log.length} bytes), tables of ${njer} jerseys (${jt.length} bytes), crests (at most ${most} tiles)`);
+console.log(`pcsfaceoff: ${BLOCK} tiles as logical colours (${log.length} bytes), tables of ${njer} jerseys (${jt.length} bytes), crests (at most ${most} tiles), ` +
+    (RK ? `rink colours on ${nrk} of ${njer * 2} jersey halves` : RINK ? 'no rink colour data' : 'rink colours off'));

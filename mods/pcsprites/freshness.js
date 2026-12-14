@@ -4,7 +4,9 @@
 // when it is missing or made from other inputs:
 //   full  : the disc, Abdul's jersey fixes (pcpalfix.c), the set's roster files, every data tool but fo7.py
 //   step5 : the face-off close-up's map, tool and crests (faceoff-map.json, fo7.py, crest-engine.js, the crest pictures,
-//           the crest picks and hand-made cells in <crests>/faceoff/): only step 5 (rom.py) runs again
+//           the crest picks and hand-made cells in <crests>/faceoff/): only step 5 (rom.py) runs again. Without the disc
+//           the crests alone are remade (tools/focrest.py, from the jersey tables step 5 made: a new crest pick, hand-made
+//           cell or rink colours reach the ROM); a new face-off map waits for the disc
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..');
@@ -17,7 +19,7 @@ function inputs() {
     const palfix = first([process.env.PCS_PALFIX, rosters && path.join(rosters, '..', 'draw', 'pcpalfix.c')]);
     return { iso, rosters, palfix };
 }
-const STEP5 = ['fo7.py', 'faceoff-map.json'];
+const STEP5 = ['fo7.py', 'faceoff-map.json', 'focrest.py'];
 // other seasons' jerseys in a league's selector (PCS_ANY_SEASON, on unless 0; never for 93-94): the roster sets beside it
 const anySeason = (set) => set !== '93-94' && process.env.PCS_ANY_SEASON !== '0';
 const otherSets = (rosters, set) => {
@@ -73,6 +75,25 @@ function ensure(set, { banks = [], quiet = false } = {}) {
     if (!why && want.some((n) => !fs.existsSync(path.join(dir, `ssf${n}`, 'pcsbanks.bin')))) why = 'step5';
     if (!why) { if (!quiet) console.log(`pcsprites: the ${set} PC sprite data is up to date`); return true; }
     const { iso, rosters } = inputs();
+    const st0 = stampOf(dir) || {};
+    if (!iso && rosters && fs.existsSync(path.join(ROOT, 'Extracted', 'NHL94', 'Graphics')) && fs.existsSync(path.join(dir, 'pcsteams.bin'))) {
+        const fp = fingerprint(set), map = why === 'step5' ? 'the face-off map' : 'the rest';
+        if (why === 'full') console.warn(`pcsprites: the ${set} PC sprite data is from other inputs and can't be made here (no NHL95.iso): only its crests are kept current`);
+        if (st0.step5 === fp.step5 || st0.crestOnly === fp.step5) { if (!quiet) console.log(`pcsprites: the ${set} PC sprite data's crests are up to date (${map} waits for NHL95.iso)`); return true; }
+        const dirs = [dir, ...fs.readdirSync(dir).map((d) => path.join(dir, d))].filter((d) => fs.existsSync(path.join(d, 'meta3.pkl')) && fs.existsSync(path.join(d, 'pcsfojt.bin')));
+        if (dirs.length) {
+            console.log(`pcsprites: the ${set} PC sprite data's crests are from older inputs and there is no NHL95.iso: remaking the crests only (tools/focrest.py)`);
+            const py = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+            for (const d of dirs) {
+                const r = spawnSync(py, [path.join(TOOLS, 'focrest.py')], { cwd: ROOT, stdio: 'inherit',
+                    env: { ...process.env, PCS_OUT: d, PCS_SET: set === '93-94' ? '93-94' : 'current', PCS_ROSTERS: rosters, PCS_WORK: path.join(OUT, `pcs-work-${set}`),
+                    ...(set !== '93-94' ? { PCS_LEAGUE: path.join(rosters, 'sets', set), PCS_ANY_SEASON: anySeason(set) ? '1' : '0' } : {}) } });
+                if (r.status !== 0) { console.warn('pcsprites: focrest.py failed: the crests stay as they were'); return fs.existsSync(path.join(dir, 'pcsteams.bin')); }
+            }
+            fs.writeFileSync(path.join(dir, 'INPUTS.json'), JSON.stringify({ ...st0, crestOnly: fp.step5 }, null, 1) + '\n');
+            return true;
+        }
+    }
     if (!iso || !rosters || !fs.existsSync(path.join(ROOT, 'Extracted', 'NHL94', 'Graphics'))) {
         console.warn(`pcsprites: the ${set} PC sprite data is ${fs.existsSync(dir) ? 'out of date' : 'not made'} and can't be made here ` +
             `(${!iso ? 'no NHL95.iso' : !rosters ? 'no roster sets' : 'no Extracted/: npm run build:retail'})`);
