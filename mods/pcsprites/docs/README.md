@@ -21,6 +21,7 @@ cartridge's own sprites. [PIPELINE.md](PIPELINE.md) gives every step with its co
 | pcsanthem.bin | the anthem skater per template (TPL order), 24 x 40 (3 x 4 tiles + 3 x 1, column order): NHL 95 PC's anthem frame 369 through the template, as in-game frames |
 | pcstpl.bin | per template: its bank (0 = base) |
 | pcslut.bin | per jersey: stock palette slot -> template slot (SSF2, base), for the centre ice crest tiles |
+| pcsilut.bin | made at each build (iceLut.js): the centre ice crest's own tables, per jersey that differs from pcslut.bin (an away jersey worn at home, a pick in the league's art/ice/jersey/maps.csv); PcsNib reads it first |
 | pcsfolut.bin | per home team x visitors x (SSF2/base each): nibble remap table for the face-off close-up |
 | pcsclut.bin, pcscrest.bin | crest: per jersey cell -> slot tables; 8x8 crest maps (cell + 1 a pixel). The build packs the maps into pcscrestsp.bin (only their non-clear bytes), which the ROM reads |
 
@@ -31,7 +32,7 @@ steps through Home, Away and the team's alternates. The screen moves for it: ban
 skater (NHL 95 PC's anthem frame 369 drawn in the jersey's template, as its in-game sprites: pcsanthem.bin, picked by pcsalut.bin) at the screen edge in palette line 2 (home) / 3 (visitors), the jersey's name on
 row 9 under the banner, pads stacked in their column from row 11. Lines 2 and 3 hold the skaters, so the pads and
 numbers are loaded through remaps into colours the screen leaves free in lines 0 and 1. The season file tests the
-`PCSPR` define (SNASM /e names are at most 8 letters). The choice is kept with its team and side (PcsJTeam/PcsJSel);
+`PCSPR` define (SNASM /e names are at most 8 letters). The choice is kept with its team and side (PcsJTeam/PcsJSel) for that game only: each game's controller setup, in every Play Mode, opens on home and away again (PcsJsReset, from SetContTeams);
 PcsPick uses it everywhere (players, box men, crest, centre ice colours, benches). The face-off close-up and the box
 doors keep the home/away pair's joint table (pcsfolut.bin), so an alternate there is the nearest of its colours. Without the
 season mod there is no selector (each side wears its own jersey).
@@ -39,7 +40,7 @@ season mod there is no selector (each side wears its own jersey).
 ## Frames
 
 1-844 the cartridge's frames, 845-856 NHLPA 93's bleeding frames (fight mod), 857-912 NHL 95 PC's shot blocks.
-With the fight mod its own frame numbers (1-23 fights, 24+ bleeding) are turned back into these.
+With the fight mod its own frame numbers (1 the gloves on the ice, 2-24 fights, 25+ bleeding) are turned back into these.
 
 ## SSF2
 

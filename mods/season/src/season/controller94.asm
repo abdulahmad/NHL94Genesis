@@ -1,7 +1,11 @@
 ;	Controller setup before name entry and the scouting report. Ported from NHL 95 goal95.asm (new in 95).
 ;	Runs from Opening2 when SEASON=1. Practice Mode UI only appears when sflags9 bit 7 is set (never in this port).
+;	Pad 1 starts on home, or in the playoffs on the user's playoff team (NHL 96 Genesis's SetContTeams).
 
 SetContTeams	;Pick the team of each pad (cont1team ... cont4team). A demo or a timeout clears all pads
+	if	PCSPR
+	jsr	(PcsJsReset).l			;pcsprites: every game starts in home and away jerseys (no pick kept from the last game)
+	endif
 	tst.w	(demoflag).w
 	bmi.w	.setup
 .clear
@@ -17,6 +21,7 @@ SetContTeams	;Pick the team of each pad (cont1team ... cont4team). A demo or a t
 	clr.w	(setupvalues).w
 	clr.w	(setupvalues+2).w
 	move.w	#1,(cont1team).w
+	bsr.w	PadOnPlayoffTeam
 	clr.w	(cont2team).w
 	clr.w	(cont3team).w
 	clr.w	(cont4team).w
@@ -137,6 +142,28 @@ SetContTeams	;Pick the team of each pad (cont1team ... cont4team). A demo or a t
 	if	PCSPR
 	jmp	(PcsJsEnd).l
 	endif
+	rts
+
+PadOnPlayoffTeam	;The playoffs (Play Mode 1-3, not a shootout): pad 1 starts on the user's playoff team
+	;(potree at potreeteam), home or visitors, as NHL 96 Genesis's SetContTeams does (the cartridge's
+	;FigureJoy put it there before this screen). Out of the playoffs, or the team not in this game: home
+	movem.l	d0-d1/a0,-(sp)
+	move.w	(OptPlayMode).w,d0
+	beq.s	.x						;regular season (exhibition)
+	cmpi.w	#3,d0
+	bhi.s	.x						;shootout, the season modes
+	btst	#0,(gmode2).w
+	bne.s	.x
+	move.w	(potreeteam).w,d1
+	cmpi.w	#$F,d1
+	bhi.s	.x						;no user team on the tree
+	movea.w	#(potree-M68K_RAM),a0
+	moveq	#0,d0
+	move.b	(a0,d1.w),d0
+	cmp.w	(VisTeam).w,d0
+	bne.s	.x
+	move.w	#2,(cont1team).w		;the user's team is the visitors
+.x	movem.l	(sp)+,d0-d1/a0
 	rts
 
 ContTeamOrder1	;Pad team order tables for SetContTeams

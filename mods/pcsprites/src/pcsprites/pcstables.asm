@@ -21,6 +21,9 @@ PcsTpl								;per template: its bank (0 = base)
 PcsLut								;per jersey: 16 bytes stock slot -> SSF2 template slot, 16 -> base template slot
 	incbin	..\output\pcs\pcslut.bin
 	even
+PcsILut								;the centre ice crest's own tables (iceLut.js): word jersey, 16 bytes SSF2 half, 16 base half;
+	incbin	..\output\pcs\pcsilut.bin	;$FFFF ends. A jersey not there uses PcsLut's
+	even
 PcsFoLut							;a byte per home team x visitors (padded even): its group in PcsFoGrp (pcsprites.js, from pcsfolut.bin)
 	incbin	..\output\pcs\pcsfoix.bin
 PcsFoGrp	equ	PcsFoLut+((PcsNumTeams*PcsNumTeams+1)&$FFFE)	;32 bytes a group: (home SSF2/base, visitors SSF2/base) 8 byte nibble remap tables

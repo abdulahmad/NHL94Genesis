@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: full-circle centre ice VRAM. The displaced-tile copy starts at char `$69C` (60 tiles, stopping before the score-box logos at `$6D8`). Penalty-box men stay at `$680`–`$69B`. The sprite table stays at `$DC00`. Char `$6F0` is past the 64-sprite table.
-- Branch: `cursor/centre-ice-vram-stress-e9a0` (PR #414 into `main`). Not merged. Geoff is still reviewing the box and scroll frames.
-- Last check: `LEAGUE_SET` opening27, `LEAGUE_CREST=full`. Expansion checksum `$1E53B806`. Expansion plus scorebox92 `$174BAFE4`. Expansion, scorebox92 and pcsprites (SSF2) header checksum `$7A1AB89F`. Home Ottawa, visitor Florida. Home jersey and away jersey faceoffs: crest, players, logos and clock clean. Same build with both penalty boxes on screen and a man sitting in each: crest and logos still clean, home and away. Scrolling the crest partly off and back restores the ice. `tools/verify_all.sh -q` prints ALL MATCH with the new option off.
-- Next: leave PR 414 open until Geoff signs off. Sega CD notes are in `docs/segacd-handoff/HANDOFF.md`.
+- Stage / unit: `fadehold` mod (mods/fadehold/): after a whistle the screen stays black until the face-off is drawn, then fades in. On in both Recommended presets and All mods.
+- Branch: `claude/project-thread-4cim3c` (PR into `main`). The same fix goes to the native port and NHL Classic next.
+- Last check: `tools/verify_all.sh -q` ALL MATCH; `npm run check:mods` all builds pass. Genesis Plus GX frame captures: cartridge opening face-off and Recommended 93/94 (hooks patched into the rom-builds 1396b76 ROM) show black in place of the half-drawn frames; every hold in a whole game ended in a fade.
+- Next: rebuild the Recommended ROMs with the mod (rom-builds/tools/update.sh) and look at a whistle face-off in them.
 
 ## Status (2026-10-20)
 
