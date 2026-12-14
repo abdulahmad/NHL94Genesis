@@ -207,6 +207,37 @@ for t in base+extra:
     perm,order,cls=perm_of(P,names,lv)
     lut=np.array([perm[v] for v in tiles.index_lut(P)],np.uint8)
     print('template',names[0],'perm',perm[2:2+len(order)],'14 team' if 14 in perm[2:2+len(order)] else '14 stick'); TPL.append(dict(t=t,names=names,lv=lv,P=P,perm=perm,order=order,cls=cls,lut=lut))
+# Each jersey's pick is checked on the template AS BUILT (Abdul 2026-12-14, Edmonton's away socks). fallback2's E/EY are
+# measured on the templates' classes before purify/helmfix above, which can put parts into one slot (TBL away: the yoke,
+# the bottom waist line and the socks share a slot). The yoke rule then moved EDM away onto TBL away for its blue yoke,
+# and the shared slot painted its white socks blue on the ice. So a pick whose built template paints one of the big
+# parts (body, pants, socks, helmet) in another colour family is dropped for the best EY template that shows them all
+# right; every other pick stays as it was (Abdul checked them row by row on the anthem skater).
+_fb={**globals()}
+exec(open(paths.here('fallback2.py')).read().split("IW=collections.Counter()",1)[1].split("def err(",1)[0].join(["IW=collections.Counter()",""]), _fb)
+BIG=(0xA5,0xB4,0xB5,0xBF); BIG_OFF=float(os.environ.get('PCS_BIG_OFF','25'))
+_own={}; _bad={}
+def big_wrong(k,i):
+    """the big parts jersey R['names'][i] shows in a wrong colour on TPL[k] with the template's final classes"""
+    if (k,i) not in _bad:
+        n=R['names'][i]; T=TPL[k]
+        if n in T['names']: _bad[(k,i)]=[]
+        else:
+            if n not in _own: _own[n]=at_level(by[n],level([by[n]])[0])
+            cJ=_own[n]; IWf=_fb['IW']; cls=collections.defaultdict(list)
+            for it,q in zip(ITEMS,T['P']): cls[q].append(it)
+            got={}
+            for q,its in cls.items():
+                best=min({cJ[x] for x in its},key=lambda c:sum(IWf[x]*dEl(c,cJ[x]) for x in its))
+                for x in its: got[x]=best
+            _bad[(k,i)]=[v for v in BIG if v in cJ and v in got and dEl(got[v],cJ[v])>BIG_OFF]
+    return _bad[(k,i)]
+def pick_ok(ks,i,k0):
+    """k0 unless it paints a big part wrong and another of ks doesn't: then the lowest EY of those"""
+    if not big_wrong(k0,i): return k0
+    ok=[k for k in ks if not big_wrong(k,i)]
+    if not ok: return k0
+    return min(ok,key=lambda k:EY[(base+extra)[k],i])
 def gpal(c): return (int(round(c[2]/36))*2<<8)|(int(round(c[1]/36))*2<<4)|(int(round(c[0]/36))*2)
 stockpal=_stockpal
 def g2rgb(v): return ((v&15)//2*36,(v>>4&15)//2*36,(v>>8&15)//2*36)
@@ -278,9 +309,9 @@ JREC={}
 for team in TEAMS:
     for side in ('home','away'):
         j=by[f'{team} {side}']; i=R['names'].index(j['name'])
-        bi=min(range(len(base)),key=lambda k:EY[base[k],i])
+        bi=min(range(len(base)),key=lambda k:EY[base[k],i]); bi=pick_ok(list(range(len(base))),i,bi)
         if j['name'] in CHO and _pick([TPL[k]['names'][0] for k in range(len(base))],CHO[j['name']]) is not None: bi=_pick([TPL[k]['names'][0] for k in range(len(base))],CHO[j['name']])   # Abdul's picker choice
-        ei=min(range(len(base)+len(extra)),key=lambda k:EY[(base+extra)[k],i])
+        ei=min(range(len(base)+len(extra)),key=lambda k:EY[(base+extra)[k],i]); ei=pick_ok(list(range(len(base)+len(extra))),i,ei)
         if j['name'] in CHO2 and _pick([TPL[k]['names'][0] for k in range(len(base)+len(extra))],CHO2[j['name']]) is not None: ei=_pick([TPL[k]['names'][0] for k in range(len(base)+len(extra))],CHO2[j['name']])
         pb,cb=jersey_pal(j,TPL[bi],team,side); pf,cf=jersey_pal(j,TPL[ei],team,side)
         JREC[(team,side)]=dict(base=bi,full=ei if ei>=len(base) else -1,pb=pb,pf=pf,cb=cb,cf=cf,
@@ -292,9 +323,9 @@ for team in TEAMS:
     ALTS[team]=sorted([j['name'].split(' ')[1] for j in JS if j['name'].startswith(team+' alt')],key=lambda a:int(a[3:]))
     for alt in ALTS[team]:
         j=by[f'{team} {alt}']; i=R['names'].index(j['name'])
-        bi=min(range(len(base)),key=lambda k:EY[base[k],i])
+        bi=min(range(len(base)),key=lambda k:EY[base[k],i]); bi=pick_ok(list(range(len(base))),i,bi)
         if j['name'] in CHO and _pick([TPL[k]['names'][0] for k in range(len(base))],CHO[j['name']]) is not None: bi=_pick([TPL[k]['names'][0] for k in range(len(base))],CHO[j['name']])   # Abdul's picker choice
-        ei=min(range(len(base)+len(extra)),key=lambda k:EY[(base+extra)[k],i])
+        ei=min(range(len(base)+len(extra)),key=lambda k:EY[(base+extra)[k],i]); ei=pick_ok(list(range(len(base)+len(extra))),i,ei)
         if j['name'] in CHO2 and _pick([TPL[k]['names'][0] for k in range(len(base)+len(extra))],CHO2[j['name']]) is not None: ei=_pick([TPL[k]['names'][0] for k in range(len(base)+len(extra))],CHO2[j['name']])
         pb,cb=jersey_pal(j,TPL[bi],team,'home'); pf,cf=jersey_pal(j,TPL[ei],team,'home')
         JREC[(team,alt)]=dict(base=bi,full=ei if ei>=len(base) else -1,pb=pb,pf=pf,cb=cb,cf=cf,
