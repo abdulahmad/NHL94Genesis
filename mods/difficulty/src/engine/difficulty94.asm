@@ -31,7 +31,8 @@ DfCus	equ	PALflag+$9D8		;16 bytes: the Custom page's values, -10 ... +10, laid o
 									;computer's Offence, Defence, Goalie, Speed, its leans Shoots, Hits, Reacts, Stars,
 									;then your Offence, Defence, Goalie, Speed; 4 spare)
 DfRow	equ	PALflag+$9E8		;word: the Difficulty page's cursor row
-DfFonts	equ	PALflag+$9EA		;4 words: the page's setup font copies' first tiles (DfNorm, DfCur, DfDim, DfHead)
+DF_FRAME	equ	1				;1: the rows in a frame (black inside), 0: on the EA Sports background
+DfFonts	equ	PALflag+$9EA		;2 words (4 kept): the page's setup font copies' first tiles (DfNorm, DfCur)
 
 	IF SEASON
 DfSave	equ	SRLineData+$100		;battery: 6 free bytes after the playoff block (rosters keeps +6, +7)
@@ -1004,9 +1005,8 @@ DfPageRows							;every row of the page: its label and value, the cursor's row y
 	even
 
 DfNorm	equ	0					;the page's text colours: which copy of the setup font (DfFonts), all on palette
-DfCur	equ	2					;line 1, which DfScreen sets to the setup menu's text colours (white, its shadow)
-DfDim	equ	4					;and the game's yellow (the cursor), a grey (Custom values not in use) and the
-DfHead	equ	6					;stats screens' green (the headings)
+DfCur	equ	2					;line 1 as the game leaves it: white with its shadow, the game's gold (the cursor)
+DfHead	equ	0					;(the headings: white as the rows)
 
 DfPal1								;palette line 1: 1 white, 2 yellow, 3 grey, 5 green; 4, 6 the setup font's shadow
 	dc.w	0,$EEE,$0EE,$888,$000,$0E0,$666,$444,0,0,0,0,0,0,0,0	;(0, 6: the cell and the font checker -> 7, the frame grey)
@@ -1073,29 +1073,32 @@ DfScreen							;the page's screen, built as the user records' name entry builds 
 	movea.l	#BigFontMap+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
 	dc.l	$71234567,$89ABCDEF
-	lea	(DfFonts).w,a3			;the setup menu's font (shadowed), 4 copies: body colour 1, 2, 3, 5
+	lea	(DfFonts).w,a3			;the setup menu's font (shadowed), 2 copies: body colour 1 (white), 5 (the
+									;game's gold); the cell (0, 6) black (7) inside the frame, else clear
 	move.w	d4,(a3)+
 	movea.l	#PrintFont2Map+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
+	IF DF_FRAME
 	dc.l	$71234577,$89ABCDEF
+	ELSE
+	dc.l	$01234507,$89ABCDEF
+	ENDIF
 	move.w	d4,(a3)+
 	movea.l	#PrintFont2Map+8,a2
 	jsr	(DecompressGraphicsWithRemap).l
-	dc.l	$72234577,$89ABCDEF
-	move.w	d4,(a3)+
-	movea.l	#PrintFont2Map+8,a2
-	jsr	(DecompressGraphicsWithRemap).l
-	dc.l	$73234577,$89ABCDEF
-	move.w	d4,(a3)+
-	movea.l	#PrintFont2Map+8,a2
-	jsr	(DecompressGraphicsWithRemap).l
+	IF DF_FRAME
 	dc.l	$75234577,$89ABCDEF
+	ELSE
+	dc.l	$05234507,$89ABCDEF
+	ENDIF
 	clr.l	(remapTablePtr).w
+	IF 0
 	lea	DfPal1(pc),a0
 	movea.w	#(palfadenew+$20-M68K_RAM),a1
 	moveq	#$F,d0
 .pal	move.w	(a0)+,(a1)+
 	dbf	d0,.pal
+	ENDIF
 	bset	#3,(sflags6).w			;printsmall: the setup font (setupfontchars, set per colour by DfText)
 	jsr	(printz).l
 	String	CC_Font1Pri,2,0
@@ -1106,9 +1109,11 @@ DfScreen							;the page's screen, built as the user records' name entry builds 
 	String	CC_Font1Pri,$B,1,'DIFFICULTY'
 	jsr	(printz).l
 	String	CC_Font1Pri,1,5
+	IF DF_FRAME
 	move.w	#$26,d0					;the rows' frame
 	move.w	#$17,d1
 	jsr	(Framer).l
+	ENDIF
 	rts
 
 DfSetupAgain						;the setup screen built again after the page, on the same line (d7): GameSetUp's
