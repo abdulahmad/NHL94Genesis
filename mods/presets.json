@@ -38,6 +38,7 @@
         "msu",
         "organ",
         "loadmusic",
+        "fadehold",
         "segacd-ealogo",
         "segacd-screens",
         "segacd-colours",
@@ -99,6 +100,7 @@
         "msu",
         "organ",
         "loadmusic",
+        "fadehold",
         "segacd-ealogo",
         "segacd-corners",
         "segacd-psbox",
@@ -139,6 +141,7 @@
         "msu",
         "organ",
         "loadmusic",
+        "fadehold",
         "fight",
         "teamblock",
         "scorebox92"
