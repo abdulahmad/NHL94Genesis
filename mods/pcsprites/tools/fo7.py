@@ -5,7 +5,7 @@
 # jersey, fitted to 10 x 8, turned 40 degrees clockwise, drawn only on jersey and yoke pixels and one pixel clear of the arm.
 # Exec'd after gen7.py (needs TPL, JREC, KEYS, OUT, np, struct, paths).
 #   pcsfomap.bin : 180 bytes: per cartridge tile of FaceOff.anim (179) its place in a template's block (0-74 frames 1-3,
-#                  75-150 frames 4-6), 255 for the referee's tiles (they keep the pair's table)
+#                  75-150 frames 4-6), 255 for the referee's tiles (they keep the cartridge's colours: PcsFoLoad)
 #   pcsfopak.bin : 179 words: per cartridge tile that starts a piece of frames 1-6, the char (from the first) it goes to when both
 #                  takers are of one hand: the visitors' man's frame packed into the other hand's chars ($FFFF none)
 #   pcsfo.bin    : per base template (TPL order) its block: 151 tiles (4832 bytes) in the template's slots; an SSF2 template's
@@ -110,19 +110,33 @@ _PLACE = {t: k for k, t in enumerate(_SETA + _SETB)}
 open(f'{OUT}/pcsfomap.bin', 'wb').write(bytes(_PLACE.get(t, 255) for t in range(179)) + b'\xff')
 
 # both takers of one hand: the visitors' man is drawn from the other hand's tiles, which no one shows. Only his frame of the moment
-# is there: each frame's pieces packed into the other set's runs of chars (a piece's chars in a row), frame by frame
+# is there: each frame's pieces packed into the other set's runs of chars (a piece's chars in a row), frame by frame. The table is one
+# per tile that starts a piece, so a tile that starts a piece in two frames (72: frame 4's 1 x 2 cheek, frame 6's 4 x 3 body) has
+# one char for both: room for its biggest piece, kept clear in each of those frames (frame 4's body and cheek each had char 16)
 def _pack(fs, other):
     runs = []
     for t in other:
         if runs and runs[-1][0] + runs[-1][1] == t: runs[-1][1] += 1
         else: runs.append([t, 1])
+    size = {}
+    for f in fs:
+        for x0, y0, t, fl in _FR[f]:
+            size[t & 0x7FF] = max(size.get(t & 0x7FF, 0), (((fl >> 2) & 3) + 1) * ((fl & 3) + 1))
     out = {}
     for f in fs:
         free = [list(r) for r in runs]
-        for x0, y0, t, fl in sorted(_FR[f], key=lambda p: -(((p[3] >> 2) & 3) + 1) * ((p[3] & 3) + 1)):
-            n = (((fl >> 2) & 3) + 1) * ((fl & 3) + 1)
-            r = next(r for r in free if r[1] >= n)          # (StopIteration: a frame that does not fit)
-            out[t & 0x7FF] = r[0]; r[0] += n; r[1] -= n
+        def take(a, n):                                  # (chars a .. a + n - 1 out of this frame's free runs)
+            for k, r in enumerate(free):
+                if r[0] <= a and a + n <= r[0] + r[1]:
+                    free[k:k + 1] = [x for x in ([r[0], a - r[0]], [a + n, r[0] + r[1] - a - n]) if x[1]]
+                    return
+            raise AssertionError('fo7 pack: frame %d, chars %d-%d not free' % (f, a, a + n - 1))
+        ps = [p[2] & 0x7FF for p in _FR[f]]
+        for t in ps:
+            if t in out: take(out[t], size[t])
+        for t in sorted((t for t in ps if t not in out), key=lambda t: -size[t]):
+            r = next(r for r in free if r[1] >= size[t])  # (StopIteration: a frame that does not fit)
+            out[t] = r[0]; take(r[0], size[t])
     return out
 _PAK = {**_pack((1, 2, 3), _SETB), **_pack((4, 5, 6), _SETA)}
 open(f'{OUT}/pcsfopak.bin', 'wb').write(b''.join(struct.pack('>H', _PAK.get(t, 0xFFFF)) for t in range(179)))
@@ -439,5 +453,21 @@ for k in KEYS:
     if lst not in _fseen: _fseen[lst] = _foff + sum(len(x) for x in _fl); _fl.append(lst)
     _fh += struct.pack('>I', _fseen[lst])
 open(f'{OUT}/pcsfocrf.bin', 'wb').write(_fh + b''.join(_fl))
+# The native port's PC face (Abdul 2026-12-13, version D: NHL 95 PC's own face shading on the close-up's two players, the light
+# skin on the front of the face, the mid on the cheek, the redder neck behind the jaw, the darkest on the jaw and a soft dark-red
+# eye dot): pcsfoface.bin, one list for every jersey: word nibble number in the block (frames 1-6), byte k (0 light, 1 mid, 2 neck,
+# 3 jaw, 4 eye), byte 0; $FFFF ends. faceoff-face.json lists each frame's pixels as faceoff-map.json does. The tiles keep the
+# cartridge's two face shades (slots 6 and 7, NHL94Genesis #526): the port draws these over the picture (pcs_fo_face).
+_FACE = _json.load(open(paths.here('faceoff-face.json')))['frames']
+_fnib = {}
+for _f in range(1, 7):
+    for _x, _y, _k in _FACE[str(_f)]:
+        assert (_x, _y) in _W[_f], ('faceoff-face.json: frame %d has no pixel at' % _f, _x, _y)
+        _v, _tn, _px, _py = _W[_f][(_x, _y)]
+        _n = (_PLACE[_tn] * 32 + _py * 4 + _px // 2) * 2 + (_px & 1)
+        assert _fnib.get(_n, _k) == _k, ('faceoff-face.json: one tile pixel, two shades', _f, _x, _y)
+        _fnib[_n] = _k
+open(f'{OUT}/pcsfoface.bin', 'wb').write(b''.join(struct.pack('>HBB', n, k, 0) for n, k in sorted(_fnib.items())) + b'\xff\xff')
+print('face-off PC face: %d pixels' % len(_fnib))
 print('face-off full-colour crests: %d different, %d bytes' % (sum(1 for x in _fl if len(x) > 2), len(_fh) + sum(len(x) for x in _fl)))
 print('face-off close-up: %d templates x 151 tiles (%d in the main ROM), crests %d halves (%s), %d bytes' % (len(TPL), _NB, _ncrest, _LDIR, _crsize))

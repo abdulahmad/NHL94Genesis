@@ -4,14 +4,14 @@
 ;	instigator's $2A, the punch sounds, the fight frame numbers) and left rts in place of the code: the hooks in
 ;	src.patch put the 93 code back behind them. Not put back, as in the C port (mods/fight.c): the fighters' name
 ;	banner. The gloves on the ice: 94 kept 93's glove object (glovestruct, uppads) but not its picture (SPFgloves).
-;	The game setup menu's Fighting line (the setuplines mod) picks who starts a fight (Hybrid, NHL 93, NHL 92) or turns
+;	The game setup menu's Fighting line (the setuplines mod) picks who starts a fight (Hybrid, NHLPA 93, NHL 92) or turns
 ;	fighting off for a game (FightOpt 1).
 ;	The fight frames are NHLPA 93's own when the build found the cartridge (extractFight93.js), else the 94
 ;	cartridge's nearest frames (its own fight frames are a blank tile).
 
 ;	RAM, in the stack's far end (shared with the C port and the season mod's SEASON SETUP: docs in mods/fight/README.md)
 FightAvail	equ	PALflag+$680		;word: nonzero = this game has fighting (the menus show a Fighting line)
-FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 Hybrid (On), 1 Off, 2 NHL 93, 3 NHL 92
+FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 Hybrid (On), 1 Off, 2 NHLPA 93, 3 NHL 92
 
 	include	..\Extracted\NHL94\Fight93\fight93.asm
 
@@ -30,7 +30,7 @@ FightChangeOption					;setuplines: the Fighting line, d2 = the step (0: keep it 
 .had	move.w	#1,(FightAvail).w
 	move.w	(FightOpt).w,d0
 	add.w	d2,d0
-	andi.w	#3,d0					;Hybrid / Off / NHL 93 / NHL 92: either way wraps
+	andi.w	#3,d0					;Hybrid / Off / NHLPA 93 / NHL 92: either way wraps
 	move.w	d0,(FightOpt).w
 	move.w	(sp)+,d0
 	rts
@@ -38,7 +38,7 @@ FightChangeOption					;setuplines: the Fighting line, d2 = the step (0: keep it 
 FightValues							;the Fighting line's values (FightOpt), as User Records' Strings
 	String	'Hybrid              '
 	String	'Off                 '
-	String	'NHL 93              '
+	String	'NHLPA 93            '
 	String	'NHL 92              '
 
 FightNow							;d0 = this game's fight style from the Fighting line: 0 NHL 93's, 1 NHL 92's, 2 hybrid

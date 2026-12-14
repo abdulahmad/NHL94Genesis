@@ -6,7 +6,7 @@
 ;	each taker's set of tiles is sent in his own template when it changes, his crest tiles after it. When both are of one
 ;	hand the visitor's frame of the moment is put in the other hand's chars, which no one shows (PcsFoPak: each frame's
 ;	pieces packed there), and PcsFoTile moves his pieces there. No VRAM past the cartridge's tiles: plane B's map starts
-;	right after them. The referee keeps the pair's colours. The native port does the same (NHL94Genesis-C-Port
+;	right after them. The referee keeps the cartridge's colours (PcsFoLoad). The native port does the same (NHL94Genesis-C-Port
 ;	mods/pcsprites.c pcs_fo_men).
 ;	Each taker in his own jersey's colours (Abdul 2026-12-13: his hand-painted map, each pixel an NHL 95 PC colour number):
 ;	the tiles are kept as logical colours (PcsFoLog, a byte a pixel) and made for a taker through his jersey's table

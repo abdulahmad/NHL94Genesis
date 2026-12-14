@@ -32,7 +32,7 @@ The code follows `hockey93.asm` / `logic93.asm` / `collide93.asm` in
 
 ## Style (the Fighting line, FIGHT_STYLE)
 
-The game setup menu's Fighting line picks how a fight starts for each game (Hybrid, NHL 93, NHL 92), as the C port's
+The game setup menu's Fighting line picks how a fight starts for each game (Hybrid, NHLPA 93, NHL 92), as the C port's
 Fighting row's choices (`mods/fight.c` checkfight). The build setting `FIGHT_STYLE` only picks the line's first value:
 
 - unset or `hybrid` (default): either game's way starts a fight. NHL 93's (below) first; if that does not start one,
@@ -65,13 +65,13 @@ instigator's minor in all three.
 
 ## The Fighting line
 
-The mod adds a Fighting line (Hybrid / Off / NHL 93 / NHL 92) below Penalties on the game setup menu, through the
+The mod adds a Fighting line (Hybrid / Off / NHLPA 93 / NHL 92) below Penalties on the game setup menu, through the
 `setuplines` mod (shared with `msu`'s CD Music line). Off is NHL '94 as it shipped. With `season`, SEASON SETUP has a
 Fighting line too, with the same four values, kept in the season's save (the header's pad byte after Line Changes;
 0 = Hybrid, 1 = Off, so older saves keep On as Hybrid), and each season game uses it.
 
 RAM: `FightAvail` (`PALflag+$680`, nonzero once the setup menu has shown the line) and `FightOpt` (`PALflag+$682`,
-0 Hybrid, 1 Off, 2 NHL 93, 3 NHL 92; 0 / 1 are the old On / Off). The season mod and the C port use the same two words.
+0 Hybrid, 1 Off, 2 NHLPA 93, 3 NHL 92; 0 / 1 are the old On / Off). The season mod and the C port use the same two words.
 
 ## The gloves on the ice
 

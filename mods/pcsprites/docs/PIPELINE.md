@@ -134,13 +134,14 @@ explains what each data file is for in the ROM.
 | `pcsbanks.bin` | the SSF2 templates, one 512 KB bank each (`PCSB` header); `ssf2.js` appends them |
 | `pcstbl<n>.bin`, `pcsgeom.bin`, `pcslst.bin` | per-template frame tables, one shared geometry table, per-template tile lists |
 | `pcsteams.bin`, `pcstpl.bin`, `pcsnum.inc`, `pcsnames.inc` | each jersey's template and 16 colours, the template list, the base count, template names for the boot screen |
-| `pcslut.bin` | cartridge slot -> template slot (centre ice, banners) |
+| `pcslut.bin` | cartridge slot -> template slot (centre ice, banners; the build adds `pcsilut.bin`, the centre ice crest's own tables per jersey with the league's `art/ice/jersey/maps.csv` picks: `iceLut.js`, docs/CENTRE_ICE_ROM.md) |
 | `pcsclut.bin`, `pcscrest.bin` | crest cell -> colour slot per jersey, crest maps per frame |
 | `pcsfold.bin`, `pcsfolut.bin` | the face-off close-up's joint home/visitor slot table (the prebuild indexes it as `pcsfoix.bin`: a byte per team pair naming one of the distinct 32-byte groups; 2026-27 Current 43,808 -> 5,626 bytes) |
 | `pcsbox.bin`, `pcsboxc.bin`, `pcscrowd.bin` | the penalty box men in each template, their crest map, the box men's crowd frame table |
 | `pcsalts.bin`, `pcsjname.bin`, `pcsjkeys.json` | the jersey selector: alternates per team (other seasons' after the league's own, `PCS_ANY_SEASON`), names ("Remix" for Hometown Remix, "Away 2025-26"), the jersey keys |
 | `pcsanthem.bin`, `pcsalut.bin`, `pcsacrest.bin` | the selector's anthem skater: NHL 95 PC's anthem frame 369 through each template (480 bytes each), per jersey its two halves' templates, and the frame's crest pixels (coloured per jersey from `pcsclut.bin`) |
 | `pcsfo.bin`, `pcsfocr.bin` (`pcsfocr0.bin` without rink colours), `pcsforink.bin` and `pcsforkxy.bin` (the rink crest sprite's tiles and place), `pcsfomap.bin`, `pcsfopak.bin` | the face-off close-up (`fo7.py`, the pcsfaceoff mod): FaceOff.anim's player frames 1-6 in NHL 95 PC's jersey parts (`tools/faceoff-parts.json`, Abdul's approved map) through every template (151 tiles each), each jersey's crest pixels (the league's logo art: `art/logos/source/jersey/TEAM_<jersey>.png`, else `dark/TEAM_altN.png` for an alternate, else `rgba/` or `dark/TEAM.png` by the jersey's brightness; the 1993-94 set: the look's `art/crests/1993-94_TEAM.png`; fitted to 10 x 8, turned 40 degrees, only on jersey and yoke pixels), each tile's place in a block, and the same-hand packing |
+| `pcsfocrf.bin`, `pcsfoface.bin` | the native port's extras for the close-up (`fo7.py`): each jersey's crest in the logo's own colours, and the PC face (Abdul 2026-12-13, version D: `tools/faceoff-face.json`, every face pixel of frames 1-6 as light, mid, neck, jaw or eye, one list for every jersey; the port's Close-up faces row draws it, through the Skin tones row). The ROM's tiles keep the cartridge's two face shades |
 | `meta3.pkl` | gen7's choices, for the later steps |
 
 ## Checks
