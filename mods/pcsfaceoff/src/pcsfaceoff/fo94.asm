@@ -576,30 +576,41 @@ PcsFoQs								;a0 = place x 32 in side d5's block, d0 = tiles, d1 = char: made 
 	rts
 
 PcsFoMk								;d0 = a place, d5 = side, a0 = where: the tile there in his jersey's colours -> (a0)+
-	movem.l	d0-d4/a1-a2,-(sp)		;(32 bytes). Windows 6 and 7 home here, interrupts off by the caller
-	jsr	(PcsWinHome).l
-	movea.l	#PcsFoLog,a1
-	lsl.w	#6,d0
-	adda.w	d0,a1					;its 64 logical colours
+	movem.l	d0-d2/a1-a3,-(sp)		;(32 bytes). Windows 6 and 7 home here, interrupts off by the caller. A byte from two
+	jsr	(PcsWinHome).l				;table reads and an or (PcsFoJtS: his slots in the high nibble), four bytes a pass, so
+	movea.l	#PcsFoLog,a1			;the visitor's packed frame (about 25 tiles) is made within the frame it changes in
+	lsl.w	#6,d0					;(a pixel at a time with shifts and masks it took two: Abdul 2026-12-14)
+	adda.w	d0,a1					;its 64 logical colours (pcsfaceoff.js: each at most 63)
 	move.w	d5,d0
 	lsl.w	#2,d0
 	movea.w	#(PcsFoJt0-M68K_RAM),a2
-	movea.l	0(a2,d0.w),a2			;his table
-	moveq	#31,d4
-.b	moveq	#0,d1
-	move.b	(a1)+,d1
-	andi.w	#63,d1
-	move.b	0(a2,d1.w),d2
-	lsl.b	#4,d2
+	movea.l	0(a2,d0.w),a2			;his table: the low nibble
+	movea.l	a2,a3
+	adda.l	#(PcsFoJtS-PcsFoJtT),a3	;the same place in PcsFoJtS: the high nibble
 	moveq	#0,d1
+	moveq	#7,d2
+.b	move.b	(a1)+,d1
+	move.b	0(a3,d1.w),d0
 	move.b	(a1)+,d1
-	andi.w	#63,d1
-	move.b	0(a2,d1.w),d3
-	andi.b	#15,d3
-	or.b	d3,d2
-	move.b	d2,(a0)+
-	dbf	d4,.b
-	movem.l	(sp)+,d0-d4/a1-a2
+	or.b	0(a2,d1.w),d0
+	move.b	d0,(a0)+
+	move.b	(a1)+,d1
+	move.b	0(a3,d1.w),d0
+	move.b	(a1)+,d1
+	or.b	0(a2,d1.w),d0
+	move.b	d0,(a0)+
+	move.b	(a1)+,d1
+	move.b	0(a3,d1.w),d0
+	move.b	(a1)+,d1
+	or.b	0(a2,d1.w),d0
+	move.b	d0,(a0)+
+	move.b	(a1)+,d1
+	move.b	0(a3,d1.w),d0
+	move.b	(a1)+,d1
+	or.b	0(a2,d1.w),d0
+	move.b	d0,(a0)+
+	dbf	d2,.b
+	movem.l	(sp)+,d0-d2/a1-a3
 	rts
 
 PcsFoQ								;a0 = source, d0 = tiles, d1 = char: onto the DMA list at a5 (DoDMA splits it at a

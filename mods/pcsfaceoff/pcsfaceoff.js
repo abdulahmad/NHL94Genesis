@@ -3,6 +3,7 @@
 // sprite data (output/pcs/, copied there by the pcsprites prebuild) and makes the two small tables fo94.asm walks:
 //   pcsforun.bin : per set (0 = frames 1-3, 1 = frames 4-6) its runs of chars: word offset of set 1's list, then each list:
 //                  word count, then per run word first cartridge tile, word tiles, word place (in a template's block)
+//   pcsfojts.bin : pcsfojt.bin with each slot in the high nibble (PcsFoMk)
 //   pcsfoinv.bin : per place (151) the cartridge tile there (word), so a crest tile goes to faceoffvrcset + that
 //   pcsfocrh.bin, pcsfocrb.bin : pcsfocr.bin split: its table (offsets now from the lists) and the lists
 //   pcsforkh.bin, pcsforkb.bin : pcsforink.bin split the same way (the rink crest sprite's tiles: per jersey two longs, offset
@@ -59,6 +60,9 @@ const lists = [0, 1].map((set) => {
 });
 const head = Buffer.alloc(2); head.writeUInt16BE(2 + lists[0].length, 0);
 fs.writeFileSync(path.join(dir, 'pcsforun.bin'), Buffer.concat([head, ...lists]));
+// each jersey's table again with its slots in the high nibble (pcsfojts.bin), so fo94.asm's PcsFoMk makes a byte of a tile
+// from two table reads and an or, no shifts or masks: the visitor's packed frame is made within the frame (2026-12-14)
+fs.writeFileSync(path.join(dir, 'pcsfojts.bin'), Buffer.from(jt.map((x) => x << 4)));
 // the crest lists: their table (8 bytes a jersey) with the code, the lists themselves in the window data (offsets from them)
 const hl = njer * 8, crh = Buffer.alloc(hl);
 for (let k = 0; k < njer * 2; k++) crh.writeUInt32BE(cr.readUInt32BE(4 * k) - hl, 4 * k);

@@ -5,6 +5,8 @@ PcsFoLog							;the block (151 tiles: frames 1-3, then 4-6) a byte a pixel: 0 bl
 	incbin	..\output\pcs\pcsfolog.bin
 PcsFoJtT							;per jersey 2 x 64 bytes: logical colour -> slot (his SSF2 template's half, then his base one's)
 	incbin	..\output\pcs\pcsfojt.bin
+PcsFoJtS							;the same tables, each slot x 16 (the high nibble: PcsFoMk)
+	incbin	..\output\pcs\pcsfojts.bin
 PcsFoCrB							;the crest lists (PcsFoCrH points into them): word nibble number in a block, byte slot,
 	incbin	..\output\pcs\pcsfocrb.bin	;byte 0; $FFFF ends
 	even
