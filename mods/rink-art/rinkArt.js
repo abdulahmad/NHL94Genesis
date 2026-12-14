@@ -181,6 +181,8 @@ function redraw(jimBytes, name, opts = {}) {
     const MODERN = mods.includes('rink-modern'), SOLID = mods.includes('rink-solid'), LINES = MODERN || SOLID, WHITE = mods.includes('ice-white'), FLOOR = mods.includes('bench-floor');
     const SPLIT = mods.includes('pcsprites');
     const STAFF = mods.includes('benchstaff'), rev = name === 'IceRink94Reverse';
+    const RED_FIX = [...[152, 231, 295, 319, 320].map((x) => [x, 365, 0xAAC]), [296, 365, 0x64C],
+        ...[231, 295, 319, 320].map((x) => [x, 370, 0xAAC]), [296, 370, 0x64C]];
     // when the rink would grow past MAX_GROW (rink-modern + bench-floor + pcsprites), the coach's column gives up tiles:
     // one step at a time, the least seen first: level 1 the faintest ring of lit floor round the coach goes, level 2 the floor
     // is lit only right round the coach, level 3 the tunnel's fade also stops at the new column (a black strip), level 4 both
@@ -302,6 +304,18 @@ function redraw(jimBytes, name, opts = {}) {
         }
     };
     if (SOLID) for (const [y0, y1] of [[104, 106], [629, 631]]) lineCross(y0, y1);   // (not the centre line: its starbursts stay the cartridge's, Abdul 12-14)
+    // Abdul's hand fixes (12-14, his edit of the undithered today's rink): grey left on the centre red line's soft edge rows
+    // where a ring or the penalty-box line meets it turns pink (red where the ring itself crosses); the blue lines' soft
+    // edges take their light blue where a lone reflection grey broke them. Pixels are normal-angle; the reverse rink is
+    // the same picture turned round (x -> 383 - x, y -> 735 - y).
+    if (SOLID) {
+        for (const [x0, y0, c] of RED_FIX) {
+            const x = rev ? 2 * CX - x0 : x0, y = rev ? 2 * MID - y0 : y0;
+            if (at(x, y) === LGREY) { img[y * W + x] = c; changed.add(cellOf(x, y)); }
+        }
+        for (const y of [280, 284, 451, 455]) for (let x = 1; x < W - 1; x++)
+            if (at(x, y) === 0xAAA && at(x - 1, y) === CB2 && at(x + 1, y) === CB2) { img[y * W + x] = CB2; changed.add(cellOf(x, y)); }
+    }
     // crease and net floor: one blue
     if (SOLID) for (const m of [(y) => y, mirror]) for (let y = 90; y <= 141; y++) for (let x = 140; x < 244; x++)
         if (at(x, m(y)) === CB1 || at(x, m(y)) === CB2) set(x, m(y), CREASE);
@@ -366,14 +380,20 @@ function redraw(jimBytes, name, opts = {}) {
             set(x, y, SOLID ? PINK : src[y * W + x + sx * k]);
         }
     };
+    // one anti-alias pixel at each of the ring's four steep shoulders (Abdul's hand fix 12-14)
+    const shoulders = (cx, cy, c) => { for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        const x = Math.round(cx + sx * 32.5 - 0.5), y = Math.round(cy + sy * 19.5 - 0.5);
+        if (at(x, y) === ICE) { img[y * W + x] = c; changed.add(cellOf(x, y)); } } };
     if (SOLID) for (const dy of DOTY) for (const dx of DOTX) {
         rub(Math.floor(dx - OA - 9), Math.floor(dy - OB - 2), Math.ceil(dx + OA + 9), Math.ceil(dy + OB + 2), REDS, isDot(dx, dy));
         circle(dx, dy, OA, OB, RED, LRED); hashes(dx, dy, OA, OB);
+        shoulders(dx, dy, LRED);
     }
     if (SOLID && !MODERN) for (const sgn of [-1, 1]) crease(sgn, 0);
     if (SOLID) {
         rub(140, Math.trunc(MID - 36), 243, Math.trunc(MID + 36), BLUES, (x, y) => Math.abs(y - MID) <= 3);
         circle(CX, MID, OA, OB, BLUE, CB1, (x, y) => Math.abs(y - MID) > 2.6);
+        shoulders(CX, MID, CB1);
         // its diagonals: where two ring pixels only touch at a corner, the inner of the two pixels between them goes blue
         // too (the thin ring looked notched on its inner edge at the four diagonals, Abdul 12-14)
         const ring = (x, y) => at(x, y) === BLUE, fill = [];
