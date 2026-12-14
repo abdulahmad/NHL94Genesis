@@ -547,6 +547,15 @@ PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it)
 	cmpi.w	#32,d0
 	bhs.s	.bg						;(above this man: so are all higher ones)
 	move.w	d1,-(sp)
+	if	BENCHSTAFF
+	cmpi.w	#30,d0					;(the benchstaff mod: the men's skate blades, their row 30, not drawn: Abdul
+	bne.s	.nb						; 2026-12-13; the goalie's picture has none)
+	cmpi.w	#8,d1
+	beq.s	.nb
+	moveq	#0,d0
+	bra.s	.tr
+.nb
+	endif
 	lsl.w	#2,d0					;man y * 4 + (x & 8) * 16 + (x & 7) / 2: his chars go down, then across
 	move.w	d3,d1
 	andi.w	#8,d1
@@ -570,7 +579,7 @@ PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it)
 	bne.s	.lo
 	lsr.b	#4,d0
 .lo	andi.w	#15,d0
-	move.w	(sp)+,d1
+.tr	move.w	(sp)+,d1
 	tst.w	d0
 	bne.s	.got
 	subq.w	#1,d1

@@ -2,8 +2,8 @@
 // pose A, then pose B, each laid out as the side-view box man's in pcsbox.bin: 2 chars across, 4 down, down then across).
 // Pose B is AdamCatalyst's pads shuffle (his bench animation's second pads sprite): the pads and skates (the pad colours from
 // row 17 down, everything from row 22 down) moved 2 pixels toward the ice and 1 down; the bench shows A on 3 of every 10
-// steps (pcs94.asm PcsGkAnim). The skate blade (08) is drawn in slot 15, the cartridge's light blue skate blades, which is
-// $A84 in every jersey's palette (checked below).
+// steps (pcs94.asm PcsGkAnim). The skate blade (08) is not drawn: with benchstaff no bench man shows his light blue
+// skate blades (Abdul 2026-12-13, "the blue dots are offputting").
 //
 // The goalie is AdamCatalyst's backup goalie (his NHL 94 2024 Edition rink: cap, pads, legs out in front), pixel for
 // pixel, facing left as the box man is stored, in NHL 95 PC's sprite colours as our seated man wears them: jersey A5 with
@@ -104,14 +104,6 @@ for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
     const v = GOALIE[y][x], moves = v !== '..' && ((y >= 17 && PAD.has(v)) || y >= 22);
     if (moves && y + 1 < 32 && x - 2 >= 0) POSE_B[y + 1][x - 2] = v;
 }
-const teams = path.join(dir, 'pcsteams.bin');
-if (fs.existsSync(teams)) {
-    const t = fs.readFileSync(teams);
-    for (let j = 0; j + 68 <= t.length; j += 68)
-        if (t.readUInt16BE(j + 32) !== 0xA84 || t.readUInt16BE(j + 66) !== 0xA84) {
-            console.error('benchstaff: a jersey in output/pcs/pcsteams.bin has no $A84 light blue in slot 15 (the goalie\'s skate blade)'); process.exit(1);
-        }
-}
 const out = Buffer.alloc(n * 16 * 32);
 for (let t = 0; t < n; t++) {
     const slot = { '..': 0 };
@@ -124,7 +116,7 @@ for (let t = 0; t < n; t++) {
         }
         slot[v] = s;
     }
-    slot['08'] = 15;                                   // (the skate blade: the cartridge's light blue)
+    slot['08'] = 0;                                    // (the skate blade: not drawn, as the bench men's aren't: Abdul 2026-12-13)
     [GOALIE, POSE_B].forEach((pic, p) => {
         for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
             const s = slot[pic[y][x]];
