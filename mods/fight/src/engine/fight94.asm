@@ -264,7 +264,10 @@ FightFallDown						;FallDown's first test: Z / N as 'cmpi.w #$B,SCnum(a2)' (bgt:
 
 FightCheck							;checkfight: look for the start of a fight between players a2 & a3 (from checkcx).
 									;Needs impact >= 10 on both, no anim lock, no penalty, no goalie, clock running, no
-									;highlight and the puck not fighting or on a faceoff. FightSetInst (both ways)
+									;highlight and the puck not fighting or on a faceoff. In every style: neither player
+									;unavailable (an injured one, those kept off a penalty shot) and no penalty shot (from
+									;its call to its end) or shootout: the fight took the puck off its penalty shot job,
+									;so play never came back, and an injured player got up to fight. FightSetInst (both ways)
 									;decides, with d0 = 10 + max(0, 40 - ChkCnt)/4. If a3 then has pf2fight, both
 									;players start fighting and everyone else watches. Not with the Fighting line Off
 									;Style (FightNow, the Fighting line) NHL 92's: 92's own tests (hockey.asm checkfight:
@@ -276,6 +279,16 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	btst	#pf2pen,pflags2(a3)		;caused a penalty
 	bne.w	FightRts
 	btst	#pf2pen,pflags2(a2)
+	bne.w	FightRts
+	btst	#pf2unav,pflags2(a3)		;out of play: injured, or kept off a penalty shot
+	bne.w	FightRts
+	btst	#pf2unav,pflags2(a2)
+	bne.w	FightRts
+	btst	#2,(BA_PS_flags).w		;a penalty shot under way
+	bne.w	FightRts
+	btst	#3,(BA_PS_flags).w		;a penalty shot called
+	bne.w	FightRts
+	btst	#0,(gmode2).w			;a shootout
 	bne.w	FightRts
 	btst	#gmhl,(gmode).w
 	bne.w	FightRts

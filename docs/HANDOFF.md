@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: `fadehold` mod (mods/fadehold/): after a whistle the screen stays black until the face-off is drawn, then fades in. On in both Recommended presets and All mods.
-- Branch: `claude/project-thread-4cim3c` (PR into `main`). The same fix goes to the native port and NHL Classic next.
-- Last check: `tools/verify_all.sh -q` ALL MATCH; `npm run check:mods` all builds pass. Genesis Plus GX frame captures: cartridge opening face-off and Recommended 93/94 (hooks patched into the rom-builds 1396b76 ROM) show black in place of the half-drawn frames; every hold in a whole game ended in a fade.
-- Next: rebuild the Recommended ROMs with the mod (rom-builds/tools/update.sh) and look at a whistle face-off in them.
+- Stage / unit: `fight` mod: no fight with an injured player (or one kept off a penalty shot), during a penalty shot or in a shootout (Abdul's penalty shot freeze and injury fight reports).
+- Branch: `claude/project-thread-cianyr` (PR into `main`). The native port has the same fix (NHL94Genesis-C-Port PR 587); NHL Classic next.
+- Last check: `tools/verify_all.sh -q` ALL MATCH; `npm run check:mods`: every failing build lacks only private data (colored faces, NHL 95 PC disc); `proof.py` stop cases pass on the fight build and fail on main's.
+- Next: a played penalty shot on a fight ROM in an emulator.
 
 ## Status (2026-10-20)
 
