@@ -636,7 +636,7 @@ PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it)
 ;	lowered (one of men 0-4 or the last: 3 steps), a sip (4); a step is 12 PC ticks, then a wait of 0-124. Only the start
 ;	and the end change a picture: the man's one tile (his head's, or the bottle's beside it) is read from VRAM, patched
 ;	and sent by the frame's DMA list, then the saved tile sent back. Run from setvideo (a5 = the DMA list) on the vertical
-;	rink after PcsBenchFix; a stopped instant replay holds still. Rows 0-4 and 8 of a bench have their own tiles
+;	rink after PcsBenchFix; an instant replay holds still. Rows 0-4 and 8 of a bench have their own tiles
 ;	(rinkArt.js), so one man moves alone.
 
 PcsBnRam	equ	PALflag+$C90		;168 bytes (to $D37): the benches' men
@@ -668,11 +668,9 @@ PcsBenchAnim						;setvideo: a5 = the DMA list (advanced past what this adds)
 	bne.s	.r
 	btst	#sfhor,(sflags).w		;the vertical rink only
 	bne.s	.r
-	btst	#sf2replay,(sflags2).w	;an instant replay stopped: still
-	beq.s	.g
-	btst	#sf3rmplay,(sflags3).w
-	beq.s	.r
-.g	bchg	#0,(PcsBn+BnTick).w		;a PC tick every two frames
+	btst	#sf2replay,(sflags2).w	;an instant replay: still (the game counts one held at its end as playing; Abdul 2026-12-13)
+	bne.s	.r
+	bchg	#0,(PcsBn+BnTick).w		;a PC tick every two frames
 	beq.s	.r
 	movem.l	d0-d7/a0-a4/a6,-(sp)
 	bsr.w	PcsRomIn
