@@ -134,7 +134,7 @@ explains what each data file is for in the ROM.
 | `pcsbanks.bin` | the SSF2 templates, one 512 KB bank each (`PCSB` header); `ssf2.js` appends them |
 | `pcstbl<n>.bin`, `pcsgeom.bin`, `pcslst.bin` | per-template frame tables, one shared geometry table, per-template tile lists |
 | `pcsteams.bin`, `pcstpl.bin`, `pcsnum.inc`, `pcsnames.inc` | each jersey's template and 16 colours, the template list, the base count, template names for the boot screen |
-| `pcslut.bin` | cartridge slot -> template slot (centre ice, banners) |
+| `pcslut.bin` | cartridge slot -> template slot (centre ice, banners; the build adds `pcsilut.bin`, the centre ice crest's own tables per jersey with the league's `art/ice/jersey/maps.csv` picks: `iceLut.js`, docs/CENTRE_ICE_ROM.md) |
 | `pcsclut.bin`, `pcscrest.bin` | crest cell -> colour slot per jersey, crest maps per frame |
 | `pcsfold.bin`, `pcsfolut.bin` | the face-off close-up's joint home/visitor slot table (the prebuild indexes it as `pcsfoix.bin`: a byte per team pair naming one of the distinct 32-byte groups; 2026-27 Current 43,808 -> 5,626 bytes) |
 | `pcsbox.bin`, `pcsboxc.bin`, `pcscrowd.bin` | the penalty box men in each template, their crest map, the box men's crowd frame table |

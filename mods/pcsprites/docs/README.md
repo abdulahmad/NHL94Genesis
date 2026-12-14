@@ -21,6 +21,7 @@ cartridge's own sprites. [PIPELINE.md](PIPELINE.md) gives every step with its co
 | pcsanthem.bin | the anthem skater per template (TPL order), 24 x 40 (3 x 4 tiles + 3 x 1, column order): NHL 95 PC's anthem frame 369 through the template, as in-game frames |
 | pcstpl.bin | per template: its bank (0 = base) |
 | pcslut.bin | per jersey: stock palette slot -> template slot (SSF2, base), for the centre ice crest tiles |
+| pcsilut.bin | made at each build (iceLut.js): the centre ice crest's own tables, per jersey that differs from pcslut.bin (an away jersey worn at home, a pick in the league's art/ice/jersey/maps.csv); PcsNib reads it first |
 | pcsfolut.bin | per home team x visitors x (SSF2/base each): nibble remap table for the face-off close-up |
 | pcsclut.bin, pcscrest.bin | crest: per jersey cell -> slot tables; 8x8 crest maps (cell + 1 a pixel). The build packs the maps into pcscrestsp.bin (only their non-clear bytes), which the ROM reads |
 
