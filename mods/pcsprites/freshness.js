@@ -3,7 +3,7 @@
 // two fingerprints below; ensure() (pcsprites.js, before a build; ensureData.js, for the native port) remakes the data
 // when it is missing or made from other inputs:
 //   full  : the disc, Abdul's jersey fixes (pcpalfix.c), the set's roster files, every data tool but fo7.py
-//   step5 : the face-off close-up's map, tool and crests (faceoff-map.json, fo7.py, crest-engine.js, the crest pictures,
+//   step5 : the face-off close-up's map, face, tool and crests (faceoff-map.json, faceoff-face.json, fo7.py, crest-engine.js, the crest pictures,
 //           the crest picks and hand-made cells in <crests>/faceoff/): only step 5 (rom.py) runs again. Without the disc
 //           the crests alone are remade (tools/focrest.py, from the jersey tables step 5 made: a new crest pick, hand-made
 //           cell or rink colours reach the ROM); a new face-off map waits for the disc
@@ -19,7 +19,7 @@ function inputs() {
     const palfix = first([process.env.PCS_PALFIX, rosters && path.join(rosters, '..', 'draw', 'pcpalfix.c')]);
     return { iso, rosters, palfix };
 }
-const STEP5 = ['fo7.py', 'faceoff-map.json', 'focrest.py'];
+const STEP5 = ['fo7.py', 'faceoff-map.json', 'faceoff-face.json', 'focrest.py'];
 // other seasons' jerseys in a league's selector (PCS_ANY_SEASON, on unless 0; never for 93-94): the roster sets beside it
 const anySeason = (set) => set !== '93-94' && process.env.PCS_ANY_SEASON !== '0';
 const otherSets = (rosters, set) => {
