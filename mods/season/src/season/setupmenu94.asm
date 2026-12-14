@@ -106,6 +106,27 @@ SeasonSetupMenu						;GameSetUpMenu with the shown lines. Jumped to from GameSet
 	bsr.w	SMFix
 	bra.w	.loop
 .lr									;left / right: change the option (as GameSetUp)
+	IF DIFFICULTY
+	btst	#abut,d1				;(the difficulty mod: A on its Difficulty line opens its page)
+	beq.s	.lra
+	jsr	(DfIsLine).l
+	bne.s	.lra
+	jsr	(DfPage).l
+	jsr	(setoptions).l			;then this menu built again, on the same line
+	moveq	#0,d0
+	bsr.w	SMMove
+	bsr.w	SMFix
+	move.w	(HomeTeam).w,(setuphome).w
+	move.w	(HomeTeam).w,(logoteam).w
+	jsr	(DrawHomeBlock).l
+	move.w	(VisTeam).w,(setupvis).w
+	move.w	(VisTeam).w,(logoteam).w
+	jsr	(DrawVisBlock).l
+	move.w	#$18,(palcount).w
+	bclr	#dfng,(disflags).w		;fade in
+	bra.w	.loop
+.lra
+	ENDIF
 	moveq	#1,d2
 	btst	#rbut,d1
 	bne.w	.change

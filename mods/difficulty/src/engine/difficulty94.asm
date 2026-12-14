@@ -510,11 +510,11 @@ DfGameEnd							;setup94, after Intermission, in place of cmpi.w #4,(gsp).w (beq
 	cmpi.w	#4,(gsp).w
 	bne.w	.x
 	cmpi.w	#DFKEY,(DfMagic).w
-	bne.s	.x
+	bne.w	.x
 	tst.w	(DfAuto).w
-	beq.s	.x
+	beq.w	.x
 	cmpi.w	#4,(OptPlayMode).w
-	beq.s	.x						;Shootout
+	beq.w	.x						;Shootout
 	movem.l	d0-d2/a0,-(sp)
 	moveq	#1,d0
 	bsr.w	DfPad
@@ -747,15 +747,21 @@ DfSetupKey							;GameSetUp, in place of moveq #1,d2 / btst #rbut,d1 (left / rig
 									;the Difficulty line opens the page. Ends with that btst
 	btst	#abut,d1
 	beq.s	.k
+	bsr.s	DfIsLine
+	bne.s	.k
+	bsr.w	DfPage
+	bsr.w	DfSetupAgain
+	moveq	#0,d1					;(nothing more for this press)
+.k	moveq	#1,d2
+	btst	#rbut,d1
+	rts
+
+DfIsLine							;Z set when menu line d7 is the Difficulty line (GameSetUp's, the season mod's menu).
+									;Keeps every register
 	move.l	d0,-(sp)
 	jsr	(SXReal).l				;d0 = this line's own number
 	cmp.w	#DfLine,d0
 	movem.l	(sp)+,d0				;(the flags kept)
-	bne.s	.k
-	bsr.w	DfPage
-	moveq	#0,d1					;(nothing more for this press)
-.k	moveq	#1,d2
-	btst	#rbut,d1
 	rts
 
 DF_ROWS	equ	16
@@ -810,8 +816,8 @@ DfStepNames							;the steps on the page (the small font has no lower case), 12 
 	dc.b	'10 ALL-STAR',0
 	dc.b	'CUSTOM     ',0
 
-DfPage								;the Difficulty page, until Start or B; then the setup screen again. Keeps every
-									;register
+DfPage								;the Difficulty page, until Start or B (the screen black on the way out: the caller
+									;builds its menu again). Keeps every register
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr.w	DfRefresh
 	move	#$2500,sr
@@ -891,7 +897,6 @@ DfPage								;the Difficulty page, until Start or B; then the setup screen agai
 	jsr	(forceblack).l
 	moveq	#$18,d0
 	jsr	(waitx).l
-	bsr.w	DfSetupAgain
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 .t1	dc.b	'DIFFICULTY',0
