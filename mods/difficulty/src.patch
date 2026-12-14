@@ -81,3 +81,17 @@ index 49d84e0..a1ed0fe 100644
  	bra.w	.print
  .none								;no record: "( )"
  	movea.l	#RecParenTxt,a1
+diff --git a/src/front/optsetup94.asm b/src/front/optsetup94.asm
+index 9b51d48..ce3f619 100644
+--- a/src/front/optsetup94.asm
++++ b/src/front/optsetup94.asm
+@@ -159,8 +159,7 @@ GameSetUp							;Game setup screen, called from PeriodOver. Builds the screen
+ 	bsr.w	FixModeOptions			;print the options
+ 	bra.w	.loop
+ .15									;ubut clear
+-	moveq	#1,d2
+-	btst	#rbut,d1				;right?
++	jsr	(DfSetupKey).l			;difficulty: A on the Difficulty line opens its page (then moveq #1,d2 / btst #rbut,d1)
+ 	bne.w	.16
+ 	btst	#lbut,d1				;left?
+ 	beq.w	.loop					;neither: back to the loop

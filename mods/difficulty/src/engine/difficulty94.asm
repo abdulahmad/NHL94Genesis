@@ -27,6 +27,10 @@ DfCatch	equ	PALflag+$9D0		;word: the Catch-up line, 0 Off, 1 On (battery DfSave+
 DfAuto	equ	PALflag+$9D2		;word: the Auto Level line (bit 1)
 DfRef	equ	PALflag+$9D4		;word: the Ref Leans line (bit 2)
 DfOptB	equ	PALflag+$9D6		;byte: the three as bits, for the battery
+DfCus	equ	PALflag+$9D8		;16 bytes: the Custom page's values, -10 ... +10, laid out as a DfTable row (the
+									;computer's Offence, Defence, Goalie, Speed, its leans Shoots, Hits, Reacts, Stars,
+									;then your Offence, Defence, Goalie, Speed; 4 spare)
+DfRow	equ	PALflag+$9E8		;word: the Difficulty page's cursor row
 
 	IF SEASON
 DfSave	equ	SRLineData+$100		;battery: 6 free bytes after the playoff block (rosters keeps +6, +7)
@@ -34,25 +38,46 @@ DfSeaSave	equ	SRSeasonMark+2		;battery: the season mark's free bytes 2, 3 (the s
 	IF SeasonHeaderSaveClear+SRSeasonHeaderSave>DfSeaSave
 		inform	3,"difficulty: a new season's clear reaches the season step's bytes"
 	ENDIF
+DfCusMap							;battery: the Custom page's 12 values (DfCus +0 ... +11), as runs of (save RAM byte,
+									;count): DfSave+4, the season mark's free bytes 4 ... 7 and the Cup winner's 1 ... 7
+	dc.l	DfSave+4
+	dc.w	1
+	dc.l	SRSeasonMark+4
+	dc.w	4
+	dc.l	SRCupWinner+1
+	dc.w	7
+	dc.l	0
 	ELSE
 DfSave	equ	LineDataBase+$100
+DfCusSave	equ	LineDataBase-$10	;battery: the Custom page's 12 values, in the free bytes below the line data
+	IF DfCusSave<NameLogEnd
+		inform	3,"difficulty: the Custom values' bytes reach the name log"
+	ENDIF
+DfCusMap
+	dc.l	DfCusSave
+	dc.w	12
+	dc.l	0
 	ENDIF
 
 DFKEY	equ	$D1F5
-DF_STEPS	equ	11				;0 ... 10
+DF_STEPS	equ	12				;0 ... 10, 11 Custom
+DF_TOP	equ	10					;the top numbered step (10 All-Star)
+DF_CUSTOM	equ	11				;Custom: the Difficulty page's values (plain adds, no curve); no Auto Level
+DfLine	equ	$12+2*(MSU+FIGHT)	;the Difficulty line's own number on the setup menu (setuplines' SXLines)
 
-DfValues							;the Difficulty line's values (setuplines)
-	String	'Original            '
-	String	'1 Human-like        '
-	String	'2                   '
-	String	'3                   '
-	String	'4                   '
-	String	'5                   '
-	String	'6 Pro               '
-	String	'7                   '
-	String	'8                   '
-	String	'9                   '
-	String	'10 All-Star         '
+DfValues							;the Difficulty line's values (setuplines); A on the line opens the Difficulty page
+	String	'Original     A: Edit'
+	String	'1 Human-like A: Edit'
+	String	'2            A: Edit'
+	String	'3            A: Edit'
+	String	'4            A: Edit'
+	String	'5            A: Edit'
+	String	'6 Pro        A: Edit'
+	String	'7            A: Edit'
+	String	'8            A: Edit'
+	String	'9            A: Edit'
+	String	'10 All-Star  A: Edit'
+	String	'Custom       A: Edit'
 	even
 
 DfOffOn								;the Catch-up, Auto Level and Ref Leans lines' values
@@ -213,9 +238,44 @@ DfLoad								;the first time (DfMagic not set): DfExh, DfPO from the battery, a
 	move.w	#1,(a0)
 .b0	addq.w	#2,a0
 	dbf	d1,.bit
+	moveq	#0,d0
+	bsr.w	DfCusIO					;the Custom values
+	lea	(DfCus).w,a0
+	moveq	#11,d1
+.cv	move.b	(a0),d0
+	addi.b	#10,d0
+	cmp.b	#20,d0
+	bls.s	.cok
+	clr.b	(a0)					;(not ours: 0)
+.cok	addq.w	#1,a0
+	dbf	d1,.cv
+	clr.l	(DfCus+12).w
 	move.w	#DFKEY,(DfMagic).w
 	movem.l	(sp)+,d0-d1/a0
 .x	rts
+
+DfCusIO								;d0 = 0: read the Custom values (DfCus) from the battery, else write them (no
+									;checksum). Keeps every register
+	movem.l	d0-d2/a0-a2,-(sp)
+	move.w	d0,d2
+	lea	DfCusMap(pc),a1
+	lea	(DfCus).w,a2
+.run	move.l	(a1)+,d0
+	beq.s	.x
+	moveq	#0,d1
+	move.w	(a1)+,d1
+	movea.l	a2,a0
+	adda.w	d1,a2
+	movem.l	d1-d2/a1-a2,-(sp)
+	tst.w	d2
+	bne.s	.w
+	jsr	(ReadSRAM).l
+	bra.s	.n
+.w	jsr	(WriteSRAM).l
+.n	movem.l	(sp)+,d1-d2/a1-a2
+	bra.s	.run
+.x	movem.l	(sp)+,d0-d2/a0-a2
+	rts
 
 DfWrite								;DfExh, DfPO (and DfSea, DfLow) to the battery and its checksum. Keeps every register
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -245,6 +305,8 @@ DfWrite								;DfExh, DfPO (and DfSea, DfLow) to the battery and its checksum. 
 	moveq	#2,d1
 	jsr	(WriteSRAM).l
 	ENDIF
+	moveq	#1,d0
+	bsr.w	DfCusIO					;the Custom values
 	jsr	(MakeSRAMChecksum).l
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -278,55 +340,74 @@ DfAdd								;AttributeCalc, in place of add.w d1,d3 / bmi.w .LowerLimit: d3 = r
 	tst.w	d0
 	bne.s	.cu0
 	cmpi.w	#DFKEY,(DfMagic).w
-	bne.s	.c
+	bne.w	DfAddX
 .cu0	tst.w	(DfCatch).w
-	beq.s	.c						;Original and Human-like, no Catch-up: the cartridge's ratings
+	beq.w	DfAddX					;Original and Human-like, no Catch-up: the cartridge's ratings
 .go	bsr.w	DfSide					;d2 = 0 the computer's, 8 yours, -1 neither
 	tst.w	d2
-	bmi.s	.c
+	bmi.w	DfAddX
 	moveq	#3,d1					;a goalie's every rating: Goalie (its group + 1)
 	tst.w	position(a3)
 	beq.s	.g
 	move.w	(TempWord2).w,d1
 	subq.w	#3,d1
 	cmp.w	#$C,d1
-	bhi.s	.c
+	bhi.w	DfAddX
 	lea	DfGroup(pc),a1
 	move.b	0(a1,d1.w),d1
-.g	lsl.w	#4,d0
+.g	cmp.w	#DF_CUSTOM,d0
+	beq.w	DfAddCus				;Custom: the page's values
+	lsl.w	#4,d0
 	lea	DfTable(pc),a1
 	adda.w	d0,a1					;this step's row
 	adda.w	d2,a1					;the computer's half, or yours
 	moveq	#$F,d0
 	and.b	d1,d0					;the group + 1
-	beq.s	.lean
+	beq.s	DfAddLean
 	move.b	-1(a1,d0.w),d0
 	ext.w	d0
 	bsr.w	DfCurve					;the group's lift (the computer's) or drop (yours)
+DfAddGrp							;(DfAddCus joins here: the group's value added)
 	tst.w	d2
-	bne.s	.c						;yours: no leans, no Catch-up
+	bne.w	DfAddX					;yours: no leans, no Catch-up
 	tst.w	(DfCatch).w
-	beq.s	.lean
+	beq.s	DfAddLean
 	move.w	(HmGoals).w,d0			;Catch-up: the computer 2 or more down -> +2
 	sub.w	(AwGoals).w,d0			;the home lead
 	btst	#pfteam,pflags(a3)
 	bne.s	.aw
 	neg.w	d0						;home: the visitors' lead
 .aw	cmp.w	#2,d0
-	blt.s	.lean
+	blt.s	DfAddLean
 	addq.w	#2,d3
-.lean	tst.w	d2
-	bne.s	.c
+DfAddLean
+	tst.w	d2
+	bne.w	DfAddX
 	lsr.b	#4,d1					;the computer's lean + 1
 	andi.w	#$F,d1
-	beq.s	.c
+	beq.w	DfAddX
 	move.b	3(a1,d1.w),d0
 	ext.w	d0
 	add.w	d0,d3
-.c	tst.w	d3
+DfAddX
+	tst.w	d3
 	bpl.s	.x
 	clr.w	d3
 .x	rts
+
+DfAddCus							;DfAdd for Custom: d1 = the rating's group byte, d2 = 0 the computer's, 8 yours; the
+									;page's value for the group added as it is (no curve, as the C port's), then
+									;DfAdd's Catch-up and lean (a1 = DfCus: its leans are at the same place as a step's)
+	lea	(DfCus).w,a1
+	adda.w	d2,a1
+	moveq	#$F,d0
+	and.b	d1,d0
+	beq.s	.nog
+	move.b	-1(a1,d0.w),d0
+	ext.w	d0
+	add.w	d0,d3
+	bra.w	DfAddGrp
+.nog	bra.s	DfAddLean
 
 DfCurve								;d3 = a rating (0 ... $1E scale), d0.w = k, d2 = 0 the computer's: d3 + (($1E - d3)
 									;* k + 16) / 32 (at the top or over: as it is); 8 yours: d3 - (k * ($96 - 3 * d3)
@@ -461,9 +542,11 @@ DfGameEnd							;setup94, after Intermission, in place of cmpi.w #4,(gsp).w (beq
 	lea	(DfPO).w,a0
 .go	moveq	#0,d0
 	move.b	(a0),d0
+	cmp.w	#DF_CUSTOM,d0
+	beq.s	.done					;Custom takes no Auto Level
 	add.w	d1,d0
 	bmi.s	.done
-	cmp.w	#DF_STEPS-1,d0
+	cmp.w	#DF_TOP,d0
 	bhi.s	.done
 	move.b	d0,(a0)
 	bsr.w	DfWrite
@@ -478,6 +561,8 @@ DfPullTime							;cpu mod's CpuPull: d0 = the clock (seconds) a goalie is pulled
 	bsr.w	DfNow
 	cmp.w	#9,d0
 	blo.s	.s
+	cmp.w	#DF_TOP,d0
+	bhi.s	.s						;(Custom: the cpu mod's clock)
 	addi.w	#30,d1
 .s	move.w	d1,d0
 	move.l	(sp)+,d1
@@ -546,7 +631,12 @@ DfRecOpp							;PrintPlayerRecords, in place of andi.w #$FF,d0 / bsr.w AppendTea
 	lea	(DfTxt).w,a3
 	move.w	#6,(a3)					;String: its length (2 + the letters + the 0)
 	move.l	#$20530000,2(a3)		;" S"
-	cmp.w	#10,d0
+	cmp.w	#DF_CUSTOM,d0
+	bne.s	.n10
+	move.b	#'C',4(a3)				;" SC": Custom
+	clr.b	5(a3)
+	bra.s	.app
+.n10	cmp.w	#10,d0
 	blo.s	.one
 	move.w	#7,(a3)					;" S10"
 	move.b	#'1',4(a3)
@@ -582,6 +672,8 @@ DfSeasonGame						;season mod, a human season game starts (SeasonGameStart; no s
 	moveq	#0,d0
 	move.b	(DfSea).w,d0
 	bsr.w	DfSetCpu
+	cmp.w	#DF_CUSTOM,d0
+	beq.s	.x						;(Custom: not a step of the ladder)
 	cmp.b	(DfLow).w,d0
 	bhs.s	.x						;not lower
 	move.b	d0,(DfLow).w
@@ -607,8 +699,13 @@ DfStandText							;season mod, NHL STANDINGS (after its title): "Difficulty 6   
 .x	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-DfPrintStep							;print step d0 at printx / printy: Original, or its number. Keeps d0
-	tst.w	d0
+DfPrintStep							;print step d0 at printx / printy: Original, Custom, or its number. Keeps d0
+	cmp.w	#DF_CUSTOM,d0
+	bne.s	.nc
+	jsr	(printz).l
+	String	'Custom',0
+	rts
+.nc	tst.w	d0
 	bne.s	.n
 	jsr	(printz).l
 	String	'Original',0
@@ -630,3 +727,298 @@ DfPrintStep							;print step d0 at printx / printy: Original, or its number. Ke
 	movem.l	(sp)+,d0/a1
 	rts
 	ENDIF
+
+;	---- the Difficulty page (Abdul 2026-12-14: a Custom difficulty menu, with Catch-up, Auto Level and Ref Leans in it
+;	in place of their own setup lines) ----
+;	A on the setup menu's Difficulty line opens it: the Difficulty step, the Custom values (each -10 ... +10, used
+;	while the step is Custom; changing one picks Custom) and the three add-ons, which count on every step. Up / Down a
+;	row, Left / Right change it, Start or B back to the setup menu. Drawn with the boot screen's page (bootinfo's
+;	BiSetup, BiText: that mod is in every modded ROM), then the setup screen is built again.
+
+DfSetupKey							;GameSetUp, in place of moveq #1,d2 / btst #rbut,d1 (left / right next): A on
+									;the Difficulty line opens the page. Ends with that btst
+	btst	#abut,d1
+	beq.s	.k
+	move.l	d0,-(sp)
+	jsr	(SXReal).l				;d0 = this line's own number
+	cmp.w	#DfLine,d0
+	movem.l	(sp)+,d0				;(the flags kept)
+	bne.s	.k
+	bsr.w	DfPage
+	moveq	#0,d1					;(nothing more for this press)
+.k	moveq	#1,d2
+	btst	#rbut,d1
+	rts
+
+DF_ROWS	equ	16
+
+DfRows								;each row: its y, its kind (0 the step, 1 a Custom value: its DfCus byte, 2 an
+									;add-on: its handler number), its label
+	dc.b	3,0,0,0
+	dc.b	'DIFFICULTY',0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	7,1,0,0
+	dc.b	'CPU OFFENCE',0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	8,1,1,0
+	dc.b	'CPU DEFENCE',0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	9,1,2,0
+	dc.b	'CPU GOALIE',0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	10,1,3,0
+	dc.b	'CPU SPEED',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	12,1,8,0
+	dc.b	'YOUR OFFENCE',0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	13,1,9,0
+	dc.b	'YOUR DEFENCE',0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	14,1,10,0
+	dc.b	'YOUR GOALIE',0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	15,1,11,0
+	dc.b	'YOUR SPEED',0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	17,1,4,0
+	dc.b	'CPU SHOOTS MORE',0,0,0,0,0,0,0,0,0
+	dc.b	18,1,5,0
+	dc.b	'CPU HITS MORE',0,0,0,0,0,0,0,0,0,0,0
+	dc.b	19,1,6,0
+	dc.b	'CPU REACTS QUICKER',0,0,0,0,0,0
+	dc.b	20,1,7,0
+	dc.b	'CPU RIDES ITS STARS',0,0,0,0,0
+	dc.b	23,2,0,0
+	dc.b	'CATCH-UP',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	24,2,1,0
+	dc.b	'AUTO LEVEL',0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	25,2,2,0
+	dc.b	'REF LEANS',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+DF_ROWB	equ	28					;bytes a row
+
+DfStepNames							;the steps on the page (the small font has no lower case), 12 bytes each
+	dc.b	'ORIGINAL   ',0
+	dc.b	'1 HUMAN    ',0
+	dc.b	'2          ',0
+	dc.b	'3          ',0
+	dc.b	'4          ',0
+	dc.b	'5          ',0
+	dc.b	'6 PRO      ',0
+	dc.b	'7          ',0
+	dc.b	'8          ',0
+	dc.b	'9          ',0
+	dc.b	'10 ALL-STAR',0
+	dc.b	'CUSTOM     ',0
+
+DfPage								;the Difficulty page, until Start or B; then the setup screen again. Keeps every
+									;register
+	movem.l	d0-d7/a0-a6,-(sp)
+	bsr.w	DfRefresh
+	move	#$2500,sr
+	jsr	(forceblack).l
+	moveq	#$18,d0
+	jsr	(waitx).l
+	move	#$2700,sr
+	jsr	(BiSetup).l
+	lea	.t1(pc),a0				;the title and the headings
+	moveq	#38,d0
+	moveq	#3,d1
+	moveq	#1,d2
+	move.w	#$4000,d3				;(yellow)
+	jsr	(BiText).l
+	lea	.t2(pc),a0
+	moveq	#1,d1
+	moveq	#5,d2
+	move.w	#$2000,d3				;(green)
+	jsr	(BiText).l
+	lea	.t3(pc),a0
+	moveq	#3,d1
+	moveq	#22,d2
+	jsr	(BiText).l
+	lea	.t4(pc),a0
+	moveq	#27,d2
+	moveq	#0,d3
+	jsr	(BiText).l
+	clr.w	(DfRow).w
+	bsr.w	DfPageRows
+	move.w	#$18,(palcount).w		;fade in
+	moveq	#0,d6					;d6 = frames a direction has been held
+.lp	move	#$2500,sr
+	moveq	#4,d0
+	jsr	(waitx).l
+	move	#$2700,sr
+	move.w	d1,d7					;new presses
+	bne.s	.new
+	move.w	(waitxpad).w,d7			;none: a direction held for 12 frames repeats
+	andi.w	#$F,d7
+	beq.s	.lp0
+	addq.w	#4,d6
+	cmpi.w	#12,d6
+	blo.s	.lp
+	bra.s	.go
+.lp0	moveq	#0,d6
+	bra.s	.lp
+.new	moveq	#0,d6
+	move.b	d7,d0
+	andi.b	#$90,d0					;Start or B: back
+	bne.s	.out
+.go	move.w	(DfRow).w,d0
+	btst	#ubut,d7
+	beq.s	.n1
+	subq.w	#1,d0
+	bpl.s	.mv
+	moveq	#DF_ROWS-1,d0
+	bra.s	.mv
+.n1	btst	#dbut,d7
+	beq.s	.n2
+	addq.w	#1,d0
+	cmp.w	#DF_ROWS,d0
+	blo.s	.mv
+	moveq	#0,d0
+.mv	move.w	d0,(DfRow).w
+	bsr.w	DfPageRows
+	bra.s	.lp
+.n2	moveq	#1,d2
+	btst	#rbut,d7
+	bne.s	.ch
+	moveq	#-1,d2
+	btst	#lbut,d7
+	beq.w	.lp
+.ch	bsr.w	DfPageChange
+	bsr.w	DfPageRows
+	bra.w	.lp
+.out	move	#$2500,sr
+	jsr	(forceblack).l
+	moveq	#$18,d0
+	jsr	(waitx).l
+	bsr.w	DfSetupAgain
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+.t1	dc.b	'DIFFICULTY',0
+.t2	dc.b	'CUSTOM: USED WHEN DIFFICULTY IS CUSTOM',0
+.t3	dc.b	'ADD-ONS (ON EVERY STEP)',0
+.t4	dc.b	'LEFT RIGHT CHANGE    START OR B BACK',0
+	even
+
+DfPageChange						;the page's row DfRow by d2 (+1 / -1)
+	move.w	(DfRow).w,d0
+	mulu	#DF_ROWB,d0
+	lea	DfRows(pc),a0
+	adda.w	d0,a0
+	moveq	#0,d1
+	move.b	2(a0),d1				;its byte / handler
+	move.b	1(a0),d0
+	bne.s	.nstep
+	bra.w	DfChangeOption			;the step (and the battery)
+.nstep	cmp.b	#1,d0
+	bne.s	.addon
+	lea	(DfCus).w,a1			;a Custom value: -10 ... +10, and the step Custom
+	move.b	0(a1,d1.w),d0
+	add.b	d2,d0
+	cmp.b	#10,d0
+	bgt.s	.x
+	cmp.b	#-10,d0
+	blt.s	.x
+	move.b	d0,0(a1,d1.w)
+	bsr.w	DfRefresh				;a0 = this play mode's step byte
+	cmpi.w	#1,(OptPlayMode).w
+	beq.s	.w						;(Continue Playoffs: the run's step stays)
+	move.b	#DF_CUSTOM,(a0)
+	move.w	#DF_CUSTOM,(DfStep).w
+	moveq	#DF_CUSTOM,d0
+	bsr.w	DfSetCpu
+.w	bra.w	DfWrite
+.addon	moveq	#1,d2					;an add-on: On / Off
+	tst.w	d1
+	beq.w	DfCatchChange
+	subq.w	#1,d1
+	beq.w	DfAutoChange
+	bra.w	DfRefChange
+.x	rts
+
+DfPageRows							;every row of the page: its label and value, the cursor's row yellow, the Custom
+									;values grey while the step is not Custom
+	movem.l	d0-d7/a0-a2,-(sp)
+	lea	DfRows(pc),a2
+	moveq	#0,d7					;d7 = the row
+.row	moveq	#0,d3					;white
+	cmp.w	(DfRow).w,d7
+	bne.s	.nc
+	move.w	#$4000,d3				;the cursor: yellow
+.nc	move.w	(smallfontchars).w,-(sp)
+	cmpi.b	#1,1(a2)
+	bne.s	.ng
+	cmpi.w	#DF_CUSTOM,(DfStep).w
+	beq.s	.ng
+	tst.w	d3
+	bne.s	.ng
+	move.w	#BiGrey,(smallfontchars).w	;not in use: grey
+.ng	lea	4(a2),a0
+	moveq	#24,d0
+	moveq	#3,d1
+	moveq	#0,d2
+	move.b	(a2),d2
+	jsr	(BiText).l
+	lea	(DfTxt).w,a0			;the value
+	moveq	#0,d0
+	move.b	2(a2),d0
+	move.b	1(a2),d1
+	bne.s	.v1
+	lea	DfStepNames(pc),a0		;the step
+	move.w	(DfStep).w,d0
+	mulu	#12,d0
+	adda.w	d0,a0
+	bra.s	.pr
+.v1	cmp.b	#1,d1
+	bne.s	.v2
+	lea	(DfCus).w,a1			;a Custom value: "+3", "-10", "0", padded
+	move.b	0(a1,d0.w),d0
+	ext.w	d0
+	move.b	#' ',d1
+	tst.w	d0
+	beq.s	.s
+	move.b	#'+',d1
+	bpl.s	.s
+	move.b	#'-',d1
+	neg.w	d0
+.s	move.b	d1,(a0)+
+	cmp.w	#10,d0
+	blo.s	.one
+	move.b	#'1',(a0)+
+	subi.w	#10,d0
+.one	addi.b	#'0',d0
+	move.b	d0,(a0)+
+	move.b	#' ',(a0)+
+	clr.b	(a0)
+	lea	(DfTxt).w,a0
+	bra.s	.pr
+.v2	lea	(DfCatch).w,a1			;an add-on
+	add.w	d0,d0
+	lea	.off(pc),a0
+	tst.w	0(a1,d0.w)
+	beq.s	.pr
+	lea	.on(pc),a0
+.pr	moveq	#12,d0
+	moveq	#27,d1
+	moveq	#0,d2
+	move.b	(a2),d2
+	jsr	(BiText).l
+	move.w	(sp)+,(smallfontchars).w
+	lea	DF_ROWB(a2),a2
+	addq.w	#1,d7
+	cmp.w	#DF_ROWS,d7
+	blo.w	.row
+	movem.l	(sp)+,d0-d7/a0-a2
+	rts
+.off	dc.b	'OFF',0
+.on	dc.b	'ON ',0
+	even
+
+DfSetupAgain						;the setup screen built again after the page, on the same line (d7): GameSetUp's
+									;own steps
+	jsr	(setoptions).l
+	jsr	(PrintOptionNames).l
+	moveq	#0,d0
+	jsr	(MoveMenuFrame).l
+	jsr	(FixModeOptions).l
+	move.w	(HomeTeam).w,(setuphome).w
+	move.w	(HomeTeam).w,(logoteam).w
+	jsr	(DrawHomeBlock).l
+	move.w	(VisTeam).w,(setupvis).w
+	move.w	(VisTeam).w,(logoteam).w
+	jsr	(DrawVisBlock).l
+	move.w	#$18,(palcount).w
+	bclr	#dfng,(disflags).w		;fade in
+	rts

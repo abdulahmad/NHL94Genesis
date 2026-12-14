@@ -7,8 +7,8 @@
 ;	Music, CPU Opponent, Lines. Menu line d7 -> the line's own number (SXReal): Line Changes stays $10, CD Music $12, Fighting
 ;	$12+2*MSU, so the option variables, SXLines and the cartridge's code keep their numbers.
 
-SXCount	equ	MSU+FIGHT+CPU+3*DIFFICULTY+FOURLINES+ROSTERS	;the extra lines (ROSTERS: the rosters mod's Roster line,
-									;last; DIFFICULTY: the difficulty mod's 3 add-on lines)
+SXCount	equ	MSU+FIGHT+CPU+FOURLINES+ROSTERS	;the extra lines (ROSTERS: the rosters mod's Roster line, last; the
+									;difficulty mod's Catch-up, Auto Level and Ref Leans are on its own page, A on its line)
 SXEnd	equ	$12+2*SXCount			;the line after the last
 SXFirstMax	equ	3+SXCount			;setupfirstline's most (6 lines shown)
 SXFight	equ	$12+2*MSU				;Fighting's own number
@@ -34,10 +34,7 @@ SXLines								;each extra line from $12: its handler (ChangeOption: d7 the line
 	ENDIF
 	IF CPU
 	IF DIFFICULTY
-	dc.l	DfChangeOption,DfStep,DfValues	;(the difficulty mod's Difficulty line, in the CPU Opponent line's place,
-	dc.l	DfCatchChange,DfCatch,DfOffOn	;and its add-ons: Catch-up, Auto Level, Ref Leans)
-	dc.l	DfAutoChange,DfAuto,DfOffOn
-	dc.l	DfRefChange,DfRef,DfOffOn
+	dc.l	DfChangeOption,DfStep,DfValues	;(the difficulty mod's Difficulty line, in the CPU Opponent line's place)
 	ELSE
 	dc.l	CpuChangeOption,CpuLevel,CpuValues
 	ENDIF
