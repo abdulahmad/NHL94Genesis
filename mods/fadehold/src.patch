@@ -1,0 +1,35 @@
+diff --git a/src/engine/logic94.asm b/src/engine/logic94.asm
+index a3249c5..b89652a 100644
+--- a/src/engine/logic94.asm
++++ b/src/engine/logic94.asm
+@@ -6245,7 +6245,7 @@ puckfaceoff2						;face off control logic and general setup for action a3 = the
+ 	move.w	#$10E,d0				;sets minimum value in d0 to 10E
+ .time								;set the drop time
+ 	move.w	d0,temp1(a3)			;time for puck drop
+-	move.w	#$18,(palcount).w
++	jsr	(FadeHold).l			;fadehold: the fade-in waits until the face-off is drawn
+ 	movea.l	#fofdata2,a0			;second half of the big face off sprite data
+ 	move.w	#1,(a0)
+ 	move.w	#$8000,foattr(a0)
+@@ -6270,7 +6270,7 @@ puckfaceoff2						;face off control logic and general setup for action a3 = the
+ 	move.w	(SongNum).w,-(sp)
+ 	bsr.w	song
+ .restorestate						;restore the state
+-	move.w	#$18,(palcount).w
++	jsr	(FadeHold).l			;fadehold: the fade-in waits until the face-off is drawn
+ 	move	(sp)+,sr
+ 	movem.l	(sp)+,d0-d7/a0-a6
+ 	rts
+diff --git a/src/engine/video94.asm b/src/engine/video94.asm
+index dfad2b7..4cf3b72 100644
+--- a/src/engine/video94.asm
++++ b/src/engine/video94.asm
+@@ -11,7 +11,7 @@ VBlank								;Main vblank code for game play (VBint target, set by setupice and
+ 	movem.l	d0-d7/a0-a6,-(sp)
+ 	btst	#dfng,(disflags).w		;dfng: don't touch the vdp
+ 	bne.w	.nograph				;don't screw with vchip cause I'm using it
+-	bclr	#dfok,(disflags).w		;dfok
++	jsr	(FadeHoldVB).l			;fadehold: start a held fade-in once the face-off is drawn, then the bclr of dfok
+ 	beq.w	.01
+ 	bsr.w	DumpSprites
+ .01									;sprites sent when ready
