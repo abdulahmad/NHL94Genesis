@@ -74,6 +74,12 @@
     },
     {
       "env": "N4W_OT_SKATERS",
+      "file": "engine/hockey94.asm",
+      "find": "\tbsr.s\tResetClock\n",
+      "to": "\tbsr.w\tResetClock\t\t\t;nose4webovertime: .s is out of reach with the start hook\n"
+    },
+    {
+      "env": "N4W_OT_SKATERS",
       "file": "engine/penalty94.asm",
       "find": "\tmove.w\td1,tmap(a2)\t\t\t\t;tmap\n\trts\n",
       "to": "\tjmp\t(N4WOtAp).l\t\t\t\t;nose4webovertime: tmap, in overtime fewer\n"

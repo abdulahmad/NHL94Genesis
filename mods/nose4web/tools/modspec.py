@@ -1405,6 +1405,10 @@ MODS += [
              val('N4W_OT_SKATERS', 'n4w/overtime94.asm', 'N4WOtSkaters\tequ\t0', 'N4WOtSkaters\tequ\t{m}', vmap={'4': 1, '3': 2}),
              val('N4W_OT_SKATERS', 'engine/hockey94.asm', '\tbset\t#1,(sflags7).w\t\t\t;overtime\n',
                  '\tbset\t#1,(sflags7).w\t\t\t;overtime\n\tjsr\t(N4WOtStart).l\t\t\t;nose4webovertime: fewer skaters\n'),
+             # (the start hook's 6 bytes, with the msu mod's MsuPrimeFaceoff, put ResetClock out of StartPer's bsr.s reach (-132):
+             # a word branch, 2 bytes)
+             val('N4W_OT_SKATERS', 'engine/hockey94.asm', '\tbsr.s\tResetClock\n',
+                 '\tbsr.w\tResetClock\t\t\t;nose4webovertime: .s is out of reach with the start hook\n'),
              val('N4W_OT_SKATERS', 'engine/penalty94.asm', '\tmove.w\td1,tmap(a2)\t\t\t\t;tmap\n\trts\n',
                  '\tjmp\t(N4WOtAp).l\t\t\t\t;nose4webovertime: tmap, in overtime fewer\n'),
              val('N4W_OT_SKATERS', 'engine/penalty94.asm', '\taddq.w\t#1,tmap(a2)\t\t\t\t;one more on the ice\n',
