@@ -355,11 +355,29 @@ PcsLutOf							;d0 = team, d1 = 0 home / 1 away -> a4 = its slot table (stock sl
 .r	movem.l	(sp)+,d2-d3/a0-a2
 	rts
 
+PcsILutOf							;the same for the centre ice crest: the jersey's own table in PcsILut (iceLut.js), else
+	movem.l	d1-d3/a0-a2,-(sp)		;PcsLut's (the crest's tiles are in the stock home order whatever jersey is worn)
+	bsr.w	PcsPick					;d3 = jersey, d2 = bank (0 = base template)
+	lea	PcsILut,a4
+.s	move.w	(a4)+,d1
+	bmi.s	.none
+	cmp.w	d1,d3
+	beq.s	.hit
+	lea	32(a4),a4
+	bra.s	.s
+.hit	tst.w	d2
+	bne.s	.r
+	lea	16(a4),a4
+.r	movem.l	(sp)+,d1-d3/a0-a2
+	rts
+.none	movem.l	(sp)+,d1-d3/a0-a2
+	bra.w	PcsLutOf
+
 PcsNibH		equ	PALflag+$6F0		;8 bytes: the home slot table as DecompressGraphics' nibble remap table
 PcsNibV		equ	PALflag+$6F8		;8 bytes: the visitors'
-PcsNib								;d0 = team, d1 = 0 home / 1 away, a1 = 8 bytes: its slot table packed as a remap table
-	movem.l	d0-d2/a1/a4,-(sp)
-	bsr.w	PcsLutOf
+PcsNib								;d0 = team, d1 = 0 home / 1 away, a1 = 8 bytes: its centre ice slot table packed as a
+	movem.l	d0-d2/a1/a4,-(sp)		;remap table
+	bsr.w	PcsILutOf
 	moveq	#7,d2
 .n	move.b	(a4)+,d0
 	lsl.b	#4,d0

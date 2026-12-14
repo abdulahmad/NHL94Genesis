@@ -44,6 +44,14 @@ if (fs.existsSync(src) && !miss(src).length) {
 }
 // PcsNumExtra: the SSF2 templates in this data (one a 512 KB bank)
 fs.writeFileSync(path.join(dir, 'pcsextra.inc'), `PcsNumExtra\tequ\t${bankCount(dir)}\t\t\t\t\t;SSF2 templates (pcsprites.js: output/pcs/pcsbanks.bin's 512 KB banks)\r\n`);
+// the centre ice crest's own slot tables per jersey (iceLut.js: the jersey's colours, or the league's art/ice/jersey/maps.csv
+// pick, NHL9XStudio's Generated art page), only where they differ from PcsLut's
+{
+    const league = set === '93-94' ? null : path.resolve(process.env.LEAGUE_SET.split(';')[0].trim());   // (null: the cartridge's)
+    const ice = require('./iceLut').make(dir, league);
+    fs.writeFileSync(path.join(dir, 'pcsilut.bin'), ice.bytes);
+    if (ice.entries) console.log(`pcsprites: centre ice: ${ice.entries} jerseys with their own crest colours (${ice.picks} picked in art/ice/jersey/maps.csv)`);
+}
 // the crest maps, sparse (pcs94.asm .crest): a word offset per map from the table's start, then per map its tile's non-clear
 // bytes (2 pixels each) as (byte 0-31, left pixel's cell + 1, right pixel's cell + 1), and $FF. A frame's crest is built
 // in RAM at each frame change: this way only its few pixels are looked up (a crest has 11 of 64 on average)
