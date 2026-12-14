@@ -546,7 +546,13 @@ PcsFoAll							;d4 nonzero: a set was sent this frame. The visitor's whole set (
 .tn	dbf	d3,.tl
 	addq.w	#8,a4
 .n1	dbf	d6,.l1
-	tst.w	d4
+	move.w	(palcount).w,d0			;the fade held, black (fadehold's $8xxx): the rest of his set now,
+	andi.w	#$F000,d0				;no one sees the frame it takes
+	cmpi.w	#$8000,d0
+	bne.s	.nh
+	move.w	#179,d6
+	bra.s	.l2
+.nh	tst.w	d4
 	bne.s	.r
 	moveq	#4,d6					;then the rest of his set
 .l2	move.w	(PcsFoNP).w,d2
