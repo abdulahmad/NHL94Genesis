@@ -1,0 +1,32 @@
+diff --git a/src/decompress94.asm b/src/decompress94.asm
+index 8dd58b9..97aba20 100644
+--- a/src/decompress94.asm
++++ b/src/decompress94.asm
+@@ -9,8 +9,8 @@ DecompressGraphicsWithRemap			;DecompressGraphics, then return 8 bytes past the
+ DecompressGraphicsPlain				;Clear remapTablePtr, fall into DecompressGraphics
+ 	clr.l	(remapTablePtr).w
+ DecompressGraphics					;a2 = graphics data, d4 = start char. Returns d4 past the last char
+-	movem.l	d0-d1/a0-a6,-(sp)
+-	movea.l	a2,a0					;a0 = compressed data
++	jmp	(LmDecompress).l		;loadmusic: the music's vblank runs while the tiles unpack (its first two lines there)
++DecompressGraphicsBody
+ 	move.w	d4,d1
+ 	asl.w	#5,d1					;d1 = vram address of start char
+ 	move.w	(a0)+,d0				;tile count
+diff --git a/src/engine/middle94.asm b/src/engine/middle94.asm
+index 84c5475..cc503d2 100644
+--- a/src/engine/middle94.asm
++++ b/src/engine/middle94.asm
+@@ -716,8 +716,10 @@ setVram								;initialize all necesary video parameters based on my variables.
+ setVram_0							;second half of setVram without the fade: clear vram and set the VDP
+ 									;registers from disflags, Map1col, VmMAP1-3, VSPRITES and VSCRLPM.
+ 									;Falls in from setVram, called from EASportsScreen and HiScoreScreen
+-	move.w	(disflags).w,-(sp)
+-	bset	#dfng,(disflags).w
++	jmp	(LmSetVram).l			;loadmusic: the music's vblank runs while VRAM clears (its first two lines there)
++	nop
++	nop
++setVram_0Body
+ 	VmInc	2
+ 	clr.w	d0
+ 	bsr.w	Vmaddr					;vram address 0, a0 = Vdata
