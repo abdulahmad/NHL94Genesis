@@ -59,11 +59,14 @@ def _season(d):
     m = re.search(r'\d{4}-\d{2}', _ini(d, 'name'))
     return m.group(0) if m else os.path.basename(os.path.normpath(d))[:15]
 def os_label(own, season):
-    """the selector's name (14 characters at most, the ROM's field): 'Away 2025-26', else 'Away 25-26', else 'Alternate '26'
-    (the season's last year), else the name's words that fit + ' 25-26'"""
+    """the selector's name (14 characters at most, the ROM's field): 'Away 2025-26', else 'Away 25-26', else 'Alt 25-26' for
+    Alternate (Abdul 2026-12-13), else the name's words that fit + ' 25-26'"""
     own = ''.join(ch for ch in own if 32 <= ord(ch) < 127).strip()
     full = re.fullmatch(r'(\d{2})(\d{2})-(\d{2})', season)
-    forms = [season] + ([season[2:], "'" + full.group(3)] if full else [])
+    forms = [season] + ([season[2:]] if full else [])
+    for f in forms:
+        if len(own) + 1 + len(f) <= 14: return f'{own} {f}'
+    if own.split()[0] == 'Alternate': own = 'Alt' + own[len('Alternate'):]
     for f in forms:
         if len(own) + 1 + len(f) <= 14: return f'{own} {f}'
     f = forms[1] if full else season[:6]
