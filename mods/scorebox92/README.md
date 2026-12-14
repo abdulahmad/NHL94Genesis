@@ -12,10 +12,23 @@ Each logo is 16 x 16 pixels (4 tiles), made at build by `scoreBox92.js`:
    fitted by its outline, 8 x 8 samples a pixel in linear light, a grey rim when its edge is mostly dark, a little
    sharpening). The logo fills 15 of the 16 pixels; one that gets the rim fills 14, so the rim stays round (the
    1993-94 Bruins and today's Kraken). The all-star teams' boxy shields get no rim.
-2. Each 8 x 8 tile then takes the palette line that draws it best: the team's own colours (palette line 2 for the home
+2. A league's full-colour logo is then made firmer (`boxLogo`, 2026-12-14: Edmonton's came out grey). The average of
+   step 1 turns a thin navy line on white into lavender grey. So the logo's own colours are found first
+   (`keyColours`: its opaque pixels' colours, near ones joined in CIE Lab, under 1% of the logo or an anti-aliased
+   blend of two others left out), and each averaged pixel is moved onto the nearest blend of two of them and pushed
+   toward the blend's stronger end (`firmUp`). A blend with black keeps its in-between grey, which is what draws a
+   thin light outline on the black box. The cartridge's 1993-94 logos in `logos/` stay as they are.
+3. Each 8 x 8 tile then takes the palette line that draws it best: the team's own colours (palette line 2 for the home
    team's home colours, line 3 for the visitors' away colours; greys never take the skin colours 6, 7 and 14), the
    crowd's line 1 or the rink's line 0 (not its glimmer colour, which `ice-white` changes). Each pixel takes the
-   nearest colour of that line. No palette changes during play, so nothing costs time.
+   nearest colour of that line by CIE Lab distance (2026-12-14; it was "redmean", which let a light grey stand in for a
+   pale colour, so tiles took the rink's greys), and a dark logo colour does not take black, the box's own colour. The
+   tile's line is the one with the least summed distance. No palette changes during play, so nothing costs time.
+4. With the PC-style jerseys mod (`pcsprites`), the team's palette lines hold its jersey template's 16 colours, not
+   the team's own colours the logo was drawn in (Florida's came out red and pink, 2026-12-14). So `Sb92Load` maps each
+   pixel of a tile on the team's line through that jersey's slot table (`PcsLutOf`, the table the centre ice crest is
+   drawn through: each team colour to the template's nearest) into a buffer on the stack and DMAs the buffer. Without
+   `pcsprites` (`PCSPR` = 0) the tiles go straight from the ROM, as before.
 
 Where the full-colour logos come from:
 
@@ -33,7 +46,7 @@ The 26 files in `logos/` are made in two steps. Nothing but the 16 x 16 results 
 | # | Command | Reads | Writes |
 | --- | --- | --- | --- |
 | 1 | `python3 mods/scorebox92/tools/fetchLogos.py OUT` (needs `pip install cairosvg pillow numpy` and network access) | nhl.com's standings of 1994-03-01 (`api-web.nhle.com`), which name each team's logo that season, and those SVGs (`assets.nhle.com`; the dark-background one where nhl.com has one in more than one colour) | `OUT/1993-94_TEAM.png`: each logo full colour, 96 x 96, clear round it (rendered 1024 wide, the trademark marks cleared, fitted into 92 x 92 at 8 times the size, averaged 8 x 8 in linear light); `OUT/svg/` caches the downloads |
-| 2 | `node mods/scorebox92/scoreBox92.js --logos OUT` | `OUT/1993-94_TEAM.png` (or `OUT/TEAM.png`; any size, transparent background) | `logos/TEAM.png`: `crestShrink` (step 1 above), opaque over black, 16 x 16 RGBA, written by `png.js` `writePng` |
+| 2 | `node mods/scorebox92/scoreBox92.js --logos OUT` | `OUT/1993-94_TEAM.png` (or `OUT/TEAM.png`; any size, transparent background) | `logos/TEAM.png`: `crestShrink` (step 1 above; not step 2), opaque over black, 16 x 16 RGBA, written by `png.js` `writePng` |
 
 Checked 2026-12-08: step 1 gives the same 96 x 96 PNGs byte for byte as the ones the logos were first made from, and step 2
 gives today's 26 `logos/*.png` byte for byte. The all-star teams' logos are not in `logos/`: the build takes them from the
@@ -53,4 +66,5 @@ cartridge's own setup screen logo (`cartLogo`, no rim).
   for 37.
 
 Checked in Genesis Plus GX: the cartridge's league, today's 37-team league with `expansion`, the all-mods ROM, the
-pause menu's stats screens and the instant replay (the box comes back after each).
+pause menu's stats screens and the instant replay (the box comes back after each). 2026-12-14: Recommended current
+(4 MB, with `pcsprites`), every one of its 37 teams' home and away logos in a game.
