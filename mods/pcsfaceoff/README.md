@@ -17,5 +17,12 @@ logo for that jersey, 10 x 8, turned 40 degrees clockwise, cut where the arm, gl
   (`"includeWindow"`: past the pool, may pass `$300000`; read with SSF2 windows 6 and 7 home). When both takers shoot the same
   way the visitor's frame of the moment goes in the other hand's chars (no one shows them), and `PcsFoTile` points his pieces
   there. No VRAM is added: plane B's map starts right after the close-up's chars.
+- Rink colours (setting "Crest colours", Abdul 2026-12-14; Jersey and rink in the Recommended presets): logo colours the
+  jersey has nothing close to are drawn in the rink's own colours (palette line 0), as the Studio's Generated art page shows
+  them. fo7 writes those pixels per jersey half (`pcsforink.bin`, 384 bytes a half, 3 frames of 4 tiles) and where they go
+  (`pcsforkxy.bin`); `PcsFoRink` sends the taker's frame to chars `$7C0`-`$7C3` (home) / `$7C4`-`$7C7` (visitor) at `$F800`
+  (past the window map, free in the close-up) and `PcsFoRkSpr` draws one 16 x 16 sprite over his crest, following his frame
+  and flip. Jersey only = the crest as before (`pcsfocr0.bin`). With the PC disc missing, the build remakes just the crests
+  (`tools/focrest.py`) from the step-5 data already there.
 - RAM `PALflag+$F00`-`$191F` (docs/MODS.md "Mods and RAM").
 - The native port does the same in `mods/pcsprites.c` (`pcs_fo_men`, Game row "Face-off close-up").

@@ -8,3 +8,6 @@ PcsFoJtT							;per jersey 2 x 64 bytes: logical colour -> slot (his SSF2 templa
 PcsFoCrB							;the crest lists (PcsFoCrH points into them): word nibble number in a block, byte slot,
 	incbin	..\output\pcs\pcsfocrb.bin	;byte 0; $FFFF ends
 	even
+PcsFoRkB							;the rink crest sprites' tiles (PcsFoRkH points into them): per jersey half 3 frames x 4 chars
+	incbin	..\output\pcs\pcsforkb.bin	;(2 x 2, column first), palette line 0
+	even
