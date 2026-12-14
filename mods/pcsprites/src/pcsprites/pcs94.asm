@@ -262,7 +262,8 @@ PcsPick								;d0 = team, d1 = 0 home / 1 away -> a0 = its 16 colours, a2 = fra
 	rts
 
 ;	Jersey numbers: team x 2 + 0 home / 1 away, then every team's alternates (PcsAlts: the first one's number, how
-;	many). The controller setup's selector (PcsJsStart ...) picks one for each side, kept with its team in PcsJTeam.
+;	many). The controller setup's selector (PcsJsStart ...) picks one for each side, kept with its team in PcsJTeam
+;	for that game only (PcsJsReset clears it at the next game's controller setup).
 PcsJersey							;d0 = team, d1 = 0 home / 1 away -> d3 = the jersey that side wears. Uses d2 / a1
 	move.w	d0,d3
 	add.w	d3,d3
@@ -1535,6 +1536,11 @@ PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, f
 ;	---- the controller setup's jersey selector (season mod's screen, when this mod is in: PCSPRITES). Visitors on the
 ;	left (their banner at x 3), home on the right (x $1A); each side's skater (frame PcsJFrame in the jersey) at the
 ;	screen edge (NHL 95 PC's anthem skater) in line 2 (home) / 3 (visitors), the jersey's name on row 9 under the banner between yellow arrows
+
+PcsJsReset							;the start of each game's controller setup (SetContTeams), in every Play Mode: no jersey
+									;picked, so the selector opens on home and away (a pick never carries into the next game)
+	clr.l	(PcsJTeam).w
+	rts
 
 PcsJsStart							;the screen is set up: first choices, the white font, both sides (code past 2 MB)
 	bsr.w	PcsRomIn

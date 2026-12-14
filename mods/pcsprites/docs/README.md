@@ -32,7 +32,7 @@ steps through Home, Away and the team's alternates. The screen moves for it: ban
 skater (NHL 95 PC's anthem frame 369 drawn in the jersey's template, as its in-game sprites: pcsanthem.bin, picked by pcsalut.bin) at the screen edge in palette line 2 (home) / 3 (visitors), the jersey's name on
 row 9 under the banner, pads stacked in their column from row 11. Lines 2 and 3 hold the skaters, so the pads and
 numbers are loaded through remaps into colours the screen leaves free in lines 0 and 1. The season file tests the
-`PCSPR` define (SNASM /e names are at most 8 letters). The choice is kept with its team and side (PcsJTeam/PcsJSel);
+`PCSPR` define (SNASM /e names are at most 8 letters). The choice is kept with its team and side (PcsJTeam/PcsJSel) for that game only: each game's controller setup, in every Play Mode, opens on home and away again (PcsJsReset, from SetContTeams);
 PcsPick uses it everywhere (players, box men, crest, centre ice colours, benches). The face-off close-up and the box
 doors keep the home/away pair's joint table (pcsfolut.bin), so an alternate there is the nearest of its colours. Without the
 season mod there is no selector (each side wears its own jersey).
