@@ -26,6 +26,8 @@ const ECHO_VEL = 0.45;
 const ECHO_CH = 6;
 const FM_VOICES = 5;
 const ORGAN_PATCH = 11;
+const HELD_FRAMES = 12;       // an organ note held this long or longer ...
+const HELD_BOOST = 16;        // ... keys on this much louder (2 steps of the driver's volume table: about 3 dB)
 
 function parse(buf) {
     // -> { events: [{t, st, a, b}] } with absolute frame times, filler dropped
@@ -116,7 +118,27 @@ function diverge(a, b) {
     return -1;
 }
 
+// Held organ notes louder: the cartridge's patch 11 swells while a note is held (its carriers' slower attack), so its
+// long notes sound about 2-3 dB louder than its short ones; the Hammond is level from the first frame, so without this
+// the long notes (e.g. $3F's held octaves) come out about 3 dB quieter than on the cartridge. A note of the organ
+// channels held HELD_FRAMES or longer keys on HELD_BOOST louder (at most 127); short notes keep their velocity.
+function louderHeld(events) {
+    const organCh = new Set();
+    for (const e of events) if ((e.st & 0xF0) === 0xC0 && e.a === ORGAN_PATCH) organCh.add(e.st & 15);
+    const out = events.map((e) => ({ ...e }));
+    const open = new Map();
+    for (const e of out) {
+        const ch = e.st & 15;
+        if (!organCh.has(ch)) continue;
+        const k = `${ch}:${e.a}`;
+        if (isOn(e)) open.set(k, e);
+        else if (isOff(e) && open.has(k)) { const s = open.get(k); open.delete(k); if (e.t - s.t >= HELD_FRAMES) s.b = Math.min(127, s.b + HELD_BOOST); }
+    }
+    return out;
+}
+
 function addEcho(events) {
+    events = louderHeld(events);
     const organCh = new Set();
     for (const e of events) if ((e.st & 0xF0) === 0xC0 && e.a === ORGAN_PATCH) organCh.add(e.st & 15);
     // notes of the organ channels
@@ -191,7 +213,7 @@ function endDelayOf(buf) {
     return last;
 }
 
-module.exports = { HAMMOND, ECHO_DELAY, ECHO_VEL, ECHO_CH, FM_VOICES, ORGAN_PATCH, parse, addEcho, write, endDelayOf, voiceSim, merge, diverge };
+module.exports = { HAMMOND, ECHO_DELAY, ECHO_VEL, ECHO_CH, FM_VOICES, ORGAN_PATCH, HELD_FRAMES, HELD_BOOST, louderHeld, parse, addEcho, write, endDelayOf, voiceSim, merge, diverge };
 
 if (require.main === module) {
     fs.mkdirSync(OUT, { recursive: true });

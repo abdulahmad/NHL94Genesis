@@ -16,6 +16,10 @@ reads them:
   key-on takes, the ageing, and the driver's habit of taking voice 0 when the oldest voice already has the patch): it
   stays only if the tune's own notes hold their voices exactly as on the cartridge, frame by frame, else it is cut
   where it would first change them, or dropped. Channel 7 (PCM drums in some tunes) is left alone.
+- Held notes key on louder: an organ note held 12 frames or more gets 16 more velocity (2 steps of the driver's volume
+  table, about 3 dB). The cartridge's patch swells while a note is held (its carriers' slower attack), about 2-3 dB over
+  its short notes; the Hammond is level from the first frame, so its held notes (e.g. `$3F`'s octaves) were about 3 dB
+  quieter than the cartridge's (Abdul heard it). Short notes keep their velocity (they already match the cartridge).
 - v2 (2026-12-14): the first fit only counted the tune's notes, so it missed tunes that key a frame's new notes on
   before the old ones off, and which voice a 6-note chord steals. 32 of the 72 tunes lost or swapped notes of their
   own (Abdul heard `$3F`'s quiet octaves at 4.1 s and 7.1 s; NHL9XStudio's Check notes lists them). With v2 none do
