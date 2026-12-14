@@ -14,7 +14,7 @@
 ;	VRAM a tile at a time, interrupts off (PcsFoQs), and his crest tiles made the same way into RAM at load. Both tables
 ;	are in fodata94.asm (mod.json "includeWindow": past the pool, it may pass $300000), read with SSF2 windows 6 and 7 home.
 
-PcsFoRam	equ	PALflag+$F00		;to $1503
+PcsFoRam	equ	PALflag+$F00		;to $191F
 PcsFoBlk0	equ	PcsFoRam			;2 longs: each side's block of 151 tiles
 PcsFoHome	equ	PcsFoRam+8			;2 bytes: nonzero = his block is read with the windows home (a base template)
 PcsFoOK		equ	PcsFoRam+$A			;word: 'FO' once PcsFoInit set this up
@@ -31,6 +31,10 @@ PcsFoDn		equ	PcsFoRam+$500		;word: entries in PcsFoDl for VBlank (PcsFoDma clear
 PcsFoDb		equ	PcsFoRam+$502		;word: entries being added (PcsFoMen)
 PcsFoJt0	equ	PcsFoRam+$504		;2 longs: each side's jersey table (PcsFoJtT + 128 x jersey, + 64 for a base template)
 PcsFoTmp	equ	PcsFoRam+$520		;32 bytes: a tile being made (PcsFoQs)
+PcsFoBo		equ	PcsFoRam+$61E		;word: bytes used in PcsFoBt this frame
+PcsFoBt		equ	PcsFoRam+$620		;32 tiles, to $191F: the visitor's packed frame, made here and sent in the vertical
+									;blank with the sprite table that shows it (PcsFoPack)
+PcsFoMaxBt	equ	32
 PcsFoMaxCt	equ	12					;(pcsfaceoff.js checks every crest fits)
 PcsFoMaxPk	equ	16
 PcsFoMaxDl	equ	48
@@ -312,7 +316,8 @@ PcsFoPack							;both takers of one hand (d7 = the set): the visitor's frame of 
 .a	cmp.b	1(a0),d0
 	bne.s	.b
 	st	1(a0)
-.b	movea.l	(PcsFoBlk0+4).w,a2		;the visitor's block
+.b	clr.w	(PcsFoBo).w				;(the packed chars show the old frame until the vertical blank: made in RAM, sent then)
+	movea.l	(PcsFoBlk0+4).w,a2		;the visitor's block
 	moveq	#1,d5
 	movea.l	#FaceOffSprites,a4
 	adda.l	jimdata(a4),a4
@@ -359,7 +364,7 @@ PcsFoPack							;both takers of one hand (d7 = the set): the visitor's frame of 
 	lsl.w	#5,d0
 	lea	0(a2,d0.w),a0
 	move.w	d4,d0
-	bsr.w	PcsFoQs
+	bsr.w	PcsFoBq
 .x1	addq.w	#8,a4
 .n1	dbf	d6,.l1
 	move.b	d7,(PcsFoCopy).w
@@ -390,6 +395,38 @@ PcsFoPkCr							;a visitor's piece packed: d2 = its first tile, d1 = its packed 
 .nx	lea	32(a0),a0
 .n	dbf	d3,.l
 	movem.l	(sp)+,d0-d5/a0-a3
+	rts
+
+PcsFoBq								;a0 = place x 32 in side d5's block, d0 = tiles, d1 = char: made in his colours into PcsFoBt
+	movem.l	d0-d7/a0-a1,-(sp)		;and put on the frame's DMA list (a5), so they reach VRAM in the vertical blank that shows
+	move.w	(PcsFoBo).w,d2			;them (written at once they tore the frame on screen: the old frame's sprites use these
+	move.w	d0,d3					;chars, Abdul 2026-12-13). No room: written at once (PcsFoQs)
+	lsl.w	#5,d3
+	add.w	d2,d3
+	cmpi.w	#PcsFoMaxBt*32,d3
+	bls.s	.ok
+	movem.l	(sp)+,d0-d7/a0-a1
+	bra.s	PcsFoQs
+.ok	move.w	d3,(PcsFoBo).w
+	move.l	a0,d6
+	lsr.l	#5,d6					;the first tile's place
+	move.w	d0,d7
+	movea.w	#(PcsFoBt-M68K_RAM),a0
+	adda.w	d2,a0
+	movea.l	a0,a1
+	bra.s	.n
+.l	move	sr,-(sp)
+	move	#$2700,sr
+	move.w	d6,d0
+	bsr.w	PcsFoMk					;-> (a0)+
+	jsr	(PcsWinBack).l
+	move	(sp)+,sr
+	addq.w	#1,d6
+.n	dbf	d7,.l
+	movea.l	a1,a0
+	movem.l	(sp),d0-d1
+	bsr.w	PcsFoQ
+	movem.l	(sp)+,d0-d7/a0-a1
 	rts
 
 PcsFoQs								;a0 = place x 32 in side d5's block, d0 = tiles, d1 = char: made in his colours and written
