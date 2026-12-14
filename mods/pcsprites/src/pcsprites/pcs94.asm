@@ -37,7 +37,7 @@ MapRomWanted	=	lognametext		;byte: how many readers want the ROM at $200000 (an 
 									;SramWanted is set and this is 0
 SramWanted	=	lognametext+2		;byte: save RAM users at work (savemap94.asm: SramIn / SramOut)
 PcsAF2		=	lognametext+1		;byte: addframe2 has the ROM mapped (PcsFrameTable -> PcsAF2Exit)
-PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
+PcsFightInj	equ	SPFPen-SPFgloves+1	;the fight mod's Fight93Inj (its first bleeding frame: 25, after the gloves and fight frames)
 	include	..\output\pcs\pcsnum.inc		;PcsNumBase: the base templates (7, or 4 for a cart shared with other mods)
 ;	PcsNumExtra: the SSF2 templates (pcsprites.js counts the data's 512 KB banks: 12 for a 10 MB ROM, 56 for 32 MB)
 	include	..\output\pcs\pcsextra.inc
@@ -1332,9 +1332,9 @@ PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartr
 .h	beq.s	.x
 	cmpa.l	(PcsCartFL).w,a2
 	beq.s	.s
-	cmpi.w	#PcsFightInj,d4			;the fight mod's: 1-23 = 354-376, from 24 = 845 on
+	cmpi.w	#PcsFightInj,d4			;the fight mod's: 1-24 = SPFgloves-SPFPen-1 (353-376), from 25 = 845 on
 	bhs.s	.i
-	addi.w	#353,d4
+	addi.w	#SPFgloves-1,d4
 	bra.s	.s
 .i	addi.w	#845-PcsFightInj,d4
 .s	movea.l	d5,a2

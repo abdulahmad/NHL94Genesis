@@ -39,7 +39,7 @@ season mod there is no selector (each side wears its own jersey).
 ## Frames
 
 1-844 the cartridge's frames, 845-856 NHLPA 93's bleeding frames (fight mod), 857-912 NHL 95 PC's shot blocks.
-With the fight mod its own frame numbers (1-23 fights, 24+ bleeding) are turned back into these.
+With the fight mod its own frame numbers (1 the gloves on the ice, 2-24 fights, 25+ bleeding) are turned back into these.
 
 ## SSF2
 
