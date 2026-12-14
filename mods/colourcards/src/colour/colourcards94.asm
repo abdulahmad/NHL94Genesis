@@ -34,7 +34,13 @@ CcUnpack							;UnpackPicture a2: a colour photo for it? ne: made in picturebuf,
 	movea.l	#picturebuf,a1
 	move.w	30(a0),(a1)+
 	lea	32(a0),a0
+	if	LOADMUSIC
+	move.l	#CcLmFix,(LmFix).w		;loadmusic: the music steps on while it unpacks (windows put back after the organ)
+	pea	(CcInflate).l
+	jsr	(LmRun).l
+	else
 	bsr.w	CcInflate
+	endif
 	bra.s	.done
 .tab	lea	(CcTable).l,a0			;else a grey picture with a colour one (CcTable)
 .find	move.l	(a0)+,d0
@@ -174,6 +180,16 @@ CcMapRom							;the ROM past 2 MB in (interrupts off around it: the caller's). M
 	addq.b	#1,(lognametext).w		;MapRomWanted
 	move.b	#0,(CcMapper).l
 .x	rts
+	if	LOADMUSIC
+CcLmFix								;LmVBlank after the music, while CcInflate reads: the organ's stream reader put windows 6 and 7
+									;back to the templates' banks (PcsWinRe); a photo may sit there, so home again. The
+									;ROM stays mapped (MapRomWanted is still counted for CcInflate)
+	if	PCSPR
+	jmp	(PcsWinHome).l
+	else
+	rts
+	endif
+	endif
 CcMapRam							;the save RAM back if the main code wants it (SramWanted) and no other reader
 									;wants the ROM; with PC sprites, windows 6 and 7 back to their templates' banks
 	if	PCSPR

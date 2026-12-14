@@ -228,14 +228,12 @@ CdLicenseScreen						;The license page over the goalie, 10 s or a button, then a
 	move.w	#$F000,(VmMAP3).w
 	jsr	(forceblack).l			;fade the title out first
 	move	#$2700,sr
-	jsr	(setVram_0).l
-	lea	(CdPageLicense).l,a3
-	bsr.w	CdLoadPage
-	move.w	#$C000,d6
-	move.w	#256,d7
-	moveq	#0,d1
-	moveq	#28,d2
-	bsr.w	CdPageNames
+	if	LOADMUSIC
+	pea	(CdLicensePage).l		;loadmusic: the title song steps on while the page is made
+	jsr	(LmRun).l
+	else
+	bsr.w	CdLicensePage
+	endif
 	move.w	#$18,(palcount).w		;fade in
 	move	#$2500,sr
 	move.w	#$96,(seed).w			;$96 x 4 frames
@@ -248,5 +246,15 @@ CdLicenseScreen						;The license page over the goalie, 10 s or a button, then a
 .ex	jsr	(forceblack).l			;fade out
 	move	#$2700,sr
 	rts
+
+CdLicensePage						;CdLicenseScreen: clear VRAM, the license page's tiles, colours (palfadenew) and names
+	jsr	(setVram_0).l
+	lea	(CdPageLicense).l,a3
+	bsr.w	CdLoadPage
+	move.w	#$C000,d6
+	move.w	#256,d7
+	moveq	#0,d1
+	moveq	#28,d2
+	bra.w	CdPageNames
 
 	include	cdmods\screensdata94.asm

@@ -393,10 +393,22 @@ PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first
 ;	The box doors (267, wood only) stay shared: through the pair's joint table.
 
 PcsBenchFix							;called before the crest, right after the rink tiles load (PcsHomeGfx)
+	if	LOADMUSIC
+	clr.l	(LmFix).w				;loadmusic: the music steps on while the benches are drawn (about 12 frames, interrupts
+	pea	(PcsBenchFix0).l		;off: the rink loads)
+	jmp	(LmJump).l
+PcsBenchFix0
+	endif
 	movem.l	d0-d7/a0-a5,-(sp)
 	moveq	#0,d6					;no crest hold copies
 	bra.s	PcsBenchGo
 PcsBenchFixHold						;the same for the full-circle crest (expansion XLoadHomeTeamGfx), after XIceFree: a
+	if	LOADMUSIC
+	clr.l	(LmFix).w
+	pea	(PcsBenchFixHold0).l
+	jmp	(LmJump).l
+PcsBenchFixHold0
+	endif
 	movem.l	d0-d7/a0-a5,-(sp)		;bench tile the crest overwrites lives on at its copy at char XIceHold
 	moveq	#1,d6
 PcsBenchGo

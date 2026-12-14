@@ -37,6 +37,7 @@
         "deluxetitle",
         "msu",
         "organ",
+        "loadmusic",
         "segacd-ealogo",
         "segacd-screens",
         "segacd-colours",
@@ -97,6 +98,7 @@
         "deluxetitle",
         "msu",
         "organ",
+        "loadmusic",
         "segacd-ealogo",
         "segacd-corners",
         "segacd-psbox",
@@ -136,6 +138,7 @@
         "season",
         "msu",
         "organ",
+        "loadmusic",
         "fight",
         "teamblock",
         "scorebox92"
