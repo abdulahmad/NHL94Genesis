@@ -1,0 +1,80 @@
+diff --git a/src/front/title94.asm b/src/front/title94.asm
+index 7b581b4..91dd45f 100644
+--- a/src/front/title94.asm
++++ b/src/front/title94.asm
+@@ -4,6 +4,8 @@ TitleScreen							;the title screen (TitleScreenImg, NHLShieldImg, PAlogoImg, Ti
+ 									;the vblank VBlank_TitleScreen, song $78, then the
+ 									;scrolling credits (Credits, CreditsPages text; CreditsPrintRow,
+ 									;CreditsWait) until start. Called from Opening
++	jmp	(DeluxeTitleScreen).l	;the NHL 94 Deluxe Edition title (mods/deluxetitle); the stock title below is not built
++	if 0						;(the stock title, its vblank and line scroll: unused with the Deluxe title)
+ 	move	#$2700,sr				;interrupts off
+ 	move.w	(HVcount).l,(seed).w	;seed the random numbers from the beam position
+ 	move.w	(HVcount).l,(seed+2).w
+@@ -157,6 +159,7 @@ TitleScreen							;the title screen (TitleScreenImg, NHLShieldImg, PAlogoImg, Ti
+ 	tst.w	2(a1)					;until the end marker
+ 	bpl.s	.loop3
+ 	rts
++	endif
+ CreditsPrintRow						;Credits: clear the row below the screen (Vscroll / 8 + $1C) and print the
+ 									;Strings from a1 centred there
+ 	move.w	(Vscroll).w,d0
+@@ -201,6 +204,7 @@ CreditsWait							;Credits: wait for Vcount, run the clampcounter count down; st
+ 	addq.w	#4,sp					;start: drop the caller's return address and leave his loop too
+ .x									;exit (also the end of the code above)
+ 	rts
++	if 0						;(VBlank_TitleScreen, CreditsLineScroll, CreditsScrollStep: the Deluxe title has its own)
+ VBlank_TitleScreen					;TitleScreen vblank: line scroll table (SortCords) and Vscroll,
+ 									;sprites, cramfade, CreditsScrollStep, p_music_vblank
+ 	movem.l	d0-d7/a0-a6,-(sp)
+@@ -282,3 +286,4 @@ CreditsScrollStep					;Credits: line scroll step, every TempWord2 frames
+ 	dbf	d0,.loop					;loop
+ 	movem.l	(sp)+,d0-d2/a0
+ 	rts
++	endif
+diff --git a/src/graphics94.asm b/src/graphics94.asm
+index 66adabf..b629be1 100644
+--- a/src/graphics94.asm
++++ b/src/graphics94.asm
+@@ -699,7 +699,7 @@ NHLPALogoMap						;read in the high ROM near NoNameTxt and by SkipOtherUserName
+ 	incbin	..\Extracted\NHL94\Graphics\NHLPALogo.map.jim
+ 	even
+ StanleyCupSprite					;PlayoffScreen and DrawPlayoffSprite
+-	incbin	..\Extracted\NHL94\Graphics\StanleyCup.anim
++	incbin	..\Extracted\NHL94\Graphics\StanleyCup.anim,0,$12E0	;mods/deluxetitle: without the High Score Productions background after it (4032 bytes)
+ 	even
+ HiScoreImg						;HiScoreScreen (high ROM)
+ 	incbin	..\Extracted\NHL94\Graphics\HiScoreImg.map.jim
+diff --git a/src/ui94.asm b/src/ui94.asm
+index 9ce2a42..d09148e 100644
+--- a/src/ui94.asm
++++ b/src/ui94.asm
+@@ -299,6 +299,8 @@ DrawPlayoffSprite					;The StanleyCupSprite sprite at playoffspritex / playoffsp
+ 	rts
+ HiScoreScreen						;vb2, the bitmap and HiScoreImg, then wait up to $50 * 4 frames or a
+ 									;button (waitx). Called from Begin (attract mode)
++	rts						;mods/deluxetitle: no High Score Productions page (the Deluxe title credits them); the stock screen below is not built
++	if 0
+ 	move.l	#vb2,(VBint).w			;plain vblank
+ 	bclr	#df32c,(disflags).w		;40 cell mode
+ 	move.w	#5,(Map3col).w			;map layout of this screen
+@@ -356,6 +358,7 @@ HiScoreScreen						;vb2, the bitmap and HiScoreImg, then wait up to $50 * 4 fram
+ .0									;timed out or a button
+ 	move	#$2700,sr				;interrupts off
+ 	rts
++	endif
+ GetTeamStruct						;a2 = tmstruct, or awtmstruct when team d2 is not tmteam of tmstruct.
+ 									;Called from PrintStartingLine
+ 	movea.l	#tmstruct,a2
+diff --git a/src/main94.asm b/src/main94.asm
+--- a/src/main94.asm
++++ b/src/main94.asm
+@@ -39,7 +39,7 @@
+ 	dc.l	IRQ7					; 25 ($64) level 1, not used
+ 	dc.l	IRQ7					; 26 ($68) level 2 (external), not used
+ 	dc.l	IRQ7					; 27 ($6C) level 3, not used
+-	dc.l	IRQ7					; 28 ($70) level 4: horizontal retrace (not used)
++	dc.l	DeluxeHInt				; 28 ($70) level 4: horizontal retrace (mods/deluxetitle: the 1993-94 credits strip)
+ 	dc.l	0						; 29 ($74) level 5: not used
+ 	dc.l	VBjsr					; 30 ($78) level 6: vertical retrace, jumps through VBint
+ 	dc.l	IRQ7					; 31 ($7C) level 7

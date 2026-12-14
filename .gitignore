@@ -34,3 +34,6 @@ mods.config.json
 # League folders (npm run league:new): made from the player's own ROMs, never committed
 leagues/*
 !leagues/README.md
+
+# NHL 94 Deluxe Edition title art (mods/deluxetitle): local only
+/deluxe-title

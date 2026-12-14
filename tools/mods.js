@@ -18,6 +18,7 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 const readline = require('readline');
 const lib = require('./mods.lib');
+const credits = require('./credits');
 // --web: the same picker in your web browser (tools/modsweb.js)
 if (process.argv.includes('--web')) { require('./modsweb').main(); return; }
 
@@ -287,10 +288,14 @@ function walkTree(onNode, onMod) {
 }
 const treeOrder = []; walkTree(() => {}, (m) => treeOrder.push(m));
 
+// who built a mod (tools/credits.js: the people its source and credits name, the EA game, or ours): shown on its row
+const credSet = credits.load();
+const byText = (m) => '· ' + credits.byLabel(credSet, m);
+
 function printList() {
     const saved = lib.readConfig();
     if (!mods.length) { console.log('No mods in mods/.'); return; }
-    const one = (m) => console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${recBadge(m)}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}${m.credits ? `\n      ${c.dim('Credits: ' + m.credits)}` : ''}\n      ${c.dim(costText(m))}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
+    const one = (m) => console.log(`${saved.includes(m.name) ? '[x]' : '[ ]'} ${label(m)} ${m.title || ''}${recBadge(m)} ${c.dim(byText(m))}${m.parent ? c.dim(`  (ticks its ${m.needs.length} sub-mods)`) : m.needs ? c.dim(`  (needs ${m.needs.join(', ')})`) : ''}\n      ${c.dim(m.about || '')}${m.credits ? `\n      ${c.dim('Credits: ' + m.credits)}` : ''}\n      ${c.dim(costText(m))}${m.settings ? `\n      ${c.cyan(settingText(m))} ${c.dim(`(--set ${m.settings.map((st) => `${st.env}=${st.choices.map((x) => x.value || "''").join('|')}`).join(' ')})`)}` : ''}`);
     walkTree((n, depth) => console.log(`\n${'  '.repeat(depth)}${c.bold(n.title)}${c.dim(`  (${lib.sectionMods(n).filter((m) => saved.includes(m.name)).length} of ${lib.sectionMods(n).length} saved)`)}`), one);
     console.log(`\nSaved picks: ${saved.join(', ') || 'none'}`);
     console.log(`${leagueText()}${c.dim(`  (--league NAME: ${lib.leagues().map((l) => l.name || 'cartridge').join(', ')})`)}`);
@@ -386,7 +391,7 @@ function keyMenu(ticked) {
             if (r.node) return right(r, `${mark}     ${r.node.title} ›`, c.green(onCount(r.node, ticked, by)), sel);
             const m = r.mod;
             const box = ticked.has(m.name) ? c.green('[x]') : by.has(m.name) ? c.yellow('[+]') : '[ ]';
-            const row = `${mark} ${box} ${m.title || m.name}${sel ? recBadge(m).replace(/\x1b\[[0-9;]*m/g, '') : recBadge(m)}`;
+            const row = `${mark} ${box} ${m.title || m.name}${sel ? recBadge(m).replace(/\x1b\[[0-9;]*m/g, '') : recBadge(m)}  ${sel ? byText(m) : c.dim(byText(m))}`;
             return right(r, row, c.dim(costBadge(m)), sel);
         });
         const r = list[at] || {};
@@ -417,6 +422,7 @@ function keyMenu(ticked) {
             foot.push('  ' + c.dim(`${r.node.title}: ${lib.sectionMods(r.node).map((m) => m.title || m.name).join(', ')}`));
         } else if (r.mod) {
             const m = r.mod, by2 = by.get(m.name);
+            foot.push('  ' + c.cyan(credits.byLabel(credSet, m)));
             if (m.source) foot.push(...wrapText('Source: ' + m.source, width() - 2).map((l) => '  ' + c.cyan(l)));
             foot.push(...wrapText(m.about || '', width() - 2).map((l) => '  ' + c.dim(l)));
             if (m.credits) foot.push(...wrapText('Credits: ' + m.credits, width() - 2).map((l) => '  ' + c.dim(l)));

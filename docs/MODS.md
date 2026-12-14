@@ -448,6 +448,15 @@ bottom of it: `season` from `PALflag+2` to `$E11C`, `msu` at `PALflag+$600`, `pe
 (`FightAvail`, `FightOpt`: the season mod and the C port read them too), `colourcards` at `PALflag+$6A0` (8 bytes), `segacd-script` at `PALflag+$6B0` (6 bytes), `cpu` from `PALflag+$700` to `PALflag+$721`, `pcsprites` at `PALflag+$6C0`-`$6FF`, `$A60`-`$C05`, `$C7C`-`$C7D` (`PcsWinNow6/7`) and `$C90`-`$D37` (the benches' men, `PcsBnRam`), `ssffs` at `PALflag+$C10`-`$C7B`, `moves` at `PALflag+$890`-`$897`, `speed`'s self-check build at `PALflag+$8A0`-`$8FB`, `shotblock` at `PALflag+$900`-`$917`, `fourlines` from `PALflag+$920` to `PALflag+$93D`, `bootinfo` at `PALflag+$940`-`$99F` (boot only), `expansion` full-circle crest at `PALflag+$9A0`-`$9A3` (`XIceFirst`, `XIceExtra`), `nose4weborgan` at `PALflag+$A00`-`$A49`, `nose4webfightrules` (fight momentum) at `PALflag+$9B0`-`$9B5`, `benchstaff` (the coaches' looks) at `PALflag+$D40`-`$D41` and the backup goalies' pads at `PALflag+$D50`-`$EF3` (`PcsGkRam`), `pcsfaceoff` (the face-off close-up's takers) at `PALflag+$F00`-`$1503` (`PcsFoRam`). A new mod
 takes its own range, clear of these.
 
+## Credits
+
+A modded build's title screen credits the people its mods come from, then EA's own pages (and the Sega CD team, less
+anyone the cartridge already credits in the same job, when a Sega CD mod is on). `mods/credits.json` holds the pages;
+`tools/credits.js` works them out from the ticked mods' `source` and `credits` text (the people and games it names), so a
+new mod that names someone there is credited with no other change. The same file says who built each mod ("Originally created by" someone else, re-made here, or "by" us) on its
+row in `npm run mods`, its browser picker and NHL9X Studio's Build page (the people its text names, else the EA game it
+comes from, else ours). `node tools/credits.js --why --current mod,mod` prints the title screen's pages.
+
 ## Presets
 
 `mods/presets.json` names sets of mods picked together: `npm run mods -- --preset all-mods` builds one, `npm run mods -- --list`

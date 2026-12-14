@@ -37,6 +37,10 @@ function stored(buf, at, len) {
     return { n, tiles: Buffer.from(d.subarray(4, c)), pal: d.subarray(c, m), w, h, names: d.subarray(m + 4, m + 4 + w * h * 2) };
 }
 const pages = { Hsp: jim(st, 0xA942, 4896), Title: jim(st, 0x5BD8, 18030), License: stored(g2, 0xDD800, 23496) };
+// with mods/deluxetitle the disc's High Score Productions and title pages are not built (screens94.asm IF DELUXETITLE):
+// only the license page's data goes in
+const DELUXE = (process.env.NHL94_MODS || '').split(',').includes('deluxetitle');
+if (DELUXE) { delete pages.Hsp; delete pages.Title; }
 const font = jim(st, 0xA246, 0xA942 - 0xA246);
 if (font.w !== 32 || font.h !== 4) throw new Error('segacd-screens: BootFont is not the 32 x 4 map it should be');
 for (const [k, p] of Object.entries(pages)) if (p.w !== 40 || p.h !== 28) throw new Error(`segacd-screens: ${k} is ${p.w} x ${p.h}, not 40 x 28`);
@@ -58,12 +62,14 @@ for (const [k, p] of Object.entries(pages)) {
     inc(`CdPage${k}Tiles`, `${k.toLowerCase()}_tiles.bin`, packTiles(p.n, p.tiles), `${p.n} tiles, packed`);
     inc(`CdPage${k}Names`, `${k.toLowerCase()}_names.bin`, Buffer.from(p.names), '40 x 28 name table');
 }
-asm.push(`CdTitleTiles\tequ\t${pages.Title.n}`);
-inc('CdFontTiles', 'font_tiles.bin', packTiles(font.n, font.tiles), `BootFont: ${font.n} tiles, packed`);
-asm.push(`CdFontTileWords\tequ\t${font.n * 16}`);
-inc('CdFontMap', 'font_map.bin', Buffer.from(font.names), 'BootFont: the tile of each character code 0-127');
-inc('CdCreditsText', 'credits.bin', Buffer.from(text), 'the credits: the first page, then the list ($1AF36)');
-asm.push('CdCreditsList\tequ\tCdCreditsText+$28', 'CdCreditsTextEnd\tequ\tCdCreditsText+' + text.length, '');
+if (!DELUXE) {
+    asm.push(`CdTitleTiles\tequ\t${pages.Title.n}`);
+    inc('CdFontTiles', 'font_tiles.bin', packTiles(font.n, font.tiles), `BootFont: ${font.n} tiles, packed`);
+    asm.push(`CdFontTileWords\tequ\t${font.n * 16}`);
+    inc('CdFontMap', 'font_map.bin', Buffer.from(font.names), 'BootFont: the tile of each character code 0-127');
+    inc('CdCreditsText', 'credits.bin', Buffer.from(text), 'the credits: the first page, then the list ($1AF36)');
+    asm.push('CdCreditsList\tequ\tCdCreditsText+$28', 'CdCreditsTextEnd\tequ\tCdCreditsText+' + text.length, '');
+} else asm.push('');
 fs.mkdirSync(path.join(MODSRC, 'cdmods'), { recursive: true });
 fs.writeFileSync(path.join(MODSRC, 'cdmods', 'screensdata94.asm'), asm.join('\n'), 'latin1');
-console.log(`segacd-screens: HSP ${pages.Hsp.n}, title ${pages.Title.n}, license ${pages.License.n} tiles, font ${font.n}`);
+console.log(DELUXE ? `segacd-screens: license ${pages.License.n} tiles (with deluxetitle: no HSP or title page)` : `segacd-screens: HSP ${pages.Hsp.n}, title ${pages.Title.n}, license ${pages.License.n} tiles, font ${font.n}`);
