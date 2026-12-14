@@ -177,8 +177,9 @@ function redraw(jimBytes, name, opts = {}) {
     const SPLIT = mods.includes('pcsprites');
     const STAFF = mods.includes('benchstaff'), rev = name === 'IceRink94Reverse';
     // when the rink would grow past MAX_GROW (rink-modern + bench-floor + pcsprites), the coach's column gives up tiles:
-    // level 1 lights the floor only round the coach and the tunnel's fade stops at the new column, level 2 also gives both
-    // coaches the same tiles (one look for both benches)
+    // one step at a time, the least seen first: level 1 the faintest ring of lit floor round the coach goes, level 2 the floor
+    // is lit only right round the coach, level 3 the tunnel's fade also stops at the new column (a black strip), level 4 both
+    // coaches also get the same tiles (one look for both benches)
     const staffLevel = opts.staffLevel || 0;
     // then, still past MAX_GROW (Recommended current's rink-modern + rink-solid + bench-floor + pcsprites + benchstaff), the
     // markings give up tiles: level 1 the near end's trapezoid stops at the glass instead of running on under it to the
@@ -498,7 +499,7 @@ function redraw(jimBytes, name, opts = {}) {
             if (TEAM !== 2) return 0;
             let fx = rev ? 383 - x : x;
             if (inStaff(fx, y)) {
-                if (staffLevel && fx >= 24) return 1;                       // (level 1: the new column's tunnel cells plain dark)
+                if (staffLevel >= 3 && fx >= 24) return 1;                  // (level 3: the new column's tunnel cells plain dark)
                 fx = fx < 16 ? fx + 8 : 24 + (fx - 16) / 2;                 // (the 8 px that went in: the fade stretched over them)
             }
             if (fx >= 16 && fx < 48 && y >= 336 && y <= 351) return Math.min(1, Math.hypot(fx - 24, y - 352) / 28);
@@ -535,7 +536,7 @@ function redraw(jimBytes, name, opts = {}) {
         const DARK1 = !FLOOR ? 0 : SPLIT ? pal.slice(16, 32).indexOf(0, 1) : pal.slice(16, 32).indexOf(0x222), LIT1 = !FLOOR ? 0 : pal.slice(16, 32).indexOf(0x222);
         if (DARK1 < 0 || LIT1 < 0) throw new Error(`${name}: the crowd palette has no black / $222 for the coach's floor`);
         const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-        const LEVEL = [16, 13, 10, staffLevel ? 0 : 7, staffLevel ? 0 : 4, staffLevel ? 0 : 2, 0];      // lit pixels of 16 by rows from the coach's middle
+        const LEVEL = [16, 13, 10, staffLevel < 2 ? 7 : 0, staffLevel < 2 ? 4 : 0, staffLevel < 1 ? 2 : 0, 0];      // lit pixels of 16 by rows from the coach's middle
         const look0 = coachLook(COACH_LOOKS[0], DARK1, LIT1);
         const MID = [6, 4], TOP = [4, 2];             // the coach's middle row and first row in each bench's column (rows 36 / 53, 34 / 51)
         const roleCell = (b, row) => {                // a column cell as roles, forward orientation (x 0 = the stands' side)
@@ -619,7 +620,7 @@ function redraw(jimBytes, name, opts = {}) {
         const topSide = (SPLIT || true) && rev ? 'home' : 'vis';     // the forward rink's upper bench is the visitors' (line 3)
         const shared = [];
         for (const [c, b, k, roles] of coachCells.sort((p, q) => p[0] - q[0])) {
-            const t = staffLevel >= 2 && b === 1 ? shared[k] : crest0 + extra.length;
+            const t = staffLevel >= 4 && b === 1 ? shared[k] : crest0 + extra.length;
             if (t === crest0 + extra.length) { extra.push(roles.map((r) => coach.look0[r])); shared[k] = t; }
             map[c] = 0x2000 | (rev ? 0x800 : 0) | t; want.set(c, null);
             coach[b === 0 ? topSide : (topSide === 'vis' ? 'home' : 'vis')].push([t, k]);
@@ -628,7 +629,7 @@ function redraw(jimBytes, name, opts = {}) {
     // more tiles than were freed: they go in before the crest's 24, which stay the last tiles of the set (the game
     // loads the crest "24 before the end"), so everything the game loads after the rink starts that much later in VRAM
     const grow = extra.length;
-    if (grow > MAX_GROW && STAFF && staffLevel < 2) return redraw(jimBytes, name, { ...opts, staffLevel: staffLevel + 1 });
+    if (grow > MAX_GROW && STAFF && staffLevel < 4) return redraw(jimBytes, name, { ...opts, staffLevel: staffLevel + 1 });
     if (grow > MAX_GROW && MODERN && rinkLevel < 3) return redraw(jimBytes, name, { ...opts, rinkLevel: rinkLevel + 1 });
     if (STAFF) coach.level = staffLevel;
     if (grow > MAX_GROW) throw new Error(`${name}: the redrawn rink needs ${grow} more tiles, over the ${MAX_GROW} there is room for in VRAM`);
