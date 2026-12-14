@@ -35,7 +35,7 @@ Where the full-colour logos come from:
 | League | Logo |
 | --- | --- |
 | The cartridge's | `logos/TEAM.png` here: the NHL's 1993-94 logos, already made 16 x 16 (step 1). The all-star teams (ASE, ASW) from the cartridge's own setup screen logo. |
-| A league folder (`expansion`, `LEAGUE_SET`) | `art/logos/score/TEAM.png`: a logo drawn for the box (16 x 16 is used pixel for pixel; any other size is made small). Else `art/logos/dark/TEAM.png` (the logo for black) or `art/logos/rgba/TEAM.png` (full colour): the dark one, unless it has no colour and the full-colour one is two-tone (2026-12-14: Toronto's dark logo is a white leaf, its full-colour one the blue leaf with white words; `darkOrRgba`). Else this folder's logo when the team is the cartridge team of the same name. Else `art/logos/TEAM.png`. Else its art team's. |
+| A league folder (`expansion`, `LEAGUE_SET`) | `art/logos/score/TEAM.png`: a logo drawn for the box (16 x 16 is used pixel for pixel; any other size is made small). Else `art/logos/dark/TEAM.png` (the logo for black; Toronto's is the all-white leaf, kept as it is: Abdul 2026-12-14) or `art/logos/rgba/TEAM.png` (full colour). Else this folder's logo when the team is the cartridge team of the same name. Else `art/logos/TEAM.png`. Else its art team's. |
 
 The build lists, as warnings, teams that have no logo of their own.
 

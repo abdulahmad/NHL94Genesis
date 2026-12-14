@@ -12,7 +12,8 @@
 ;	vertical blank. When the visitors' new colours change the palette line
 ;	the home picture is on (the cartridge's team logo to photo), the home side is blanked in the same vertical blank:
 ;	it is drawn next.
-;	With interrupts off (ScoutingReport's first draw, before the screen fades in) it is the cartridge's dobitmap.
+;	With interrupts off (ScoutingReport's first draw, before the screen fades in) it is the cartridge's dobitmap, and
+;	while colour ram is all black (that first draw with interrupts on) MsDraw leaves colour ram to the screen's fade in.
 
 MsJob		equ	PALflag+$6B6		;the waiting MsBitmap's frame (its sp), 0 when done
 MsChain		equ	PALflag+$6BA		;the screen's own VBint routine, while MsVb is in front of it
@@ -157,8 +158,22 @@ MsDraw								;a6 = MsBitmap's frame: draw its side now (in a vertical blank)
 	move.w	MS_SIDE(a6),d0
 	move.b	MS_LINE+1(a6),0(a3,d0.w)
 	tst.w	(palcount).w			;colour ram now, unless a fade is running
-	bmi.s	.cram
+	bmi.s	.lit
 	cmpi.w	#$64,(palcount).w
 	bne.s	.x
-.cram	jsr	(CopyPaletteToCRAM).l
+.lit	bsr.s	MsLit					;or the screen is faded out (ScoutingReport's first draw): its fade in shows the colours
+	beq.s	.x
+	jsr	(CopyPaletteToCRAM).l
 .x	rts
+
+MsLit								;Z set when every colour in colour ram is black (the screen faded out)
+	movem.l	d0-d1/a0,-(sp)
+	movea.l	#Vdata,a0
+	move.l	#$00000020,Vctrl-Vdata(a0)	;colour ram read from 0
+	moveq	#0,d1
+	moveq	#$3F,d0
+.rd	or.w	(a0),d1
+	dbf	d0,.rd
+	andi.w	#$0EEE,d1
+	movem.l	(sp)+,d0-d1/a0			;(movem leaves the flags)
+	rts
