@@ -608,6 +608,9 @@ StandingsScreen	;NHL STANDINGS: {} conference / division, [] the other group; st
 	jsr	(PrintStandingsHelp).l
 	jsr	(printbigz).l
 	String	-(TXPRI+StandHead),$8,$2,'NHL STANDINGS'
+	IF DIFFICULTY
+	jsr	(DfStandText).l			;(the difficulty mod: the season's step and the lowest one played)
+	ENDIF
 	IF LEAGUE=32						;(8 teams a division: a row higher, the help a row lower)
 	cmpi.b	#1,(SeasonFormat+SFOvertime).l	;ties and overtime losses: both, no games remaining
 	bne.s	.notot

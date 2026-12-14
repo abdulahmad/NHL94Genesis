@@ -1,6 +1,7 @@
 # Black until the face-off is drawn (`fadehold`)
 
-After a whistle the screen stays black until the face-off is fully drawn, then fades in at the cartridge's own speed.
+After a whistle the screen stays black until the face-off is set (drawn, the camera still, the players in their poses),
+then fades in at the cartridge's own speed.
 Off, the game fades in as the cartridge does. On in both Recommended presets and in All mods.
 
 ## What it fixes
@@ -10,18 +11,23 @@ players, the close-up box) and starts the fade-in (`palcount` $18) at once. None
 memory yet, and the game loop is still busy with the first frame, so the first frames of the fade show the last play's
 picture, a rink without players, or tiles still loading, and the colour RAM writes that land in the middle of a frame
 split the screen into two colours. On the cartridge that lasts about 4 frames. With the Recommended mods (the PC sprites'
-face-off close-up, the arena rinks) the first frame takes longer to build and it lasts about 8.
+face-off close-up, the arena rinks) the first frame takes longer to build and it lasts about 8. Then, through the whole
+fade, the camera pans about 50 pixels, a pixel a frame (`puckfaceoff2` settles it with 101 `checkwindow` calls and only
+then sets `yleader` to $3C), and in the first frames a winger or two change pose (their first animation step).
 
 ## How
 
-`FadeHold` puts the fade on hold in place of starting it, and `FadeHoldVB`, at the top of the game's vertical blank,
-starts it once two finished frames (`dfok`) have gone to video memory. The fade's first step comes a vertical blank after
-the second, so the first colours to show belong to a whole picture. If no frame comes for 63 vertical blanks (about a
+`FadeHold` runs `checkwindow` on, in the black, until the camera stops (64 at most: nobody carries the puck, so it moves
+only the view), and puts the fade on hold in place of starting it. `FadeHoldVB`, at the top of the game's vertical blank,
+starts it once six finished frames (`dfok`) have gone to video memory. The fade's first step comes a vertical blank after
+the sixth, so the fade shows a picture already set: nothing loads, pans or changes pose while it fades in. With
+`pcsfaceoff`, the visitor's whole set of close-up tiles is made at once while the fade is held (no one sees the frame it
+takes), not 4 tiles a frame through the fade. If no frame comes for 63 vertical blanks (about a
 second) the fade starts anyway.
 
-The hold is kept in `palcount` itself: `$80xx`, negative, which `cramfade` and every wait for the end of a fade take as
-"no fade". Its low byte holds the frames still to send (bits 0-1) and the vertical blanks left (bits 2-7). No code of the
-cartridge or of another mod writes `$80xx`; anything that writes `palcount` during the hold (a new fade, `forceblack`,
+The hold is kept in `palcount` itself: `$8xxx`, negative, which `cramfade` and every wait for the end of a fade take as
+"no fade". Bits 8-11 hold the frames still to send and bits 0-7 the vertical blanks left. No code of the
+cartridge or of another mod writes `$8xxx`; anything that writes `palcount` during the hold (a new fade, `forceblack`,
 `StartPer`'s `$FFFF`) ends it, as it would have ended the cartridge's fade.
 
 | Where | Stock file | Hook |

@@ -1,0 +1,11 @@
+{
+  "title": "Long names fit the penalty line",
+  "code": "PENNAME",
+  "section": "scoreboard",
+  "source": "Our own, as NHL 95 PC's name formatting",
+  "about": "When a penalty is called, the penalized player's name under the scoreboard is shortened when it is wider than the line, as NHL 95 PC does: First Last, else F. Last, else Last, else Last cut. A league's long names no longer run past the frame or leave letters behind. The cartridge's own names already fit, so they show as before. About 130 bytes of code.",
+  "include": [
+    "penname\\penname94.asm"
+  ],
+  "recommended": true
+}

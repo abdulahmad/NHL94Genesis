@@ -71,6 +71,19 @@ def unicorn_proof(rom: Path, lst: Path, cases: int, seed: int, style: str) -> No
     print(f"ok unicorn {style}: {cases} cases")
 
 
+def stops(rom: Path, lst: Path) -> None:
+    from fight_unicorn import load_rom_lst, stop_cases
+
+    res = stop_cases(load_rom_lst(rom, lst), lst)
+    bad = [c for c, past in res.items() if past != (c == "plain")]
+    for c, past in res.items():
+        print(f"  {c}: {'goes on to the fight tests' if past else 'no fight'}")
+    if bad:
+        print(f"FAIL stop cases: {', '.join(bad)}")
+        sys.exit(1)
+    print("ok stop cases: no fight injured, in a penalty shot or a shootout")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ref-only", action="store_true", help="reference self-check only (no ROM)")
@@ -93,6 +106,7 @@ def main() -> None:
         print("need --lst listing from the same build as --rom", file=sys.stderr)
         sys.exit(1)
     unicorn_proof(args.rom, args.lst, args.cases, args.seed, args.style)
+    stops(args.rom, args.lst)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,13 @@
+diff --git a/src/front/scout94.asm b/src/front/scout94.asm
+index e05bc37..88e8d51 100644
+--- a/src/front/scout94.asm
++++ b/src/front/scout94.asm
+@@ -398,7 +398,7 @@ DrawMatchupBitmap					;6 x 6 dobitmap, then erase the 8 x 3 name area at y $19 o
+ 	move.w	#6,d2
+ 	clr.w	d0
+ 	clr.w	d1
+-	jsr	(dobitmap).l
++	jsr	(MsBitmap).l			;matchupsync: the side changes in one vertical blank (mods/matchupsync)
+ 	cmpi.w	#$14,(printx).w			;right side?
+ 	bgt.w	.0
+ 	move.w	#2,(printx).l

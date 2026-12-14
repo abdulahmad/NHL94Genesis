@@ -413,7 +413,7 @@ PcsHomeGfx							;LoadHomeTeamGfx (the centre ice crest): a2 = tiles, d4 = first
 
 PcsBenchFix							;called before the crest, right after the rink tiles load (PcsHomeGfx)
 	if	LOADMUSIC
-	clr.l	(LmFix).w				;loadmusic: the music steps on while the benches are drawn (about 12 frames, interrupts
+	clr.l	(LmFix).w				;loadmusic: the music steps on while the benches are drawn (about 8 frames, interrupts
 	pea	(PcsBenchFix0).l		;off: the rink loads)
 	jmp	(LmJump).l
 PcsBenchFix0
@@ -563,73 +563,75 @@ PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it)
 .row	swap	d3
 	move.w	d3,d0
 	swap	d3
-	move.w	d0,d3
-	moveq	#0,d5
+	move.w	d0,d3					;d3 = the row's first man x (bench x is 0 or 8: the row is one man column's row)
+	move.l	d6,-(sp)
+	moveq	#0,d5					;d5 = the row's 8 pixels, the first in the top nibble: first the cleared tile's
+	move.l	(a0),d1					;row through the slot table (the back)
 	moveq	#7,d4
-.pix	move.w	d2,d1					;k = the lowest man here (by / 8, at most 8)
-	lsr.w	#3,d1
-	cmpi.w	#8,d1
-	bls.s	.k
-	moveq	#8,d1
-.k	move.w	d1,d0					;man y = by - 8k
+.bgl	rol.l	#4,d1
+	move.w	d1,d0
+	andi.w	#15,d0
+	move.b	0(a4,d0.w),d0
+	andi.w	#15,d0
+	lsl.l	#4,d5
+	or.b	d0,d5
+	dbf	d4,.bgl
+	moveq	#0,d1					;then the men this row crosses, from the back (the highest, k = 0) to the front
+.ck	move.w	d1,d0					;man y = by - 8k
 	lsl.w	#3,d0
 	neg.w	d0
 	add.w	d2,d0
+	bmi.s	.cd						;below this man: so are all lower ones
 	cmpi.w	#32,d0
-	bhs.s	.bg						;(above this man: so are all higher ones)
-	move.w	d1,-(sp)
+	bhs.s	.cn						;(above this man)
 	if	BENCHSTAFF
 	cmpi.w	#30,d0					;(the benchstaff mod: the men's skate blades, their row 30, not drawn: Abdul
 	bne.s	.nb						; 2026-12-13; the goalie's picture has none)
 	cmpi.w	#8,d1
-	beq.s	.nb
-	moveq	#0,d0
-	bra.s	.tr
+	bne.s	.cn
 .nb
 	endif
-	lsl.w	#2,d0					;man y * 4 + (x & 8) * 16 + (x & 7) / 2: his chars go down, then across
-	move.w	d3,d1
-	andi.w	#8,d1
-	lsl.w	#4,d1
-	add.w	d1,d0
-	move.w	d3,d1
-	andi.w	#7,d1
-	lsr.w	#1,d1
-	add.w	d1,d0
+	lsl.w	#2,d0					;his row: man y * 4, + 128 in his right column (his chars go down, then across)
+	btst	#3,d3
+	beq.s	.c0
+	addi.w	#128,d0
+.c0
 	if	BENCHSTAFF
-	cmpi.w	#8,(sp)					;(the man)
-	bne.s	.sk
-	move.b	0(a6,d0.w),d0
-	bra.s	.gk
-.sk	move.b	0(a5,d0.w),d0
-.gk
-	else
-	move.b	0(a5,d0.w),d0
+	cmpi.w	#8,d1					;(the man 8: the goalie's picture)
+	bne.s	.ps
+	move.l	0(a6,d0.w),d0
+	bra.s	.pg
+.ps
 	endif
-	btst	#0,d3
-	bne.s	.lo
-	lsr.b	#4,d0
-.lo	andi.w	#15,d0
-.tr	move.w	(sp)+,d1
-	tst.w	d0
-	bne.s	.got
-	subq.w	#1,d1
-	bpl.s	.k
-.bg	moveq	#7,d0					;no man: the cleared tile's pixel through the slot table
-	sub.w	d4,d0
-	move.w	d0,d1
-	lsr.w	#1,d1
-	move.b	0(a0,d1.w),d1
-	btst	#0,d0
-	bne.s	.bl
-	lsr.b	#4,d1
-.bl	andi.w	#15,d1
-	move.b	0(a4,d1.w),d0
-	andi.w	#15,d0
-.got	lsl.l	#4,d5
-	or.b	d0,d5
-	add.w	d7,d3
-	dbf	d4,.pix
+	move.l	0(a5,d0.w),d0			;his 8 pixels
+.pg	tst.w	d7
+	bpl.s	.fw
+	rol.w	#8,d0					;mirrored: the pixels' order reversed
+	swap	d0
+	rol.w	#8,d0
+	move.l	d0,d4
+	lsl.l	#4,d0
+	andi.l	#$F0F0F0F0,d0
+	lsr.l	#4,d4
+	andi.l	#$0F0F0F0F,d4
+	or.l	d4,d0
+.fw	move.l	d0,d4					;d4 = $F in each pixel of his that is not see through
+	lsr.l	#1,d4
+	or.l	d0,d4
+	move.l	d4,d6
+	lsr.l	#2,d6
+	or.l	d6,d4
+	andi.l	#$11111111,d4
+	move.l	d4,d6
+	lsl.l	#4,d4
+	sub.l	d6,d4
+	not.l	d4						;over what is behind him
+	and.l	d4,d5
+	or.l	d0,d5
+.cn	addq.w	#1,d1
+	cmpi.w	#8,d1
+	bls.s	.ck
+.cd	move.l	(sp)+,d6
 	move.l	d5,(a1)+
 	addq.w	#4,a0
 	addq.w	#1,d2
@@ -1230,7 +1232,7 @@ PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): 
 	move.w	d4,-(sp)				;the first char
 	jsr	(DecompressGraphicsPlain).l	;all the tiles as the cartridge has them (d4 past the last)
 	movem.l	d0-d7/a0-a3,-(sp)
-	lea	-(PcsFoMax+32)(sp),sp	;a mark a tile, then a tile's buffer
+	lea	-(PcsFoMax+32+256)(sp),sp	;a mark a tile, then a tile's buffer, then a byte table
 	movea.l	sp,a3
 	movea.l	a3,a0
 	moveq	#PcsFoMax/4-1,d0
@@ -1276,13 +1278,36 @@ PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): 
 	cmpi.w	#10,d0
 	bls.s	.f
 	bsr.w	PcsFoTab				;a1 = the pair's table
-	moveq	#0,d7					;each unmarked tile: read back, written through the table
+	lea	PcsFoMax+32(a3),a2		;a2 = it as a byte table: two pixels a look (the cartridge's remap takes one
+	moveq	#0,d0					;pixel at a time: about 7 frames for the 179 tiles, this about 2)
+.lb	move.w	d0,d1					;the high pixel: colour / 2 = byte / 32, its low nibble when the colour is odd
+	lsr.w	#5,d1
+	move.b	0(a1,d1.w),d2
+	btst	#4,d0
+	bne.s	.lh
+	lsr.b	#4,d2
+.lh	andi.b	#15,d2
+	lsl.b	#4,d2
+	move.w	d0,d1					;the low pixel
+	andi.w	#$E,d1
+	lsr.w	#1,d1
+	move.b	0(a1,d1.w),d3
+	btst	#0,d0
+	bne.s	.ll
+	lsr.b	#4,d3
+.ll	andi.b	#15,d3
+	or.b	d3,d2
+	move.b	d2,0(a2,d0.w)
+	addq.w	#1,d0
+	cmpi.w	#256,d0
+	bne.s	.lb
+	moveq	#0,d7					;each unmarked tile: read back, through the table, written back
 .r	cmp.w	d6,d7
 	bcc.s	.x
 	tst.b	0(a3,d7.w)
 	bne.s	.s
 	moveq	#0,d1
-	move.w	PcsFoMax+32+12*4(a3),d1
+	move.w	PcsFoMax+32+256+12*4(a3),d1
 	add.w	d7,d1
 	lsl.w	#5,d1					;its VRAM address
 	moveq	#0,d0
@@ -1301,13 +1326,23 @@ PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): 
 	moveq	#7,d0
 .rd	move.l	(Vdata).l,(a0)+
 	dbf	d0,.rd
+	lea	PcsFoMax(a3),a1
+	moveq	#0,d0
+	moveq	#31,d2
+.mp	move.b	(a1),d0
+	move.b	0(a2,d0.w),(a1)+
+	dbf	d2,.mp
+	moveq	#0,d0
+	move.w	d1,d0
+	jsr	(Vmaddr).l				;a0 = Vdata
+	lea	PcsFoMax(a3),a1
+	moveq	#7,d0
+.wr	move.l	(a1)+,(a0)
+	dbf	d0,.wr
 	move	(sp)+,sr
-	lea	PcsFoMax(a3),a0
-	moveq	#16,d0
-	jsr	(remap).l
 .s	addq.w	#1,d7
 	bra.s	.r
-.x	lea	PcsFoMax+32(sp),sp
+.x	lea	PcsFoMax+32+256(sp),sp
 	movem.l	(sp)+,d0-d7/a0-a3
 	addq.l	#2,sp
 	if	PCSFO

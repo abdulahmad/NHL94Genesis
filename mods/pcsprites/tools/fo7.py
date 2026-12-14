@@ -6,6 +6,8 @@
 # Exec'd after gen7.py (needs TPL, JREC, KEYS, OUT, np, struct, paths).
 #   pcsfomap.bin : 180 bytes: per cartridge tile of FaceOff.anim (179) its place in a template's block (0-74 frames 1-3,
 #                  75-150 frames 4-6), 255 for the referee's tiles (they keep the cartridge's colours: PcsFoLoad)
+#   pcsfopk3.bin : 179 words: per cartridge tile of frames 1-6 its char (from the first) when both takers are of one hand: the
+#                  visitors' man's whole set in the other hand's chars and past them ($FFFF none); 2 words: each set's chars
 #   pcsfopak.bin : 179 words: per cartridge tile that starts a piece of frames 1-6, the char (from the first) it goes to when both
 #                  takers are of one hand: the visitors' man's frame packed into the other hand's chars ($FFFF none)
 #   pcsfo.bin    : per base template (TPL order) its block: 151 tiles (4832 bytes) in the template's slots; an SSF2 template's
@@ -219,13 +221,47 @@ def _lab(c):
     return (116 * h(Y) - 16, 500 * (h(X) - h(Y)), 200 * (h(Y) - h(Z)))
 
 # ---- each jersey's own colours (Abdul 2026-12-12: a template's slots hold no yoke, upper arm or pants of their own) ------
-_PCV = [0x00, 0x85, 0x86, 0x87, 0x88] + list(range(0x90, 0xC0))
+_PCV = [0x00, 0x85, 0x86, 0x87, 0x88] + list(range(0x90, 0xC0)) + [0x8C]   # (0x8C last, the PC face's eye: the ROM's
+# version D face, pcsfaceoff.js, puts the light, cheek, neck, jaw and eye in from pcsfoface.bin; the ids before it stay)
 _LID = {v: 2 + k for k, v in enumerate(_PCV)}; _LID[None] = 1
 assert 2 + len(_PCV) <= 64
 _lg = np.zeros((151, 8, 8), np.uint8)
 for f in range(1, 7):
     for q, (v, tn, px, py) in _W[f].items(): _lg[_PLACE[tn], py, px] = _LID[_pcof(f, q, v)]
 open(f'{OUT}/pcsfolog.bin', 'wb').write(_lg.tobytes())
+# both takers of one hand, the visitors' man's whole set in the other hand's chars (Abdul 2026-12-14: made once as the close-up
+# opens, so his frame changes make nothing): pcsfopk3.bin, 179 words, per cartridge tile of a set the char (from the first) he
+# draws it from then ($FFFF none), then 2 words: per set (frames 1-3, 4-6) the chars it needs from the first. A piece's tiles
+# take chars in a row, so the tiles that pieces join (their spans, overlapping ones merged) go whole into the other set's runs
+# of chars, the biggest first, and past the cartridge's 179 tiles where they do not fit (frames 4-6: a 16 and two 12s, the
+# other set has one run of 24 and one of 12). PcsFoPack checks those chars are below plane B's map ($C000: char $600) and packs
+# a frame at a time (pcsfopak.bin) when they are not.
+def _spans(fs):
+    iv = sorted({(p[2] & 0x7FF, (p[2] & 0x7FF) + (((p[3] >> 2) & 3) + 1) * ((p[3] & 3) + 1)) for f in fs for p in _FR[f]})
+    out = []
+    for a, b in iv:
+        if out and a < out[-1][1]: out[-1][1] = max(out[-1][1], b)
+        else: out.append([a, b])
+    return out
+def _pack3(fs, other):
+    free = []
+    for t in other:
+        if free and free[-1][0] + free[-1][1] == t: free[-1][1] += 1
+        else: free.append([t, 1])
+    free.sort(key=lambda r: r[1]); free.append([179, 64])       # (smallest run that fits; past the 179 last)
+    out = {}
+    for a, b in sorted(_spans(fs), key=lambda s: (s[0] - s[1], s[0])):
+        n = b - a
+        k = next(k for k, r in enumerate(free) if r[1] >= n)
+        for i in range(n): out[a + i] = free[k][0] + i
+        free[k] = [free[k][0] + n, free[k][1] - n]
+    return out
+_PK3a = _pack3((1, 2, 3), _SETB); _PK3b = _pack3((4, 5, 6), _SETA)
+assert set(_PK3a) == set(_SETA) and set(_PK3b) == set(_SETB), 'fo7 pack3: a tile left out'
+_PK3 = {**_PK3a, **_PK3b}
+_need = [max(_PK3a.values()) + 1, max(_PK3b.values()) + 1]
+open(f'{OUT}/pcsfopk3.bin', 'wb').write(b''.join(struct.pack('>H', _PK3.get(t, 0xFFFF)) for t in range(179)) + struct.pack('>HH', *_need))
+print('face-off whole-set pack: frames 1-3 need %d chars, frames 4-6 %d' % tuple(_need))
 def _jt(j, T, pal):
     """logical colour -> slot for one half: a jersey colour number to the nearest of the jersey's slots 1-14, skin, stick and
     black to the template's own slots"""

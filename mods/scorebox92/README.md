@@ -29,13 +29,20 @@ Each logo is 16 x 16 pixels (4 tiles), made at build by `scoreBox92.js`:
    pixel of a tile on the team's line through that jersey's slot table (`PcsLutOf`, the table the centre ice crest is
    drawn through: each team colour to the template's nearest) into a buffer on the stack and DMAs the buffer. Without
    `pcsprites` (`PCSPR` = 0) the tiles go straight from the ROM, as before.
+5. With `pcsprites` the build also snaps the team's tiles against what that table really shows (`pcsShown`, from the
+   pcsprites prebuild's `output/pcs/pcsjkeys.json`, `pcsteams.bin` and `pcslut.bin`: each slot through the jersey's slot
+   table to its template's colour, for its SSF2 and its base template). Before (2026-12-14), the logo was snapped against
+   the team's own colours and only then mapped, and where the jersey's template lacks a logo colour the box showed
+   another: Calgary's visitors' C orange and white, Buffalo's and St. Louis's white, Montreal's home C white, Sweden's
+   flag with red dashes. Now a pixel takes the slot that looks nearest in play, and a tile the jersey cannot draw takes
+   the crowd's or the rink's line. Checked in play on a recommended current build, every team as visitors and at home.
 
 Where the full-colour logos come from:
 
 | League | Logo |
 | --- | --- |
 | The cartridge's | `logos/TEAM.png` here: the NHL's 1993-94 logos, already made 16 x 16 (step 1). The all-star teams (ASE, ASW) from the cartridge's own setup screen logo. |
-| A league folder (`expansion`, `LEAGUE_SET`) | `art/logos/score/TEAM.png`: a logo drawn for the box (16 x 16 is used pixel for pixel; any other size is made small). Else `art/logos/dark/TEAM.png` or `art/logos/rgba/TEAM.png` (full colour). Else this folder's logo when the team is the cartridge team of the same name. Else `art/logos/TEAM.png`. Else its art team's. |
+| A league folder (`expansion`, `LEAGUE_SET`) | `art/logos/score/TEAM.png`: a logo drawn for the box (16 x 16 is used pixel for pixel; any other size is made small). Else `art/logos/dark/TEAM.png` (the logo for black; Toronto's is the all-white leaf, kept as it is: Abdul 2026-12-14) or `art/logos/rgba/TEAM.png` (full colour). Else this folder's logo when the team is the cartridge team of the same name. Else `art/logos/TEAM.png`. Else its art team's. |
 
 The build lists, as warnings, teams that have no logo of their own.
 
