@@ -37,7 +37,7 @@ MapRomWanted	=	lognametext		;byte: how many readers want the ROM at $200000 (an 
 									;SramWanted is set and this is 0
 SramWanted	=	lognametext+2		;byte: save RAM users at work (savemap94.asm: SramIn / SramOut)
 PcsAF2		=	lognametext+1		;byte: addframe2 has the ROM mapped (PcsFrameTable -> PcsAF2Exit)
-PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
+PcsFightInj	equ	25					;the fight mod's Fight93Inj (its first bleeding frame; 1 = SPFgloves 353, 2-24 = 354-376)
 	include	..\output\pcs\pcsnum.inc		;PcsNumBase: the base templates (7, or 4 for a cart shared with other mods)
 ;	PcsNumExtra: the SSF2 templates (pcsprites.js counts the data's 512 KB banks: 12 for a 10 MB ROM, 56 for 32 MB)
 	include	..\output\pcs\pcsextra.inc
@@ -1318,23 +1318,26 @@ PcsBoxFT							;Crowd.anim-shaped frame table with only the box men's frames (ou
 
 PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartridge's, or the fight
 									;mod's), d4 = frame. A player of a team with a template: a2 = its table and d4 its
-									;number there. Then d4 doubled. Uses d5 / a1 (free here)
+									;number there. Then d4 doubled. Uses d5 / a1 (free here). The fight's gloves on the ice
+									;(glovestruct, palette line 2) are drawn from the home team's template too
 	movea.w	a3,a1
+	cmpa.w	#(glovestruct-M68K_RAM),a1
+	beq.s	.gl
 	cmpa.w	#(SortCords-M68K_RAM),a1
 	blo.s	.x
 	cmpa.w	#(SortCords+12*SCstruct-M68K_RAM),a1
 	bhs.s	.x
 	cmpa.w	#(SortCords+6*SCstruct-M68K_RAM),a1
 	bhs.s	.v
-	move.l	(PcsTblH).w,d5
+.gl	move.l	(PcsTblH).w,d5
 	bra.s	.h
 .v	move.l	(PcsTblV).w,d5
 .h	beq.s	.x
 	cmpa.l	(PcsCartFL).w,a2
 	beq.s	.s
-	cmpi.w	#PcsFightInj,d4			;the fight mod's: 1-23 = 354-376, from 24 = 845 on
+	cmpi.w	#PcsFightInj,d4			;the fight mod's: 1-24 = 353-376 (1 the gloves on the ice), from 25 = 845 on
 	bhs.s	.i
-	addi.w	#353,d4
+	addi.w	#352,d4
 	bra.s	.s
 .i	addi.w	#845-PcsFightInj,d4
 .s	movea.l	d5,a2
@@ -1366,9 +1369,11 @@ PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, f
 	sub.w	(PcsGeom).l,d2
 	lsr.l	#2,d2
 	movea.w	a3,a0
+	cmpa.w	#(glovestruct-M68K_RAM),a0
+	beq.s	.lh						;(the gloves on the ice: the home template's, as PcsFrameTable)
 	cmpa.w	#(SortCords+6*SCstruct-M68K_RAM),a0
 	bhs.s	.lv
-	movea.l	(PcsLstH).w,a0
+.lh	movea.l	(PcsLstH).w,a0
 	bra.s	.l
 .lv	movea.l	(PcsLstV).w,a0
 .l	adda.l	d2,a0
