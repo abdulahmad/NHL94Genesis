@@ -106,24 +106,25 @@ DfOnOff
 .x	movea.l	(sp)+,a0
 	rts
 
-;	each step (16 bytes): the computer's Offence, Defence, Goalie, Speed group lifts, its leans (Shoots: shoot / pass
-;	odds, Hits: checking, Reacts: offensive and defensive awareness, Stars: endurance, so its best lines stay on
-;	longer), then your Offence, Defence, Goalie, Speed drops, 4 spare. A lift k (DfCurve) takes a rating k / 32 of the
-;	way up to the top ($1E): the low ratings rise most, the stars stay the best. A drop k takes k * (5 - v / 10) / 16
-;	off a rating v (0 ... $1E scale): k 8 is about a quarter off the lowest, a tenth off the top. Leans are plain adds
+;	each step (16 bytes): the computer's lift for forwards, for defencemen and goalies; your share cut for forwards,
+;	for defencemen and goalies (all /64); its leans (Shoots: shoot / pass odds, Hits: checking, Reacts: offensive and
+;	defensive awareness, Stars: endurance, so its best lines stay on longer); your curve k; 7 spare. DfCurve: a lift g
+;	takes a rating g / 64 of the way up to the top ($1E), so the low ratings rise most and the stars stay the best; yours
+;	first drop k * (5 - v / 10) / 16 (k 8: about a quarter off the lowest, a tenth off the top), then lose c / 64 of what
+;	is left. Defencemen and goalies change more than forwards. Steps 2 to 5 grow to the curve's full drop; 6 to 10 add
+;	more (Abdul, 2026-12-14: 10 hard, McDavid still McDavid)
 DfTable
 	dc.b	0,0,0,0,	0,0,0,0,	0,0,0,0,	0,0,0,0	;0 Original
 	dc.b	0,0,0,0,	0,0,0,0,	0,0,0,0,	0,0,0,0	;1 Human-like
-	dc.b	3,3,3,3,	0,0,0,0,	0,0,0,0,	0,0,0,0	;2
-	dc.b	5,5,5,5,	2,0,0,0,	1,1,1,1,	0,0,0,0	;3 shoots a little more
-	dc.b	6,6,6,6,	2,0,0,0,	2,2,2,2,	0,0,0,0	;4
-	dc.b	8,8,8,8,	2,0,2,0,	3,3,3,3,	0,0,0,0	;5 reacts quicker
-	dc.b	10,10,10,10,	2,3,2,0,	4,4,4,4,	0,0,0,0	;6 Pro: hits more
-	dc.b	11,11,11,11,	4,3,2,0,	5,5,5,5,	0,0,0,0	;7 shoots more
-	dc.b	13,13,13,13,	4,3,3,0,	6,6,6,6,	0,0,0,0	;8
-	dc.b	14,14,14,14,	4,4,3,2,	7,7,7,7,	0,0,0,0	;9 pulls its goalie earlier (DfPullTime)
-	dc.b	16,16,16,16,	8,5,6,4,	8,8,8,8,	0,0,0,0	;10 All-Star: a gunner, instant reactions,
-									;rides its stars
+	dc.b	14,17,1,3,	0,0,0,0,	3,0,0,0,	0,0,0,0	;2
+	dc.b	21,25,2,4,	2,0,0,0,	5,0,0,0,	0,0,0,0	;3 shoots a little more
+	dc.b	28,33,3,5,	2,0,0,0,	6,0,0,0,	0,0,0,0	;4
+	dc.b	35,42,3,6,	2,0,2,0,	8,0,0,0,	0,0,0,0	;5 reacts quicker
+	dc.b	38,45,4,8,	2,3,2,0,	8,0,0,0,	0,0,0,0	;6 Pro: hits more
+	dc.b	42,48,6,10,	4,3,2,0,	8,0,0,0,	0,0,0,0	;7 shoots more
+	dc.b	45,51,7,12,	4,3,3,0,	8,0,0,0,	0,0,0,0	;8
+	dc.b	48,54,8,14,	4,4,3,2,	8,0,0,0,	0,0,0,0	;9 pulls its goalie earlier (DfPullTime)
+	dc.b	51,58,10,16,	8,5,6,4,	8,0,0,0,	0,0,0,0	;10 All-Star: a gunner, instant reactions, rides its stars
 
 DfGroup								;TempWord2 3 ... $F: low nibble its group + 1 (1 Offence, 2 Defence, 4 Speed, 0
 									;none), high nibble the computer's lean + 1 (1 Shoots, 2 Hits, 3 Reacts, 4 Stars)
@@ -360,13 +361,10 @@ DfAdd								;AttributeCalc, in place of add.w d1,d3 / bmi.w .LowerLimit: d3 = r
 	lsl.w	#4,d0
 	lea	DfTable(pc),a1
 	adda.w	d0,a1					;this step's row
-	adda.w	d2,a1					;the computer's half, or yours
 	moveq	#$F,d0
-	and.b	d1,d0					;the group + 1
+	and.b	d1,d0					;the group + 1 (0: none)
 	beq.s	.lean
-	move.b	-1(a1,d0.w),d0
-	ext.w	d0
-	bsr.w	DfCurve					;the group's lift (the computer's) or drop (yours)
+	bsr.w	DfCurve					;the computer's lift or your drop
 	tst.w	d2
 	bne.s	.c						;yours: no leans, no Catch-up
 	tst.w	(DfCatch).w
@@ -417,24 +415,34 @@ DfAdd								;AttributeCalc, in place of add.w d1,d3 / bmi.w .LowerLimit: d3 = r
 	clr.w	d3
 .x	rts
 
-DfCurve								;d3 = a rating (0 ... $1E scale), d0.w = k, d2 = 0 the computer's: d3 + (($1E - d3)
-									;* k + 16) / 32 (at the top or over: as it is); 8 yours: d3 - (k * ($96 - 3 * d3)
-									;+ $50) / $A0 (not below 0: AttributeCalc's caller clears it). Keeps every other
-									;register
-	move.l	d1,-(sp)
-	tst.w	d2
+DfCurve								;d3 = a rating (0 ... $1E scale), a1 = this step's row, a3 = the player, d2 = 0 the
+									;computer's: d3 + (($1E - d3) * g + 32) / 64 (at the top or over: as it is); 8
+									;yours: d3 - (k * ($96 - 3 * d3) + $50) / $A0, then minus (d3 * c + 32) / 64. g and
+									;c: the forwards' (position 3 ... 5) or the defencemen's and goalies' (0 ... 2).
+									;Keeps every other register
+	movem.l	d0-d1,-(sp)
+	moveq	#1,d0
+	cmpi.w	#2,position(a3)
+	bls.s	.cl
+	moveq	#0,d0					;a forward
+.cl	tst.w	d2
 	bne.s	.you
+	move.b	0(a1,d0.w),d0
+	andi.w	#$FF,d0
 	moveq	#$1E,d1
 	sub.w	d3,d1
 	ble.s	.x
 	muls	d0,d1
-	addi.w	#16,d1
-	asr.w	#5,d1
+	addi.w	#32,d1
+	asr.w	#6,d1
 	add.w	d1,d3
 	bra.s	.x
-.you	move.w	d3,d1
+.you	move.w	d0,-(sp)
+	moveq	#0,d0
+	move.b	8(a1),d0				;k
+	move.w	d3,d1
 	add.w	d1,d1
-	add.w	d3,d1					;3 * d3
+	add.w	d3,d1
 	neg.w	d1
 	addi.w	#$96,d1
 	bpl.s	.k
@@ -443,7 +451,17 @@ DfCurve								;d3 = a rating (0 ... $1E scale), d0.w = k, d2 = 0 the computer's
 	addi.l	#$50,d1
 	divs	#$A0,d1
 	sub.w	d1,d3
-.x	move.l	(sp)+,d1
+	move.w	(sp)+,d0
+	tst.w	d3
+	bmi.s	.x
+	move.b	2(a1,d0.w),d0
+	andi.w	#$FF,d0
+	move.w	d3,d1
+	muls	d0,d1
+	addi.w	#32,d1
+	asr.w	#6,d1
+	sub.w	d1,d3
+.x	movem.l	(sp)+,d0-d1
 	rts
 
 DfSide								;a3 = a player: d2.w = 0 his team is the computer's, 8 yours, -1 neither (no
