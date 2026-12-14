@@ -34,22 +34,6 @@
           "about": "The crest in the jersey's colours only, each of the logo's colours as the nearest of them (as before 2026-12-14)."
         }
       ]
-    },
-    {
-      "env": "PCSFO_FACE",
-      "title": "Close-up faces",
-      "choices": [
-        {
-          "value": "",
-          "title": "PC face",
-          "about": "The two players' faces shaded as NHL 95 PC draws them (Abdul's version D, 2026-12-13, as the native port's): light skin on the front of the face, a mid shade on the cheek, a redder neck behind the jaw, the darkest shade on the jaw and a soft dark-red eye in place of the black dot, each in the nearest colour the taker's jersey palette has. Default and Recommended."
-        },
-        {
-          "value": "cartridge",
-          "title": "Cartridge",
-          "about": "The cartridge's two face shades and its black eye dot (as before 2026-12-14)."
-        }
-      ]
     }
   ],
   "recommended": true

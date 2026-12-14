@@ -3,7 +3,7 @@
 // sprite data (output/pcs/, copied there by the pcsprites prebuild) and makes the two small tables fo94.asm walks:
 //   pcsforun.bin : per set (0 = frames 1-3, 1 = frames 4-6) its runs of chars: word offset of set 1's list, then each list:
 //                  word count, then per run word first cartridge tile, word tiles, word place (in a template's block)
-//   pcsfologx.bin: pcsfolog.bin with the PC face (PCSFO_FACE, setting "Close-up faces"; cartridge: as it is)
+//   pcsfologx.bin: pcsfolog.bin with the PC face (version D)
 //   pcsfojts.bin : pcsfojt.bin with each slot in the high nibble (PcsFoMk)
 //   pcsfoinv.bin : per place (151) the cartridge tile there (word), so a crest tile goes to faceoffvrcset + that
 //   pcsfocrh.bin, pcsfocrb.bin : pcsfocr.bin split: its table (offsets now from the lists) and the lists
@@ -61,12 +61,11 @@ const lists = [0, 1].map((set) => {
 });
 const head = Buffer.alloc(2); head.writeUInt16BE(2 + lists[0].length, 0);
 fs.writeFileSync(path.join(dir, 'pcsforun.bin'), Buffer.concat([head, ...lists]));
-// the PC face (setting "Close-up faces", Abdul 2026-12-14, version D as the native port's): pcsfologx.bin, the block with the face's
+// the PC face (Abdul 2026-12-14: part of the PC sprites, no setting of its own; version D as the native port's): pcsfologx.bin, the block with the face's
 // pixels from pcsfoface.bin (fo7.py: nibble number = place x 64 + row x 8 + column, k 0 light 0x85, 1 cheek 0x86, 2 neck 0x88,
-// 3 jaw 0x87, 4 eye 0x8C, the PC colour numbers' logical colours), each drawn in the jersey's slot for that colour. Cartridge:
-// the block as it is (the cartridge's two face shades, a black eye). Data with no 0x8C in the jersey tables (made before
+// 3 jaw 0x87, 4 eye 0x8C, the PC colour numbers' logical colours), each drawn in the jersey's slot for that colour. Data with no 0x8C in the jersey tables (made before
 // 2026-12-14): the cartridge's faces, and a warning.
-const FACE = (process.env.PCSFO_FACE || '') !== 'cartridge';
+const FACE = true;
 const FACE_ID = [3, 4, 6, 5, 55];
 const logx = Buffer.from(log);
 if (FACE) {
