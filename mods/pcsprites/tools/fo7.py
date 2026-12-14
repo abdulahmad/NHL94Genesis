@@ -5,7 +5,7 @@
 # jersey, fitted to 10 x 8, turned 40 degrees clockwise, drawn only on jersey and yoke pixels and one pixel clear of the arm.
 # Exec'd after gen7.py (needs TPL, JREC, KEYS, OUT, np, struct, paths).
 #   pcsfomap.bin : 180 bytes: per cartridge tile of FaceOff.anim (179) its place in a template's block (0-74 frames 1-3,
-#                  75-150 frames 4-6), 255 for the referee's tiles (they keep the pair's table)
+#                  75-150 frames 4-6), 255 for the referee's tiles (they keep the cartridge's colours: PcsFoLoad)
 #   pcsfopak.bin : 179 words: per cartridge tile that starts a piece of frames 1-6, the char (from the first) it goes to when both
 #                  takers are of one hand: the visitors' man's frame packed into the other hand's chars ($FFFF none)
 #   pcsfo.bin    : per base template (TPL order) its block: 151 tiles (4832 bytes) in the template's slots; an SSF2 template's

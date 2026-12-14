@@ -1171,6 +1171,7 @@ PcsBenchD	dc.w	267,-1
 	include	..\Extracted\NHL94\Graphics\RinkBench.asm
 	ENDIF
 
+PcsFoMax	equ	192				;(PcsFoLoad: the close-up's tiles it marks, 179 in the cartridge)
 PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 byte nibble table)
 	movem.l	d0-d3/a0/a2,-(sp)
 	move.w	(VisTeam).w,d0
@@ -1203,14 +1204,93 @@ PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 
 
 PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): one copy, drawn in line 2
 									;(home) and line 3 (visitors), so through the pair's joint slot table (PcsFoLut: best for
-									;both palettes)
+									;both palettes). The referee and the puck (frames 7-10, lines 1 and 0) keep the cartridge's
+									;colours: the pair's slots are not theirs (the table's 14 -> 7 turned his skin black).
+									;The native port does the same (NHL94Genesis-C-Port mods/pcsprites/pcsprites.c fo_referee)
 	bsr.w	PcsRomIn
-	move.l	a1,-(sp)
-	bsr.w	PcsFoTab
-	move.l	a1,(remapTablePtr).w
-	movea.l	(sp)+,a1
-	jsr	(DecompressGraphics).l
-	clr.l	(remapTablePtr).w
+	move.w	d4,-(sp)				;the first char
+	jsr	(DecompressGraphicsPlain).l	;all the tiles as the cartridge has them (d4 past the last)
+	movem.l	d0-d7/a0-a3,-(sp)
+	lea	-(PcsFoMax+32)(sp),sp	;a mark a tile, then a tile's buffer
+	movea.l	sp,a3
+	movea.l	a3,a0
+	moveq	#PcsFoMax/4-1,d0
+.c	clr.l	(a0)+
+	dbf	d0,.c
+	movea.l	#FaceOffSprites,a2
+	move.w	8(a2),d6
+	andi.w	#$7FFF,d6				;d6 = tiles
+	cmpi.w	#PcsFoMax,d6
+	bls.s	.nt
+	move.w	#PcsFoMax,d6			;(more than the cartridge's 179: the rest left as they are)
+.nt	adda.l	jimdata(a2),a2			;the frame table
+	moveq	#7,d0					;frames 7-10: mark their tiles
+.f	move.w	d0,d1
+	add.w	d1,d1
+	move.w	0(a2,d1.w),d2			;the frame's first piece
+	move.w	2(a2,d1.w),d3			;the next frame's
+.p	move.w	d2,d1
+	addq.w	#8,d1
+	cmp.w	d3,d1
+	bhi.s	.nf
+	lea	0(a2,d2.w),a0
+	move.w	4(a0),d7
+	andi.w	#$7FF,d7				;its first tile
+	moveq	#0,d1
+	move.b	7(a0),d1				;its size: (w+1) x (h+1) tiles
+	move.w	d1,d4
+	lsr.w	#2,d4
+	andi.w	#3,d4
+	addq.w	#1,d4
+	andi.w	#3,d1
+	addq.w	#1,d1
+	mulu.w	d1,d4
+	subq.w	#1,d4
+.t	cmp.w	d6,d7
+	bcc.s	.tn
+	st	0(a3,d7.w)
+.tn	addq.w	#1,d7
+	dbf	d4,.t
+	addq.w	#8,d2
+	bra.s	.p
+.nf	addq.w	#1,d0
+	cmpi.w	#10,d0
+	bls.s	.f
+	bsr.w	PcsFoTab				;a1 = the pair's table
+	moveq	#0,d7					;each unmarked tile: read back, written through the table
+.r	cmp.w	d6,d7
+	bcc.s	.x
+	tst.b	0(a3,d7.w)
+	bne.s	.s
+	moveq	#0,d1
+	move.w	PcsFoMax+32+12*4(a3),d1
+	add.w	d7,d1
+	lsl.w	#5,d1					;its VRAM address
+	moveq	#0,d0
+	move.w	d1,d0
+	andi.w	#$3FFF,d0
+	swap	d0
+	move.w	d1,d2
+	rol.w	#2,d2
+	andi.w	#3,d2
+	move.w	d2,d0					;VRAM read command
+	lea	PcsFoMax(a3),a0
+	move	sr,-(sp)
+	move	#$2700,sr
+	move.w	#$8F02,(Vctrl).l
+	move.l	d0,(Vctrl).l
+	moveq	#7,d0
+.rd	move.l	(Vdata).l,(a0)+
+	dbf	d0,.rd
+	move	(sp)+,sr
+	lea	PcsFoMax(a3),a0
+	moveq	#16,d0
+	jsr	(remap).l
+.s	addq.w	#1,d7
+	bra.s	.r
+.x	lea	PcsFoMax+32(sp),sp
+	movem.l	(sp)+,d0-d7/a0-a3
+	addq.l	#2,sp
 	if	PCSFO
 	jsr	(PcsFoInit).l			;the pcsfaceoff mod: each taker's tiles in his own template (from the next frame)
 	endif
