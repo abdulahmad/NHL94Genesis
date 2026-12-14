@@ -106,10 +106,14 @@ GoalNameFit							;a0 = the counts: d1 = the room after " (N)". a1 = mesarea "NN
 	moveq	#GNColumns-4,d1			;" (N)"
 GoalNameCut
 	jsr	(FormatPlayerName).l		;a1 = mesarea (length word counts itself, made even)
-	move.w	d1,d0
-	addq.w	#2,d0
-	cmp.w	(a1),d0
-	bhs.s	.ex						;fits: the cartridge's line
+	move.w	(a1),d0
+	subq.w	#2,d0					;d0 = the characters, with the 0 that pads an odd length
+	tst.b	1(a1,d0.w)
+	bne.s	.len
+	subq.w	#1,d0					;less that 0
+.len
+	cmp.w	d1,d0
+	bls.s	.ex						;fits: the cartridge's line
 	lea	1(a1,d1.w),a1				;the last character kept: a full stop there
 	move.b	#'.',(a1)+
 	jsr	(FinalizeTextBuffer).l		;a1 = mesarea, its length word set (even)
