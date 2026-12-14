@@ -13,7 +13,6 @@
   "conflicts": [
     "nose4webrocketpass"
   ],
-  "recommended": true,
   "cost": {
     "lowBytes": 0,
     "codeBytes": 1746,

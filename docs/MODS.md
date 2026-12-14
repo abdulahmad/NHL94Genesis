@@ -186,6 +186,11 @@ still ticks the family. A ROM with the parent is named after it (`output/nhl94-s
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
 `section` names the mod's page (see Sections below).
+`recommended`: `true` when Recommended 93/94 or Recommended current (`mods/presets.json`, its league extras too) ticks the
+mod, left out when neither does; `false` marks a NOSE4Web option NOSE4Web itself doesn't recommend (the "not recommended"
+badge). The menus' "recommended" badge (with its era when only one preset ticks it) and each page's Recommended action
+come from the presets themselves, and `check:mods` fails when a mod.json disagrees with them (the NHL9X Studio's ROM mods
+page reads the flag), so change a Recommended preset and the flags with it.
 `needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `needsData` names files the mod's build reads that never come with the repo (`[{ "anyOf": [...] or "allOf": [...], "what", "how" }]`, paths from the repo folder or `$VAR`): pcsprites' `output/pcs/`, shotblock's NHL 95 PC disc, the Sega CD disc files, the colour faces. A preset build leaves such a mod out (and every mod that needs it) with a "Left out" line saying what is missing; picks of your own stop at the mod's prebuild instead. `settings` lists choices the build reads from the environment
 (`[{"env": "LEAGUE_CREST", "title": "Centre ice crest", "choices": [{"value": "", "title": "Upright"}, ...]}]`, the first
 choice the default): the menu, `--set`, presets (`"settings": {...}`) and the NHL9X Studio's ROM mods page offer them. A prebuild gets the build's mods in `NHL94_MODS` (a,b,...), and its output lines that start with `warning ` are always shown. `includeTop` files go before

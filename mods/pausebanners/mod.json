@@ -3,6 +3,7 @@
   "code": "PZBANNER",
   "section": "rink-screen",
   "source": "Our own",
+  "recommended": true,
   "about": "The cartridge keeps both teams' banners (44 VRAM tiles) loaded all game, but only draws them on the horizontal screens (pause, a player's walk to the penalty box, the intermission). This loads them there instead, into rink tiles that screen gives up anyway, so in play the rink mods get 44 more tiles (the whole trapezoid, the coaches, full centre ice). Same look (also with a league's own banners); the banners load in about a frame when the screen turns horizontal.",
   "include": [
     "pausebanners\\pausebanners94.asm"
