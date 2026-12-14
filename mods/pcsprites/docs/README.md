@@ -61,7 +61,7 @@ men from the bench tiles (the seat's tan end and the boards' edge stay) and give
 (rows 0, 1, 2, the repeating middle 3-8, 9, 10, 11 and column; `Extracted/NHL94/Graphics/RinkBench.asm` lists tile, bench
 y, bench x). PcsBenchFix builds each tile once at rink load (PcsBenchComp: a man's pixel, else the cleared tile's through the
 team's PcsLut). The men move as NHL 95 PC's (PcsBenchAnim, from setvideo, on the vertical rink; an instant replay holds
-still): every PC tick (two frames) each bench waits, then picks one of the PC's 17 objects (nothing, a drink or sip by the
+still): every PC step (24 a second, as the PC game runs) each bench waits, then picks one of the PC's 17 objects (nothing, a drink or sip by the
 last man with a bottle in the team's lightest colour, a head turned back or lowered for men 0-4 or the last); only its start
 and end change a picture: that man's one tile read from VRAM, patched and sent by the frame's DMA list, then sent back.
 Rows 0-4 and 8 have their own tiles (19 a bench), so one man moves alone. RAM `PALflag+$C90`-`$D37`. A full-circle centre ice (expansion)
