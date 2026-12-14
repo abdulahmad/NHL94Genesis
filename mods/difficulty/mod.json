@@ -1,0 +1,17 @@
+{
+  "title": "Difficulty ladder",
+  "code": "DIFFCLTY",
+  "section": "computer",
+  "source": "Our own",
+  "about": "A Difficulty line on the game setup menu, in place of the CPU Opponent line: Original (the cartridge's computer), 1 Human-like (the smarter CPU opponent), then steps 2 to 10 (6 Pro, 10 All-Star) that add to the computer team's ratings and take from yours as each player comes on the ice, the way the cartridge adds its power play and home ice bonuses. Two pad teams, or none: nothing changes. A normal frame costs nothing; mods/difficulty/docs/difficulty.md has the step table and the bench.",
+  "include": [
+    "engine\\difficulty94.asm"
+  ],
+  "needs": [
+    "cpu",
+    "setuplines"
+  ],
+  "defines": {
+    "DIFFICULTY": 1
+  }
+}

@@ -33,6 +33,9 @@ SeasonMain	;While GameFlags bit 3 is set. Bit 4 is a new season: the setup scree
 	beq.w	.day
 	jsr	(SeasonSetup).l
 	jsr	(ClearSeasonData).l
+	IF DIFFICULTY
+	jsr	(DfSeasonNew).l			;(the difficulty mod: the season plays on the Difficulty line's step)
+	ENDIF
 	jsr	(SramIn).l			;(mods/savemap: the save RAM in for the next lines)
 	clr.w	(SaveRAM+2*SRSeasonMark).l
 	jsr	(SramOut).l			;(the ROM back; keeps the flags)
@@ -1025,6 +1028,9 @@ SeasonGameStart	;Start the human season game already stored in the option words.
 	IF LEAGUE=32
 	btst	#2,(GameFlags).w
 	bne.w	SeasonShootoutStart
+	ENDIF
+	IF DIFFICULTY
+	jsr	(DfSeasonGame).l			;(the difficulty mod: the season's step, and the lowest one played)
 	ENDIF
 	jsr	(ClearGameStats).l
 	jsr	(ReadNameLog).l

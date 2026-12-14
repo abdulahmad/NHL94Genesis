@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """bench.py: N games per ROM and level in parallel (mods/cpu/bench/README.md); totals: the away team's record, goals,
 shots, lag frames per game loop (with its standard error), idle spins per loop.
-usage: bench.py GAMES NAME=ROM:MASK:LEVEL ...   (LEVEL empty for a ROM without the mod)"""
+usage: bench.py GAMES NAME=ROM:MASK:LEVEL[:POKES] ...   (LEVEL empty for a ROM without the mod; POKES off=val,... hex words
+at PALflag+off, e.g. 9C0=6,9C2=D1F5 for the difficulty mod's step 6)"""
 import subprocess, sys, re, os
 from concurrent.futures import ThreadPoolExecutor
 C=os.environ.get('GPGX_CORE','/usr/lib/x86_64-linux-gnu/libretro/genesis_plus_gx_libretro.so')
 H=os.path.join(os.path.dirname(os.path.abspath(__file__)),'harness')
 LINE=re.compile(r'period (\d+): score (\d+)-(\d+) shots (\d+)-(\d+) idle (\d+) loops (\d+) lag (\d+) frames (\d+) zeroidle (\d+)')
-def game(rom, mask, level, k):
+def game(rom, mask, level, k, poke=''):
     args=[H,C,rom,'75000',str(mask),str(k),'300']+([str(level)] if level is not None else [])
-    out=subprocess.run(args,capture_output=True,text=True).stdout
+    out=subprocess.run(args,capture_output=True,text=True,env=dict(os.environ,POKE=poke) if poke else None).stdout
     per=[tuple(int(x) for x in m.groups()) for m in LINE.finditer(out)]
     return per
 def main():
@@ -17,9 +18,9 @@ def main():
     jobs=[]
     with ThreadPoolExecutor(os.cpu_count()) as ex:
         for sp in specs:
-            name,rest=sp.split('=',1); rom,mask,level=rest.split(':')
+            name,rest=sp.split('=',1); parts=rest.split(':'); rom,mask,level=parts[:3]; poke=parts[3] if len(parts)>3 else ''
             lv=None if level=='' else int(level)
-            for k in range(games): jobs.append((name,k,ex.submit(game,rom,int(mask),lv,k)))
+            for k in range(games): jobs.append((name,k,ex.submit(game,rom,int(mask),lv,k,poke)))
         tot={}
         for name,k,f in jobs:
             per=f.result()
