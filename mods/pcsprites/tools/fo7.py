@@ -121,7 +121,7 @@ _MAP = _json.load(open(paths.here('faceoff-map.json')))['frames']
 _LBL = {f: {(x, y): v for x, y, v in _MAP[str(f)]} for f in range(1, 7)}
 _CRESTV = {0xA1, 0xA2, 0xA3, 0xA5, 0xA6, 0xA7}          # (the crest goes on the body and the yoke lines)
 _ARMV = set(range(0x90, 0x9F))                         # (forearm, arm stripes, upper arm: the crest stays 1 px clear)
-_SKIN, _STICK, _BLACK = {6: 0x85, 7: 0x86}, 0x88, 0x00
+_SKIN, _STICK, _BLACK = {6: 0x85, 7: 0x87}, 0x88, 0x00     # (the cartridge's face pair: light 6, shade 7; Abdul 12-13 "the original had shading")
 _TAPE = {}
 for _f in range(1, 7):
     _E = [(x, y) for (x, y), (v, *_r) in _W[_f].items() if v == 14]
@@ -195,7 +195,7 @@ def _lab(c):
     return (116 * h(Y) - 16, 500 * (h(X) - h(Y)), 200 * (h(Y) - h(Z)))
 
 # ---- each jersey's own colours (Abdul 2026-12-12: a template's slots hold no yoke, upper arm or pants of their own) ------
-_PCV = [0x00, 0x85, 0x86, 0x88] + list(range(0x90, 0xC0))
+_PCV = [0x00, 0x85, 0x86, 0x87, 0x88] + list(range(0x90, 0xC0))
 _LID = {v: 2 + k for k, v in enumerate(_PCV)}; _LID[None] = 1
 assert 2 + len(_PCV) <= 64
 _lg = np.zeros((151, 8, 8), np.uint8)
@@ -208,7 +208,8 @@ def _jt(j, T, pal):
     labs = {k: _lab(_rgb(pal[k])) for k in range(1, 15)}
     out = [0, 15] + [0] * 62
     for v in _PCV:
-        if v < 0x90: out[_LID[v]] = int(T['lut'][v]); continue
+        if v in (0x85, 0x87): out[_LID[v]] = 6 if v == 0x85 else 7; continue    # (the face in the cartridge's own pair, slots 6
+        if v < 0x90: out[_LID[v]] = int(T['lut'][v]); continue                    # and 7, which every jersey keeps: its shading back)
         lc = _lab(tuple(int(x) for x in j['col'][v]))
         out[_LID[v]] = min(range(1, 15), key=lambda k: sum((a - b) ** 2 for a, b in zip(lc, labs[k])))
     return out
@@ -235,7 +236,7 @@ for (_t, _s), _e in _base.EXTRA.items():                  # (another season's je
 _DEFAULT_METHOD = _os.environ.get('FO_CREST_METHOD', 'M6')
 def _cands(jt):
     # (never the skin's or the stick's slots unless a jersey colour shares them: a light crest on a dark jersey went pink, ASW 12-13)
-    skin = {jt[_LID[v]] for v in (0x85, 0x86, 0x88)} - {jt[_LID[v]] for v in range(0x90, 0xC0)}
+    skin = {jt[_LID[v]] for v in (0x85, 0x86, 0x87, 0x88)} - {jt[_LID[v]] for v in range(0x90, 0xC0)}
     return [k for k in range(1, 15) if k not in skin]
 def _manual(team, side):
     ld, side = _src(team, side) if _KIND == 'league' else (_LDIR, side)
