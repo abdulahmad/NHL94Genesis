@@ -70,3 +70,50 @@ PenNameFit							;UpdatePA, for bsr GetPlayerName: a1 = mesarea, the name shorte
 	movem.l	(sp)+,d0-d2/a0/a2-a3
 .ex
 	rts
+
+;	The goal box (ShowGoalBox) too. Its frame is $13 columns from column $B, so 17 columns ($C-$1C) inside. Each
+;	line is FormatPlayerName's "NN Last" at column $C, then " (n)", the goals (PrintPlayerGoals; a goalie scorer has
+;	none) or assists (PrintPlayerAssists) of this game. A last name too long for what is left ran past the frame: here
+;	"NN Last" is cut to the columns " (n)" leaves. A line that fits is the cartridge's.
+
+GNRoom	equ	17						;columns inside the goal box frame
+
+GoalNameScorer						;ShowGoalBox, for bsr FormatPlayerName of the scorer d0 (team a2): a1 = mesarea,
+									;"NN Last" cut to the room " (n)" leaves. Every other register kept
+	movem.l	d0-d3/a0/a2,-(sp)
+	moveq	#GNRoom,d1
+	cmp.w	(scorergoalies).w,d0
+	blt.s	GNFit					;a goalie: no goal count
+	adda.w	#tmgoals,a2
+	bra.s	GNCount
+GoalNameAssist						;the same for an assist (d0, team a2), " (n)" from tmassists
+	movem.l	d0-d3/a0/a2,-(sp)
+	moveq	#GNRoom,d1
+	adda.w	#tmassists,a2
+GNCount								;d1 less " (n)", n as PrintParenNumber prints it (1 to 3 digits)
+	move.b	0(a2,d0.w),d2
+	ext.w	d2
+	subq.w	#4,d1
+	cmpi.w	#9,d2
+	ble.s	.dig
+	subq.w	#1,d1
+	cmpi.w	#99,d2
+	ble.s	.dig
+	subq.w	#1,d1
+.dig
+	movea.l	5*4(sp),a2				;team a2 back from the stack
+GNFit								;d1 = the room
+	jsr	(FormatPlayerName).l		;a1 = mesarea "NN Last" (length word counts itself, made even)
+	move.w	(a1),d2
+	subq.w	#2,d2					;d2 = the characters
+	tst.b	1(a1,d2.w)				;the 0 that pads an odd length?
+	bne.s	.len
+	subq.w	#1,d2
+.len
+	cmp.w	d1,d2
+	bls.s	.ex						;fits: the cartridge's line
+	lea	2(a1,d1.w),a1				;cut: the end after d1 characters
+	jsr	(FinalizeTextBuffer).l		;a1 = mesarea, its length word set (even)
+.ex
+	movem.l	(sp)+,d0-d3/a0/a2
+	rts

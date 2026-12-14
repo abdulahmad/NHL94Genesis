@@ -11,3 +11,34 @@ index 842569f..ca838c6 100644
  	move.w	(a1),d0
  	lsr.w	#1,d0
  	sub.w	d0,(printx).w			;center it
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..c5d544f 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -2627,7 +2627,7 @@ ShowGoalBox							;Goal box. Closes both line change boxes, then printbig 'GOAL!
+ 	move.b	ssscorer(a4),d0
+ 	move.w	d0,-(sp)
+ 	move.w	#$C,(printx).w
+-	bsr.w	FormatPlayerName		;a1 = his name
++	jsr	(GoalNameScorer).l			;penname: his name cut to fit the goal box (mods/penname)
+ 	bsr.w	print
+ 	move.w	(sp)+,d0
+ 	movem.w	d1,-(sp)
+@@ -2646,7 +2646,7 @@ ShowGoalBox							;Goal box. Closes both line change boxes, then printbig 'GOAL!
+ 	bsr.w	printz					;map at the next row
+ 	String	CC_Font1Pri,$E,6,'Assist by:',CC_Font1Pri,$C,7
+ 	move.w	d0,-(sp)
+-	bsr.w	FormatPlayerName		;a1 = his name
++	jsr	(GoalNameAssist).l			;penname: his name cut to fit the goal box (mods/penname)
+ 	bsr.w	print
+ 	move.w	(sp)+,d0
+ 	jsr	(PrintPlayerAssists).l
+@@ -2656,7 +2656,7 @@ ShowGoalBox							;Goal box. Closes both line change boxes, then printbig 'GOAL!
+ 	bsr.w	printz					;map at the next row
+ 	String	CC_Font1Pri,$C,8
+ 	move.w	d0,-(sp)
+-	bsr.w	FormatPlayerName		;a1 = his name
++	jsr	(GoalNameAssist).l			;penname: his name cut to fit the goal box (mods/penname)
+ 	bsr.w	print
+ 	move.w	(sp)+,d0
+ 	jsr	(PrintPlayerAssists).l
