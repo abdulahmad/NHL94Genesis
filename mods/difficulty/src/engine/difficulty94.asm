@@ -340,74 +340,82 @@ DfAdd								;AttributeCalc, in place of add.w d1,d3 / bmi.w .LowerLimit: d3 = r
 	tst.w	d0
 	bne.s	.cu0
 	cmpi.w	#DFKEY,(DfMagic).w
-	bne.w	DfAddX
+	bne.w	.c
 .cu0	tst.w	(DfCatch).w
-	beq.w	DfAddX					;Original and Human-like, no Catch-up: the cartridge's ratings
+	beq.w	.c						;Original and Human-like, no Catch-up: the cartridge's ratings
 .go	bsr.w	DfSide					;d2 = 0 the computer's, 8 yours, -1 neither
 	tst.w	d2
-	bmi.w	DfAddX
+	bmi.w	.c
 	moveq	#3,d1					;a goalie's every rating: Goalie (its group + 1)
 	tst.w	position(a3)
 	beq.s	.g
 	move.w	(TempWord2).w,d1
 	subq.w	#3,d1
 	cmp.w	#$C,d1
-	bhi.w	DfAddX
+	bhi.w	.c
 	lea	DfGroup(pc),a1
 	move.b	0(a1,d1.w),d1
 .g	cmp.w	#DF_CUSTOM,d0
-	beq.w	DfAddCus				;Custom: the page's values
+	beq.w	.cus					;Custom: the page's values
 	lsl.w	#4,d0
 	lea	DfTable(pc),a1
 	adda.w	d0,a1					;this step's row
 	adda.w	d2,a1					;the computer's half, or yours
 	moveq	#$F,d0
 	and.b	d1,d0					;the group + 1
-	beq.s	DfAddLean
+	beq.s	.lean
 	move.b	-1(a1,d0.w),d0
 	ext.w	d0
 	bsr.w	DfCurve					;the group's lift (the computer's) or drop (yours)
-DfAddGrp							;(DfAddCus joins here: the group's value added)
 	tst.w	d2
-	bne.w	DfAddX					;yours: no leans, no Catch-up
+	bne.s	.c						;yours: no leans, no Catch-up
 	tst.w	(DfCatch).w
-	beq.s	DfAddLean
+	beq.s	.lean
 	move.w	(HmGoals).w,d0			;Catch-up: the computer 2 or more down -> +2
 	sub.w	(AwGoals).w,d0			;the home lead
 	btst	#pfteam,pflags(a3)
 	bne.s	.aw
 	neg.w	d0						;home: the visitors' lead
 .aw	cmp.w	#2,d0
-	blt.s	DfAddLean
+	blt.s	.lean
 	addq.w	#2,d3
-DfAddLean
-	tst.w	d2
-	bne.w	DfAddX
+.lean	tst.w	d2
+	bne.s	.c
 	lsr.b	#4,d1					;the computer's lean + 1
 	andi.w	#$F,d1
-	beq.w	DfAddX
+	beq.s	.c
 	move.b	3(a1,d1.w),d0
 	ext.w	d0
 	add.w	d0,d3
-DfAddX
-	tst.w	d3
-	bpl.s	.x
-	clr.w	d3
-.x	rts
-
-DfAddCus							;DfAdd for Custom: d1 = the rating's group byte, d2 = 0 the computer's, 8 yours; the
-									;page's value for the group added as it is (no curve, as the C port's), then
-									;DfAdd's Catch-up and lean (a1 = DfCus: its leans are at the same place as a step's)
+	bra.s	.c
+.cus								;Custom: the page's value for the group (d2 = 0 the computer's, 8 yours) added as it
+									;is (no curve, as the C port's Custom), Catch-up's +2, then the lean (DfCus keeps its
+									;leans where a step's row does)
 	lea	(DfCus).w,a1
 	adda.w	d2,a1
 	moveq	#$F,d0
 	and.b	d1,d0
-	beq.s	.nog
+	beq.w	.lean
 	move.b	-1(a1,d0.w),d0
 	ext.w	d0
 	add.w	d0,d3
-	bra.w	DfAddGrp
-.nog	bra.s	DfAddLean
+	tst.w	d2
+	bne.s	.c						;yours: no leans, no Catch-up
+	tst.w	(DfCatch).w
+	beq.w	.lean
+	move.w	(HmGoals).w,d0
+	sub.w	(AwGoals).w,d0
+	btst	#pfteam,pflags(a3)
+	bne.s	.caw
+	neg.w	d0
+.caw	cmp.w	#2,d0
+	blt.w	.lean
+	addq.w	#2,d3
+	bra.w	.lean
+.c	tst.w	d3
+	bpl.s	.x
+	clr.w	d3
+.x	rts
 
 DfCurve								;d3 = a rating (0 ... $1E scale), d0.w = k, d2 = 0 the computer's: d3 + (($1E - d3)
 									;* k + 16) / 32 (at the top or over: as it is); 8 yours: d3 - (k * ($96 - 3 * d3)
