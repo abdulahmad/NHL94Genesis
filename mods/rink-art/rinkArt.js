@@ -39,6 +39,11 @@ const ICE = 0xEE8, RED = 0x64C, LRED = 0x88E, CB1 = 0xEA8, CB2 = 0xEC8, BLUE = 0
 // Measured 2026-12-12 (GPGX, Recommended 93/94, 24000 frames of play from the opening face-off): the sprites' tiles end at
 // ExtraChars + grow + 178 every time (the close-up's 179), so the whole 58 is the rink's.
 const MAX_GROW = 58;
+// Past that, opts.spare more tiles may go in VRAM chars SPARE0 on: the window's map is 32 x 32 cells ($F000-$F7FF), so
+// $F800-$FBFF (chars $7C0-$7DF) is never written on the rink screens; pcsfaceoff's crest sprites take $7C0-$7C7 in the
+// face-off close-up, so the rink's start at $7C8 (24). The mod's RinkSpare (rinkspare94.asm) sends them at every rink load
+// (LoadHomeTeamGfx), before the full-circle centre ice crest's own $7C0 tiles (expansion), whose builds get no spare.
+const SPARE0 = 0x7C8, SPARE_MAX = 24;
 const KEEP_LAST = { IceRink94: 274, IceRink94Reverse: 277 };
 // benchstaff without pcsprites: the backup goalie on the cartridge's bench (bench rows 8-11, 16 x 32 px, facing the ice
 // on the forward rink: x 0 the bench's back), in jersey palette slots; '.' = the bench as it is. The PC goalie
@@ -585,6 +590,7 @@ function redraw(jimBytes, name, opts = {}) {
         }
         map[c] = attr | find.get(k);
     }
+    const markExtra = extra.length;                             // (the markings' extra tiles: the first ones)
     // 4. pcsprites: the benches get NHL 95 PC's seated men (the box man, PcsBenchFix) instead of the cartridge's painted ones.
     // The cartridge draws both benches from one set of 12 tiles (home in line 2, visitors in line 3), its men 8 rows apart, so
     // a bench's middle rows repeat one pair of tiles. Here the men's pixels were cleared above (2b) and the game puts the PC's
@@ -633,17 +639,30 @@ function redraw(jimBytes, name, opts = {}) {
     // more tiles than were freed: they go in before the crest's 24, which stay the last tiles of the set (the game
     // loads the crest "24 before the end"), so everything the game loads after the rink starts that much later in VRAM
     const grow = extra.length;
-    if (grow > MAX_GROW && STAFF && staffLevel < 4) return redraw(jimBytes, name, { ...opts, staffLevel: staffLevel + 1 });
-    if (grow > MAX_GROW && MODERN && rinkLevel < 3) return redraw(jimBytes, name, { ...opts, rinkLevel: rinkLevel + 1 });
+    const room = MAX_GROW + Math.min(opts.spare || 0, SPARE_MAX);
+    if (grow > room && STAFF && staffLevel < 4) return redraw(jimBytes, name, { ...opts, staffLevel: staffLevel + 1 });
+    if (grow > room && MODERN && rinkLevel < 3) return redraw(jimBytes, name, { ...opts, rinkLevel: rinkLevel + 1 });
     if (STAFF) coach.level = staffLevel;
-    if (grow > MAX_GROW) throw new Error(`${name}: the redrawn rink needs ${grow} more tiles, over the ${MAX_GROW} there is room for in VRAM`);
+    if (grow > room) throw new Error(`${name}: the redrawn rink needs ${grow} more tiles, over the ${room} there is room for in VRAM`);
+    // past MAX_GROW: the first extra tiles (the markings': the benches' and coaches' come after them) go to the spare chars
+    const nSpare = Math.max(0, grow - MAX_GROW);
+    if (nSpare > markExtra) throw new Error(`${name}: ${nSpare} spare tiles wanted, only ${markExtra} are the markings'`);
+    if (nSpare) {
+        const to = (t) => (t >= crest0 && t < crest0 + grow ? (t - crest0 < nSpare ? SPARE0 + t - crest0 : t - nSpare) : t);
+        for (const c of want.keys()) map[c] = (map[c] & 0xF800) | to(map[c] & 0x7FF);
+        if (bench) for (const s of ['home', 'vis']) for (const e of bench[s]) e[0] = to(e[0]);
+        if (coach) for (const s of ['home', 'vis']) for (const e of coach[s]) e[0] = to(e[0]);
+    }
+    const spare = extra.splice(0, nSpare);
+    const g = grow - nSpare;
     const all = tiles.slice(0, crest0).concat(extra, crest);
-    const out = Buffer.alloc(J.d.length + 32 * grow);
-    out.writeUInt32BE(J.po + 32 * grow, 0); out.writeUInt32BE(J.mo + 32 * grow, 4); out.writeUInt16BE(all.length, 8);
-    all.forEach((px, t) => { for (let i = 0; i < 32; i++) out[10 + t * 32 + i] = (px[2 * i] << 4) | px[2 * i + 1]; });
-    J.d.copy(out, J.po + 32 * grow, J.po);
-    map.forEach((v, i) => out.writeUInt16BE(want.has(i) || (v & 0x7FF) < crest0 ? v : v + grow, J.mo + 32 * grow + 4 + 2 * i));
-    return { jim: icePalette(out, WHITE), note: `${name}: ${want.size} cells redrawn, ${added + grow} new tiles (${grow} more than the cartridge's ${nt})${bench ? ', PC bench men' : ''}${coach ? `, coaches${staffLevel ? ` (level ${staffLevel}: fewer tiles)` : ''}` : ''}${rinkLevel ? `, markings level ${rinkLevel} (fewer tiles)` : ''}`, bench, coach, rinkLevel };
+    const out = Buffer.alloc(J.d.length + 32 * g);
+    out.writeUInt32BE(J.po + 32 * g, 0); out.writeUInt32BE(J.mo + 32 * g, 4); out.writeUInt16BE(all.length, 8);
+    const nib = (px) => Buffer.from(Array.from({ length: 32 }, (_, i) => (px[2 * i] << 4) | px[2 * i + 1]));
+    all.forEach((px, t) => nib(px).copy(out, 10 + t * 32));
+    J.d.copy(out, J.po + 32 * g, J.po);
+    map.forEach((v, i) => out.writeUInt16BE(want.has(i) || (v & 0x7FF) < crest0 ? v : v + g, J.mo + 32 * g + 4 + 2 * i));
+    return { jim: icePalette(out, WHITE), spare: Buffer.concat(spare.map(nib)), note: `${name}: ${want.size} cells redrawn, ${added + grow} new tiles (${grow} more than the cartridge's ${nt}${nSpare ? `, ${nSpare} of them in the spare VRAM at $${SPARE0.toString(16).toUpperCase()}` : ''})${bench ? ', PC bench men' : ''}${coach ? `, coaches${staffLevel ? ` (level ${staffLevel}: fewer tiles)` : ''}` : ''}${rinkLevel ? `, markings level ${rinkLevel} (fewer tiles)` : ''}`, bench, coach, rinkLevel };
 }
 
 // The arenas mod's shorter rinks: the rink's map with whole tile rows left out and the rest moved toward the red
@@ -706,7 +725,7 @@ function redrawBoth(read, opts = {}) {
     return Object.fromEntries(names.map((name) => [name, redraw(read(name), name, { ...opts, rinkLevel: Math.max(level, opts.rinkLevel || 0) })]));
 }
 
-module.exports = { redraw, redrawBoth, arenaMaps, ARENA, RINK_ROWS, COACH, COACH_LOOKS, coachLook };
+module.exports = { redraw, redrawBoth, SPARE0, SPARE_MAX, arenaMaps, ARENA, RINK_ROWS, COACH, COACH_LOOKS, coachLook };
 
 // The build step (mod.json "prebuild"): NHL94_MODS names the build's mods (RINK_OPTS when run by hand, RINK_OUT the
 // output's suffix instead of "mod").
@@ -716,7 +735,14 @@ if (require.main === module) {
     const GFX = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
     const mods = (process.env.RINK_OPTS || process.env.NHL94_MODS || '').split(',');
     const pictures = {}, notes = [], benches = {}, coaches = {};
-    const drawn = redrawBoth((name) => fs.readFileSync(path.join(GFX, `${name}.map.jim`)), { mods, crease: process.env.RINK_CREASE });
+    // (spare VRAM: not with the expansion, whose full-circle centre ice crest takes chars $7C0 on)
+    const spare = mods.includes('expansion') ? 0 : SPARE_MAX;
+    const drawn = redrawBoth((name) => fs.readFileSync(path.join(GFX, `${name}.map.jim`)), { mods, crease: process.env.RINK_CREASE, spare });
+    const hexb = (b) => Array.from({ length: b.length / 16 }, (_, i) => `\tdc.b\t${Array.from(b.subarray(i * 16, i * 16 + 16), (x) => `$${x.toString(16).padStart(2, '0')}`).join(',')}`);
+    const sp = (n) => drawn[n].spare || Buffer.alloc(0);
+    fs.writeFileSync(path.join(GFX, 'RinkSpare.asm'), [';rinkArt.js: the rink tiles in the spare VRAM (rink-art rinkspare94.asm), forward rink then reverse',
+        `RinkSpareN\tdc.w\t${sp('IceRink94').length / 32}`, `RinkSpareNR\tdc.w\t${sp('IceRink94Reverse').length / 32}`,
+        'RinkSpareT', ...hexb(sp('IceRink94')), 'RinkSpareTR', ...hexb(sp('IceRink94Reverse')), '\teven', ''].join('\r\n'));
     for (const name of ['IceRink94', 'IceRink94Reverse']) {
         const r = drawn[name];
         pictures[name] = r.jim; notes.push(r.note); benches[name] = r.bench; coaches[name] = r.coach;

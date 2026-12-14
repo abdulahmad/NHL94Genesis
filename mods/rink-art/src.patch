@@ -66,3 +66,12 @@ diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
  	movea.l	#FaceOffMap+8,a2
  	bra.w	DecompressGraphicsPlain
  setupTeamBlocksMap					;Load the TeamBlocks map tiles (Teamblocksmap) at d4+$2C and copy the home
+diff --git a/src/ui94.asm b/src/ui94.asm
+--- a/src/ui94.asm
++++ b/src/ui94.asm
+@@ -68,4 +68,5 @@
+ 									;(DecompressGraphicsPlain). Called from setupice, ClrHor and
+ 									;ReloadRinkGraphics
++	jsr	(RinkSpare).l			;rink-art: the rink tiles past the room, to spare VRAM (rinkspare94.asm)
+ 	move.w	d0,-(sp)
+ 	subi.w	#$18,d4					;the team graphics sit $18 tiles before d4
