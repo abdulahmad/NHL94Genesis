@@ -17,23 +17,32 @@
 Sb92Chars	equ	$6D8					;VRAM tile of the home logo; the visitors' at +4
 
 Sb92Load							;the two teams' logo tiles (current HomeTeam / VisTeam) to Sb92Chars
-	movem.l	d0-d1/a0,-(sp)
+	movem.l	d0-d2/a0,-(sp)
 	move.w	(HomeTeam).w,d0
+	moveq	#0,d1					;home: its home logo
+	move.w	#Sb92Chars,d2
+	bsr.s	Sb92Logo
+	move.w	(VisTeam).w,d0
+	moveq	#1,d1					;visitors: their away logo
+	move.w	#Sb92Chars+4,d2
+	bsr.s	Sb92Logo
+	movem.l	(sp)+,d0-d2/a0
+	rts
+
+Sb92Logo							;d0 = team, d1 = 0 home / 1 away, d2 = VRAM tile: its logo's 4 tiles there
+	if	PCSPR
+	bra.w	Sb92Pcs
+	else
 	bsr.s	Sb92Team
 	lea	16(a0),a0					;the home logo's tiles
-	move.w	#Sb92Chars,d1
-	bsr.s	.dma
-	move.w	(VisTeam).w,d0
-	bsr.s	Sb92Team
-	lea	16+128(a0),a0				;the away logo's tiles
-	move.w	#Sb92Chars+4,d1
-	bsr.s	.dma
-	movem.l	(sp)+,d0-d1/a0
-	rts
-.dma								;4 tiles from a0 to VRAM tile d1
+	tst.w	d1
+	beq.s	.h
+	lea	128(a0),a0					;the away logo's
+.h	move.w	d2,d1
 	lsl.w	#5,d1
 	moveq	#64,d0					;words
 	jmp	(DoDMApro).l
+	endif
 
 Sb92Team							;d0 = team number -> a0 = its record (Sb92Data); a team past the table: the first's
 	cmpi.w	#Sb92Count,d0
@@ -98,6 +107,57 @@ Sb92Draw							;printscores1, after the score box's frame: the two logos and the
 	addq.w	#1,d4
 	dbf	d1,.cell
 	rts
+
+	if	PCSPR
+;	With the PC sprites mod (pcsprites) the team's palette lines hold its jersey template's 16 colours, not the team's own
+;	colours the logo was drawn in (Florida's came out red and pink, Abdul 2026-12-14). So a tile on the team's line (2 or
+;	3: attribute bit 14) has each pixel mapped through that jersey's slot table (PcsLutOf: team colour -> the template's
+;	nearest, the table the centre ice crest is drawn through) into a buffer on the stack, and the buffer is DMAed (the
+;	cartridge's DoDMApro copies at once). Tiles on the crowd's or the rink's line go as they are.
+Sb92Pcs								;d0 = team, d1 = 0 home / 1 away, d2 = VRAM tile. Keeps d2, uses d0-d1 / a0
+	movem.l	d2-d6/a1-a2/a4,-(sp)
+	lea	-128(sp),sp
+	move.w	d0,d5
+	bsr.w	Sb92Team				;a0 = its record
+	move.w	d5,d0					;(the team again: Sb92Team spends d0)
+	movea.l	a0,a1					;its home attributes
+	lea	16(a0),a0					;its home tiles
+	tst.w	d1
+	beq.s	.h
+	addq.l	#8,a1
+	lea	128(a0),a0
+.h	jsr	(PcsRomIn).l			;(the slot tables may sit past 2 MB)
+	jsr	(PcsLutOf).l			;a4 = the jersey's slot table
+	movea.l	sp,a2
+	moveq	#3,d3					;4 tiles
+.t	moveq	#31,d4					;32 bytes
+	btst	#6,(a1)					;attribute bit 14: line 2 or 3, the team's
+	addq.l	#2,a1
+	bne.s	.m
+.c	move.b	(a0)+,(a2)+
+	dbf	d4,.c
+	bra.s	.n
+.m	moveq	#0,d5
+	move.b	(a0)+,d5
+	move.w	d5,d6
+	lsr.w	#4,d6
+	move.b	0(a4,d6.w),d6			;the left pixel
+	lsl.b	#4,d6
+	andi.w	#$F,d5
+	or.b	0(a4,d5.w),d6			;the right
+	move.b	d6,(a2)+
+	dbf	d4,.m
+.n	dbf	d3,.t
+	jsr	(PcsRomOut).l
+	movea.l	sp,a0
+	move.w	d2,d1
+	lsl.w	#5,d1
+	moveq	#64,d0					;words
+	jsr	(DoDMApro).l
+	lea	128(sp),sp
+	movem.l	(sp)+,d2-d6/a1-a2/a4
+	rts
+	endif
 
 	even
 Sb92Data
