@@ -301,7 +301,7 @@ function redraw(jimBytes, name, opts = {}) {
             else if (!edge && c === PINK) put(x, y, RED);
         }
     };
-    if (SOLID) for (const [y0, y1] of [[104, 106], [629, 631], [365, 370]]) lineCross(y0, y1);
+    if (SOLID) for (const [y0, y1] of [[104, 106], [629, 631]]) lineCross(y0, y1);   // (not the centre line: its starbursts stay the cartridge's, Abdul 12-14)
     // crease and net floor: one blue
     if (SOLID) for (const m of [(y) => y, mirror]) for (let y = 90; y <= 141; y++) for (let x = 140; x < 244; x++)
         if (at(x, m(y)) === CB1 || at(x, m(y)) === CB2) set(x, m(y), CREASE);
