@@ -13,7 +13,7 @@ NHL '94 took fighting out, but its code still has the empty places 93's fight co
   them through `FightSPAtable`.
 - The pictures: the prebuild `extractFight93.js` reads your NHLPA 93 Genesis cartridge (`NHLPA93_ROM`, or one in
   `../NHLPA93Genesis` or the repo root; the build stops without one) and writes `Extracted/NHL94/Fight93/fight93.asm`:
-  its 23 fight frames and its 12 injured-on-the-ice frames (321 tiles), which `addframe2` draws through
+  its gloves-on-the-ice frame, its 23 fight frames and its 12 injured-on-the-ice frames (321 tiles), which `addframe2` draws through
   `FightFrameTable`. Their tile words start at `$4000` and `FightTileAddr` points them at `Fight93Tiles`, so they work
   wherever the mod's code lands (with `expansion`, past `$1C0000`). Nothing from either ROM is committed.
 - Out for the game: 94 lays a player hurt for the game on his back (`SPAinjuryfall`); with Fighting On he lies
@@ -30,9 +30,10 @@ NHL '94 took fighting out, but its code still has the empty places 93's fight co
 The code follows `hockey93.asm` / `logic93.asm` / `collide93.asm` in
 [NHLPA93Genesis](https://github.com/abdulahmad/NHLPA93Genesis) and the C port's `mods/fight.c`.
 
-## Style (FIGHT_STYLE)
+## Style (the Fighting line, FIGHT_STYLE)
 
-The build setting `FIGHT_STYLE` picks how a fight starts, as the C port's Fighting row's choices (`mods/fight.c` checkfight):
+The game setup menu's Fighting line picks how a fight starts for each game (Hybrid, NHL 93, NHL 92), as the C port's
+Fighting row's choices (`mods/fight.c` checkfight). The build setting `FIGHT_STYLE` only picks the line's first value:
 
 - unset or `hybrid` (default): either game's way starts a fight. NHL 93's (below) first; if that does not start one,
   NHL 92's (below), each with its own game's tests.
@@ -64,12 +65,20 @@ instigator's minor in all three.
 
 ## The Fighting line
 
-The mod adds a Fighting line (On / Off) after Line Changes on the game setup menu, through the `setuplines` mod
-(shared with `msu`'s CD Music line). Off is NHL '94 as it shipped. With `season`, SEASON SETUP has a Fighting line
-too, kept in the season's save (the header's pad byte after Line Changes; 0 = On), and each season game uses it.
+The mod adds a Fighting line (Hybrid / Off / NHL 93 / NHL 92) below Penalties on the game setup menu, through the
+`setuplines` mod (shared with `msu`'s CD Music line). Off is NHL '94 as it shipped. With `season`, SEASON SETUP has a
+Fighting line too, with the same four values, kept in the season's save (the header's pad byte after Line Changes;
+0 = Hybrid, 1 = Off, so older saves keep On as Hybrid), and each season game uses it.
 
 RAM: `FightAvail` (`PALflag+$680`, nonzero once the setup menu has shown the line) and `FightOpt` (`PALflag+$682`,
-0 On, 1 Off). The season mod and the C port use the same two words.
+0 Hybrid, 1 Off, 2 NHL 93, 3 NHL 92; 0 / 1 are the old On / Off). The season mod and the C port use the same two words.
+
+## The gloves on the ice
+
+When a fighter drops his gloves, his gloves and stick lie on the ice where the fight started until play moves on, as in
+NHLPA 93 (and NHL 92). NHL '94 kept 93's glove object (`glovestruct`, drawn by `uppads` / `setffo` at `glovecords`) but
+its picture, `SPFgloves`, is a blank tile like the fight frames: `extractFight93.js` takes it from your NHLPA 93
+cartridge with them (frame 1 of `Fight93Frames`).
 
 ## Tools (`mods/fight/tools/`)
 
@@ -80,7 +89,7 @@ RAM: `FightAvail` (`PALflag+$680`, nonzero once the setup menu has shown the lin
 | `fight_unicorn.py` | (imported by `proof.py`) | Runs `FightRoll92` / `FightSetInst` from a built ROM listing in Unicorn (`pip install unicorn`). |
 | `proof.py` | `python3 mods/fight/tools/proof.py --ref-only` or `npm run fight:proof` | Random cases: ref smoke always; with `--rom` and `--lst` after a fight build, compares ROM to the ref (6000 cases, `--style hybrid\|92\|93`). |
 
-Full ROM proof needs Wine/SNASM plus `NHLPA93_ROM` and the retail NHL 94 ROM (`FIGHT_STYLE=hybrid npm run build -- --mods fight`, then pass `output/nhl94.bin` and `output/obj/nhl94 .lst`). Repeat per style. `fight` + `nose4webinstigator`: build all three styles and playtest the instigator hook separately.
+Full ROM proof needs Wine/SNASM plus `NHLPA93_ROM` and the retail NHL 94 ROM (`npm run build -- --mods fight`, then pass `output/nhl94-fight.bin` and `output/obj/nhl94 .lst`); one build has all three styles (`--style hybrid|92|93`). `fight` + `nose4webinstigator`: build all three styles and playtest the instigator hook separately.
 
 ## Credits
 

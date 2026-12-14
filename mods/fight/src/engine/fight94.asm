@@ -3,14 +3,15 @@
 ;	the fight's pieces (the pf2fight flag, the afight / afwatch assignments, the Fighting penalties $26 / $28 and the
 ;	instigator's $2A, the punch sounds, the fight frame numbers) and left rts in place of the code: the hooks in
 ;	src.patch put the 93 code back behind them. Not put back, as in the C port (mods/fight.c): the fighters' name
-;	banner and the gloves on the ice (94 gave 93's glove object to the 4 Way Play arrow).
-;	The game setup menu's Fighting line (the setuplines mod) turns it off for a game: FightOpt 1.
+;	banner. The gloves on the ice: 94 kept 93's glove object (glovestruct, uppads) but not its picture (SPFgloves).
+;	The game setup menu's Fighting line (the setuplines mod) picks who starts a fight (Hybrid, NHL 93, NHL 92) or turns
+;	fighting off for a game (FightOpt 1).
 ;	The fight frames are NHLPA 93's own when the build found the cartridge (extractFight93.js), else the 94
 ;	cartridge's nearest frames (its own fight frames are a blank tile).
 
 ;	RAM, in the stack's far end (shared with the C port and the season mod's SEASON SETUP: docs in mods/fight/README.md)
 FightAvail	equ	PALflag+$680		;word: nonzero = this game has fighting (the menus show a Fighting line)
-FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 On, 1 Off
+FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 Hybrid (On), 1 Off, 2 NHL 93, 3 NHL 92
 
 	include	..\Extracted\NHL94\Fight93\fight93.asm
 
@@ -20,15 +21,33 @@ FightRts							;the mod's shared rts
 	rts
 
 FightChangeOption					;setuplines: the Fighting line, d2 = the step (0: keep it in range). Keeps every
-									;register. Also marks the game as one with fighting (FightAvail) for SEASON SETUP
-	move.w	#1,(FightAvail).w
+									;register. Also marks the game as one with fighting (FightAvail) for SEASON SETUP;
+									;the first time, the line starts at the build's FIGHT_STYLE (FightStyleStart)
 	move.w	d0,-(sp)
+	tst.w	(FightAvail).w
+	bne.s	.had
+	move.w	#FightStyleStart,(FightOpt).w
+.had	move.w	#1,(FightAvail).w
 	move.w	(FightOpt).w,d0
 	add.w	d2,d0
-	andi.w	#1,d0					;On / Off: either way wraps
+	andi.w	#3,d0					;Hybrid / Off / NHL 93 / NHL 92: either way wraps
 	move.w	d0,(FightOpt).w
 	move.w	(sp)+,d0
 	rts
+
+FightValues							;the Fighting line's values (FightOpt), as User Records' Strings
+	String	'Hybrid              '
+	String	'Off                 '
+	String	'NHL 93              '
+	String	'NHL 92              '
+
+FightNow							;d0 = this game's fight style from the Fighting line: 0 NHL 93's, 1 NHL 92's, 2 hybrid
+	move.w	(FightOpt).w,d0			;(FightOpt 1, Off, gives 2: callers test Off first)
+	andi.w	#3,d0
+	move.b	.t(pc,d0.w),d0
+	ext.w	d0
+	rts
+.t	dc.b	2,2,0,1
 
 ;	---- the animations (frames93.asm), each: 8 direction offsets, the attribute word (0), the frame / time lists.
 ;	Directions 0-2 take the first list, 3-7 the second (one list: all of them)
@@ -113,15 +132,15 @@ FightSPAtable						;updateanim / doinput .held: a0 = the animation table of SPA(
 ;	---- the fight frames' pictures (addframe2)
 
 FightFrameTable						;addframe2: d4 = the frame (11 bits) -> a2 = its frame table, d4 its number there.
-									;A fight frame (SPFfight..SPFPen-1) comes from NHLPA 93's (Fight93Frames, as frames
-									;1-23), and so do SPFinjury1..+11 for a player bleeding (SPAinjuryfall, pf2inj)
+									;A fight frame (SPFgloves..SPFPen-1, the gloves on the ice too) is NHLPA 93's (Fight93Frames,
+									;as frames 1-24), and so are SPFinjury1..+11 for a player bleeding (SPAinjuryfall, pf2inj)
 	movea.l	#Sprites,a2
 	adda.l	jimdata(a2),a2
-	cmpi.w	#SPFfight,d4
+	cmpi.w	#SPFgloves,d4
 	blo.s	.x
 	cmpi.w	#SPFPen,d4
 	bhs.s	.inj
-	subi.w	#SPFfight-1,d4
+	subi.w	#SPFgloves-1,d4
 	movea.l	#Fight93Frames,a2
 .x	rts
 .inj	cmpi.w	#SPFinjury1,d4
@@ -156,8 +175,8 @@ FightGameInjury						;FallDown after setInjuryType, a2 = the injured player: wit
 									;SPAinjury1 (FightSPAtable). Returns Z as 'btst #5,(sflags7).w'
 	btst	#5,(sflags7).w
 	beq.s	.c
-	tst.w	(FightOpt).w
-	bne.s	.c
+	cmpi.w	#1,(FightOpt).w
+	beq.s	.c
 	bset	#pf2inj,pflags2(a2)
 	bra.s	.x
 .c	bclr	#pf2inj,pflags2(a2)
@@ -175,8 +194,8 @@ FightRating							;setplayer: a0 = a player's 8 rating bytes, a3 = his struct: f
 	moveq	#0,d0
 	move.b	pldcheck(a0),d0
 	andi.w	#$E,d0
-	tst.w	(FightOpt).w
-	bne.w	.set					;Fighting Off: the cartridge's
+	cmpi.w	#1,(FightOpt).w
+	beq.w	.set					;Fighting Off: the cartridge's
 	lsr.w	#1,d0
 	move.b	FightCart(pc,d0.w),d0
 	moveq	#4,d1					;find the name: a 0 and the length L at a0-L
@@ -248,12 +267,12 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 									;highlight and the puck not fighting or on a faceoff. FightSetInst (both ways)
 									;decides, with d0 = 10 + max(0, 40 - ChkCnt)/4. If a3 then has pf2fight, both
 									;players start fighting and everyone else watches. Not with the Fighting line Off
-									;FightStyle 1 (NHL 92's, FIGHT_STYLE=92): 92's own tests (hockey.asm checkfight:
+									;Style (FightNow, the Fighting line) NHL 92's: 92's own tests (hockey.asm checkfight:
 									;positions ANDed, knocked down players and a stopped clock allowed), FightRoll92.
-									;FightStyle 2 (hybrid, the default): 93's way, else 92's way, each with its own
+									;Hybrid (the default): 93's way, else 92's way, each with its own
 									;game's tests. Matches the port's checkfight
-	tst.w	(FightOpt).w
-	bne.w	FightRts
+	cmpi.w	#1,(FightOpt).w
+	beq.w	FightRts				;Fighting Off
 	btst	#pf2pen,pflags2(a3)		;caused a penalty
 	bne.w	FightRts
 	btst	#pf2pen,pflags2(a2)
@@ -273,7 +292,9 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	movea.l	a2,a0
 	bsr.w	.away
 	beq.w	.ex
-	if FightStyle<>1
+	bsr.w	FightNow
+	cmpi.w	#1,d0
+	beq.w	.no93					;NHL 92's only
 	btst	#pfalock,pflags(a3)		;NHL 93's tests: no one knocked down, no goalie, the clock running,
 	bne.w	.no93					;impact >= 10 on both
 	btst	#pfalock,pflags(a2)
@@ -301,14 +322,14 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	btst	#pf2fight,pflags2(a3)	;set by FightSetInst?
 	bne.w	.fight
 .no93
-	endif
-	if FightStyle<>0
+	bsr.w	FightNow
+	tst.w	d0
+	beq.w	.ex						;NHL 93's only
 	move.w	position(a3),d0			;NHL 92's only test: the two positions ANDed (0: a goalie, or 92's pairs
 	and.w	position(a2),d0			;such as a centre and a defenceman). Knocked down players and the checks
 	beq.w	.ex						;after the whistle ($100 each) start most of 92's fights
 	bsr.w	FightRoll92
 	bne.w	.fight
-	endif
 	bra.w	.ex
 .fight
 	clr.w	(ChkCnt).w
@@ -447,7 +468,6 @@ FightSetInst						;hockey93.asm SetInst. d0 = fight rating a3 needs. Returns unl
 	movea.l	a4,a3
 	rts
 
-	if FightStyle<>0
 FightRoll92							;NHL 92's start of a fight (hockey.asm checkfight; the C port's checkfight, mode 2/3).
 									;The roll (any fight ratings): random(range) + 64,
 									;range = (40 - a3's aggression - a2's) * 128; a fight when it is <= the two impacts
@@ -510,7 +530,6 @@ FightInst92							;NHL 92's SetInst (hockey.asm): a3 in a shoulder check started
 	dbf	d0,.1
 	movea.l	a4,a3
 	rts
-	endif
 
 FightSetPlayer						;hockey93.asm setd0player (94 has it as collide94.asm puckglue's .setd0player): give
 									;control of player d0 to a controller if his team is controlled (pads 3 and 4 too)

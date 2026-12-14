@@ -29,7 +29,7 @@ SXLines								;each extra line from $12: its handler (ChangeOption: d7 the line
 	dc.l	MsuChangeOption,MsuMusic,UserRecValues
 	ENDIF
 	IF FIGHT
-	dc.l	FightChangeOption,FightOpt,UserRecValues
+	dc.l	FightChangeOption,FightOpt,FightValues
 	ENDIF
 	IF CPU
 	dc.l	CpuChangeOption,CpuLevel,CpuValues
