@@ -262,14 +262,18 @@ _PK3 = {**_PK3a, **_PK3b}
 _need = [max(_PK3a.values()) + 1, max(_PK3b.values()) + 1]
 open(f'{OUT}/pcsfopk3.bin', 'wb').write(b''.join(struct.pack('>H', _PK3.get(t, 0xFFFF)) for t in range(179)) + struct.pack('>HH', *_need))
 print('face-off whole-set pack: frames 1-3 need %d chars, frames 4-6 %d' % tuple(_need))
+_ICE = set(range(0xB5, 0xBE))   # (socks and their two stripes: the slot the on-ice men wear them in. Abdul 2026-12-14: EDM's
+# black third jersey's close-up socks had no orange while its men on the ice had; NHL 95 PC's own sock stripes for it are grey,
+# and its template shows them in the orange slot, so the nearest colour gave grey. The socks are drawn as the template draws them)
 def _jt(j, T, pal):
-    """logical colour -> slot for one half: a jersey colour number to the nearest of the jersey's slots 1-14, skin, stick and
-    black to the template's own slots"""
+    """logical colour -> slot for one half: a jersey colour number to the nearest of the jersey's slots 1-14 (the socks to the
+    template's own slot, as on the ice), skin, stick and black to the template's own slots"""
     labs = {k: _lab(_rgb(pal[k])) for k in range(1, 15)}
     out = [0, 15] + [0] * 62
     for v in _PCV:
         if v in (0x85, 0x87): out[_LID[v]] = 6 if v == 0x85 else 7; continue    # (the face in the cartridge's own pair, slots 6
         if v < 0x90: out[_LID[v]] = int(T['lut'][v]); continue                    # and 7, which every jersey keeps: its shading back)
+        if v in _ICE and 1 <= int(T['lut'][v]) <= 14: out[_LID[v]] = int(T['lut'][v]); continue
         lc = _lab(tuple(int(x) for x in j['col'][v]))
         out[_LID[v]] = min(range(1, 15), key=lambda k: sum((a - b) ** 2 for a, b in zip(lc, labs[k])))
     return out
@@ -302,7 +306,8 @@ for (_t, _s), _e in _base.EXTRA.items():                  # (another season's je
 _DEFAULT_METHOD = _os.environ.get('FO_CREST_METHOD', 'M6')
 def _cands(jt):
     # (never the skin's or the stick's slots unless a jersey colour shares them: a light crest on a dark jersey went pink, ASW 12-13)
-    skin = {jt[_LID[v]] for v in (0x85, 0x86, 0x87, 0x88)} - {jt[_LID[v]] for v in range(0x90, 0xC0)}
+    # (the socks left out: they wear the template's slot since 2026-12-14, not their nearest, and the crests stay as they were)
+    skin = {jt[_LID[v]] for v in (0x85, 0x86, 0x87, 0x88)} - {jt[_LID[v]] for v in range(0x90, 0xC0) if v not in _ICE}
     return [k for k in range(1, 15) if k not in skin]
 def _manual(team, side):
     ld, side = _src(team, side) if _KIND == 'league' else (_LDIR, side)
