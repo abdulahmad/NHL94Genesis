@@ -65,7 +65,7 @@ team's PcsLut). The men move as NHL 95 PC's (PcsBenchAnim, from setvideo, on the
 still): every PC step (24 a second, as the PC game runs) each bench waits, then picks one of the PC's 17 objects (nothing, a drink or sip by the
 last man with a bottle in the team's lightest colour, a head turned back or lowered for men 0-4 or the last); only its start
 and end change a picture: that man's one tile read from VRAM, patched and sent by the frame's DMA list, then sent back.
-Rows 0-4 and 8 have their own tiles (19 a bench), so one man moves alone. RAM `PALflag+$C90`-`$D37`. A full-circle centre ice (expansion)
+Rows 0-4 and 8 have their own tiles (19 a bench), so one man moves alone. The cartridge's own bench men's animations (arena animations 6, a face-off by the benches, and 7, a check into the bench), which stood its Genesis men up over the PC's, are not drawn once the benches are built (PcsArenaChk in AddArenaAnimSprite). RAM `PALflag+$C90`-`$D37`. A full-circle centre ice (expansion)
 that overwrites a copy has it redone at its XIceHold copy (PcsBenchFixHold, after XIceFree). Shot blocks are in the data, no game code
 uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.
 
