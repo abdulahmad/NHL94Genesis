@@ -28,7 +28,7 @@ def agglo(JS,cap):
 if __name__=='__main__':
     R={}
     for S in ('93-94','current'):
-        JS=load_set(S); classify(JS)
+        JS=load_set(S, extras=False); classify(JS)   # (other seasons' jerseys make no templates: they fall back to the league's)
         for j in JS: j['lvl']=level([j])[0]
         R[S]={}
         for cap in (None,4,8,9):

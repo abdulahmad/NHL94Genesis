@@ -18,6 +18,12 @@ function inputs() {
     return { iso, rosters, palfix };
 }
 const STEP5 = ['fo7.py', 'faceoff-map.json'];
+// other seasons' jerseys in a league's selector (PCS_ANY_SEASON, on unless 0; never for 93-94): the roster sets beside it
+const anySeason = (set) => set !== '93-94' && process.env.PCS_ANY_SEASON !== '0';
+const otherSets = (rosters, set) => {
+    const d = rosters && path.join(rosters, 'sets');
+    return d && fs.existsSync(d) ? fs.readdirSync(d).sort().filter((o) => o !== set && fs.existsSync(path.join(d, o, 'pcjerseys.csv'))) : [];
+};
 function fingerprint(set) {
     const { iso, rosters, palfix } = inputs();
     const h = () => crypto.createHash('sha1'), full = h(), s5 = h();
@@ -25,6 +31,9 @@ function fingerprint(set) {
     if (iso) full.update('iso ' + fs.statSync(iso).size + '\0');
     add(full, palfix);
     if (set !== '93-94' && rosters) for (const f of ['pcjerseys.csv', 'colours.csv', 'teams.csv', 'pcsprites.csv']) add(full, path.join(rosters, 'sets', set, f));
+    const others = anySeason(set) ? otherSets(rosters, set) : [];   // (other seasons' jerseys: base.py other_seasons reads these)
+    full.update('any season ' + others.length + '\0');
+    for (const o of others) for (const f of ['pcjerseys.csv', 'colours.csv', 'rosters.ini']) add(full, path.join(rosters, 'sets', o, f));
     for (const f of fs.readdirSync(TOOLS).sort()) {
         if (!/\.(py|json)$/.test(f)) continue;
         add(STEP5.includes(f) ? s5 : full, path.join(TOOLS, f));
@@ -35,6 +44,7 @@ function fingerprint(set) {
     const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))
         .flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(png|svg|csv)$/i.test(e.name) ? [path.join(d, e.name)] : [])) : []);
     if (rosters) for (const f of walk(set === '93-94' ? path.join(rosters, '..', 'look', 'art', 'crests') : path.join(rosters, 'sets', set, 'art', 'logos'))) add(s5, f);
+    for (const o of others) for (const f of walk(path.join(rosters, 'sets', o, 'art', 'logos'))) add(s5, f);
     return { full: full.digest('hex'), step5: s5.digest('hex') };
 }
 const stampOf = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'INPUTS.json'), 'utf8')); } catch (_) { return null; } };
