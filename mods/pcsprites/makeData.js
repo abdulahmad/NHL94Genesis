@@ -57,7 +57,8 @@ for (const set of sets) {
         const { checkFolder } = require('../../tools/league/check');
         const r = checkFolder(lg, { season: true, fourlines: true, out: path.join(work, 'league') });
         if (r.errors || !r.league) die(`the ${set} league could not be made (${r.errors ? r.errors + ' errors' : 'the native port\'s romleague or the NHL 94 ROM is missing'})`);
-        Object.assign(env, { PCS_LEAGUE: lg, PCS_NBASE: process.env.PCS_NBASE || '6', PCS_TABHIGH: '1', MAXP: '6' });
+        Object.assign(env, { PCS_LEAGUE: lg, PCS_NBASE: process.env.PCS_NBASE || '6', PCS_TABHIGH: '1', MAXP: '6',
+            PCS_ANY_SEASON: process.env.PCS_ANY_SEASON === '0' ? '0' : '1' });   // (other seasons' jerseys in the selector: base.py other_seasons)
         fs.mkdirSync(work, { recursive: true });
         console.log(`pcs:data ${set}: ${lg}`);
         run(['lgpal.py', r.league], env);

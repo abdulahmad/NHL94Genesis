@@ -37,8 +37,9 @@ for S in ('93-94','current'):
     own={j['name']:at_level(j,level([j])[0]) for j in JS}
     E=np.array([[0.0 if j['name'] in t['names'] else err(own[j['name']],t['P'],j) for j in JS] for t in T])
     chosen=[]; seen=set()
+    OWN=[i for i,j in enumerate(JS) if not j.get('extra')]   # (the choice is made for the league's own jerseys; other seasons' only fall back)
     def score(ch):
-        e=E[ch].min(0); return (np.round(e.max(),1), e.mean())
+        e=E[ch][:,OWN].min(0); return (np.round(e.max(),1), e.mean())
     while True:
         best=None
         for ti in range(len(T)):

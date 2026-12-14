@@ -167,6 +167,11 @@ def _logo_dirs():
 _KIND, _LDIR = _logo_dirs()
 
 def _rgb(gw): return ((gw & 15) // 2 * 36, (gw >> 4 & 15) // 2 * 36, (gw >> 8 & 15) // 2 * 36)
+import base as _base
+def _src(team, side):
+    """another season's jersey (base.other_seasons): its own league's logos folder and its name there; else this league's"""
+    e = _base.EXTRA.get((team, side))
+    return (_os.path.join(e['dir'], 'art', 'logos'), e['side']) if e else (_LDIR, side)
 def _logo_of(team, side, light):
     """the picture of a jersey's crest (RGBA), None when there is none"""
     if _KIND == 'season':
@@ -175,9 +180,10 @@ def _logo_of(team, side, light):
         tries = [_os.path.join(_LDIR, 'jersey', '1993-94_%s_%s.png' % (team, side)), _os.path.join(_LDIR, 'jersey', '1993-94_%s.png' % team),
                  _os.path.join(_LDIR, '1993-94_%s.png' % team)]
         return next((p for p in tries if _os.path.exists(p)), None)
-    tries = [_os.path.join(_LDIR, 'source', 'jersey', '%s_%s.png' % (team, side))]          # (the jersey's own crest: a wordmark ...)
-    if side.startswith('alt'): tries.append(_os.path.join(_LDIR, 'dark', '%s_%s.png' % (team, side)))
-    tries += [_os.path.join(_LDIR, 'rgba' if light else 'dark', team + '.png'), _os.path.join(_LDIR, 'rgba', team + '.png')]
+    ld, side = _src(team, side)
+    tries = [_os.path.join(ld, 'source', 'jersey', '%s_%s.png' % (team, side))]          # (the jersey's own crest: a wordmark ...)
+    if side.startswith('alt'): tries.append(_os.path.join(ld, 'dark', '%s_%s.png' % (team, side)))
+    tries += [_os.path.join(ld, 'rgba' if light else 'dark', team + '.png'), _os.path.join(ld, 'rgba', team + '.png')]
     return next((p for p in tries if _os.path.exists(p)), None)
 
 def _lab(c):
@@ -223,13 +229,17 @@ _FODIR = _LDIR and _os.path.join(_LDIR, 'faceoff')
 _PICKS = {}
 if _FODIR and _os.path.exists(_os.path.join(_FODIR, 'picks.csv')):
     for _r in _csv.DictReader(open(_os.path.join(_FODIR, 'picks.csv'))): _PICKS[(_r['team'], _r['jersey'])] = _r
+for (_t, _s), _e in _base.EXTRA.items():                  # (another season's jersey: its own league's pick)
+    _pp = _os.path.join(_e['dir'], 'art', 'logos', 'faceoff', 'picks.csv')
+    if _os.path.exists(_pp): _PICKS[(_t, _s)] = next((r for r in _csv.DictReader(open(_pp)) if (r['team'], r['jersey']) == (_t, _e['side'])), {})
 _DEFAULT_METHOD = _os.environ.get('FO_CREST_METHOD', 'M6')
 def _cands(jt):
     # (never the skin's or the stick's slots unless a jersey colour shares them: a light crest on a dark jersey went pink, ASW 12-13)
     skin = {jt[_LID[v]] for v in (0x85, 0x86, 0x88)} - {jt[_LID[v]] for v in range(0x90, 0xC0)}
     return [k for k in range(1, 15) if k not in skin]
 def _manual(team, side):
-    p = _FODIR and _os.path.join(_FODIR, '%s_%s.png' % (team, side))
+    ld, side = _src(team, side) if _KIND == 'league' else (_LDIR, side)
+    p = ld and _os.path.join(ld, 'faceoff', '%s_%s.png' % (team, side))
     return _Image.open(p).convert('RGBA').resize((16, 16), _Image.NEAREST) if p and _os.path.exists(p) else None
 def _cells(reqs):
     """crest-engine.js on a batch: [(id, logo path, method, pal, under)] -> {id: [256 indices, -1 clear]}"""

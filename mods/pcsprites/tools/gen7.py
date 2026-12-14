@@ -377,13 +377,15 @@ for l in open(LS+'/colours.csv').read().splitlines()[1:]:
     if len(c)>=4: NM[(c[0],c[1])]=c[3].strip()
 with open(f'{OUT}/pcsalts.bin','wb') as f:
     for team in TEAMS: f.write(struct.pack('>HH',KEYS.index((team,ALTS[team][0])) if ALTS[team] else 0,len(ALTS[team])))
+import base as _base
 def jname(team,side):
+    if (team,side) in _base.EXTRA: return _base.EXTRA[(team,side)]['label']   # (another season's: "Away 2025-26", base.other_seasons)
     if side=='home': return 'Home'
     if side=='away': return 'Away'
     n=NM.get((team,side),'')
     if n=='Hometown Remix': n='Remix'          # Abdul 12-08: the short name
     if not n:                                 # Alternate, Alternate 2 ... counting only the unnamed ones
-        k=sum(1 for a in ALTS[team][:ALTS[team].index(side)] if not NM.get((team,a),''))
+        k=sum(1 for a in ALTS[team][:ALTS[team].index(side)] if not NM.get((team,a),'') and (team,a) not in _base.EXTRA)
         n='Alternate' if k==0 else f'Alternate {k+1}'
     n=''.join(ch for ch in n if 32<=ord(ch)<127)[:14].rstrip()
     return n
