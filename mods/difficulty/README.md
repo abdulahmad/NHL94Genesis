@@ -6,7 +6,7 @@ The step is kept per play mode in the battery save: the exhibition step (Regular
 
 ## The Difficulty page
 
-A on the setup menu's Difficulty line (its value reads `... A: Edit`) opens a page in the game's own look (`DfScreen`, built the way the user records' name entry builds its screen: the EA Sports background, DIFFICULTY in the big font in a framer box, the rows in the game's small font in the stats screens' colours: labels cyan, values and headings yellow, the cursor's row all yellow as the stats screens highlight; the setup screen is built again on the way back, on the same line):
+A on the setup menu's Difficulty line (its value reads `... A: Edit`) opens a page in the game's own look (`DfScreen`, built the way the user records' name entry builds its screen: the EA Sports background, DIFFICULTY in the big font in a framer box, the rows in the game's small font in the stats screens' colours: labels and values cyan, headings yellow, the cursor's row yellow; the setup screen is built again on the way back, on the same line):
 
 - **Difficulty**: the step, Original ... 10 All-Star or Custom (the same as the line).
 - **Custom**: CPU Offence, Defence, Goalie, Speed; Your Offence, Defence, Goalie, Speed; CPU Shoots More, Hits More, Reacts Quicker, Rides Its Stars. Each -10 ... +10 (0 to start), added as it is to the group's ratings (AttributeCalc's 0 ... $1E scale, no curve: the C port's Custom), and used only while the step is Custom. The cursor reaches them on any step; changing one picks Custom for this play mode (not in Continue Playoffs, whose step stays).

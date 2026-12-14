@@ -931,7 +931,7 @@ DfPageChange						;the page's row DfRow by d2 (+1 / -1)
 	bra.w	DfRefChange
 .x	rts
 
-DfPageRows							;every row of the page: its label (cyan) and value (yellow), the cursor's row all yellow
+DfPageRows							;every row of the page: its label and value cyan, the cursor's row yellow
 	movem.l	d0-d7/a0-a2,-(sp)
 	lea	DfRows(pc),a2
 	moveq	#0,d7					;d7 = the row
@@ -1003,7 +1003,7 @@ DfPageRows							;every row of the page: its label (cyan) and value (yellow), th
 	even
 
 DfLab	equ	$8000				;the page's colours, as the stats screens (printsmall attribute, priority): the
-DfVal	equ	$C000				;labels cyan (line 0), the values and headings yellow (line 2)
+DfVal	equ	$8000				;labels and values cyan (line 0), headings and the cursor row yellow (line 2)
 DfHead	equ	$C000
 DfCur	equ	$C000				;(the cursor: its label yellow too, as the stats screens highlight)
 
