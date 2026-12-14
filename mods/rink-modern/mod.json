@@ -6,7 +6,8 @@
   "recommended": true,
   "about": "The rink painted as it is today, for current rosters: the goal crease cut off straight beside the posts, the trapezoid behind each net, the L marks round each end zone face-off dot, drawn on solid lines with rink-solid or on the cartridge's dithered ones without. The rink's size, the circles, the lines' places and the rules stay the cartridge's. About 20 more VRAM tiles than the cartridge's rink.",
   "needs": [
-    "rink-art"
+    "rink-art",
+    "rinkhor"
   ],
   "cost": {
     "lowBytes": 324,

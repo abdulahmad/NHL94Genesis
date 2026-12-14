@@ -11,30 +11,14 @@ Credits: Found and fixed in NOSE4Web by Tickenest (github.com/nhl94dotcom/NOSE4W
 From `greenfan.js`:
 
 ```text
-nose4webgreenfan prebuild: the fan in green in the crowd beside the rink (the side-on rink picture, IceRinkHor)
-gets his arm and leg back. Two cells of the picture's map (column 2, rows 13 and 14) point at tiles of other
-fans; the cells take his own tiles from the picture (palette line 1). Reads Extracted/NHL94/Graphics/IceRinkHor.map.jim
-(from your ROM) and writes IceRinkHormod.map.jim beside it, which this mod's src.patch includes in its place.
-Our own code.
+nose4webgreenfan: the fan in green in the crowd beside the rink (the side-on rink picture, IceRinkHor) gets his arm
+and leg back. Two cells of the picture's map (column 2, rows 13 and 14) point at tiles of other fans; the cells take
+his own tiles from the picture (palette line 1). Called by the rinkhor mod's prebuild (mods/rinkhor/horRink.js), the
+one writer of IceRinkHormod.map.jim, with the picture's bytes. Our own code.
 ```
 
-The whole change (`src.patch`):
-
-```diff
-diff --git a/src/graphics94.asm b/src/graphics94.asm
-index 66adabf..61ec357 100644
---- a/src/graphics94.asm
-+++ b/src/graphics94.asm
-@@ -127,7 +127,7 @@ ReplayMap							;the replay map ShowReplayBanner shows at 0,0 (16 x 11)
- 	even
- ;ReplayMap+8: the tiles (ReplayMode)
- IceRinkHorMap						;SetHor
--	incbin	..\Extracted\NHL94\Graphics\IceRinkHor.map.jim
-+	incbin	..\Extracted\NHL94\Graphics\IceRinkHormod.map.jim	;nose4webgreenfan
- 	even
- IceRinkHorTiles	equ	IceRinkHorMap+8	;the tiles (SetHor)
- PrintFont2Map						;the second print font (print, printsmall)
-```
+It needs `rinkhor` (the side-on rink's one writer, shared with the rink mods): that mod's patch points the picture's
+`incbin` line at `IceRinkHormod.map.jim`.
 
 ## Build
 
@@ -56,13 +40,4 @@ What the build reads:
 | File | What |
 | --- | --- |
 | `mod.json` | title, about, and how the build treats it (docs/MODS.md "mod.json") |
-| `src.patch` | its 1 hook into the stock code (below) |
-| `greenfan.js` | run by the build before assembling (mod.json "prebuild") |
-
-## Hooks into the stock code
-
-Each hunk of `src.patch`, by the stock file and the routine it lands in (`npm run check:mods` checks that every hunk still applies to `src/`):
-
-| File | Routine |
-| --- | --- |
-| `src/graphics94.asm` | `ReplayMap` |
+| `greenfan.js` | the two map cells, called by `mods/rinkhor/horRink.js` |

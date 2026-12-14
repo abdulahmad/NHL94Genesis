@@ -1,0 +1,6 @@
+{
+  "title": "Side-on rink picture (part of the rink mods)",
+  "about": "Writes the side-on rink picture (pause, the walk to the penalty box, the intermission) from your ROM at build time for the mods that change it: the fan in green, and the red centre line without its dither with rink-solid / rink-modern. Art only: no code, no ROM space, no tiles added.",
+  "prebuild": "horRink.js",
+  "hidden": true
+}
