@@ -336,7 +336,7 @@ InitSeasonStats	;New season: clear the player stat blocks, the extra team block,
 	rts
 
 SFightAvail	equ	PALflag+$680	;word set by the fight mod (or the port's fighting): nonzero = the setup menus
-SFightOpt	equ	PALflag+$682	;have a Fighting line; the game's Fighting, 0 On, 1 Off
+SFightOpt	equ	PALflag+$682	;have a Fighting line; the game's Fighting, 0 Hybrid (On), 1 Off, 2 NHL 93, 3 NHL 92
 SeasonFight	equ	SeasonLine+1	;the season's Fighting (the header's pad byte: 0 = On in older saves)
 
 SeasonSetup	;SEASON SETUP screen: period length, penalties, (Fighting,) line changes, playoffs, injuries, schedule
@@ -495,7 +495,7 @@ StoreSeasonSetup	;Copy the setup values into the season header and flags
 	rts
 
 SeasonSetupCounts	;Number of values of each setup line
-	dc.b	3,3,3,2,2,2,2
+	dc.b	3,3,3,2,2,4,2				;(Fighting: Hybrid, Off, NHL 93, NHL 92: the fight mod's FightOpt)
 	even
 
 SeasonSetupLast	;d0 = the last setup line shown: Injuries, or Fighting when the game has it
@@ -697,8 +697,10 @@ SetupValueText	;Offsets of the value lists of each setup line, then the value St
 	String	'Multi-game    '
 	String	'One Game Only '
 .5
-	String	'On            '
+	String	'Hybrid        '
 	String	'Off           '
+	String	'NHL 93        '
+	String	'NHL 92        '
 .6
 	String	'Normal        '
 	String	'Random        '

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // extractFight93.js: the fight mod's fight frames (mods/fight; npm run build -- --mods fight).
-//   The 94 cartridge kept the fight frames' numbers (SPFfight 354 to SPFPen-1 376) but not their art: each is one 8 x 8
+//   The 94 cartridge kept the fight frames' numbers (SPFgloves 353 to SPFPen-1 376) but not their art: each is one 8 x 8
 //   sprite of a blank tile. NHLPA Hockey 93 has them all, in a Sprites.anim of the same format as 94's ($FFFFFFFF, the
 //   long offset of the frame table, the tiles from +$A, 8 byte sprite entries: x, y, tile, attributes). This reads them
 //   from your own NHLPA 93 cartridge (NHLPA93_ROM, or a 512 KB *93*.bin / .md / .gen in ../NHLPA93Genesis or the repo's
@@ -17,7 +17,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'Extracted', 'NHL94', 'Fight93');
-const SPFfight = 354, SPFPen = 377;                   // (94's numbers: frames94.asm)
+const SPFgloves = 353, SPFfight = 354, SPFPen = 377;  // (94's numbers: frames94.asm; SPFgloves = the gloves on the ice)
 const ROM93 = 0x80000;
 
 function candidates() {
@@ -232,11 +232,12 @@ function main() {
     const style = (process.env.FIGHT_STYLE || '').trim().toLowerCase();
     if (!(style in STYLES)) { console.error(`fight: FIGHT_STYLE=${process.env.FIGHT_STYLE} is not one of 93, 92, hybrid`); process.exit(1); }
     L.push(`FightStyle\tequ\t${STYLES[style]}\t\t\t\t;FIGHT_STYLE: 0 NHL 93's (hard hits, the fight ratings), 1 NHL 92's (a roll on aggression and the hit), 2 hybrid (93's hits and ratings, 92's roll)`);
+    L.push(`FightStyleStart\tequ\t${[2, 3, 0][STYLES[style]]}\t\t\t\t;FIGHT_STYLE as the Fighting line's first value (FightOpt: 0 Hybrid, 1 Off, 2 NHL 93, 3 NHL 92)`);
     const { anim, table, shift } = found;
     // the frames' sprite entries, and the tile runs they use (each copied once, in order): the fight frames, then the
     // injured-on-the-ice ones
     const want = [];
-    for (let fr = SPFfight; fr < SPFPen; fr++) want.push(fr);
+    for (let fr = SPFgloves; fr < SPFPen; fr++) want.push(fr);   // (the gloves on the ice first: 94's glovestruct draws SPFgloves)
     for (let k = 0; k < INJ; k++) want.push(SPFinjury1_93 + k);
     const frames = [];
     const runs = new Map();                            // 93 tile -> count (the longest run asked for from it)
@@ -274,8 +275,8 @@ function main() {
     const tiles = Buffer.concat(chunks);
     const h = (v) => '$' + (v & 0xFFFF).toString(16).toUpperCase();
     L.push(`;from ${path.basename(from)} (frame shift ${shift}): ${frames.length} frames, ${next} tiles`);
-    L.push(`Fight93Inj\tequ\t${SPFPen - SPFfight + 1}\t\t\t\t;Fight93Frames' first injured-on-the-ice frame (94's SPFinjury1)`);
-    L.push('Fight93Frames\t\t\t\t\t;frame 0 empty, the fight frames SPFfight..SPFPen-1 as 1-23, then 93\'s SPFinjury1..+11;');
+    L.push(`Fight93Inj\tequ\t${SPFPen - SPFgloves + 1}\t\t\t\t;Fight93Frames' first injured-on-the-ice frame (94's SPFinjury1)`);
+    L.push('Fight93Frames\t\t\t\t\t;frame 0 empty, the gloves and fight frames SPFgloves..SPFPen-1 as 1-24, then 93\'s SPFinjury1..+11;');
     L.push('\t\t\t\t\t\t\t\t;94\'s frame table format, tile words from $4000 = Fight93Tiles (FightTileAddr)');
     const N = frames.length + 1;
     let off = (N + 1) * 2;
