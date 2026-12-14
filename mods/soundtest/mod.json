@@ -1,0 +1,10 @@
+{
+  "title": "Sound test ROM",
+  "code": "SNDTEST",
+  "section": "sound-music",
+  "source": "Our own",
+  "about": "A sound test instead of the game: after the boot screen it plays every song ($30-$7A: the 72 in-game organ tunes, then the title, intermission and scouting songs) through the game's own sound driver, with whatever sound mods the ROM has (tick organ too to hear the Realistic organ). Shows the song's number, name and time. Left/Right the song before or after, Up/Down 10 back or on, A or C again, B stop, Start auto next on or off. The game itself can't be reached in this ROM.",
+  "include": [
+    "soundtest\\soundtest94.asm"
+  ]
+}

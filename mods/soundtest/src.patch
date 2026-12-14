@@ -1,0 +1,7 @@
+diff -r -U2 a/src/engine/hockey94.asm b/src/engine/hockey94.asm
+--- a/src/engine/hockey94.asm
++++ b/src/engine/hockey94.asm
+@@ -28,2 +28,3 @@
+ 	jsr	(Detect4WayPlay).l
+ 	move.w	#$FFFF,(PadControlBits34).w
++	jsr	(SoundTest).l				;soundtest mod: the sound test (after the boot screen and the pads' set-up), never returns
