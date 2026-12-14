@@ -1,0 +1,24 @@
+diff --git a/src/engine/scoreboard94.asm b/src/engine/scoreboard94.asm
+index a8ade4c..18b8e20 100644
+--- a/src/engine/scoreboard94.asm
++++ b/src/engine/scoreboard94.asm
+@@ -100,6 +100,7 @@ SetHor								;switch graphics to horizontal ice rink graphics mode
+ 	move.w	(rinkvrcset).w,d4		;start char of the rink tiles
+ 	moveq	#0,d5					;no palette lines
+ 	bsr.w	dobitmap
++	jsr	(PbLoad).l				;pausebanners: the team banners, past the horizontal rink's chars
+ 	bsr.w	USBoard					;draw the score board and penalty box lines
+ 	btst	#sfpz,(sflags).w		;sfpz
+ 	bne.w	.ex
+diff --git a/src/engine/setup94.asm b/src/engine/setup94.asm
+index cdbde75..53bf886 100644
+--- a/src/engine/setup94.asm
++++ b/src/engine/setup94.asm
+@@ -63,6 +63,7 @@ setupice							;set all variables, send non purgeable graphics, build sprite fra
+ 	bsr.w	DecompressGraphicsWithRemap
+ 	dc.l	$71234567,$89ABCDEF		;remap table
+ 	bsr.w	setupTeamBlocksMap		;team blocks for both teams
++	jsr	(PbSetup).l				;pausebanners: the banners' chars go to the rink in play
+ 	move.w	d4,(ExtraChars).w		;char space for extra graphics
+ 	btst	#gmdir,(gmode).w		;gmdir: flip pfgoal for the 12 players
+ 	beq.w	.gok
