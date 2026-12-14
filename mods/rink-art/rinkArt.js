@@ -282,6 +282,26 @@ function redraw(jimBytes, name, opts = {}) {
         undither([367, 368], new Map([[LRED, RED]]));                                // the bars between its windows
         undither([365, 370], new Map([[LGREY, PINK]]));                              // its soft edges
     }
+    // a glimmer streak goes straight through a red line (Abdul 12-14): on the line's rows it keeps the streak's own width,
+    // the pixels where the streak above the line and the one below it meet ('/' streaks: up one row, right one pixel); the
+    // cartridge's other greys on the line (wider crossings, the bits where a circle or the penalty box meets the line) take
+    // the line's colour: pink on its soft edges, else the line's (or a window's ice) from the left
+    const GLIM = new Set([GL1, GL2, LGREY]), GREYS = new Set([LGREY, 0xAAA, GL1, GL2]), LINEC = new Set([RED, LRED, PINK]), NEXT = new Set([RED, LRED, PINK, BLUE, CB1, CB2]);
+    const lineCross = (y0, y1) => {
+        const put = (x, y, c) => { if (open(x, y) && img[y * W + x] !== c) { img[y * W + x] = c; changed.add(cellOf(x, y)); } };   // (set() would turn a mark on glimmer grey)
+        const on = (x, y) => GLIM.has(src[(y0 - 1) * W + x + (y - y0 + 1)]) && GLIM.has(src[(y1 + 1) * W + x - (y1 + 1 - y)]);
+        for (let y = y0; y <= y1; y++) for (let x = 8; x < W - 8; x++) {
+            const c = at(x, y);
+            let l = x - 1; while (l > x - 8 && GREYS.has(at(l, y))) l--;
+            let r = x + 1; while (r < x + 8 && GREYS.has(at(r, y))) r++;
+            const edge = y === y0 || y === y1, inLine = edge ? NEXT.has(at(l, y)) && NEXT.has(at(r, y)) && (LINEC.has(at(l, y)) || LINEC.has(at(r, y))) : LINEC.has(at(l, y)) || LINEC.has(at(r, y));
+            if (!inLine) continue;
+            if (on(x, y)) { if (LINEC.has(c)) put(x, y, LGREY); }
+            else if (GREYS.has(c)) put(x, y, edge ? PINK : (LINEC.has(at(l, y)) ? RED : ICE));
+            else if (!edge && c === PINK) put(x, y, RED);
+        }
+    };
+    if (SOLID) for (const [y0, y1] of [[104, 106], [629, 631], [365, 370]]) lineCross(y0, y1);
     // crease and net floor: one blue
     if (SOLID) for (const m of [(y) => y, mirror]) for (let y = 90; y <= 141; y++) for (let x = 140; x < 244; x++)
         if (at(x, m(y)) === CB1 || at(x, m(y)) === CB2) set(x, m(y), CREASE);
@@ -324,7 +344,16 @@ function redraw(jimBytes, name, opts = {}) {
         for (let y = Math.floor(gy - OB - 3); y <= Math.ceil(gy + OB + 3); y++) for (let x = Math.floor(CX - OA - 3); x <= Math.ceil(CX + OA + 3); x++)
             if (inZone(y) && Math.abs(x - CX) > hw + 0.5 && ((x - CX) / (OA + 2)) ** 2 + ((y - gy) / (OB + 2)) ** 2 <= 1 && (BLUES.has(src[y * W + x]) || REDS.has(src[y * W + x])))
                 set(x, y, src[y * W + x] === LGREY && streakAt(x, y) ? GL1 : ICE);
-        for (const sx of [-1, 1]) { const x = CX + sx * hw, d = Math.round(KB * Math.sqrt(1 - (hw / KA) ** 2)); for (let k = 2; k <= d; k++) set(x, gy - sgn * (k - 0.5), RED); }
+        for (const sx of [-1, 1]) {
+            const x = CX + sx * hw, d = Math.round(KB * Math.sqrt(1 - (hw / KA) ** 2));
+            for (let k = 2; k <= d; k++) set(x, gy - sgn * (k - 0.5), RED);
+            // the corner where the post meets the cartridge's arc: the solid crease's step (the arc's red ran flat into the
+            // post with its soft edge outside it: a right angle, then the arc, Abdul 12-14)
+            const yb = gy - sgn * (d - 0.5), ix = -sx, fill = (xx) => src[(yb + sgn * 2) * W + xx];
+            set(x + ix, yb, RED); set(x + 2 * ix, yb, fill(x + 2 * ix)); set(x + 3 * ix, yb, fill(x + 3 * ix));
+            set(x, yb - sgn, ICE); for (let i = 1; i <= 3; i++) set(x + i * ix, yb - sgn, RED); set(x + 4 * ix, yb - sgn, LRED);
+            for (let i = 0; i <= 2; i++) set(x + i * ix, yb - 2 * sgn, ICE);
+        }
     };
     // where the cartridge's crease met the goal line, its reds run into the line's soft edge (a 2 x 1 dark red stub
     // either side once the crease is cut): that edge row takes the line's own pattern there (from 2 px further out)
@@ -345,6 +374,15 @@ function redraw(jimBytes, name, opts = {}) {
     if (SOLID) {
         rub(140, Math.trunc(MID - 36), 243, Math.trunc(MID + 36), BLUES, (x, y) => Math.abs(y - MID) <= 3);
         circle(CX, MID, OA, OB, BLUE, CB1, (x, y) => Math.abs(y - MID) > 2.6);
+        // its diagonals: where two ring pixels only touch at a corner, the inner of the two pixels between them goes blue
+        // too (the thin ring looked notched on its inner edge at the four diagonals, Abdul 12-14)
+        const ring = (x, y) => at(x, y) === BLUE, fill = [];
+        for (let y = Math.floor(MID - OB - 2); y <= Math.ceil(MID + OB + 2); y++) for (let x = Math.floor(CX - OA - 2); x <= Math.ceil(CX + OA + 2); x++)
+            for (const dx of [-1, 1]) if (ring(x, y) && ring(x + dx, y + 1) && !ring(x + dx, y) && !ring(x, y + 1)) {
+                const inner = (px, py) => ((px - CX) / OA) ** 2 + ((py - MID) / OB) ** 2;
+                fill.push(inner(x + dx, y) < inner(x, y + 1) ? [x + dx, y] : [x, y + 1]);
+            }
+        for (const [x, y] of fill) if (Math.abs(y - MID) > 2.6) set(x, y, BLUE);
     }
     // the referee's crease at the penalty boxes (right boards; left in the reverse rink)
     if (SOLID) {
