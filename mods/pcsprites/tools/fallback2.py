@@ -13,14 +13,6 @@ for f in PF.values():
         it=tiles.LUTI[v]
         if it not in (None,'S'): IW[it]+=int(n)
 for p in (0xA5,0xA6,0xA7,0xB4,0xB1,0xBE,0xBF): IW[p]*=2          # body, pants, helmet count double
-# Abdul 2026-12-13: a jersey with a full contrasting yoke (EDM, BUF and CGY white) always falls back to a template that
-# shows a yoke, above every other match. The yoke pixels (9F-A3) are about 7% of a player, so the plain error let a
-# template that folds the yoke into the body win on the rest; YOKE_PEN puts any yoked template ahead of it.
-YOKE=(0x9F,0xA0,0xA1,0xA2,0xA3); YOKE_FULL=0.75; YOKE_SHOWN=0.5; YOKE_PEN=100.0
-def yoke_part(c):
-    """the share of the yoke's pixels (by weight) in a colour of their own, not the body's (A6)"""
-    tw=sum(IW[y] for y in YOKE if y in c)
-    return sum(IW[y] for y in YOKE if y in c and dEl(c[y],c[0xA6])>20)/tw if tw and 0xA6 in c else 0.0
 def err(cJ,P,j=None):
     cls=collections.defaultdict(list)
     for it,k in zip(ITEMS,P): cls[k].append(it)
@@ -34,9 +26,7 @@ def err(cJ,P,j=None):
             zs=[v for v in zs if W[v]]
             if len(zs)>1 and all(same_family(cJ[a],cJ[b]) for a in zs for b in zs) and not all(same_family(got[a],got[b]) for a in zs for b in zs):
                 tot+=40*sum(IW[v] for v in zs)
-    e=tot/sum(IW[i] for i in ITEMS)
-    if yoke_part(cJ)>=YOKE_FULL and yoke_part(got)<YOKE_SHOWN: e+=YOKE_PEN   # its yoke would be lost
-    return e
+    return tot/sum(IW[i] for i in ITEMS)
 res={}
 for S in ('93-94','current'):
     JS=load_set(S); classify(JS); by={j['name']:j for j in JS}

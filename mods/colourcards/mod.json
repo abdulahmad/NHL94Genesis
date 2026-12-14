@@ -10,9 +10,6 @@
   "includeHigh": [
     "colour\\colourcardsdata94.asm"
   ],
-  "defines": {
-    "COLOURCARDS": 1
-  },
   "prebuild": "colourCards.js",
   "cost": {
     "lowBytes": 5652,

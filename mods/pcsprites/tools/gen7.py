@@ -14,12 +14,18 @@ NONPLAYER=set(range(384,407))|set(range(563,577))
 NFX=913                       # frames 1..912: 845-856 NHLPA 93 bleeding (fight mod), 857-912 NHL 95 PC shot blocks
 def mirror(p):
     px,xo,yo=p; return (px[:,::-1].copy(), px.shape[1]-1-xo, yo)
+# NHLPA 93's blood (its fights and bleeding, X93G): PC 76 and 78, which the teams' templates have no red for (they went to
+# the stick's colour: Abdul 2026-12-14). They are the reds of palette line 1 (slots 13 and 12, as in NHLPA 93 and the
+# cartridge's own line 1), so the blood is pieces of its own in line 1, laid out with the rest in the player's 20 chars
+BLOOD={0x4C:13,0x4E:12}
+MAXPB=6                       # most pieces with the blood's (VRoffs: 8 bytes)
+def x93key(k): return 'x93b' if np.isin(X93[k][0],list(BLOOD)).any() else 'x93'
 def source(fr):
     """-> ('pic', key, (px,xo,yo)) or ('stock',)"""
     if fr in NONPLAYER: return ('stock',)
-    if 845<=fr<=856: return ('pic',('x93',633+fr-845),X93[633+fr-845])
+    if 845<=fr<=856: return ('pic',(x93key(633+fr-845),633+fr-845),X93[633+fr-845])
     if 857<=fr<=912: k=1072+fr-857; return ('pic',('pc',k),(PF[k],)+XY[k])
-    if 353<=fr<=376 and fr in X93: return ('pic',('x93',fr),X93[fr])
+    if 353<=fr<=376 and fr in X93: return ('pic',(x93key(fr),fr),X93[fr])
     if fr in REUSE:
         s,m=REUSE[fr]
         if s in XG: return ('pic',('xg',s,m),mirror(XG[s]) if m else XG[s])
@@ -28,6 +34,29 @@ def source(fr):
     if p>=0 and p in PF: return ('pic',('pc',p),(PF[p],)+XY[p])
     if fr in X94: return ('pic',('x94',fr),X94[fr])
     return ('stock',)
+def layout_blood(px,xo,yo,noshadow=False):
+    """a layout for the picture with its blood in pieces of its own: (.., Rc, noshadow, Rb), all within 20 chars"""
+    b=np.isin(px,list(BLOOD)); m=(px!=0xFF)&~b
+    if noshadow:
+        for v in SH: m&=(px!=v)
+    h,w=m.shape; best=None
+    for sy in range(8):
+        for sx in range(8):
+            H=(h+sy+7)//8; W=(w+sx+7)//8
+            g=np.zeros((H*8,W*8),bool); g[sy:sy+h,sx:sx+w]=m
+            gb=np.zeros((H*8,W*8),bool); gb[sy:sy+h,sx:sx+w]=b
+            tm=g.reshape(H,8,W,8).any(axis=(1,3)); tb=gb.reshape(H,8,W,8).any(axis=(1,3))
+            for lam in (0.25,0.5,1.0,2.0,4.0):
+                Rc=cover(tm,lam)
+                for lb in (0.25,0.5,1.0,2.0,4.0):
+                    Rb=cover(tb,lb)
+                    nt=sum(r[2]*r[3] for r in Rc+Rb)
+                    if nt<=20 and len(Rc)+len(Rb)<=MAXPB:
+                        k=(nt,len(Rc)+len(Rb))
+                        if best is None or k<best[0]: best=(k,(sx,sy,Rc,Rb))
+    if best is None: return None
+    sx,sy,Rc,Rb=best[1]
+    return (-xo-sx,-yo-sy,sx,sy,Rc,noshadow,Rb)
 def layout_px(px,xo,yo,noshadow=False):
     m=(px!=0xFF)
     if noshadow:
@@ -53,7 +82,8 @@ for fr in range(1,NFX):
     s=source(fr); SRC[fr]=s
     if s[0]=='pic' and s[1] not in LAY:
         px,xo,yo=s[2]
-        LAY[s[1]]=layout_px(px,xo,yo) or layout_px(px,xo,yo,True)
+        lay=layout_blood if s[1][0]=='x93b' else layout_px
+        LAY[s[1]]=lay(px,xo,yo) or lay(px,xo,yo,True)
 pickle.dump(LAY,open(LC,'wb'))
 cnt=collections.Counter(s[1][0] if s[0]=='pic' else 'stock' for s in SRC.values())
 nofit=[fr for fr,s in SRC.items() if s[0]=='pic' and LAY[s[1]] is None]
@@ -292,7 +322,7 @@ def crest_of(fr):
     if fr in CREST: return CREST[fr]
     r=None; s_=SRC[fr]
     if s_[0]=='pic' and LAY[s_[1]] is not None:
-        px,xo,yo=s_[2]; gx,gy,sx,sy,Rc,nosh=LAY[s_[1]]
+        px,xo,yo=s_[2]; gx,gy,sx,sy,Rc,nosh=LAY[s_[1]][:6]; Rc=Rc+(LAY[s_[1]][6] if len(LAY[s_[1]])>6 else [])
         m=np.isin(px,CV)
         if m.any() and sum(q[2]*q[3] for q in Rc)<20:
             ys,xs=np.nonzero(m); r0,c0=ys.min(),xs.min()
@@ -316,15 +346,23 @@ def frame_entries(T,pool,fr):
     s=SRC[fr]
     if fr==353 and s[0]=='pic': return gloves_entries(T,pool)
     if s[0]=='pic' and LAY[s[1]] is not None:
-        px,xo,yo=s[2]; gx,gy,sx,sy,Rc,nosh=LAY[s[1]]; idx=T['lut'][px]
+        px,xo,yo=s[2]; gx,gy,sx,sy,Rc,nosh=LAY[s[1]][:6]; Rb=LAY[s[1]][6] if len(LAY[s[1]])>6 else []; idx=T['lut'][px]
         if nosh: idx=np.where(idx==15,0,idx)
-        h,w=idx.shape; H=max(r[1]+r[3] for r in Rc); W_=max(r[0]+r[2] for r in Rc)
+        bl=np.zeros(idx.shape,np.uint8)
+        for v,q in BLOOD.items(): bl[px==v]=q
+        if Rb: idx=np.where(bl>0,0,idx)
+        h,w=idx.shape; H=max(r[1]+r[3] for r in Rc+Rb); W_=max(r[0]+r[2] for r in Rc+Rb)
         g=np.zeros((max(H*8,h+sy),max(W_*8,w+sx)),np.uint8); g[sy:sy+h,sx:sx+w]=idx
         sp=stock_pieces(fr) if fr<845 else []
         hi=(sp[0][3]&0x8000) if sp else 0
         out=[]
         cr=crest_of(fr)
         if cr: out.append((cr[0],cr[1],0xC000|cr[2],hi|0x4000))
+        if Rb:
+            gb=np.zeros(g.shape,np.uint8); gb[sy:sy+h,sx:sx+w]=bl
+            for (tx,ty,wd,ht) in Rb:
+                b=b''.join(tilebytes(gb[(ty+r)*8:(ty+r)*8+8,(tx+c)*8:(tx+c)*8+8]) for c in range(wd) for r in range(ht))
+                out.append((gx+tx*8,gy+ty*8,pool.put(b),hi|0x2000|((wd-1)<<2)|(ht-1)))
         for (tx,ty,wd,ht) in Rc:
             b=b''.join(tilebytes(g[(ty+r)*8:(ty+r)*8+8,(tx+c)*8:(tx+c)*8+8]) for c in range(wd) for r in range(ht))
             out.append((gx+tx*8,gy+ty*8,pool.put(b),hi|0x4000|((wd-1)<<2)|(ht-1)))

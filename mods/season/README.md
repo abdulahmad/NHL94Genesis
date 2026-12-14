@@ -11,6 +11,7 @@ From `src/season/controller94.asm`:
 ```text
 Controller setup before name entry and the scouting report. Ported from NHL 95 goal95.asm (new in 95).
 Runs from Opening2 when SEASON=1. Practice Mode UI only appears when sflags9 bit 7 is set (never in this port).
+Pad 1 starts on home, or in the playoffs on the user's playoff team (NHL 96 Genesis's SetContTeams).
 ```
 
 From `src/season/create94.asm`:
