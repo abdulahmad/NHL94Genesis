@@ -26,7 +26,8 @@ DfTxt	equ	PALflag+$9C8		;8 bytes: a record row's " S6", or a step's number (a St
 DfCatch	equ	PALflag+$9D0		;word: the Catch-up line, 0 Off, 1 On (battery DfSave+2 bit 0)
 DfAuto	equ	PALflag+$9D2		;word: the Auto Level line (bit 1)
 DfRef	equ	PALflag+$9D4		;word: the Ref Leans line (bit 2)
-DfOptB	equ	PALflag+$9D6		;byte: the three as bits, for the battery
+DfOptB	equ	PALflag+$9D6		;byte: the three as bits, for the battery (bit 3: DfFlat)
+DfFlat	equ	PALflag+$9EA		;word: the Custom page's Scaling line, 0 Blended (DfCusCurve), 1 Flat (plain adds)
 DfCus	equ	PALflag+$9D8		;16 bytes: the Custom page's values, -10 ... +10, laid out as a DfTable row (the
 									;computer's Offence, Defence, Goalie, Speed, its leans Shoots, Hits, Reacts, Stars,
 									;then your Offence, Defence, Goalie, Speed; 4 spare)
@@ -97,6 +98,10 @@ DfAutoChange						;the Auto Level line
 DfRefChange							;the Ref Leans line
 	move.l	a0,-(sp)
 	lea	(DfRef).w,a0
+	bra.s	DfOnOff
+DfScaleChange						;the Difficulty page's Custom Scaling line (Blended / Flat)
+	move.l	a0,-(sp)
+	lea	(DfFlat).w,a0
 DfOnOff
 	bsr.w	DfLoad
 	tst.w	d2
@@ -125,6 +130,20 @@ DfTable
 	dc.b	45,51,7,12,	4,3,3,0,	8,0,0,0,	0,0,0,0	;8
 	dc.b	48,54,8,14,	4,4,3,2,	8,0,0,0,	0,0,0,0	;9 pulls its goalie earlier (DfPullTime)
 	dc.b	51,58,10,16,	8,5,6,4,	8,0,0,0,	0,0,0,0	;10 All-Star: a gunner, instant reactions, rides its stars
+
+DfCusCurve							;the Custom page's Blended values 1 ... 10, as DfTable rows (DfCurve reads the lifts
+									;g, the cuts c and k): +v lifts a rating as row v, -v cuts it as row v. Rows 2 ... 10
+									;are the steps' own, 1 half of 2
+	dc.b	7,9,0,1,	0,0,0,0,	1,0,0,0,	0,0,0,0	;1
+	dc.b	14,17,1,3,	0,0,0,0,	3,0,0,0,	0,0,0,0	;2
+	dc.b	21,25,2,4,	0,0,0,0,	5,0,0,0,	0,0,0,0	;3
+	dc.b	28,33,3,5,	0,0,0,0,	6,0,0,0,	0,0,0,0	;4
+	dc.b	35,42,3,6,	0,0,0,0,	8,0,0,0,	0,0,0,0	;5
+	dc.b	38,45,4,8,	0,0,0,0,	8,0,0,0,	0,0,0,0	;6
+	dc.b	42,48,6,10,	0,0,0,0,	8,0,0,0,	0,0,0,0	;7
+	dc.b	45,51,7,12,	0,0,0,0,	8,0,0,0,	0,0,0,0	;8
+	dc.b	48,54,8,14,	0,0,0,0,	8,0,0,0,	0,0,0,0	;9
+	dc.b	51,58,10,16,	0,0,0,0,	8,0,0,0,	0,0,0,0	;10
 
 DfGroup								;TempWord2 3 ... $F: low nibble its group + 1 (1 Offence, 2 Defence, 4 Speed, 0
 									;none), high nibble the computer's lean + 1 (1 Shoots, 2 Hits, 3 Reacts, 4 Stars)
@@ -228,7 +247,7 @@ DfLoad								;the first time (DfMagic not set): DfExh, DfPO from the battery, a
 	jsr	(ReadSRAM).l
 	moveq	#0,d0
 	move.b	(a0),d0
-	cmp.b	#7,d0
+	cmp.b	#$F,d0
 	bls.s	.bok
 	moveq	#0,d0					;(not ours: all off)
 .bok	lea	(DfCatch).w,a0
@@ -239,6 +258,8 @@ DfLoad								;the first time (DfMagic not set): DfExh, DfPO from the battery, a
 	move.w	#1,(a0)
 .b0	addq.w	#2,a0
 	dbf	d1,.bit
+	andi.w	#1,d0					;(bit 3: Custom Scaling Flat)
+	move.w	d0,(DfFlat).w
 	moveq	#0,d0
 	bsr.w	DfCusIO					;the Custom values
 	lea	(DfCus).w,a0
@@ -294,7 +315,10 @@ DfWrite								;DfExh, DfPO (and DfSea, DfLow) to the battery and its checksum. 
 .a	tst.w	(DfRef).w
 	beq.s	.r
 	bset	#2,d0
-.r
+.r	tst.w	(DfFlat).w
+	beq.s	.f
+	bset	#3,d0
+.f
 	lea	(DfOptB).w,a0
 	move.b	d0,(a0)
 	move.l	#DfSave+2,d0
@@ -363,29 +387,29 @@ DfAdd								;AttributeCalc, in place of add.w d1,d3 / bmi.w .LowerLimit: d3 = r
 	adda.w	d0,a1					;this step's row
 	moveq	#$F,d0
 	and.b	d1,d0					;the group + 1 (0: none)
-	beq.s	.lean
+	beq.w	.lean
 	bsr.w	DfCurve					;the computer's lift or your drop
 	tst.w	d2
-	bne.s	.c						;yours: no leans, no Catch-up
+	bne.w	.c						;yours: no leans, no Catch-up
 	tst.w	(DfCatch).w
-	beq.s	.lean
+	beq.w	.lean
 	move.w	(HmGoals).w,d0			;Catch-up: the computer 2 or more down -> +2
 	sub.w	(AwGoals).w,d0			;the home lead
 	btst	#pfteam,pflags(a3)
 	bne.s	.aw
 	neg.w	d0						;home: the visitors' lead
 .aw	cmp.w	#2,d0
-	blt.s	.lean
+	blt.w	.lean
 	addq.w	#2,d3
 .lean	tst.w	d2
-	bne.s	.c
+	bne.w	.c
 	lsr.b	#4,d1					;the computer's lean + 1
 	andi.w	#$F,d1
-	beq.s	.c
+	beq.w	.c
 	move.b	3(a1,d1.w),d0
 	ext.w	d0
 	add.w	d0,d3
-	bra.s	.c
+	bra.w	.c
 .cus								;Custom: the page's value for the group (d2 = 0 the computer's, 8 yours) added as it
 									;is (no curve, as the C port's Custom), Catch-up's +2, then the lean (DfCus keeps its
 									;leans where a step's row does)
@@ -396,9 +420,26 @@ DfAdd								;AttributeCalc, in place of add.w d1,d3 / bmi.w .LowerLimit: d3 = r
 	beq.w	.lean
 	move.b	-1(a1,d0.w),d0
 	ext.w	d0
-	add.w	d0,d3
-	tst.w	d2
-	bne.s	.c						;yours: no leans, no Catch-up
+	tst.w	(DfFlat).w
+	bne.s	.cfl
+	tst.w	d0						;Blended: +v lifts as DfCusCurve row v, -v cuts as it
+	beq.s	.cdo
+	movem.l	d2/a1,-(sp)
+	moveq	#0,d2
+	tst.w	d0
+	bpl.s	.cpo
+	neg.w	d0
+	moveq	#8,d2
+.cpo	subq.w	#1,d0
+	lsl.w	#4,d0
+	lea	DfCusCurve(pc),a1
+	adda.w	d0,a1
+	bsr.w	DfCurve
+	movem.l	(sp)+,d2/a1
+	bra.s	.cdo
+.cfl	add.w	d0,d3					;Flat: added as it is
+.cdo	tst.w	d2
+	bne.w	.c						;yours: no leans, no Catch-up
 	tst.w	(DfCatch).w
 	beq.w	.lean
 	move.w	(HmGoals).w,d0
@@ -783,41 +824,43 @@ DfIsLine							;Z set when menu line d7 is the Difficulty line (GameSetUp's, the
 	movem.l	(sp)+,d0				;(the flags kept)
 	rts
 
-DF_ROWS	equ	16
+DF_ROWS	equ	17
 
 DfRows								;each row: its y, its kind (0 the step, 1 a Custom value: its DfCus byte, 2 an
 									;add-on: its handler number), its label
 	dc.b	6,0,0,0
 	dc.b	'Difficulty',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	9,1,0,0
+	dc.b	9,2,3,0
+	dc.b	'Custom Scaling',0,0,0,0,0,0,0,0,0,0
+	dc.b	10,1,0,0
 	dc.b	'CPU Offence',0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	10,1,1,0
+	dc.b	11,1,1,0
 	dc.b	'CPU Defence',0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	11,1,2,0
+	dc.b	12,1,2,0
 	dc.b	'CPU Goalie',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	12,1,3,0
+	dc.b	13,1,3,0
 	dc.b	'CPU Speed',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	13,1,8,0
+	dc.b	14,1,8,0
 	dc.b	'Your Offence',0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	14,1,9,0
+	dc.b	15,1,9,0
 	dc.b	'Your Defence',0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	15,1,10,0
+	dc.b	16,1,10,0
 	dc.b	'Your Goalie',0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	16,1,11,0
+	dc.b	17,1,11,0
 	dc.b	'Your Speed',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	17,1,4,0
+	dc.b	18,1,4,0
 	dc.b	'CPU Shoots More',0,0,0,0,0,0,0,0,0
-	dc.b	18,1,5,0
+	dc.b	19,1,5,0
 	dc.b	'CPU Hits More',0,0,0,0,0,0,0,0,0,0,0
-	dc.b	19,1,6,0
+	dc.b	20,1,6,0
 	dc.b	'CPU Reacts Quicker',0,0,0,0,0,0
-	dc.b	20,1,7,0
+	dc.b	21,1,7,0
 	dc.b	'CPU Rides Its Stars',0,0,0,0,0
-	dc.b	22,2,0,0
+	dc.b	23,2,0,0
 	dc.b	'Catch-up',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	23,2,1,0
+	dc.b	24,2,1,0
 	dc.b	'Auto Level',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	24,2,2,0
+	dc.b	25,2,2,0
 	dc.b	'Ref Leans',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 DF_ROWB	equ	28					;bytes a row
 
@@ -852,7 +895,7 @@ DfPage								;the Difficulty page, until Start or B (the screen black on the wa
 	bsr.w	DfText
 	lea	.t4(pc),a0
 	moveq	#3,d1
-	moveq	#26,d2
+	moveq	#27,d2
 	move.w	#DfHead,d3
 	bsr.w	DfText
 	clr.w	(DfRow).w
@@ -946,7 +989,9 @@ DfPageChange						;the page's row DfRow by d2 (+1 / -1)
 	beq.w	DfCatchChange
 	subq.w	#1,d1
 	beq.w	DfAutoChange
-	bra.w	DfRefChange
+	subq.w	#1,d1
+	beq.w	DfRefChange
+	bra.w	DfScaleChange
 .x	rts
 
 DfPageRows							;every row of the page: its label and value cyan, the cursor's row yellow
@@ -999,7 +1044,14 @@ DfPageRows							;every row of the page: its label and value cyan, the cursor's 
 	clr.b	(a0)
 	lea	(DfTxt).w,a0
 	bra.s	.pr
-.v2	lea	(DfCatch).w,a1			;an add-on
+.v2	cmp.w	#3,d0
+	bne.s	.v3
+	lea	.ble(pc),a0				;Custom Scaling
+	tst.w	(DfFlat).w
+	beq.s	.pr
+	lea	.fla(pc),a0
+	bra.s	.pr
+.v3	lea	(DfCatch).w,a1			;an add-on
 	add.w	d0,d0
 	lea	.off(pc),a0
 	tst.w	0(a1,d0.w)
@@ -1017,6 +1069,8 @@ DfPageRows							;every row of the page: its label and value cyan, the cursor's 
 	movem.l	(sp)+,d0-d7/a0-a2
 	rts
 .off	dc.b	'Off',0
+.ble	dc.b	'Blended',0
+.fla	dc.b	'Flat   ',0
 .on	dc.b	'On ',0
 	even
 

@@ -10,6 +10,7 @@ A on the setup menu's Difficulty line (its value reads `... A: Edit`) opens a pa
 
 - **Difficulty**: the step, Original ... 10 All-Star or Custom (the same as the line).
 - **Custom**: CPU Offence, Defence, Goalie, Speed; Your Offence, Defence, Goalie, Speed; CPU Shoots More, Hits More, Reacts Quicker, Rides Its Stars. Each -10 ... +10 (0 to start), added as it is to the group's ratings (AttributeCalc's 0 ... $1E scale, no curve: the C port's Custom), and used only while the step is Custom. The cursor reaches them on any step; changing one picks Custom for this play mode (not in Continue Playoffs, whose step stays).
+- **Custom Scaling** (under the heading): Blended (default) or Flat. Blended: a Custom group value +v lifts the group's ratings as the steps do at strength v (`DfCusCurve` rows 1 to 10, rows 2 to 10 the steps' own lifts and cuts; defencemen and goalies change more), -v cuts them that way. Flat: the value is added as it is. The leans are plain adds either way. Battery: the add-ons' byte bit 3 (1 Flat). RAM `DfFlat` at `PALflag+$9EA`.
 - Catch-up, Auto Level, Ref Leans (no heading on the page): On / Off, on every step. Custom takes no Auto Level step change.
 
 Up / Down a row, Left / Right change it, Start or B back. Each change goes to the battery.
@@ -24,7 +25,7 @@ Which team is which: a team with a pad on it against one with none: the padless 
 
 Other hooks (`src.patch`): checkagr's `move.w #$28,d0 / sub.b aggress(a3),d0` -> `jsr DfRefAgr` (Ref Leans: the computer's checker's penalty range +8, yours -4); setup94's game-over compare -> `jsr DfGameEnd` (Auto Level); the user records' goals and saves pairs and the Record Holders' opponent name. The cpu mod's CpuPull asks `DfPullTime` for its clock. setuplines lists the Difficulty line; GameSetUp's `moveq #1,d2 / btst #rbut,d1` -> `jsr DfSetupKey` (A on that line opens the page; the season mod's own menu calls `DfIsLine` and `DfPage` the same way); the season mod calls `DfSeasonNew`, `DfSeasonGame` and `DfStandText`.
 
-RAM: `PALflag+$9C0` to `PALflag+$9E9` (`DfCus` the Custom values at `$9D8`, `DfRow` the page's row at `$9E8`). Battery: `LineDataBase+$100` (`SRLineData+$100` with the season mod) +0 the exhibition step, +1 the playoffs', +2 the add-on lines' bits (+3 the C port keeps the Game page row's value there); the season's step and lowest step in the season mark's free bytes 2 and 3. The Custom values (12 bytes, `DfCusMap`): without the season mod at `LineDataBase-$10` (free bytes below the line data); with it at `DfSave+4`, the season mark's free bytes 4 to 7 and the Cup winner's free bytes 1 to 7.
+RAM: `PALflag+$9C0` to `PALflag+$9EB` (`DfCus` the Custom values at `$9D8`, `DfRow` the page's row at `$9E8`). Battery: `LineDataBase+$100` (`SRLineData+$100` with the season mod) +0 the exhibition step, +1 the playoffs', +2 the add-on lines' bits (+3 the C port keeps the Game page row's value there); the season's step and lowest step in the season mark's free bytes 2 and 3. The Custom values (12 bytes, `DfCusMap`): without the season mod at `LineDataBase-$10` (free bytes below the line data); with it at `DfSave+4`, the season mark's free bytes 4 to 7 and the Cup winner's free bytes 1 to 7.
 
 ## The steps
 
