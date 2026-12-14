@@ -30,6 +30,15 @@ NHL '94 took fighting out, but its code still has the empty places 93's fight co
 The code follows `hockey93.asm` / `logic93.asm` / `collide93.asm` in
 [NHLPA93Genesis](https://github.com/abdulahmad/NHLPA93Genesis) and the C port's `mods/fight.c`.
 
+## When no fight starts
+
+In every style, `FightCheck` starts no fight with a player out of play (`pf2unav`: an injured player, or the skaters
+kept off a penalty shot), from a penalty shot's call to its end (`BA_PS_flags` bits 3 and 2), or in a shootout
+(`gmode2` bit 0). A fight there sent the puck to `pnothing`, off its penalty shot job, so play never came back (the
+players piled up at the boards), and the penalty shot's mark that keeps the clock running (`gmode2` bit 2) could stay
+on, so the clock then ran through face-offs. NHL 92's roll also let a player who had just been hurt get up and fight.
+`proof.py --rom ... --lst ...` checks each case (below). The native port has the same tests (`mods/fight/fight.c`).
+
 ## Style (the Fighting line, FIGHT_STYLE)
 
 The game setup menu's Fighting line picks how a fight starts for each game (Hybrid, NHLPA 93, NHL 92), as the C port's
@@ -87,7 +96,7 @@ cartridge with them (frame 1 of `Fight93Frames`).
 | `extractFight93.js` | (prebuild; `mod.json`) | Reads your NHLPA 93 cartridge and writes `Extracted/.../fight93.asm` (frames, tiles, ratings, `FightStyle`). |
 | `fight_ref.py` | (imported by `proof.py`) | Python copy of the native port's `checkfight` start decision (`mods/fight.c`). |
 | `fight_unicorn.py` | (imported by `proof.py`) | Runs `FightRoll92` / `FightSetInst` from a built ROM listing in Unicorn (`pip install unicorn`). |
-| `proof.py` | `python3 mods/fight/tools/proof.py --ref-only` or `npm run fight:proof` | Random cases: ref smoke always; with `--rom` and `--lst` after a fight build, compares ROM to the ref (6000 cases, `--style hybrid\|92\|93`). |
+| `proof.py` | `python3 mods/fight/tools/proof.py --ref-only` or `npm run fight:proof` | Random cases: ref smoke always; with `--rom` and `--lst` after a fight build, compares ROM to the ref (6000 cases, `--style hybrid\|92\|93`), then runs `FightCheck` on a hard check that is plain, with an injured player, in a penalty shot (called, attempt) and in a shootout: only the plain one may go on to the fight tests. |
 
 Full ROM proof needs Wine/SNASM plus `NHLPA93_ROM` and the retail NHL 94 ROM (`npm run build -- --mods fight`, then pass `output/nhl94-fight.bin` and `output/obj/nhl94 .lst`); one build has all three styles (`--style hybrid|92|93`). `fight` + `nose4webinstigator`: build all three styles and playtest the instigator hook separately.
 

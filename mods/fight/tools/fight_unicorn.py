@@ -174,6 +174,60 @@ class M68kHarness:
         return self.run_roll92(pl, rand_raw)
 
 
+def _lst_ram_syms(lst_path: Path) -> dict:
+    """RAM names from the listing's equate lines (00000000 =0000C2E8 name ...)."""
+    import re
+    out = {}
+    for l in open(lst_path, encoding="latin-1"):
+        m = re.match(r"^[0-9A-F]{8}\s+=\s*([0-9A-F]+)\s+(\w+)\s", l)
+        if m:
+            out[m.group(2)] = int(m.group(1), 16) & 0xFFFF
+    return out
+
+
+def stop_cases(h: M68kHarness, lst_path: Path) -> dict:
+    """FightCheck's tests that come before any style's: for each case, does a hard check get past them to the
+    fight tests? Out of play (pf2unav: injured, kept off a penalty shot), a penalty shot called (BA_PS_flags bit 3)
+    or under way (bit 2), and a shootout (gmode2 bit 0) must not; a plain hard check must."""
+    K, uc = h.K, h.uc
+    S = _lst_ram_syms(lst_path)
+    fc = h.lst.addr("FightCheck")
+    past = min(a for a, src in h.lst.lines.items() if a > fc and src.startswith("btst\t#gmhl,(gmode).w"))
+    a3 = RAM_BASE + RAM_OFF_SortCords + 5 * SCSTRUCT
+    a2 = RAM_BASE + RAM_OFF_SortCords + 6 * SCSTRUCT
+    res = {}
+    for case in ("plain", "injured", "penalty shot called", "penalty shot attempt", "shootout"):
+        h.ram.buf[:] = bytes(len(h.ram.buf))
+        h.ram.w16(S["FightOpt"], 0)
+        for b in (a3, a2):
+            h.ram.w16(b - RAM_BASE + SO_impact, 0x7FFF)
+        if case == "injured":
+            h.ram.w8(a2 - RAM_BASE + SO_pflags2, 1 << 2)
+        if case == "penalty shot called":
+            h.ram.w16(S["BA_PS_flags"], 0x0800)
+        if case == "penalty shot attempt":
+            h.ram.w16(S["BA_PS_flags"], 0x0400)
+        if case == "shootout":
+            h.ram.w16(S["gmode2"], 0x0100)
+        sp = 0xFF9000
+        uc.mem_write(sp, struct.pack(">I", STUB))
+        uc.reg_write(K.UC_M68K_REG_A7, sp)
+        uc.reg_write(K.UC_M68K_REG_A2, a2)
+        uc.reg_write(K.UC_M68K_REG_A3, a3)
+        hit = []
+
+        def stop(u, addr, size, _user):
+            if addr == past:
+                hit.append(1)
+                u.emu_stop()
+
+        hk = uc.hook_add(_import_unicorn()[3], stop)
+        uc.emu_start(fc, RET, count=2000)
+        uc.hook_del(hk)
+        res[case] = bool(hit)
+    return res
+
+
 def load_rom_lst(rom_path: Path, lst_path: Path) -> M68kHarness:
     rom = rom_path.read_bytes()
     if len(rom) & 1:
