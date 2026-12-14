@@ -31,6 +31,7 @@ DfCus	equ	PALflag+$9D8		;16 bytes: the Custom page's values, -10 ... +10, laid o
 									;computer's Offence, Defence, Goalie, Speed, its leans Shoots, Hits, Reacts, Stars,
 									;then your Offence, Defence, Goalie, Speed; 4 spare)
 DfRow	equ	PALflag+$9E8		;word: the Difficulty page's cursor row
+DfFonts	equ	PALflag+$9EA		;4 words: the page's setup font copies' first tiles (DfNorm, DfCur, DfDim, DfHead)
 
 	IF SEASON
 DfSave	equ	SRLineData+$100		;battery: 6 free bytes after the playoff block (rosters keeps +6, +7)
@@ -740,8 +741,9 @@ DfPrintStep							;print step d0 at printx / printy: Original, Custom, or its nu
 ;	in place of their own setup lines) ----
 ;	A on the setup menu's Difficulty line opens it: the Difficulty step, the Custom values (each -10 ... +10, used
 ;	while the step is Custom; changing one picks Custom) and the three add-ons, which count on every step. Up / Down a
-;	row, Left / Right change it, Start or B back to the setup menu. Drawn with the boot screen's page (bootinfo's
-;	BiSetup, BiText: that mod is in every modded ROM), then the setup screen is built again.
+;	row, Left / Right change it, Start or B back to the setup menu. Drawn in the game's own look (DfScreen: the
+;	name entry's EA Sports background, frames and fonts; bootinfo's BiText prints the rows), then the setup screen
+;	is built again.
 
 DfSetupKey							;GameSetUp, in place of moveq #1,d2 / btst #rbut,d1 (left / right next): A on
 									;the Difficulty line opens the page. Ends with that btst
@@ -768,53 +770,53 @@ DF_ROWS	equ	16
 
 DfRows								;each row: its y, its kind (0 the step, 1 a Custom value: its DfCus byte, 2 an
 									;add-on: its handler number), its label
-	dc.b	3,0,0,0
-	dc.b	'DIFFICULTY',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	7,1,0,0
-	dc.b	'CPU OFFENCE',0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	8,1,1,0
-	dc.b	'CPU DEFENCE',0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	9,1,2,0
-	dc.b	'CPU GOALIE',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	10,1,3,0
-	dc.b	'CPU SPEED',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	12,1,8,0
-	dc.b	'YOUR OFFENCE',0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	13,1,9,0
-	dc.b	'YOUR DEFENCE',0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	14,1,10,0
-	dc.b	'YOUR GOALIE',0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	15,1,11,0
-	dc.b	'YOUR SPEED',0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	6,0,0,0
+	dc.b	'Difficulty',0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	9,1,0,0
+	dc.b	'CPU Offence',0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	10,1,1,0
+	dc.b	'CPU Defence',0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	11,1,2,0
+	dc.b	'CPU Goalie',0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	12,1,3,0
+	dc.b	'CPU Speed',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	13,1,8,0
+	dc.b	'Your Offence',0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	14,1,9,0
+	dc.b	'Your Defence',0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	15,1,10,0
+	dc.b	'Your Goalie',0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	16,1,11,0
+	dc.b	'Your Speed',0,0,0,0,0,0,0,0,0,0,0,0,0,0
 	dc.b	17,1,4,0
-	dc.b	'CPU SHOOTS MORE',0,0,0,0,0,0,0,0,0
+	dc.b	'CPU Shoots More',0,0,0,0,0,0,0,0,0
 	dc.b	18,1,5,0
-	dc.b	'CPU HITS MORE',0,0,0,0,0,0,0,0,0,0,0
+	dc.b	'CPU Hits More',0,0,0,0,0,0,0,0,0,0,0
 	dc.b	19,1,6,0
-	dc.b	'CPU REACTS QUICKER',0,0,0,0,0,0
+	dc.b	'CPU Reacts Quicker',0,0,0,0,0,0
 	dc.b	20,1,7,0
-	dc.b	'CPU RIDES ITS STARS',0,0,0,0,0
-	dc.b	23,2,0,0
-	dc.b	'CATCH-UP',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	24,2,1,0
-	dc.b	'AUTO LEVEL',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	25,2,2,0
-	dc.b	'REF LEANS',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	'CPU Rides Its Stars',0,0,0,0,0
+	dc.b	22,2,0,0
+	dc.b	'Catch-up',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	23,2,1,0
+	dc.b	'Auto Level',0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	dc.b	24,2,2,0
+	dc.b	'Ref Leans',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 DF_ROWB	equ	28					;bytes a row
 
 DfStepNames							;the steps on the page (the small font has no lower case), 12 bytes each
-	dc.b	'ORIGINAL   ',0
-	dc.b	'1 HUMAN    ',0
+	dc.b	'Original   ',0
+	dc.b	'1 Human    ',0
 	dc.b	'2          ',0
 	dc.b	'3          ',0
 	dc.b	'4          ',0
 	dc.b	'5          ',0
-	dc.b	'6 PRO      ',0
+	dc.b	'6 Pro      ',0
 	dc.b	'7          ',0
 	dc.b	'8          ',0
 	dc.b	'9          ',0
-	dc.b	'10 ALL-STAR',0
-	dc.b	'CUSTOM     ',0
+	dc.b	'10 All-Star',0
+	dc.b	'Custom     ',0
 
 DfPage								;the Difficulty page, until Start or B (the screen black on the way out: the caller
 									;builds its menu again). Keeps every register
@@ -824,35 +826,25 @@ DfPage								;the Difficulty page, until Start or B (the screen black on the wa
 	jsr	(forceblack).l
 	moveq	#$18,d0
 	jsr	(waitx).l
-	move	#$2700,sr
-	jsr	(BiSetup).l
-	lea	.t1(pc),a0				;the title and the headings
+	bsr.w	DfScreen				;the game's own look: the EA Sports background, frames, big title
+	lea	.t2(pc),a0				;the headings
 	moveq	#38,d0
 	moveq	#3,d1
-	moveq	#1,d2
-	move.w	#$4000,d3				;(yellow)
-	jsr	(BiText).l
-	lea	.t2(pc),a0
-	moveq	#1,d1
-	moveq	#5,d2
-	move.w	#$2000,d3				;(green)
-	jsr	(BiText).l
-	lea	.t3(pc),a0
-	moveq	#3,d1
-	moveq	#22,d2
-	jsr	(BiText).l
+	moveq	#8,d2
+	move.w	#DfHead,d3
+	bsr.w	DfText
 	lea	.t4(pc),a0
-	moveq	#27,d2
-	moveq	#0,d3
-	jsr	(BiText).l
+	moveq	#3,d1
+	moveq	#26,d2
+	move.w	#DfHead,d3
+	bsr.w	DfText
 	clr.w	(DfRow).w
 	bsr.w	DfPageRows
 	move.w	#$18,(palcount).w		;fade in
+	bclr	#dfng,(disflags).w
 	moveq	#0,d6					;d6 = frames a direction has been held
-.lp	move	#$2500,sr
-	moveq	#4,d0
+.lp	moveq	#4,d0
 	jsr	(waitx).l
-	move	#$2700,sr
 	move.w	d1,d7					;new presses
 	bne.s	.new
 	move.w	(waitxpad).w,d7			;none: a direction held for 12 frames repeats
@@ -897,12 +889,12 @@ DfPage								;the Difficulty page, until Start or B (the screen black on the wa
 	jsr	(forceblack).l
 	moveq	#$18,d0
 	jsr	(waitx).l
+	bclr	#3,(sflags6).w			;printsmall: the small font again
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 .t1	dc.b	'DIFFICULTY',0
-.t2	dc.b	'CUSTOM: USED WHEN DIFFICULTY IS CUSTOM',0
-.t3	dc.b	'ADD-ONS (ON EVERY STEP)',0
-.t4	dc.b	'LEFT RIGHT CHANGE    START OR B BACK',0
+.t2	dc.b	'Custom (changing one picks Custom)',0
+.t4	dc.b	'Left/Right: change    Start/B: back',0
 	even
 
 DfPageChange						;the page's row DfRow by d2 (+1 / -1)
@@ -946,24 +938,17 @@ DfPageRows							;every row of the page: its label and value, the cursor's row y
 	movem.l	d0-d7/a0-a2,-(sp)
 	lea	DfRows(pc),a2
 	moveq	#0,d7					;d7 = the row
-.row	moveq	#0,d3					;white
+.row	move.w	#DfNorm,d3
 	cmp.w	(DfRow).w,d7
 	bne.s	.nc
-	move.w	#$4000,d3				;the cursor: yellow
-.nc	move.w	(smallfontchars).w,-(sp)
-	cmpi.b	#1,1(a2)
-	bne.s	.ng
-	cmpi.w	#DF_CUSTOM,(DfStep).w
-	beq.s	.ng
-	tst.w	d3
-	bne.s	.ng
-	move.w	#BiGrey,(smallfontchars).w	;not in use: grey
+	move.w	#DfCur,d3				;the cursor
+.nc
 .ng	lea	4(a2),a0
 	moveq	#24,d0
 	moveq	#3,d1
 	moveq	#0,d2
 	move.b	(a2),d2
-	jsr	(BiText).l
+	bsr.w	DfText
 	lea	(DfTxt).w,a0			;the value
 	moveq	#0,d0
 	move.b	2(a2),d0
@@ -1007,17 +992,124 @@ DfPageRows							;every row of the page: its label and value, the cursor's row y
 	moveq	#27,d1
 	moveq	#0,d2
 	move.b	(a2),d2
-	jsr	(BiText).l
-	move.w	(sp)+,(smallfontchars).w
+	bsr.w	DfText
 	lea	DF_ROWB(a2),a2
 	addq.w	#1,d7
 	cmp.w	#DF_ROWS,d7
 	blo.w	.row
 	movem.l	(sp)+,d0-d7/a0-a2
 	rts
-.off	dc.b	'OFF',0
-.on	dc.b	'ON ',0
+.off	dc.b	'Off',0
+.on	dc.b	'On ',0
 	even
+
+DfNorm	equ	0					;the page's text colours: which copy of the setup font (DfFonts), all on palette
+DfCur	equ	2					;line 1, which DfScreen sets to the setup menu's text colours (white, its shadow)
+DfDim	equ	4					;and the game's yellow (the cursor), a grey (Custom values not in use) and the
+DfHead	equ	6					;stats screens' green (the headings)
+
+DfPal1								;palette line 1: 1 white, 2 yellow, 3 grey, 5 green; 4, 6 the setup font's shadow
+	dc.w	0,$EEE,$0EE,$888,$000,$0E0,$666,$444,0,0,0,0,0,0,0,0	;(0, 6: the cell and the font checker -> 7, the frame grey)
+
+DfText								;BiText in the page's colour d3 (DfNorm ... DfHead): that copy of the setup font, palette
+									;line 1. Keeps every register
+	movem.l	d3/a0,-(sp)
+	lea	(DfFonts).w,a0
+	move.w	0(a0,d3.w),(setupfontchars).w
+	move.w	#$2000,d3
+	movea.l	4(sp),a0
+	jsr	(BiText).l
+	movem.l	(sp)+,d3/a0
+	rts
+
+DfScreen							;the page's screen, built as the user records' name entry builds its own (the setup
+									;screens' vblank and maps): the EA Sports background, a frame with DIFFICULTY in
+									;the big font, a frame round the rows, the small font (screen faded in later)
+	move	#$2700,sr
+	move.w	#2,d4					;first free tile
+	move.l	#VBlank_SetOptions,(VBint).w
+	bclr	#dfok,(disflags).w
+	bset	#dfng,(disflags).w
+	bclr	#df32c,(disflags).w
+	move.w	#0,(VSCRLPM).w
+	move.w	#$B400,(VSPRITES).w
+	move.w	#$B800,(VmMAP3).w
+	move.w	#5,(Map3col).w
+	move.w	#$C000,(VmMAP2).w
+	move.w	#6,(Map2col).w
+	move.w	#$E000,(VmMAP1).w
+	move.w	#6,(Map1col).w
+	move.w	#0,d0
+	jsr	(setVram).l
+	move	#$2500,sr
+	jsr	(orjoy).l
+	move.w	d4,(framercset).w
+	movea.l	#FramerMap+8,a2
+	jsr	(DecompressGraphicsWithRemap).l	;frame tiles
+	dc.l	$91234567,$89ABCDEF
+	move.w	d4,(smallfontchars).w
+	jsr	(AddSmallFont).l
+	jsr	(printz).l
+	String	CC_Font1,0,0
+	moveq	#$28,d0					;clear the text map
+	moveq	#$1C,d1
+	move.w	#$7FF,d2
+	jsr	(eraser).l
+	jsr	(setupIceRinkPal).l
+	jsr	(printz).l
+	String	CC_Font2,0,0
+	movea.l	#EASportsBGMap,a0		;the background picture
+	movea.l	a0,a1
+	movea.l	a0,a2
+	adda.l	(a2)+,a0
+	adda.l	(a2)+,a1
+	clr.w	d0
+	clr.w	d1
+	moveq	#$28,d2
+	moveq	#$1C,d3
+	moveq	#$D,d5
+	jsr	(dobitmap).l
+	move.w	d4,(BigFontchars).w		;the big font for the title
+	movea.l	#BigFontMap+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.l	$71234567,$89ABCDEF
+	lea	(DfFonts).w,a3			;the setup menu's font (shadowed), 4 copies: body colour 1, 2, 3, 5
+	move.w	d4,(a3)+
+	movea.l	#PrintFont2Map+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.l	$71234577,$89ABCDEF
+	move.w	d4,(a3)+
+	movea.l	#PrintFont2Map+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.l	$72234577,$89ABCDEF
+	move.w	d4,(a3)+
+	movea.l	#PrintFont2Map+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.l	$73234577,$89ABCDEF
+	move.w	d4,(a3)+
+	movea.l	#PrintFont2Map+8,a2
+	jsr	(DecompressGraphicsWithRemap).l
+	dc.l	$75234577,$89ABCDEF
+	clr.l	(remapTablePtr).w
+	lea	DfPal1(pc),a0
+	movea.w	#(palfadenew+$20-M68K_RAM),a1
+	moveq	#$F,d0
+.pal	move.w	(a0)+,(a1)+
+	dbf	d0,.pal
+	bset	#3,(sflags6).w			;printsmall: the setup font (setupfontchars, set per colour by DfText)
+	jsr	(printz).l
+	String	CC_Font1Pri,2,0
+	move.w	#$24,d0					;the title's frame
+	move.w	#5,d1
+	jsr	(Framer).l
+	jsr	(printbigz).l
+	String	CC_Font1Pri,$B,1,'DIFFICULTY'
+	jsr	(printz).l
+	String	CC_Font1Pri,1,5
+	move.w	#$26,d0					;the rows' frame
+	move.w	#$17,d1
+	jsr	(Framer).l
+	rts
 
 DfSetupAgain						;the setup screen built again after the page, on the same line (d7): GameSetUp's
 									;own steps
