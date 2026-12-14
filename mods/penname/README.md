@@ -1,4 +1,4 @@
-# Long names fit the penalty line (`penname`)
+# Long names fit the penalty line and goal box (`penname`)
 
 When a penalty is called, the scoreboard's message line (the horizontal screen, row $B) shows the penalty, then the
 penalized player's "NN First Last". The cartridge centres the name on column $11 and blanks only the 22 columns 5 to 26
@@ -31,3 +31,13 @@ The whole change (`src.patch`):
  	lsr.w	#1,d0
  	sub.w	d0,(printx).w			;center it
 ```
+
+## The goal box
+
+`ShowGoalBox` prints each line as `FormatPlayerName`'s "NN Last" and then " (N)" (goals or assists this game), from
+column $C to the frame at $1D: 17 columns. A league's long last name ran over the frame ("97 Nugent-Hopkins (1)").
+The patch turns its three `bsr.w FormatPlayerName` into `jsr (GoalNameFitG).l` (the scorer) and `jsr (GoalNameFitA).l`
+(the assists), which keep "NN Last" to the room the line has after its count (17 less " (N)"; a goalie who scores gets no
+count), the last name cut and ended with a full stop ("97 Nugent-H. (1)"). Names that fit print as before (the
+cartridge's longest, "28 Samuelsson (1)", is exactly 17).
+The native port's `mods/penname/penname.c` `penname_goal` does the same under the same row.

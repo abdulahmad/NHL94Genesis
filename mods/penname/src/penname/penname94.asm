@@ -70,3 +70,49 @@ PenNameFit							;UpdatePA, for bsr GetPlayerName: a1 = mesarea, the name shorte
 	movem.l	(sp)+,d0-d2/a0/a2-a3
 .ex
 	rts
+
+;	The goal box (ShowGoalBox): each line is FormatPlayerName's "NN Last" then " (N)", the goals or assists this game
+;	(PrintPlayerGoals / PrintPlayerAssists, 1 to 3 digits; a goalie who scores gets none), from column $C to the frame
+;	at $1D: 17 columns. A league's long last name ran over the frame ("97 Nugent-Hopkins (1)"). "NN Last" is kept to the
+;	room the line has after its count, the last name cut and ended with a '.' ("97 Nugent-H. (1)"). A name that fits is
+;	FormatPlayerName's, byte for byte (the cartridge's longest, "28 Samuelsson (1)", is 17).
+
+GNColumns	equ	17
+
+GoalNameFitA						;ShowGoalBox's assists, for bsr FormatPlayerName (d0 = roster slot, a2 = team)
+	movem.l	d0-d1/a0,-(sp)
+	lea	tmassists(a2),a0
+	bra.s	GoalNameFit
+GoalNameFitG						;ShowGoalBox's scorer: as GoalNameFitA with his goals; a goalie: no count
+	movem.l	d0-d1/a0,-(sp)
+	lea	tmgoals(a2),a0
+	moveq	#GNColumns,d1
+	cmp.w	(scorergoalies).w,d0
+	blt.s	GoalNameCut				;a goalie: the whole line
+GoalNameFit							;a0 = the counts: d1 = the room after " (N)". a1 = mesarea "NN Last", cut to d1
+									;characters when longer. Every other register kept
+	move.b	0(a0,d0.w),d1
+	ext.w	d1
+	cmpi.w	#9,d1
+	ble.s	.1
+	cmpi.w	#99,d1
+	ble.s	.2
+	moveq	#GNColumns-6,d1			;" (NNN)"
+	bra.s	GoalNameCut
+.2
+	moveq	#GNColumns-5,d1			;" (NN)"
+	bra.s	GoalNameCut
+.1
+	moveq	#GNColumns-4,d1			;" (N)"
+GoalNameCut
+	jsr	(FormatPlayerName).l		;a1 = mesarea (length word counts itself, made even)
+	move.w	d1,d0
+	addq.w	#2,d0
+	cmp.w	(a1),d0
+	bhs.s	.ex						;fits: the cartridge's line
+	lea	1(a1,d1.w),a1				;the last character kept: a full stop there
+	move.b	#'.',(a1)+
+	jsr	(FinalizeTextBuffer).l		;a1 = mesarea, its length word set (even)
+.ex
+	movem.l	(sp)+,d0-d1/a0
+	rts
