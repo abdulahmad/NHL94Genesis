@@ -12,7 +12,14 @@ reads them:
   short notes don't click. The 30 register bytes are `HAMMOND` in `organEcho.js`.
 - Each organ tune gets a hardware echo: every organ note again 18 frames later at 45% velocity on a free MIDI channel (6),
   patch 11. The driver has 5 FM voices: an echo note only starts when a voice is free and is keyed off when a real note
-  needs its voice, so echoes never steal the tune's own notes. Channel 7 (PCM drums in some tunes) is left alone.
+  needs its voice. Then every echo note is checked on a copy of the driver's voice choice (`voiceSim`: which voice a
+  key-on takes, the ageing, and the driver's habit of taking voice 0 when the oldest voice already has the patch): it
+  stays only if the tune's own notes hold their voices exactly as on the cartridge, frame by frame, else it is cut
+  where it would first change them, or dropped. Channel 7 (PCM drums in some tunes) is left alone.
+- v2 (2026-12-14): the first fit only counted the tune's notes, so it missed tunes that key a frame's new notes on
+  before the old ones off, and which voice a 6-note chord steals. 32 of the 72 tunes lost or swapped notes of their
+  own (Abdul heard `$3F`'s quiet octaves at 4.1 s and 7.1 s; NHL9XStudio's Check notes lists them). With v2 none do
+  (Check notes on all 72 on the retail driver). The sound test ROM (`mods/soundtest`) plays v1 and v2 side by side.
 
 The tunes are `includeHigh` data (they may pass 2 MB): `OrganTracks` (the music slots in vblank, the ROM mapped once around all of them) and `OrganFirstDelay` (a
 song's first delay byte, interrupts off) switch `$A130F1` to 0 to read them and back to 1. On a ROM of 2 MB or less they never
@@ -50,8 +57,12 @@ organEcho.js: the organ mod's sound data (mods/organ; npm run build -- --mods or
     game's 6 Hz LFO, and release rate 8 (the cartridge patch's own range) so short notes don't click.
   - Each organ tune gets a hardware echo: every organ note again 18 frames later at 45% velocity on
     a free midi channel (6), patch 11. The driver has 5 FM voices: an echo note only starts when a
-    voice is free and is cut (keyed off) when a real note needs its voice, so echoes never steal
-    the tune's own notes. Channel 7 (PCM drums in some tunes) is left alone.
+    voice is free and is cut (keyed off) when a real note needs its voice. Then every echo note is
+    checked on a copy of the driver's voice choice (voiceSim): it stays only if the tune's own notes
+    hold voices exactly as on the cartridge, frame by frame; otherwise it ends where it would first
+    change them, or goes. So echoes never steal or move the tune's own notes (v2, 2026-12-14: the
+    first fit lost notes in 32 of the 72 tunes, e.g. the quiet octaves of $3F at 4.1 s).
+    Channel 7 (PCM drums in some tunes) is left alone.
 Reads Extracted/NHL94/Sound/{fm_instrument_patches,fmtune_id_XX_cmdstream}.bin, writes the same names
 to Extracted/NHL94/Sound/organ/. Stream format: a delay byte, then 4-byte events
 [status, d1, d2, delay to the next event]; status $8x key off, $9x key on (d2 = velocity, 0 = off),

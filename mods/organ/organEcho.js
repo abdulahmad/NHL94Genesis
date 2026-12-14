@@ -5,8 +5,12 @@
 //     game's 6 Hz LFO, and release rate 8 (the cartridge patch's own range) so short notes don't click.
 //   - Each organ tune gets a hardware echo: every organ note again 18 frames later at 45% velocity on
 //     a free midi channel (6), patch 11. The driver has 5 FM voices: an echo note only starts when a
-//     voice is free and is cut (keyed off) when a real note needs its voice, so echoes never steal
-//     the tune's own notes. Channel 7 (PCM drums in some tunes) is left alone.
+//     voice is free and is cut (keyed off) when a real note needs its voice. Then every echo note is
+//     checked on a copy of the driver's voice choice (voiceSim): it stays only if the tune's own notes
+//     hold voices exactly as on the cartridge, frame by frame; otherwise it ends where it would first
+//     change them, or goes. So echoes never steal or move the tune's own notes (v2, 2026-12-14: the
+//     first fit lost notes in 32 of the 72 tunes, e.g. the quiet octaves of $3F at 4.1 s).
+//     Channel 7 (PCM drums in some tunes) is left alone.
 // Reads Extracted/NHL94/Sound/{fm_instrument_patches,fmtune_id_XX_cmdstream}.bin, writes the same names
 // to Extracted/NHL94/Sound/organ/. Stream format: a delay byte, then 4-byte events
 // [status, d1, d2, delay to the next event]; status $8x key off, $9x key on (d2 = velocity, 0 = off),
@@ -39,6 +43,79 @@ function parse(buf) {
 function isOn(e) { return (e.st & 0xF0) === 0x90 && e.b > 0; }
 function isOff(e) { return (e.st & 0xF0) === 0x80 || ((e.st & 0xF0) === 0x90 && e.b === 0); }
 
+// The tune's events plus the kept echo notes, in the order the stream plays them: at the same frame echo key-offs
+// first, the tune's own events in their order, echo key-ons last.
+function merge(events, kept) {
+    const out = events.slice();
+    const t0 = events.length ? events[0].t : 0;
+    out.push({ t: t0, st: 0xC0 | ECHO_CH, a: ORGAN_PATCH, b: 0, pri: -1 });
+    for (const k of kept) {
+        if (k.e <= k.s) continue;
+        out.push({ t: k.s, st: 0x90 | ECHO_CH, a: k.p, b: k.v, pri: 2 });
+        out.push({ t: k.e, st: 0x80 | ECHO_CH, a: k.p, b: 0x40, pri: 0 });
+    }
+    const r = out.map((e, i) => ({ t: e.t, st: e.st, a: e.a, b: e.b, pri: e.pri === undefined ? 1 : e.pri, i }));
+    r.sort((x, y) => x.t - y.t || x.pri - y.pri || x.i - y.i);
+    return r;
+}
+
+// The driver's FM voice choice (src/sound/sound94.asm handle_command_00 / handle_command_10, p_music_vblank's
+// ageing), from a clean start: 5 voices, each on/off, key (midi channel), note, patch, age. A key-on takes the first
+// off voice (from the last) that has its patch, else the last off one it saw; with none off, the oldest (ties: the
+// lowest), or voice 0 when the oldest has its patch.
+// Returns, at each frame with events, the tune's own notes (not the echo channel) that hold a voice: [[t, 'n,n']].
+function voiceSim(evs) {
+    let V = [];
+    for (let v = 0; v < FM_VOICES; v++) V.push({ on: false, ch: -1, note: -1, patch: -1, age: 0 });
+    const prog = {};
+    const snaps = [];
+    let last = evs.length ? evs[0].t : 0;
+    const snap = (t) => snaps.push([t, V.filter((x) => x.on && x.ch !== ECHO_CH).map((x) => x.note).sort((a, b) => a - b).join(',')]);
+    for (const e of evs) {
+        if (e.t !== last) {
+            snap(last);
+            const gap = e.t - last;
+            for (const x of V) x.age = Math.min(255, x.age + gap);
+            last = e.t;
+        }
+        const kind = e.st & 0xF0, ch = e.st & 15;
+        if (kind === 0xC0) { prog[ch] = e.a; continue; }
+        const patch = prog[ch] === undefined ? 0 : prog[ch];
+        if (patch >= 0x60) continue;            // PCM patches play on the PCM channel
+        if (kind === 0x80 || (kind === 0x90 && e.b === 0)) {
+            for (let j = FM_VOICES - 1; j >= 0; j--) if (V[j].on && V[j].ch === ch && V[j].note === e.a) { V[j].on = false; break; }
+            continue;
+        }
+        if (kind !== 0x90) continue;
+        let old = FM_VOICES - 1;
+        for (let j = FM_VOICES - 2; j >= 0; j--) if (V[j].age >= V[old].age) old = j;
+        let pick = -1;
+        for (let j = FM_VOICES - 1; j >= 0; j--) {
+            if (V[j].on) continue;
+            pick = j;
+            if (V[j].patch === patch) break;
+        }
+        // No voice off: the oldest is meant to go, but when it already has the patch the driver keys the note on the
+        // last voice it looked at (a2, voice 0) instead (handle_command_10 .0 branches to .keyon, which uses a2).
+        if (pick < 0) pick = V[old].patch === patch ? 0 : old;
+        V[pick] = { on: true, ch, note: e.a, patch, age: 0 };
+    }
+    if (evs.length) snap(last);
+    return snaps;
+}
+
+// The first frame where two voiceSim runs differ in the tune's own notes, or -1.
+function diverge(a, b) {
+    let i = 0, j = 0, ca = '', cb = '';
+    while (i < a.length || j < b.length) {
+        const t = Math.min(i < a.length ? a[i][0] : Infinity, j < b.length ? b[j][0] : Infinity);
+        while (i < a.length && a[i][0] === t) ca = a[i++][1];
+        while (j < b.length && b[j][0] === t) cb = b[j++][1];
+        if (ca !== cb) return t;
+    }
+    return -1;
+}
+
 function addEcho(events) {
     const organCh = new Set();
     for (const e of events) if ((e.st & 0xF0) === 0xC0 && e.a === ORGAN_PATCH) organCh.add(e.st & 15);
@@ -56,7 +133,10 @@ function addEcho(events) {
         .filter((n) => n.e <= end + ECHO_DELAY * 4);
     // simulate voices frame by frame at event times
     const times = [...new Set([...notes.flatMap((n) => [n.s, n.e]), ...echo.flatMap((n) => [n.s, n.e])])].sort((x, y) => x - y);
-    const realAt = (t) => notes.filter((n) => n.s <= t && n.e > t).length;
+    // A tune often keys a frame's new notes on before it keys the old ones off: in that frame the notes ending then
+    // still hold their voices when the new ones need theirs, so they count too.
+    const onsAt = new Set(notes.map((n) => n.s));
+    const realAt = (t) => notes.filter((n) => n.s <= t && (n.e > t || (n.e === t && onsAt.has(t)))).length;
     const kept = [];
     const active = [];      // echo notes sounding
     for (const t of times) {
@@ -69,18 +149,22 @@ function addEcho(events) {
             if (realAt(t) + active.length < FM_VOICES && !active.some((x) => x.p === n.p)) { const k = { ...n }; kept.push(k); active.push(k); }
         }
     }
-    const out = events.slice();
-    const t0 = events.length ? events[0].t : 0;
-    out.push({ t: t0, st: 0xC0 | ECHO_CH, a: ORGAN_PATCH, b: 0, pri: -1 });
+    // Then each echo note is checked on a copy of the driver's voice choice: it stays only if the tune's own notes
+    // hold voices exactly as on the cartridge, frame by frame; otherwise it ends where it would first change them,
+    // or goes.
+    const stock = voiceSim(merge(events, []));
+    const ok = [];
     for (const k of kept) {
         if (k.e <= k.s) continue;
-        out.push({ t: k.s, st: 0x90 | ECHO_CH, a: k.p, b: k.v, pri: 2 });
-        out.push({ t: k.e, st: 0x80 | ECHO_CH, a: k.p, b: 0x40, pri: 0 });
+        const at = diverge(stock, voiceSim(merge(events, ok.concat([k]))));
+        if (at < 0) { ok.push(k); continue; }
+        if (at > k.s) {
+            const cut = { s: k.s, e: at, p: k.p, v: k.v };
+            if (diverge(stock, voiceSim(merge(events, ok.concat([cut])))) < 0) ok.push(cut);
+        }
     }
-    // stable order: original order kept; at the same frame echo key-offs go first, echo key-ons last
-    out.forEach((e, i) => { e.i = i; if (e.pri === undefined) e.pri = 1; });
-    out.sort((x, y) => x.t - y.t || x.pri - y.pri || x.i - y.i);
-    return { out, kept: kept.length, total: echo.length };
+    const out = merge(events, ok);
+    return { out, kept: ok.length, total: echo.length };
 }
 
 function write(events, endDelay) {
@@ -107,18 +191,22 @@ function endDelayOf(buf) {
     return last;
 }
 
-fs.mkdirSync(OUT, { recursive: true });
-const patches = Buffer.from(fs.readFileSync(path.join(SND, 'fm_instrument_patches.bin')));
-Buffer.from(HAMMOND, 'hex').copy(patches, ORGAN_PATCH * 32);
-fs.writeFileSync(path.join(OUT, 'fm_instrument_patches.bin'), patches);
-let kept = 0, total = 0, grow = 0;
-for (let id = 0x30; id <= 0x77; id++) {
-    const name = `fmtune_id_${id.toString(16).toUpperCase()}_cmdstream.bin`;
-    const src = path.join(SND, name);
-    const buf = fs.readFileSync(src);
-    const r = addEcho(parse(buf));
-    const out = write(r.out, endDelayOf(buf));
-    fs.writeFileSync(path.join(OUT, name), out);
-    kept += r.kept; total += r.total; grow += out.length - buf.length;
+module.exports = { HAMMOND, ECHO_DELAY, ECHO_VEL, ECHO_CH, FM_VOICES, ORGAN_PATCH, parse, addEcho, write, endDelayOf, voiceSim, merge, diverge };
+
+if (require.main === module) {
+    fs.mkdirSync(OUT, { recursive: true });
+    const patches = Buffer.from(fs.readFileSync(path.join(SND, 'fm_instrument_patches.bin')));
+    Buffer.from(HAMMOND, 'hex').copy(patches, ORGAN_PATCH * 32);
+    fs.writeFileSync(path.join(OUT, 'fm_instrument_patches.bin'), patches);
+    let kept = 0, total = 0, grow = 0;
+    for (let id = 0x30; id <= 0x77; id++) {
+        const name = `fmtune_id_${id.toString(16).toUpperCase()}_cmdstream.bin`;
+        const src = path.join(SND, name);
+        const buf = fs.readFileSync(src);
+        const r = addEcho(parse(buf));
+        const out = write(r.out, endDelayOf(buf));
+        fs.writeFileSync(path.join(OUT, name), out);
+        kept += r.kept; total += r.total; grow += out.length - buf.length;
+    }
+    console.log(`organ: Hammond patch 11, echo notes kept ${kept} of ${total}, streams +${grow} bytes`);
 }
-console.log(`organ: Hammond patch 11, echo notes kept ${kept} of ${total}, streams +${grow} bytes`);
