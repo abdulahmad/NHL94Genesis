@@ -78,8 +78,8 @@ SoundTest							;Begin (after BootInfo): never returns
 	btst	#5,d1					;C: the next organ, and the song again
 	beq.s	.nc
 	addi.w	#1<<8,d6
-	cmpi.w	#StV2<<8,d6
-	bls.s	.again
+	cmpi.w	#(StV2+1)<<8,d6			;(the high byte only: the low byte holds the flags)
+	blo.s	.again
 	andi.w	#$FF,d6					;(back to the cartridge)
 	bra.s	.again
 .nc
