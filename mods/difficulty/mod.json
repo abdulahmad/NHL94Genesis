@@ -3,7 +3,7 @@
   "code": "DIFFCLTY",
   "section": "computer",
   "source": "Our own",
-  "about": "A Difficulty line on the game setup menu, in place of the CPU Opponent line: Original (the cartridge's computer), 1 Human-like (the smarter CPU opponent), then steps 2 to 10 (6 Pro, 10 All-Star) that add to the computer team's ratings and take from yours as each player comes on the ice, the way the cartridge adds its power play and home ice bonuses. Two pad teams, or none: nothing changes. A normal frame costs nothing; mods/difficulty/docs/difficulty.md has the step table and the bench.",
+  "about": "A Difficulty line on the game setup menu, in place of the CPU Opponent line: Original (the cartridge's computer), 1 Human-like (the smarter CPU opponent), then steps 2 to 10 (6 Pro, 10 All-Star) that add to the computer team's ratings and take from yours as each player comes on the ice, and lean its play (shoots more, reacts quicker, hits more, pulls its goalie earlier, rides its stars). Catch-up (+2 for the computer while it trails by two), Auto Level (a win or loss by 3 moves the next game's step) and Ref Leans (the computer's penalties called less often) lines. The step is kept per play mode in the battery, and each user record shows the step it was set on. Every Original or Off is the cartridge's game; mods/difficulty/docs/difficulty.md has the step table and the bench.",
   "include": [
     "engine\\difficulty94.asm"
   ],
