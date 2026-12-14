@@ -1379,6 +1379,21 @@ PcsCrowdReload						;ReloadCrowdTiles: the crowd tiles, then the box men's
 	jsr	(DecompressGraphicsPlain).l
 	bra.w	PcsBoxLoad
 
+PcsArenaChk							;AddArenaAnimSprite, for 'tst.w (arenaanim).w' (a minus: none drawn). The cartridge's bench
+									;men's animations (6: a face-off by the benches, 7: a check into the bench) stand its own
+									;Genesis men up over the PC's seated men (the backup goalie's row too); the PC's benches move
+									;on their own (PcsBenchAnim), so once PcsBenchFix built them these two are not drawn
+	cmpi.w	#'BN',(PcsBnOK).w
+	bne.s	.t
+	cmpi.w	#6,(arenaanim).w
+	beq.s	.n
+	cmpi.w	#7,(arenaanim).w
+	bne.s	.t
+.n	ori	#8,ccr					;N set: none
+	rts
+.t	tst.w	(arenaanim).w
+	rts
+
 PcsCrowdFr							;showcrowd, for 'add.w d0,d0 / movea.l a1,a0 / move.w 2(a0,d0.w),d1': d0 = frame;
 									;the box men's frames from PcsBoxFT (one piece each, PC-style), others the cartridge's
 	movea.l	a1,a0

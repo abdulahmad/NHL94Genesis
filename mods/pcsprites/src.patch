@@ -17,6 +17,16 @@ diff -r -U2 a/src/engine/logic94.asm b/src/engine/logic94.asm
 +	jsr	(PcsFoLoad).l			;pcsprites mod: DecompressGraphicsPlain, then home / visitor template colours
  	move.w	#$FFFF,(arenaanim).w
  	btst	#0,(sflags7).w
+diff -r -U2 a/src/engine/period94.asm b/src/engine/period94.asm
+--- a/src/engine/period94.asm
++++ b/src/engine/period94.asm
+@@ -114,5 +114,5 @@
+ 									;angle replay (sflags4 bit 4), sflags2 bit 3 or sflags bit 7. Called from
+ 									;setvideo
+-	tst.w	(arenaanim).w
++	jsr	(PcsArenaChk).l			;pcsprites mod: tst.w (arenaanim).w, minus for the bench men's animations (6, 7)
+ 	bmi.w	.x2
+ 	tst.l	(arenaspritelist).w
 diff -r -U2 a/src/engine/setup94.asm b/src/engine/setup94.asm
 --- a/src/engine/setup94.asm	2026-12-07 20:58:22.864694314 +0000
 +++ b/src/engine/setup94.asm	2026-12-07 20:58:31.873363855 +0000
