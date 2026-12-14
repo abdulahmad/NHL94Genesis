@@ -5,14 +5,20 @@
 // lines at these). The rink itself does not change: boards, goal lines, blue lines, red line, nets and face-off dots
 // stay where the cartridge has them, so the game plays the same.
 //
-// Always (rink-solid): the cartridge's dithered markings drawn solid. Goal lines, blue lines and the red line keep
+// With rink-solid: the cartridge's dithered markings drawn solid. Goal lines, blue lines and the red line keep
 // their shape and lose only their dithers (two colours alternating become one), the circles and the referee's crease a clean ring with the cartridge's light red as
-// its soft edge, the crease and the net's floor one blue.
-// With rink-modern (NHL94_MODS names the build's mods), the markings of today as well:
+// its soft edge (the hash marks joined to it), the crease (the cartridge's size: 42 x 31.5) and the net's floor one blue.
+// Glimmer streaks and starbursts run straight through every marking, as in the cartridge (a marking pixel on a streak
+// takes the cartridge's crossing colour, its light grey).
+// With rink-modern (NHL94_MODS names the build's mods), the markings of today as well, on the solid rink with
+// rink-solid, else on the cartridge's own dithered lines:
 //   - goal crease: the cartridge's arc, cut off straight a foot outside each post (the cartridge's posts: its net is
 //     45 px wide, so a crease to real scale would be far too small for it); plain ice outside the cut
-//   - trapezoid behind each net: from 8 ft outside each post at the goal line, widening to the end boards
+//   - trapezoid behind each net: from 8 ft outside each post at the goal line, widening to the boards (at the far end
+//     through the boards' reflection to the yellow kick plate, at the near end on the ice under the glass, whose rim
+//     and angled design stay on top)
 //   - the four L marks round each end zone face-off dot (the circles stay the cartridge's size)
+// Past the VRAM room (every bench mod as well) the markings give up tiles in steps: see redraw's rinkLevel.
 // RINK_CREASE=dark fills the crease with the darker of the cartridge's two crease blues.
 //
 // A .map.jim: long palette offset, long map offset, word tile count, the tiles (32 bytes each, 4 bits a pixel), four
@@ -167,13 +173,18 @@ function icePalette(buf, white) {
 // the same code on the rink it reads from the ROM.
 function redraw(jimBytes, name, opts = {}) {
     const mods = opts.mods || [];
-    const MODERN = mods.includes('rink-modern'), LINES = MODERN || mods.includes('rink-solid'), WHITE = mods.includes('ice-white'), FLOOR = mods.includes('bench-floor');
+    const MODERN = mods.includes('rink-modern'), SOLID = mods.includes('rink-solid'), LINES = MODERN || SOLID, WHITE = mods.includes('ice-white'), FLOOR = mods.includes('bench-floor');
     const SPLIT = mods.includes('pcsprites');
     const STAFF = mods.includes('benchstaff'), rev = name === 'IceRink94Reverse';
     // when the rink would grow past MAX_GROW (rink-modern + bench-floor + pcsprites), the coach's column gives up tiles:
     // level 1 lights the floor only round the coach and the tunnel's fade stops at the new column, level 2 also gives both
     // coaches the same tiles (one look for both benches)
     const staffLevel = opts.staffLevel || 0;
+    // then, still past MAX_GROW (Recommended current's rink-modern + rink-solid + bench-floor + pcsprites + benchstaff), the
+    // markings give up tiles: level 1 the near end's trapezoid stops at the glass instead of running on under it to the
+    // boards, level 2 the redrawn cells also lose their glimmer streaks (a streak through a marking is a tile of its own), level 3
+    // the far end's trapezoid also stops at the boards' reflection (only rink-modern without rink-solid, with every bench mod, needs it)
+    const rinkLevel = opts.rinkLevel || 0;
     const CREASE = opts.crease === 'dark' ? CB1 : CB2;
     if (!(name in KEEP_LAST)) throw new Error(`redraw: ${name} is not a rink picture`);
     if (!LINES && !FLOOR && !SPLIT && !STAFF) return { jim: icePalette(Buffer.from(jimBytes), WHITE), note: `${name}: the cartridge's lines`, bench: null };
@@ -219,7 +230,15 @@ function redraw(jimBytes, name, opts = {}) {
     }
     const src = Uint16Array.from(img);
     const changed = new Set();
-    const set = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H || !open(x, y) || img[y * W + x] === c) return; img[y * W + x] = c; changed.add(cellOf(x, y)); };
+    // a marking drawn where the cartridge has a glimmer streak or starburst takes the cartridge's crossing colour, its light
+    // grey, so the streak runs straight through the marking (as it does through the cartridge's own lines)
+    const GLINT = new Set([GL1, GL2]), MARKS = new Set([0x64C, 0x88E, 0xAAC, 0xC86, 0xEA8]);
+    const set = (x, y, c) => {
+        if (x < 0 || y < 0 || x >= W || y >= H || !open(x, y)) return;
+        if (MARKS.has(c) && GLINT.has(src[y * W + x])) c = LGREY;
+        if (img[y * W + x] === c) return;
+        img[y * W + x] = c; changed.add(cellOf(x, y));
+    };
     const isIce = (c) => c === ICE || c === GL1 || c === GL2;
     const aa = (col, lcol, ok) => (x, y, cov) => { if (ok && !ok(x, y)) return; if (cov >= 0.5) set(x, y, col); else if (cov >= 0.18) set(x, y, lcol); };
     const ring = (cx, cy, a, b, wd) => (x, y) => { const n = (p, q) => ((x - cx) / p) ** 2 + ((y - cy) / q) ** 2; return n(a, b) <= 1 && n(a - wd, b - wd) > 1; };
@@ -229,53 +248,96 @@ function redraw(jimBytes, name, opts = {}) {
     const soft = (c) => isIce(c) || REDS.has(c) || BLUES.has(c);
     const mirror = (y) => 2 * MID - y;
     if (LINES) {
+    // (rink-modern alone keeps the cartridge's dithered lines, circles and crease and draws today's markings on them;
+    // with rink-solid as well, they are drawn on the solid rink)
     // 1. the cartridge's own markings, solid instead of dithered --------------------------------------------------
     // a line across the ice keeps its shape (the red line's little windows and its slanted ends too); only its
     // dithers go: where two colours alternate, every pixel of the pair takes the one named
     const undither = (rows, pairs) => {
-        for (const y of rows) for (let x = 0; x < W; x++) { const to = pairs.get(src[y * W + x]); if (to !== undefined && LINECOLS.has(src[y * W + x - 1]) && LINECOLS.has(src[y * W + x + 1])) set(x, y, to); }
+        for (const y of rows) for (let x = 0; x < W; x++) {
+            const c = src[y * W + x], to = pairs.get(c);
+            if (to === undefined || !LINECOLS.has(src[y * W + x - 1]) || !LINECOLS.has(src[y * W + x + 1])) continue;
+            if (c === LGREY && (src[y * W + x - 1] === LGREY || src[y * W + x + 1] === LGREY)) continue;   // a streak crossing the line
+            set(x, y, to);
+        }
     };
     const LINECOLS = new Set([RED, LRED, PINK, LGREY, BLUE, CB1, CB2]);
-    for (const m of [(y) => y, mirror]) {
+    if (SOLID) for (const m of [(y) => y, mirror]) {
         undither([105].map(m), new Map([[LRED, RED]]));                               // goal line: red / light red
         undither([104, 106].map(m), new Map([[LGREY, PINK], [LRED, PINK]]));          // its soft edges
         undither([281, 282, 283].map(m), new Map([[CB1, BLUE]]));                     // blue line: blue / light blue
     }
-    undither([366, 369], new Map([[LRED, RED]]));                                    // red line: its two solid rows
-    undither([367, 368], new Map([[LRED, RED]]));                                    // the bars between its windows
-    undither([365, 370], new Map([[LGREY, PINK]]));                                  // its soft edges
+    if (SOLID) {
+        undither([366, 369], new Map([[LRED, RED]]));                                // red line: its two solid rows
+        undither([367, 368], new Map([[LRED, RED]]));                                // the bars between its windows
+        undither([365, 370], new Map([[LGREY, PINK]]));                              // its soft edges
+    }
     // crease and net floor: one blue
-    for (const m of [(y) => y, mirror]) for (let y = 90; y <= 141; y++) for (let x = 140; x < 244; x++)
+    if (SOLID) for (const m of [(y) => y, mirror]) for (let y = 90; y <= 141; y++) for (let x = 140; x < 244; x++)
         if (at(x, m(y)) === CB1 || at(x, m(y)) === CB2) set(x, m(y), CREASE);
     // circles: the same ovals, drawn as a clean ring
-    const rub = (x0, y0, x1, y1, fam, keep) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (fam.has(src[y * W + x]) && !(keep && keep(x, y))) set(x, y, ICE); };
+    // (where a glimmer streak crossed the rubbed-out marking, its crossing pixel goes back to glimmer, so the streak stays whole)
+    const streakAt = (x, y) => GLINT.has(src[(y - 1) * W + x + 1]) || GLINT.has(src[(y + 1) * W + x - 1]);
+    const rub = (x0, y0, x1, y1, fam, keep) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (fam.has(src[y * W + x]) && !(keep && keep(x, y))) set(x, y, src[y * W + x] === LGREY && streakAt(x, y) ? GL1 : ICE); };
     const onIce = (x, y) => isIce(at(x, y));
     const circle = (cx, cy, a, b, col, lcol, ok) => cover(Math.floor(cx - a - 2), Math.floor(cy - b - 2), Math.ceil(cx + a + 2), Math.ceil(cy + b + 2), ring(cx, cy, a, b, 1.15), aa(col, lcol, ok));
-    const hashes = (dx, dy, a, b) => { for (const t of [-8.5, 8.5]) for (let k = 1; k <= 6; k++) { const e = a * Math.sqrt(1 - (t / b) ** 2); set(Math.floor(dx - e) - k, dy + t, RED); set(Math.ceil(dx + e) + k, dy + t, RED); } };
+    // the hash marks start at the ring's outermost red pixel on their row, so they join the circle (as the cartridge's do)
+    const hashes = (dx, dy, a, b) => {
+        for (const t of [-8.5, 8.5]) {
+            const y = dy + t, e = a * Math.sqrt(1 - (t / b) ** 2);
+            for (const sx of [-1, 1]) {
+                let x = sx < 0 ? Math.floor(dx - e) + 2 : Math.ceil(dx + e) - 2;
+                while (REDS.has(at(x + sx, y)) || REDS.has(at(x + 2 * sx, y))) x += sx;
+                for (let k = 1; k <= 6; k++) set(x + sx * k, y, RED);
+            }
+        }
+    };
     const isDot = (dx, dy) => (x, y) => Math.abs(x - dx) <= 6 && Math.abs(y - dy) <= 4;
     const DOTX = [119.5, 263.5], DOTY = [MID - 208, MID + 208];     // on tile edges: quarters and all four circles share tiles
     const [OA, OB] = [42.5, 33.5];        // the cartridge's circle
     // the crease: the cartridge's arc, whole (hw 0) or cut off straight hw px each side of centre; one blue inside
     const NET = 22.5;                     // the cartridge's net: its floor is 45 px wide
+    // the cartridge's crease is a little smaller than its circles: its ring, fitted to the cartridge's dark reds, is
+    // 42 x 31.5 (the circles 42.5 x 33.5), so the solid crease is drawn that size and covers what the cartridge's covers
+    const [KA, KB] = [42, 31.5];
     const crease = (sgn, hw) => {
         const gy = MID + sgn * 262, inZone = (y) => sgn * (gy - y) > 1, box = [Math.floor(CX - OA - 2), Math.floor(gy - OB - 2), Math.ceil(CX + OA + 2), Math.ceil(gy + OB + 2)];
         for (let y = box[1]; y <= box[3]; y++) for (let x = box[0]; x <= box[2]; x++) if (inZone(y) && ((x - CX) / (OA + 2)) ** 2 + ((y - gy) / (OB + 2)) ** 2 <= 1 && (BLUES.has(at(x, y)) || REDS.has(at(x, y)))) set(x, y, ICE);
         const cut = (x) => !hw || Math.abs(x - CX) < hw;
-        cover(...box, (x, y) => cut(x) && inZone(y) && ((x - CX) / OA) ** 2 + ((y - gy) / OB) ** 2 <= 1, (x, y, cov) => { if (cov >= 0.5) set(x, y, CREASE); });
-        cover(...box, (x, y) => (!hw || Math.abs(x - CX) <= hw + 0.5) && inZone(y) && ring(CX, gy, OA, OB, 1.15)(x, y), aa(RED, LRED));
-        if (hw) for (const sx of [-1, 1]) { const x = CX + sx * hw, d = Math.round(OB * Math.sqrt(1 - (hw / OA) ** 2)); for (let k = 2; k <= d; k++) set(x, gy - sgn * (k - 0.5), RED); }
+        cover(...box, (x, y) => cut(x) && inZone(y) && ((x - CX) / KA) ** 2 + ((y - gy) / KB) ** 2 <= 1, (x, y, cov) => { if (cov >= 0.5) set(x, y, CREASE); });
+        cover(...box, (x, y) => (!hw || Math.abs(x - CX) <= hw + 0.5) && inZone(y) && ring(CX, gy, KA, KB, 1.15)(x, y), aa(RED, LRED));
+        if (hw) for (const sx of [-1, 1]) { const x = CX + sx * hw, d = Math.round(KB * Math.sqrt(1 - (hw / KA) ** 2)); for (let k = 2; k <= d; k++) set(x, gy - sgn * (k - 0.5), RED); }
     };
-    if (!MODERN) for (const dy of DOTY) for (const dx of DOTX) {
+    // the same cut on the cartridge's own (dithered) crease: what lies outside the cut goes, the rest stays the cartridge's
+    const creaseCut = (sgn, hw) => {
+        const gy = MID + sgn * 262, inZone = (y) => sgn * (gy - y) > 1;
+        for (let y = Math.floor(gy - OB - 3); y <= Math.ceil(gy + OB + 3); y++) for (let x = Math.floor(CX - OA - 3); x <= Math.ceil(CX + OA + 3); x++)
+            if (inZone(y) && Math.abs(x - CX) > hw + 0.5 && ((x - CX) / (OA + 2)) ** 2 + ((y - gy) / (OB + 2)) ** 2 <= 1 && (BLUES.has(src[y * W + x]) || REDS.has(src[y * W + x])))
+                set(x, y, src[y * W + x] === LGREY && streakAt(x, y) ? GL1 : ICE);
+        for (const sx of [-1, 1]) { const x = CX + sx * hw, d = Math.round(KB * Math.sqrt(1 - (hw / KA) ** 2)); for (let k = 2; k <= d; k++) set(x, gy - sgn * (k - 0.5), RED); }
+    };
+    // where the cartridge's crease met the goal line, its reds run into the line's soft edge (a 2 x 1 dark red stub
+    // either side once the crease is cut): that edge row takes the line's own pattern there (from 2 px further out)
+    const creaseStubs = (sgn, hw) => {
+        const gy = MID + sgn * 262, y = gy - sgn * 0.5;
+        for (let x = Math.floor(CX - OA - 4); x <= Math.ceil(CX + OA + 4); x++) {
+            const d = Math.abs(x - CX), sx = x < CX ? -1 : 1;
+            if (d < hw + 1 || src[y * W + x] !== RED) continue;
+            let k = 2; while (k < 12 && src[y * W + x + sx * k] === RED) k += 2;
+            set(x, y, SOLID ? PINK : src[y * W + x + sx * k]);
+        }
+    };
+    if (SOLID) for (const dy of DOTY) for (const dx of DOTX) {
         rub(Math.floor(dx - OA - 9), Math.floor(dy - OB - 2), Math.ceil(dx + OA + 9), Math.ceil(dy + OB + 2), REDS, isDot(dx, dy));
         circle(dx, dy, OA, OB, RED, LRED); hashes(dx, dy, OA, OB);
     }
-    if (!MODERN) for (const sgn of [-1, 1]) crease(sgn, 0);
-    {
+    if (SOLID && !MODERN) for (const sgn of [-1, 1]) crease(sgn, 0);
+    if (SOLID) {
         rub(140, Math.trunc(MID - 36), 243, Math.trunc(MID + 36), BLUES, (x, y) => Math.abs(y - MID) <= 3);
         circle(CX, MID, OA, OB, BLUE, CB1, (x, y) => Math.abs(y - MID) > 2.6);
     }
     // the referee's crease at the penalty boxes (right boards; left in the reverse rink)
-    {
+    if (SOLID) {
         let side = 0; for (let x = 280; x < 330; x++) if (src[345 * W + x] === RED) side = 1; for (let x = 54; x < 104; x++) if (src[345 * W + x] === RED) side = -1;
         if (side) {
             const ex = side > 0 ? 327 : 56, x0 = side > 0 ? 292 : 59, x1 = side > 0 ? 324 : 91;
@@ -284,28 +346,42 @@ function redraw(jimBytes, name, opts = {}) {
         }
     }
     // 2. today's markings ----------------------------------------------------------------------------------------
-    const [A, B] = [OA, OB];           // the circles stay the cartridge's size
+    // the circles stay the cartridge's size (redrawn solid in step 1 with rink-solid, the cartridge's own without)
+    const AAA = 0xAAA, reachFar = {};
     if (MODERN) for (const sgn of [-1, 1]) {
         const gy = MID + sgn * 262, dy = MID + sgn * 208;
-        // rub out the end zone's markings from the goal line to 112 rows in (the dots stay)
-        const ya = Math.round(gy - sgn * 1.5), yb = Math.round(gy - sgn * 112);
-        for (let y = Math.min(ya, yb); y <= Math.max(ya, yb); y++) for (let x = 64; x < 320; x++)
-            if (!isIce(src[y * W + x]) && !DOTX.some((dx) => isDot(dx, dy)(x, y))) set(x, y, ICE);
-        for (const dx of DOTX) {
-            circle(dx, dy, A, B, RED, LRED); hashes(dx, dy, A, B);
-            for (const sx of [-1, 1]) for (const sy of [-1, 1]) {         // L marks
-                const x = dx + sx * 7.5, y = dy + sy * 3.5;
-                for (let k = 0; k < 12; k++) set(x, y + sy * k, RED);
-                for (let k = 0; k < 9; k++) set(x + sx * k, y, RED);
-            }
+        for (const dx of DOTX) for (const sx of [-1, 1]) for (const sy of [-1, 1]) {         // L marks
+            const x = dx + sx * 7.5, y = dy + sy * 3.5;
+            for (let k = 0; k < 12; k++) set(x, y + sy * k, RED);
+            for (let k = 0; k < 9; k++) set(x + sx * k, y, RED);
         }
-        crease(sgn, NET + 3);                // a foot outside each post
+        if (SOLID) crease(sgn, NET + 3); else creaseCut(sgn, NET + 3);      // a foot outside each post
+        creaseStubs(sgn, NET + 3);
         // trapezoid
-        // (22 ft at the goal line is 8 ft outside each post, 28 ft at the boards; measured from the cartridge's posts)
+        // (22 ft at the goal line is 8 ft outside each post, 28 ft at the boards; measured from the cartridge's posts).
+        // It runs to the boards: at the far end through the boards' grey reflection up to the yellow kick plate (a streak
+        // crossing it keeps going, as through the goal line); at the near end, seen through the glass, it goes on the ice
+        // only, so the glass's rim and angled design stay on top of it, down to the boards (the far end's mirror).
+        const far = sgn < 0, slope = 9.5 / 28, T0 = NET + 25.5;
+        const lineX = (sx, y) => CX + sx * (T0 + slope * (sgn * (y - gy) - 2));
+        const reach = (sx) => {                       // rows out from the goal line the far line runs before the kick plate
+            let k = 2;
+            for (; k < 60; k++) { const y = Math.round(gy + sgn * k), c = src[y * W + Math.round(lineX(sx, y))]; if (!(isIce(c) || (rinkLevel < 3 && (c === LGREY || c === AAA || REDS.has(c))))) break; }
+            return k - 1;
+        };
+        const nearGlass = (sx) => {                  // rows out from the goal line to the glass's rim (level 1)
+            let k = 2;
+            for (; k < 60; k++) { const y = Math.round(gy + sgn * k), c = src[y * W + Math.round(lineX(sx, y))]; if (c !== ICE && c !== GL1) break; }
+            return k - 1;
+        };
         for (const sx of [-1, 1]) {
-            const T0 = NET + 25.5, seg = [[CX + sx * T0, gy + sgn * 2], [CX + sx * (T0 + 9.5), gy + sgn * 30]];
-            cover(Math.floor(CX + sx * T0 - 12), Math.floor(Math.min(gy, gy + sgn * 31)) - 1, Math.ceil(CX + sx * T0 + 12), Math.ceil(Math.max(gy, gy + sgn * 31)) + 1,
-                (x, y) => lineDist(seg, x, y) <= 0.5, aa(RED, LRED, onIce));
+            const k = far ? reach(sx) : rinkLevel >= 1 ? nearGlass(sx) : reachFar[sx];
+            if (far) reachFar[sx] = k;
+            const yEnd = gy + sgn * (k + 0.5), seg = [[lineX(sx, gy + sgn * 2), gy + sgn * 2], [lineX(sx, yEnd), yEnd]];
+            const ok = (x, y) => { const c = src[y * W + x]; return far ? isIce(c) || c === LGREY || c === AAA : c === ICE; };
+            const onRefl = (x, y) => !isIce(src[y * W + x]);
+            cover(Math.floor(Math.min(seg[0][0], seg[1][0])) - 2, Math.floor(Math.min(gy, yEnd)) - 1, Math.ceil(Math.max(seg[0][0], seg[1][0])) + 2, Math.ceil(Math.max(gy, yEnd)) + 1,
+                (x, y) => lineDist(seg, x, y) <= 0.5, (x, y, cov) => { if (!ok(x, y)) return; if (cov >= 0.5) set(x, y, RED); else if (cov >= 0.18 && !onRefl(x, y)) set(x, y, LRED); });
         }
     }
 
@@ -317,8 +393,9 @@ function redraw(jimBytes, name, opts = {}) {
     const stockUsed = new Set(map0.map((v) => v & 0x7FF));
     const cellPx = (c) => { const px = new Uint8Array(64), x0 = (c % w) * 8, y0 = Math.trunc(c / w) * 8; for (let i = 0; i < 64; i++) px[i] = lut.get(img[(y0 + (i >> 3)) * W + x0 + (i & 7)]); return px; };
     const want = new Map();               // changed cell -> its pixels
-    // (a redrawn cell loses its glimmer streaks: a streak through a marking is a tile of its own every time)
-    for (const c of changed) { const x0 = (c % w) * 8, y0 = Math.trunc(c / w) * 8; for (let i = 0; i < 64; i++) { const q = (y0 + (i >> 3)) * W + x0 + (i & 7); if (img[q] === GL1 || img[q] === GL2) img[q] = ICE; } }
+    // (redrawn cells keep their glimmer streaks and starbursts: they run straight through the markings, as in the cartridge;
+    // at rinkLevel 2 they lose them, for room)
+    if (rinkLevel >= 2) for (const c of changed) { const x0 = (c % w) * 8, y0 = Math.trunc(c / w) * 8; for (let i = 0; i < 64; i++) { const q = (y0 + (i >> 3)) * W + x0 + (i & 7); if (img[q] === GL1 || img[q] === GL2) img[q] = ICE; } }
     for (const c of changed) want.set(c, cellPx(c));
     // 3. bench-floor: the floors of the benches, the gap between them, the penalty boxes and the timekeeper's stall
     // are clear in the cartridge (colour 0: the ice shows). They take the near-black grey $222, the one dark colour
@@ -552,6 +629,7 @@ function redraw(jimBytes, name, opts = {}) {
     // loads the crest "24 before the end"), so everything the game loads after the rink starts that much later in VRAM
     const grow = extra.length;
     if (grow > MAX_GROW && STAFF && staffLevel < 2) return redraw(jimBytes, name, { ...opts, staffLevel: staffLevel + 1 });
+    if (grow > MAX_GROW && MODERN && rinkLevel < 3) return redraw(jimBytes, name, { ...opts, rinkLevel: rinkLevel + 1 });
     if (STAFF) coach.level = staffLevel;
     if (grow > MAX_GROW) throw new Error(`${name}: the redrawn rink needs ${grow} more tiles, over the ${MAX_GROW} there is room for in VRAM`);
     const all = tiles.slice(0, crest0).concat(extra, crest);
@@ -560,7 +638,7 @@ function redraw(jimBytes, name, opts = {}) {
     all.forEach((px, t) => { for (let i = 0; i < 32; i++) out[10 + t * 32 + i] = (px[2 * i] << 4) | px[2 * i + 1]; });
     J.d.copy(out, J.po + 32 * grow, J.po);
     map.forEach((v, i) => out.writeUInt16BE(want.has(i) || (v & 0x7FF) < crest0 ? v : v + grow, J.mo + 32 * grow + 4 + 2 * i));
-    return { jim: icePalette(out, WHITE), note: `${name}: ${want.size} cells redrawn, ${added + grow} new tiles (${grow} more than the cartridge's ${nt})${bench ? ', PC bench men' : ''}${coach ? `, coaches${staffLevel ? ` (level ${staffLevel}: fewer tiles)` : ''}` : ''}`, bench, coach };
+    return { jim: icePalette(out, WHITE), note: `${name}: ${want.size} cells redrawn, ${added + grow} new tiles (${grow} more than the cartridge's ${nt})${bench ? ', PC bench men' : ''}${coach ? `, coaches${staffLevel ? ` (level ${staffLevel}: fewer tiles)` : ''}` : ''}${rinkLevel ? `, markings level ${rinkLevel} (fewer tiles)` : ''}`, bench, coach, rinkLevel };
 }
 
 // The arenas mod's shorter rinks: the rink's map with whole tile rows left out and the rest moved toward the red
@@ -615,7 +693,15 @@ function arenaMaps(pictures) {
     return { files, asm: asm.join('\r\n') };
 }
 
-module.exports = { redraw, arenaMaps, ARENA, RINK_ROWS, COACH, COACH_LOOKS, coachLook };
+// both rink pictures (read(name) gives one's bytes) redrawn at the same markings level (redraw's rinkLevel), so the reverse
+// angle shows the same markings as the forward rink: { IceRink94: redraw's result, IceRink94Reverse: ... }
+function redrawBoth(read, opts = {}) {
+    const names = ['IceRink94', 'IceRink94Reverse'];
+    const level = Math.max(...names.map((name) => redraw(read(name), name, opts).rinkLevel || 0));
+    return Object.fromEntries(names.map((name) => [name, redraw(read(name), name, { ...opts, rinkLevel: Math.max(level, opts.rinkLevel || 0) })]));
+}
+
+module.exports = { redraw, redrawBoth, arenaMaps, ARENA, RINK_ROWS, COACH, COACH_LOOKS, coachLook };
 
 // The build step (mod.json "prebuild"): NHL94_MODS names the build's mods (RINK_OPTS when run by hand, RINK_OUT the
 // output's suffix instead of "mod").
@@ -625,8 +711,9 @@ if (require.main === module) {
     const GFX = path.join(__dirname, '..', '..', 'Extracted', 'NHL94', 'Graphics');
     const mods = (process.env.RINK_OPTS || process.env.NHL94_MODS || '').split(',');
     const pictures = {}, notes = [], benches = {}, coaches = {};
+    const drawn = redrawBoth((name) => fs.readFileSync(path.join(GFX, `${name}.map.jim`)), { mods, crease: process.env.RINK_CREASE });
     for (const name of ['IceRink94', 'IceRink94Reverse']) {
-        const r = redraw(fs.readFileSync(path.join(GFX, `${name}.map.jim`)), name, { mods, crease: process.env.RINK_CREASE });
+        const r = drawn[name];
         pictures[name] = r.jim; notes.push(r.note); benches[name] = r.bench; coaches[name] = r.coach;
         fs.writeFileSync(path.join(GFX, `${name}${process.env.RINK_OUT || 'mod'}.map.jim`), r.jim);
     }
