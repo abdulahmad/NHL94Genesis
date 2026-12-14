@@ -19,17 +19,21 @@ the old picture's colours for a few frames:
 
 `MsBitmap` takes the place of `DrawMatchupBitmap`'s `jsr (dobitmap).l`. For that side it:
 
-1. blanks the box (`eraser`, the blank char $7FF) and sends the new tiles (`DecompressGraphicsPlain`: a photo's from
-   `picturebuf`, a logo's packed ones), with `dfng` set as `dobitmap` sets it, so the vertical blank leaves the VDP alone;
+1. gets the new tiles ready in RAM while the old picture still shows: a photo's are already unpacked in `picturebuf`
+   (`UnpackPicture`); a packed team logo is unpacked into `picturebuf` too (`MsUnpack`: the cartridge's own
+   `DecompressBytecode` loop, with its ring buffer flushed to RAM by `MsToRam` in place of video memory); a logo stored
+   unpacked is sent straight from ROM;
 2. puts `MsVb` in front of the screen's own `VBint` routine and waits;
-3. in the next vertical blank (`MsDraw`): writes the map (`dobitmap` with `sflags6` bit 0: map only), the colours into
-   `palfadenew` (with `colourcards`, the photo's own: `CcLoadPal`) and colour RAM (`CopyPaletteToCRAM`, unless a fade is
-   running). When the visitors' new colours change the palette line the home picture is on (the cartridge's logo to
-   photo page), the home box is blanked in the same vertical blank: it is drawn next.
+3. in the next vertical blank (`MsDraw`): `dobitmap` sends the tiles (one DMA, at most 36 tiles = 1152 bytes) and the
+   map, then the colours go into `palfadenew` (with `colourcards`, the photo's own: `CcLoadPal`) and colour RAM
+   (`CopyPaletteToCRAM`, unless a fade is running).
 
-So a box is black for a frame or two (longer for the home box on the first players' page, while its photo unpacks) in
-place of the wrong colours. With interrupts off (`ScoutingReport`'s first draw, before the screen fades in) it is the
-cartridge's `dobitmap`.
+When the visitors' new colours land on the palette line the home picture is on (team logos to photos and back), the
+home picture moves, in the same vertical blank, to the visitors' old line with its own colours (`MsReline` rewrites its
+36 map words), so it stays whole until it is drawn next. Only if neither is possible (a logo over 36 tiles, a cartridge
+whose `DecompressBytecode` isn't this one's, or no free line) is a box blanked for those frames, as the first version
+of this mod did at every page (Abdul 2026-12-14: "one frame of black before the image for the player card shows").
+With interrupts off (`ScoutingReport`'s first draw, before the screen fades in) it is the cartridge's `dobitmap`.
 
 | Where | Stock file | Hook |
 |---|---|---|
