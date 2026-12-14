@@ -6,7 +6,7 @@ The step is kept per play mode in the battery save: the exhibition step (Regular
 
 ## How it works
 
-From `src/engine/difficulty94.asm`: setplayer copies a player's roster ratings into his on-ice record through AttributeCalc (rating * 5 + his hot / cold form / 3, kept to 0 ... $1E). One hook there (`add.w d1,d3` -> `jsr DfAdd`, the same 6 bytes) adds this team's value for the rating's group before the cartridge's own clamp, so a normal frame pays nothing. The groups: Offence (offensive awareness, shot power, stickhandling, shot accuracy, passing), Defence (leg power, defensive awareness, checking), Speed (speed, endurance), Goalie (every rating of a goalie). The leans add to one rating each for the computer only: Shoots (shoot / pass odds), Hits (checking), Reacts (offensive and defensive awareness, which set how soon it thinks again), Stars (endurance). Aggression is left alone: the cartridge keeps only its low 4 bits, so more would wrap round to less.
+From `src/engine/difficulty94.asm`: setplayer copies a player's roster ratings into his on-ice record through AttributeCalc (rating * 5 + his hot / cold form / 3, kept to 0 ... $1E). One hook there (`add.w d1,d3` -> `jsr DfAdd`, the same 6 bytes) moves the rating by this team's value for its group before the cartridge's own clamp (`DfCurve`: the computer's ratings lifted toward the top, yours dropped), so a normal frame pays nothing. The groups: Offence (offensive awareness, shot power, stickhandling, shot accuracy, passing), Defence (leg power, defensive awareness, checking), Speed (speed, endurance), Goalie (every rating of a goalie). The leans add to one rating each for the computer only: Shoots (shoot / pass odds), Hits (checking), Reacts (offensive and defensive awareness, which set how soon it thinks again), Stars (endurance). Aggression is left alone: the cartridge keeps only its low 4 bits, so more would wrap round to less.
 
 Which team is which: a team with a pad on it against one with none: the padless team is the computer's. Two pad teams, or none: nothing changes.
 
@@ -16,21 +16,25 @@ RAM: `PALflag+$9C0` to `PALflag+$9D7`. Battery: `LineDataBase+$100` (`SRLineData
 
 ## The steps
 
-Each step's values (AttributeCalc units, 0 ... $1E scale): the computer's Offence, Defence, Goalie and Speed groups, its leans (Shoots, Hits, Reacts, Stars), then yours.
+Each step lifts the computer's ratings part of the way to the top and drops yours, on a curve, so the stars stay the best players on the ice (2026-12-14, Abdul: at All-Star the old flat +20 put nearly every computer player at the cap). On the AttributeCalc scale (0 ... $1E, 30 the top): a computer lift k takes a rating v to v + (30 - v) * k / 32, so its low ratings rise most and a 30 stays 30; your drop k takes k * (5 - v / 10) / 16 off, about a quarter off the lowest ratings at k 8 and a tenth off the top. The leans still add to one rating each, as before.
 
-| Step | Computer groups | Leans S / H / R / St | Yours |
+| Step | Computer lift | Leans S / H / R / St | Your drop |
 | --- | --- | --- | --- |
 | Original | 0 | 0 | 0 |
 | 1 Human-like | 0 | 0 | 0 |
-| 2 | +2 | 0 | 0 |
-| 3 | +4 | 2 / 0 / 0 / 0 | -1 |
-| 4 | +6 | 2 / 0 / 0 / 0 | -2 |
-| 5 | +8 | 2 / 0 / 2 / 0 | -3 |
-| 6 Pro | +10 | 2 / 3 / 2 / 0 | -4 |
-| 7 | +12 | 4 / 3 / 2 / 0 | -5 |
-| 8 | +14 | 4 / 3 / 3 / 0 | -6 |
-| 9 | +16 | 4 / 4 / 3 / 2 | -7 |
-| 10 All-Star | +20 | 8 / 5 / 6 / 4 | -8 |
+| 2 | 3 | 0 | 0 |
+| 3 | 5 | 2 / 0 / 0 / 0 | 1 |
+| 4 | 6 | 2 / 0 / 0 / 0 | 2 |
+| 5 | 8 | 2 / 0 / 2 / 0 | 3 |
+| 6 Pro | 10 | 2 / 3 / 2 / 0 | 4 |
+| 7 | 11 | 4 / 3 / 2 / 0 | 5 |
+| 8 | 13 | 4 / 3 / 3 / 0 | 6 |
+| 9 | 14 | 4 / 4 / 3 / 2 | 7 |
+| 10 All-Star | 16 | 8 / 5 / 6 / 4 | 8 |
+
+At All-Star, a computer rating of 10 becomes 20, 20 becomes 25, 25 becomes 28 and 30 stays 30; yours: 30 becomes 27, 20 becomes 16, 10 becomes 4. Checked in the emulator on 2026-12-14 (a bench build, the away team the computer's): the on-ice values moved exactly by these sums.
+
+The bench numbers in docs/difficulty.md were measured with the old flat values.
 
 The bench (`mods/cpu/bench`, 48 games a step) numbers are in [docs/difficulty.md](docs/difficulty.md).
 

@@ -81,21 +81,23 @@ DfOnOff
 .x	movea.l	(sp)+,a0
 	rts
 
-;	each step (16 bytes): the computer's Offence, Defence, Goalie, Speed group values, its leans (Shoots: shoot / pass
+;	each step (16 bytes): the computer's Offence, Defence, Goalie, Speed group lifts, its leans (Shoots: shoot / pass
 ;	odds, Hits: checking, Reacts: offensive and defensive awareness, Stars: endurance, so its best lines stay on
-;	longer), then your Offence, Defence, Goalie, Speed (0 ... $1E scale, signed), 4 spare
+;	longer), then your Offence, Defence, Goalie, Speed drops, 4 spare. A lift k (DfCurve) takes a rating k / 32 of the
+;	way up to the top ($1E): the low ratings rise most, the stars stay the best. A drop k takes k * (5 - v / 10) / 16
+;	off a rating v (0 ... $1E scale): k 8 is about a quarter off the lowest, a tenth off the top. Leans are plain adds
 DfTable
 	dc.b	0,0,0,0,	0,0,0,0,	0,0,0,0,	0,0,0,0	;0 Original
 	dc.b	0,0,0,0,	0,0,0,0,	0,0,0,0,	0,0,0,0	;1 Human-like
-	dc.b	2,2,2,2,	0,0,0,0,	0,0,0,0,	0,0,0,0	;2
-	dc.b	4,4,4,4,	2,0,0,0,	-1,-1,-1,-1,	0,0,0,0	;3 shoots a little more
-	dc.b	6,6,6,6,	2,0,0,0,	-2,-2,-2,-2,	0,0,0,0	;4
-	dc.b	8,8,8,8,	2,0,2,0,	-3,-3,-3,-3,	0,0,0,0	;5 reacts quicker
-	dc.b	10,10,10,10,	2,3,2,0,	-4,-4,-4,-4,	0,0,0,0	;6 Pro: hits more
-	dc.b	12,12,12,12,	4,3,2,0,	-5,-5,-5,-5,	0,0,0,0	;7 shoots more
-	dc.b	14,14,14,14,	4,3,3,0,	-6,-6,-6,-6,	0,0,0,0	;8
-	dc.b	16,16,16,16,	4,4,3,2,	-7,-7,-7,-7,	0,0,0,0	;9 pulls its goalie earlier (DfPullTime)
-	dc.b	20,20,20,20,	8,5,6,4,	-8,-8,-8,-8,	0,0,0,0	;10 All-Star: a gunner, instant reactions,
+	dc.b	3,3,3,3,	0,0,0,0,	0,0,0,0,	0,0,0,0	;2
+	dc.b	5,5,5,5,	2,0,0,0,	1,1,1,1,	0,0,0,0	;3 shoots a little more
+	dc.b	6,6,6,6,	2,0,0,0,	2,2,2,2,	0,0,0,0	;4
+	dc.b	8,8,8,8,	2,0,2,0,	3,3,3,3,	0,0,0,0	;5 reacts quicker
+	dc.b	10,10,10,10,	2,3,2,0,	4,4,4,4,	0,0,0,0	;6 Pro: hits more
+	dc.b	11,11,11,11,	4,3,2,0,	5,5,5,5,	0,0,0,0	;7 shoots more
+	dc.b	13,13,13,13,	4,3,3,0,	6,6,6,6,	0,0,0,0	;8
+	dc.b	14,14,14,14,	4,4,3,2,	7,7,7,7,	0,0,0,0	;9 pulls its goalie earlier (DfPullTime)
+	dc.b	16,16,16,16,	8,5,6,4,	8,8,8,8,	0,0,0,0	;10 All-Star: a gunner, instant reactions,
 									;rides its stars
 
 DfGroup								;TempWord2 3 ... $F: low nibble its group + 1 (1 Offence, 2 Defence, 4 Speed, 0
@@ -300,7 +302,7 @@ DfAdd								;AttributeCalc, in place of add.w d1,d3 / bmi.w .LowerLimit: d3 = r
 	beq.s	.lean
 	move.b	-1(a1,d0.w),d0
 	ext.w	d0
-	add.w	d0,d3
+	bsr.w	DfCurve					;the group's lift (the computer's) or drop (yours)
 	tst.w	d2
 	bne.s	.c						;yours: no leans, no Catch-up
 	tst.w	(DfCatch).w
@@ -325,6 +327,35 @@ DfAdd								;AttributeCalc, in place of add.w d1,d3 / bmi.w .LowerLimit: d3 = r
 	bpl.s	.x
 	clr.w	d3
 .x	rts
+
+DfCurve								;d3 = a rating (0 ... $1E scale), d0.w = k, d2 = 0 the computer's: d3 + (($1E - d3)
+									;* k + 16) / 32 (at the top or over: as it is); 8 yours: d3 - (k * ($96 - 3 * d3)
+									;+ $50) / $A0 (not below 0: AttributeCalc's caller clears it). Keeps every other
+									;register
+	move.l	d1,-(sp)
+	tst.w	d2
+	bne.s	.you
+	moveq	#$1E,d1
+	sub.w	d3,d1
+	ble.s	.x
+	muls	d0,d1
+	addi.w	#16,d1
+	asr.w	#5,d1
+	add.w	d1,d3
+	bra.s	.x
+.you	move.w	d3,d1
+	add.w	d1,d1
+	add.w	d3,d1					;3 * d3
+	neg.w	d1
+	addi.w	#$96,d1
+	bpl.s	.k
+	moveq	#0,d1
+.k	muls	d0,d1
+	addi.l	#$50,d1
+	divs	#$A0,d1
+	sub.w	d1,d3
+.x	move.l	(sp)+,d1
+	rts
 
 DfSide								;a3 = a player: d2.w = 0 his team is the computer's, 8 yours, -1 neither (no
 									;change). A team with a pad on it against one with none: the padless team is the
