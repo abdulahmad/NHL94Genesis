@@ -5,7 +5,7 @@
 # jersey, fitted to 10 x 8, turned 40 degrees clockwise, drawn only on jersey and yoke pixels and one pixel clear of the arm.
 # Exec'd after gen7.py (needs TPL, JREC, KEYS, OUT, np, struct, paths).
 #   pcsfomap.bin : 180 bytes: per cartridge tile of FaceOff.anim (179) its place in a template's block (0-74 frames 1-3,
-#                  75-150 frames 4-6), 255 for the referee's tiles (they keep the pair's table)
+#                  75-150 frames 4-6), 255 for the referee's tiles (they keep the cartridge's colours: PcsFoLoad)
 #   pcsfopak.bin : 179 words: per cartridge tile that starts a piece of frames 1-6, the char (from the first) it goes to when both
 #                  takers are of one hand: the visitors' man's frame packed into the other hand's chars ($FFFF none)
 #   pcsfo.bin    : per base template (TPL order) its block: 151 tiles (4832 bytes) in the template's slots; an SSF2 template's
@@ -14,8 +14,18 @@
 #   pcsfojt.bin  : per jersey (KEYS order) 2 x 64 bytes: logical colour -> slot, its SSF2 half (its full template) then its base
 #   pcsfocr.bin  : the crest: per jersey (KEYS order) two longs, the file offset of its SSF2 half's list and its base half's;
 #                  a list is word nibble number in the block (2 x byte + 1 for an odd x), byte slot, byte 0, ended by $FFFF
+#   pcsforink.bin: the crest's rink-coloured pixels (Abdul 2026-12-13: the crest may take the rink's colours where the jersey has
+#                  none close; the ROM draws them with one extra 16 x 16 sprite on palette line 0 over each taker's crest): per
+#                  jersey (KEYS order) two longs, the file offset of its SSF2 half's tiles and its base half's ($FFFFFFFF none);
+#                  each = 3 frames x 4 tiles (2 x 2 sprite, column first: x 0-7 y 0-7, x 0-7 y 8-15, x 8-15 y 0-7, x 8-15
+#                  y 8-15), a pixel a nibble = the rink colour's index in line 0 (1-15), 0 clear
+#   pcsforkxy.bin: the rink crest sprite's place on frames 1-3 (3 x word x, word y: the crest cell's top left, as a piece's seX/seY)
+#   pcsfocr0.bin : pcsfocr.bin drawn without the rink colours (as before 2026-12-14: the pcsfaceoff mod's rink colours off)
+# _CREST_ONLY (focrest.py): only the crest files again (pcsfocr, pcsforink, pcsfocrf), from the jersey tables already made
+# (pcsfojt.bin); no disc needed.
 import json as _json, os as _os, os
 from PIL import Image as _Image
+_CREST_ONLY = globals().get('_CREST_ONLY', False)
 
 def _rd(n):
     return open(_os.path.join(paths.G94, n), 'rb').read()
@@ -100,19 +110,33 @@ _PLACE = {t: k for k, t in enumerate(_SETA + _SETB)}
 open(f'{OUT}/pcsfomap.bin', 'wb').write(bytes(_PLACE.get(t, 255) for t in range(179)) + b'\xff')
 
 # both takers of one hand: the visitors' man is drawn from the other hand's tiles, which no one shows. Only his frame of the moment
-# is there: each frame's pieces packed into the other set's runs of chars (a piece's chars in a row), frame by frame
+# is there: each frame's pieces packed into the other set's runs of chars (a piece's chars in a row), frame by frame. The table is one
+# per tile that starts a piece, so a tile that starts a piece in two frames (72: frame 4's 1 x 2 cheek, frame 6's 4 x 3 body) has
+# one char for both: room for its biggest piece, kept clear in each of those frames (frame 4's body and cheek each had char 16)
 def _pack(fs, other):
     runs = []
     for t in other:
         if runs and runs[-1][0] + runs[-1][1] == t: runs[-1][1] += 1
         else: runs.append([t, 1])
+    size = {}
+    for f in fs:
+        for x0, y0, t, fl in _FR[f]:
+            size[t & 0x7FF] = max(size.get(t & 0x7FF, 0), (((fl >> 2) & 3) + 1) * ((fl & 3) + 1))
     out = {}
     for f in fs:
         free = [list(r) for r in runs]
-        for x0, y0, t, fl in sorted(_FR[f], key=lambda p: -(((p[3] >> 2) & 3) + 1) * ((p[3] & 3) + 1)):
-            n = (((fl >> 2) & 3) + 1) * ((fl & 3) + 1)
-            r = next(r for r in free if r[1] >= n)          # (StopIteration: a frame that does not fit)
-            out[t & 0x7FF] = r[0]; r[0] += n; r[1] -= n
+        def take(a, n):                                  # (chars a .. a + n - 1 out of this frame's free runs)
+            for k, r in enumerate(free):
+                if r[0] <= a and a + n <= r[0] + r[1]:
+                    free[k:k + 1] = [x for x in ([r[0], a - r[0]], [a + n, r[0] + r[1] - a - n]) if x[1]]
+                    return
+            raise AssertionError('fo7 pack: frame %d, chars %d-%d not free' % (f, a, a + n - 1))
+        ps = [p[2] & 0x7FF for p in _FR[f]]
+        for t in ps:
+            if t in out: take(out[t], size[t])
+        for t in sorted((t for t in ps if t not in out), key=lambda t: -size[t]):
+            r = next(r for r in free if r[1] >= size[t])  # (StopIteration: a frame that does not fit)
+            out[t] = r[0]; take(r[0], size[t])
     return out
 _PAK = {**_pack((1, 2, 3), _SETB), **_pack((4, 5, 6), _SETA)}
 open(f'{OUT}/pcsfopak.bin', 'wb').write(b''.join(struct.pack('>H', _PAK.get(t, 0xFFFF)) for t in range(179)))
@@ -136,7 +160,7 @@ def _pcof(f, q, v):
     return None                                                                       # (15: the shadow, slot 15 in every template)
 
 _blocks = []
-for T in TPL:
+for T in ([] if _CREST_ONLY else TPL):
     blk = np.zeros((151, 8, 8), np.uint8)
     for f in range(1, 7):
         for q, (v, tn, px, py) in _W[f].items():
@@ -145,8 +169,8 @@ for T in TPL:
     _blocks.append(b''.join(bytes(((int(t[r, c]) << 4) | int(t[r, c + 1])) for r in range(8) for c in range(0, 8, 2)) for t in blk))
 # the base templates' blocks in pcsfo.bin (the main ROM); each SSF2 template's in its own bank at FO_BANK_AT (the side's window
 # holds that bank while he wears it: $300000 / $380000 + FO_BANK_AT), so the main ROM carries only the base templates'
-_NB = len(base)
-open(f'{OUT}/pcsfo.bin', 'wb').write(b''.join(_blocks[:_NB]))
+_NB = 0 if _CREST_ONLY else len(base)
+if not _CREST_ONLY: open(f'{OUT}/pcsfo.bin', 'wb').write(b''.join(_blocks[:_NB]))
 FO_BANK_AT = 0x7E000
 _bk = bytearray(open(f'{OUT}/pcsbanks.bin', 'rb').read()) if os.path.exists(f'{OUT}/pcsbanks.bin') else bytearray()
 for _k, _b in enumerate(_blocks[_NB:]):
@@ -154,7 +178,7 @@ for _k, _b in enumerate(_blocks[_NB:]):
     if _at + len(_b) > len(_bk): break                  # (a set made for fewer banks: its templates past them have none)
     assert set(_bk[_at:_at + len(_b)]) <= {0xFF} or bytes(_bk[_at:_at + len(_b)]) == _b, 'bank %d: no room at $%X for the face-off tiles' % (8 + _k, FO_BANK_AT)
     _bk[_at:_at + len(_b)] = _b
-if _bk: open(f'{OUT}/pcsbanks.bin', 'wb').write(bytes(_bk))
+if _bk and not _CREST_ONLY: open(f"{OUT}/pcsbanks.bin", "wb").write(bytes(_bk))
 
 # ---- the crest --------------------------------------------------------------------------------------------------------
 _CREST = {1: (-27 + 6, -37 + 4 + 2), 2: (-23 + 6 - 1, -36 + 4 + 3), 3: (-24 + 6 - 1, -36 + 4 + 3)}   # (centres: Abdul 12-12)
@@ -214,16 +238,22 @@ def _jt(j, T, pal):
         out[_LID[v]] = min(range(1, 15), key=lambda k: sum((a - b) ** 2 for a, b in zip(lc, labs[k])))
     return out
 _JT = {}
-for k in KEYS:
-    r = JREC[k]; j = by[f'{k[0]} {k[1]}']
-    _JT[k] = (_jt(j, TPL[r['full'] if r['full'] >= 0 else r['base']], r['pf'] if r['full'] >= 0 else r['pb']), _jt(j, TPL[r['base']], r['pb']))
-open(f'{OUT}/pcsfojt.bin', 'wb').write(b''.join(bytes(a) + bytes(b) for a, b in (_JT[k] for k in KEYS)))
+if _CREST_ONLY:
+    _jtb = open(f'{OUT}/pcsfojt.bin', 'rb').read(); assert len(_jtb) == 128 * len(KEYS), 'pcsfojt.bin: not this set\'s jerseys'
+    for _i, k in enumerate(KEYS): _JT[k] = (list(_jtb[128 * _i:128 * _i + 64]), list(_jtb[128 * _i + 64:128 * _i + 128]))
+else:
+    for k in KEYS:
+        r = JREC[k]; j = by[f'{k[0]} {k[1]}']
+        _JT[k] = (_jt(j, TPL[r['full'] if r['full'] >= 0 else r['base']], r['pf'] if r['full'] >= 0 else r['pb']), _jt(j, TPL[r['base']], r['pb']))
+    open(f'{OUT}/pcsfojt.bin', 'wb').write(b''.join(bytes(a) + bytes(b) for a, b in (_JT[k] for k in KEYS)))
 
 # How each crest is drawn (Abdul 2026-12-13): mods/pcsprites/crest-engine.js (the same engine Studio's previews use) makes
 # the 16 x 16 cell in the jersey's colours with the league's pick (default M6, point sample); a hand-made cell
 # (<crests>/faceoff/<TEAM>_<jersey>.png, made in Studio's Jersey editor) takes the engine's place. Picks:
 # <crests>/faceoff/picks.csv (team,jersey,method,rink). <crests> = the league's art/logos, or for 1993-94 the season crests.
-# (Rink colours need the ROM's rink crest sprite, not built yet: on the cartridge the crest uses the jersey's colours only.)
+# Rink colours (rink 1, the default as in Studio): the crest drawn once with the jersey's colours and the rink colours it may
+# take (crest-engine.js rinkSet); its rink pixels go to pcsforink.bin (the ROM's rink crest sprite) and, in pcsfocr.bin, to the
+# nearest of the jersey's colours (what shows with the pcsfaceoff mod's rink colours off, as before).
 import base64 as _b64, subprocess as _sp, csv as _csv
 _ENGINE = _os.path.join(_os.path.dirname(paths.here('fo7.py')), '..', 'crest-engine.js')
 _FODIR = _LDIR and _os.path.join(_LDIR, 'faceoff')
@@ -242,17 +272,32 @@ def _manual(team, side):
     ld, side = _src(team, side) if _KIND == 'league' else (_LDIR, side)
     p = ld and _os.path.join(ld, 'faceoff', '%s_%s.png' % (team, side))
     return _Image.open(p).convert('RGBA').resize((16, 16), _Image.NEAREST) if p and _os.path.exists(p) else None
+# the rink's palette line 0, colours 1-15 (crest-engine.js RINK: the cartridge rink's Rinktilelist)
+_RINKW = [0x0EEE, 0x0EEC, 0x0CCC, 0x0000, 0x0AAA, 0x0666, 0x0444, 0x0AAC, 0x088E, 0x064C, 0x0C86, 0x02AC, 0x0EA8, 0x0222, 0x0EC8]
+_RINK = [_rgb(w) for w in _RINKW]
+def _rink_on(team, side):
+    if _os.environ.get('FO_CREST_RINK') == '0': return False                  # (no rink colours at all)
+    p = _PICKS.get((team, side)); return p.get('rink') == '1' if p else True
 def _cells(reqs):
-    """crest-engine.js on a batch: [(id, logo path, method, pal, under)] -> {id: [256 indices, -1 clear]}"""
+    """crest-engine.js on a batch: [(id, logo path, method, pal, under, rink)] -> {id: [256 indices, -1 clear, k < len(pal) a
+    jersey colour, else a rink colour: its line-0 index + len(pal) - 1 (1-15)]}; a rink pixel's jersey colour (the crest drawn
+    without rink colours) in {(id, 'j'): ...}"""
     if not reqs: return {}
     pics = {}; lines = []
-    for rid, path, m, pal, under in reqs:
+    for rid, path, m, pal, under, rink in reqs:
         if path not in pics:
             im = _Image.open(path).convert('RGBA'); pics[path] = dict(width=im.width, height=im.height, rgba=_b64.b64encode(im.tobytes()).decode())
-        lines.append(_json.dumps(dict(id=rid, logo=pics[path], method=m, pal=pal, under=under, rink=False)))
+        lines.append(_json.dumps(dict(id=rid, logo=pics[path], method=m, pal=pal, under=under, rink=bool(rink))))
+        if rink: lines.append(_json.dumps(dict(id=list(rid) + ['j'], logo=pics[path], method=m, pal=pal, under=under, rink=False)))
     out = _sp.run(['node', _ENGINE], input='\n'.join(lines), capture_output=True, text=True)
     if out.returncode: raise SystemExit('crest-engine.js: ' + out.stderr[-2000:])
-    return {tuple(a['id']): a['idx'] for a in map(_json.loads, out.stdout.splitlines())}
+    res = {}; npal = {tuple(rid): len(pal) for rid, path, m, pal, under, rink in reqs}
+    for a in map(_json.loads, out.stdout.splitlines()):
+        rid = tuple(a['id']); n = npal.get(rid)
+        if n is None: res[rid] = a['idx']; continue
+        ln = [_RINK.index(tuple(c)) + 1 for c in a['rink']]          # (rinkUsed: exact line-0 colours)
+        res[rid] = [i if i < n else n - 1 + ln[i - n] for i in a['idx']]
+    return res
 def _crest_list(pal, cell, jt):
     """one half's crest pixels from its 16 x 16 cell (a slot a pixel, 0 = clear): (nibble number, slot), in nibble order"""
     out = []
@@ -278,30 +323,79 @@ for k in KEYS:
         cand = _cands(jt); cols = [list(_rgb(pal[c])) for c in cand]
         pick = _PICKS.get((k[0], k[1]), {}); m = pick.get('method') or _DEFAULT_METHOD
         _halves[(k, hi)] = (p, cand, cols, jt, under)
-        if p and _manual(k[0], k[1]) is None: _reqs.append(((k[0], k[1], hi), p, m, cols, list(_rgb(pal[under]))))
+        if p and _manual(k[0], k[1]) is None: _reqs.append(((k[0], k[1], hi), p, m, cols, list(_rgb(pal[under])), _rink_on(k[0], k[1])))
 _CELLS = _cells(_reqs)
-_cr_head = b''; _cr_lists = []; _seen = {}; _ncrest = 0
-_base_off = len(KEYS) * 8
+_ncrest = 0
+_RCELL = {}                                               # (k, hi) -> the rink cell: 256 line-0 indices (0 clear)
+_JCELL = {}                                               # (k, hi) -> (the cell drawn with rink colours, their pixels in the
+_RLAB = [_lab(c) for c in _RINK]                          #   nearest jersey colour; the cell drawn without them): slots, 0 clear
 for k in KEYS:
-    offs = []
     for hi in (0, 1):
-        p, cand, cols, jt, under = _halves[(k, hi)]; man = _manual(k[0], k[1]); cell = None
-        if man is not None:                               # (a hand-made cell: each pixel to the nearest of this half's colours)
-            labs = [_lab(tuple(c)) for c in cols]; cell = []
-            for (rr, gg, bb, aa) in man.getdata():
+        p, cand, cols, jt, under = _halves[(k, hi)]; man = _manual(k[0], k[1]); cell = plain = None; rcell = [0] * 256
+        if man is not None:                               # (a hand-made cell: each pixel to the nearest of this half's colours,
+            labs = [_lab(tuple(c)) for c in cols]; cell = []   # or of the rink's when closer: Studio's editor paints in both)
+            for i, (rr, gg, bb, aa) in enumerate(man.getdata()):
                 if aa < 128: cell.append(0); continue
-                lc = _lab((rr, gg, bb)); cell.append(cand[min(range(len(cand)), key=lambda i: sum((a - b) ** 2 for a, b in zip(lc, labs[i])))])
+                lc = _lab((rr, gg, bb)); d2 = lambda L: sum((a - b) ** 2 for a, b in zip(lc, L))
+                j = min(range(len(cand)), key=lambda i: d2(labs[i])); cell.append(cand[j])
+                if _rink_on(k[0], k[1]):
+                    r = min(range(15), key=lambda i: d2(_RLAB[i]))
+                    if d2(_RLAB[r]) < d2(labs[j]): rcell[i] = r + 1
+            plain = cell
         elif p:
-            cell = [cand[i] if i >= 0 else 0 for i in _CELLS[(k[0], k[1], hi)]]
-        lst = _crest_list(None, cell, jt) if cell else []
+            ix = _CELLS[(k[0], k[1], hi)]; jx = _CELLS.get((k[0], k[1], hi, 'j'), ix); n = len(cand)
+            cell = [0 if i < 0 else cand[i] if i < n else cand[jx[e]] if jx[e] >= 0 else 0 for e, i in enumerate(ix)]
+            plain = [cand[i] if i >= 0 else 0 for i in jx]
+            rcell = [i - n + 1 if i >= n else 0 for i in ix]
+        _RCELL[(k, hi)] = rcell; _JCELL[(k, hi)] = (cell, plain)
         if cell: _ncrest += 1
-        key = tuple(lst)
-        if key not in _seen:
-            _seen[key] = _base_off + sum(len(x) for x in _cr_lists)
-            _cr_lists.append(b''.join(struct.pack('>HBB', n, s, 0) for n, s in lst) + b'\xff\xff')
-        offs.append(_seen[key])
-    _cr_head += struct.pack('>II', *offs)
-open(f'{OUT}/pcsfocr.bin', 'wb').write(_cr_head + b''.join(_cr_lists))
+def _crest_file(name, which):
+    head = b''; lists = []; seen = {}; off0 = len(KEYS) * 8
+    for k in KEYS:
+        offs = []
+        for hi in (0, 1):
+            cell = _JCELL[(k, hi)][which]
+            lst = _crest_list(None, cell, _halves[(k, hi)][3]) if cell else []
+            key = tuple(lst)
+            if key not in seen:
+                seen[key] = off0 + sum(len(x) for x in lists)
+                lists.append(b''.join(struct.pack('>HBB', n, s, 0) for n, s in lst) + b'\xff\xff')
+            offs.append(seen[key])
+        head += struct.pack('>II', *offs)
+    open(f'{OUT}/{name}', 'wb').write(head + b''.join(lists))
+    return len(head) + sum(len(x) for x in lists)
+# pcsfocr.bin: drawn with the rink colours (their pixels in the nearest jersey colour, the rink crest sprite over them);
+# pcsfocr0.bin: drawn without them, as before (the pcsfaceoff mod's rink colours off)
+_crsize = _crest_file('pcsfocr.bin', 0); _crest_file('pcsfocr0.bin', 1)
+
+# the rink crest sprite's tiles (pcsforink.bin): each half's rink pixels on frames 1-3, the same pixels the crest list may use
+# (jersey and yoke, clear of the arm), in a 16 x 16 sprite at the crest's cell (frame x cx - 8, y cy - 8)
+def _rink_tiles(rcell):
+    out = b''; any_ = False
+    for f in (1, 2, 3):
+        lab = _LBL[f]; cx, cy = _CREST[f]; px = np.zeros((16, 16), np.uint8)
+        for yy in range(16):
+            for xx in range(16):
+                s = rcell[yy * 16 + xx]; q = (cx - 8 + xx, cy - 8 + yy)
+                if not s or q not in _W[f] or lab.get(q) not in _CRESTV: continue
+                if any(lab.get((q[0] + d, q[1])) in _ARMV for d in (-1, 1)): continue
+                px[yy, xx] = s; any_ = True
+        for tx in (0, 8):
+            for ty in (0, 8):
+                t = px[ty:ty + 8, tx:tx + 8]
+                out += bytes((int(t[r, c]) << 4) | int(t[r, c + 1]) for r in range(8) for c in range(0, 8, 2))
+    return out if any_ else None
+_rk_head = b''; _rk_body = []; _rk_seen = {}; _nrink = 0
+for k in KEYS:
+    for hi in (0, 1):
+        t = _rink_tiles(_RCELL[(k, hi)])
+        if t is None: _rk_head += b'\xff\xff\xff\xff'; continue
+        _nrink += 1
+        if t not in _rk_seen: _rk_seen[t] = len(KEYS) * 8 + 384 * len(_rk_body); _rk_body.append(t)
+        _rk_head += struct.pack('>I', _rk_seen[t])
+open(f'{OUT}/pcsforink.bin', 'wb').write(_rk_head + b''.join(_rk_body))
+open(f'{OUT}/pcsforkxy.bin', 'wb').write(b''.join(struct.pack('>hh', _CREST[f][0] - 8, _CREST[f][1] - 8) for f in (1, 2, 3)))   # (the sprite's place in frames 1-3)
+print('face-off rink crests: %d halves with rink colours (%d different), %d bytes' % (_nrink, len(_rk_body), len(_rk_head) + 384 * len(_rk_body)))
 
 # The native port's full-colour crest (Abdul 2026-12-13: "native = full colour"): pcsfocrf.bin, per jersey a long (its list's
 # offset), each list = the crest's pixels on frames 1-3 (the same pixels the cartridge crest may use: jersey and yoke, clear of
@@ -359,5 +453,21 @@ for k in KEYS:
     if lst not in _fseen: _fseen[lst] = _foff + sum(len(x) for x in _fl); _fl.append(lst)
     _fh += struct.pack('>I', _fseen[lst])
 open(f'{OUT}/pcsfocrf.bin', 'wb').write(_fh + b''.join(_fl))
+# The native port's PC face (Abdul 2026-12-13, version D: NHL 95 PC's own face shading on the close-up's two players, the light
+# skin on the front of the face, the mid on the cheek, the redder neck behind the jaw, the darkest on the jaw and a soft dark-red
+# eye dot): pcsfoface.bin, one list for every jersey: word nibble number in the block (frames 1-6), byte k (0 light, 1 mid, 2 neck,
+# 3 jaw, 4 eye), byte 0; $FFFF ends. faceoff-face.json lists each frame's pixels as faceoff-map.json does. The tiles keep the
+# cartridge's two face shades (slots 6 and 7, NHL94Genesis #526): the port draws these over the picture (pcs_fo_face).
+_FACE = _json.load(open(paths.here('faceoff-face.json')))['frames']
+_fnib = {}
+for _f in range(1, 7):
+    for _x, _y, _k in _FACE[str(_f)]:
+        assert (_x, _y) in _W[_f], ('faceoff-face.json: frame %d has no pixel at' % _f, _x, _y)
+        _v, _tn, _px, _py = _W[_f][(_x, _y)]
+        _n = (_PLACE[_tn] * 32 + _py * 4 + _px // 2) * 2 + (_px & 1)
+        assert _fnib.get(_n, _k) == _k, ('faceoff-face.json: one tile pixel, two shades', _f, _x, _y)
+        _fnib[_n] = _k
+open(f'{OUT}/pcsfoface.bin', 'wb').write(b''.join(struct.pack('>HBB', n, k, 0) for n, k in sorted(_fnib.items())) + b'\xff\xff')
+print('face-off PC face: %d pixels' % len(_fnib))
 print('face-off full-colour crests: %d different, %d bytes' % (sum(1 for x in _fl if len(x) > 2), len(_fh) + sum(len(x) for x in _fl)))
-print('face-off close-up: %d templates x 151 tiles (%d in the main ROM), crests %d halves (%s), %d bytes' % (len(TPL), _NB, _ncrest, _LDIR, len(_cr_head) + sum(len(x) for x in _cr_lists)))
+print('face-off close-up: %d templates x 151 tiles (%d in the main ROM), crests %d halves (%s), %d bytes' % (len(TPL), _NB, _ncrest, _LDIR, _crsize))

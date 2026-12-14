@@ -37,7 +37,7 @@ MapRomWanted	=	lognametext		;byte: how many readers want the ROM at $200000 (an 
 									;SramWanted is set and this is 0
 SramWanted	=	lognametext+2		;byte: save RAM users at work (savemap94.asm: SramIn / SramOut)
 PcsAF2		=	lognametext+1		;byte: addframe2 has the ROM mapped (PcsFrameTable -> PcsAF2Exit)
-PcsFightInj	equ	24					;the fight mod's Fight93Inj (its first bleeding frame)
+PcsFightInj	equ	25					;the fight mod's Fight93Inj (its first bleeding frame; 1 = SPFgloves 353, 2-24 = 354-376)
 	include	..\output\pcs\pcsnum.inc		;PcsNumBase: the base templates (7, or 4 for a cart shared with other mods)
 ;	PcsNumExtra: the SSF2 templates (pcsprites.js counts the data's 512 KB banks: 12 for a 10 MB ROM, 56 for 32 MB)
 	include	..\output\pcs\pcsextra.inc
@@ -355,11 +355,29 @@ PcsLutOf							;d0 = team, d1 = 0 home / 1 away -> a4 = its slot table (stock sl
 .r	movem.l	(sp)+,d2-d3/a0-a2
 	rts
 
+PcsILutOf							;the same for the centre ice crest: the jersey's own table in PcsILut (iceLut.js), else
+	movem.l	d1-d3/a0-a2,-(sp)		;PcsLut's (the crest's tiles are in the stock home order whatever jersey is worn)
+	bsr.w	PcsPick					;d3 = jersey, d2 = bank (0 = base template)
+	lea	PcsILut,a4
+.s	move.w	(a4)+,d1
+	bmi.s	.none
+	cmp.w	d1,d3
+	beq.s	.hit
+	lea	32(a4),a4
+	bra.s	.s
+.hit	tst.w	d2
+	bne.s	.r
+	lea	16(a4),a4
+.r	movem.l	(sp)+,d1-d3/a0-a2
+	rts
+.none	movem.l	(sp)+,d1-d3/a0-a2
+	bra.w	PcsLutOf
+
 PcsNibH		equ	PALflag+$6F0		;8 bytes: the home slot table as DecompressGraphics' nibble remap table
 PcsNibV		equ	PALflag+$6F8		;8 bytes: the visitors'
-PcsNib								;d0 = team, d1 = 0 home / 1 away, a1 = 8 bytes: its slot table packed as a remap table
-	movem.l	d0-d2/a1/a4,-(sp)
-	bsr.w	PcsLutOf
+PcsNib								;d0 = team, d1 = 0 home / 1 away, a1 = 8 bytes: its centre ice slot table packed as a
+	movem.l	d0-d2/a1/a4,-(sp)		;remap table
+	bsr.w	PcsILutOf
 	moveq	#7,d2
 .n	move.b	(a4)+,d0
 	lsl.b	#4,d0
@@ -1171,6 +1189,7 @@ PcsBenchD	dc.w	267,-1
 	include	..\Extracted\NHL94\Graphics\RinkBench.asm
 	ENDIF
 
+PcsFoMax	equ	192				;(PcsFoLoad: the close-up's tiles it marks, 179 in the cartridge)
 PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 byte nibble table)
 	movem.l	d0-d3/a0/a2,-(sp)
 	move.w	(VisTeam).w,d0
@@ -1203,14 +1222,93 @@ PcsFoTab							;-> a1 = the home/visitor pair's joint slot table in PcsFoLut (8 
 
 PcsFoLoad							;the face-off close-up's player tiles (FaceOffSprites+8 at d4): one copy, drawn in line 2
 									;(home) and line 3 (visitors), so through the pair's joint slot table (PcsFoLut: best for
-									;both palettes)
+									;both palettes). The referee and the puck (frames 7-10, lines 1 and 0) keep the cartridge's
+									;colours: the pair's slots are not theirs (the table's 14 -> 7 turned his skin black).
+									;The native port does the same (NHL94Genesis-C-Port mods/pcsprites/pcsprites.c fo_referee)
 	bsr.w	PcsRomIn
-	move.l	a1,-(sp)
-	bsr.w	PcsFoTab
-	move.l	a1,(remapTablePtr).w
-	movea.l	(sp)+,a1
-	jsr	(DecompressGraphics).l
-	clr.l	(remapTablePtr).w
+	move.w	d4,-(sp)				;the first char
+	jsr	(DecompressGraphicsPlain).l	;all the tiles as the cartridge has them (d4 past the last)
+	movem.l	d0-d7/a0-a3,-(sp)
+	lea	-(PcsFoMax+32)(sp),sp	;a mark a tile, then a tile's buffer
+	movea.l	sp,a3
+	movea.l	a3,a0
+	moveq	#PcsFoMax/4-1,d0
+.c	clr.l	(a0)+
+	dbf	d0,.c
+	movea.l	#FaceOffSprites,a2
+	move.w	8(a2),d6
+	andi.w	#$7FFF,d6				;d6 = tiles
+	cmpi.w	#PcsFoMax,d6
+	bls.s	.nt
+	move.w	#PcsFoMax,d6			;(more than the cartridge's 179: the rest left as they are)
+.nt	adda.l	jimdata(a2),a2			;the frame table
+	moveq	#7,d0					;frames 7-10: mark their tiles
+.f	move.w	d0,d1
+	add.w	d1,d1
+	move.w	0(a2,d1.w),d2			;the frame's first piece
+	move.w	2(a2,d1.w),d3			;the next frame's
+.p	move.w	d2,d1
+	addq.w	#8,d1
+	cmp.w	d3,d1
+	bhi.s	.nf
+	lea	0(a2,d2.w),a0
+	move.w	4(a0),d7
+	andi.w	#$7FF,d7				;its first tile
+	moveq	#0,d1
+	move.b	7(a0),d1				;its size: (w+1) x (h+1) tiles
+	move.w	d1,d4
+	lsr.w	#2,d4
+	andi.w	#3,d4
+	addq.w	#1,d4
+	andi.w	#3,d1
+	addq.w	#1,d1
+	mulu.w	d1,d4
+	subq.w	#1,d4
+.t	cmp.w	d6,d7
+	bcc.s	.tn
+	st	0(a3,d7.w)
+.tn	addq.w	#1,d7
+	dbf	d4,.t
+	addq.w	#8,d2
+	bra.s	.p
+.nf	addq.w	#1,d0
+	cmpi.w	#10,d0
+	bls.s	.f
+	bsr.w	PcsFoTab				;a1 = the pair's table
+	moveq	#0,d7					;each unmarked tile: read back, written through the table
+.r	cmp.w	d6,d7
+	bcc.s	.x
+	tst.b	0(a3,d7.w)
+	bne.s	.s
+	moveq	#0,d1
+	move.w	PcsFoMax+32+12*4(a3),d1
+	add.w	d7,d1
+	lsl.w	#5,d1					;its VRAM address
+	moveq	#0,d0
+	move.w	d1,d0
+	andi.w	#$3FFF,d0
+	swap	d0
+	move.w	d1,d2
+	rol.w	#2,d2
+	andi.w	#3,d2
+	move.w	d2,d0					;VRAM read command
+	lea	PcsFoMax(a3),a0
+	move	sr,-(sp)
+	move	#$2700,sr
+	move.w	#$8F02,(Vctrl).l
+	move.l	d0,(Vctrl).l
+	moveq	#7,d0
+.rd	move.l	(Vdata).l,(a0)+
+	dbf	d0,.rd
+	move	(sp)+,sr
+	lea	PcsFoMax(a3),a0
+	moveq	#16,d0
+	jsr	(remap).l
+.s	addq.w	#1,d7
+	bra.s	.r
+.x	lea	PcsFoMax+32(sp),sp
+	movem.l	(sp)+,d0-d7/a0-a3
+	addq.l	#2,sp
 	if	PCSFO
 	jsr	(PcsFoInit).l			;the pcsfaceoff mod: each taker's tiles in his own template (from the next frame)
 	endif
@@ -1318,23 +1416,26 @@ PcsBoxFT							;Crowd.anim-shaped frame table with only the box men's frames (ou
 
 PcsFrameTable						;addframe2, for 'add.w d4,d4': a2 = the frame list (the cartridge's, or the fight
 									;mod's), d4 = frame. A player of a team with a template: a2 = its table and d4 its
-									;number there. Then d4 doubled. Uses d5 / a1 (free here)
+									;number there. Then d4 doubled. Uses d5 / a1 (free here). The fight's gloves on the ice
+									;(glovestruct, palette line 2) are drawn from the home team's template too
 	movea.w	a3,a1
+	cmpa.w	#(glovestruct-M68K_RAM),a1
+	beq.s	.gl
 	cmpa.w	#(SortCords-M68K_RAM),a1
 	blo.s	.x
 	cmpa.w	#(SortCords+12*SCstruct-M68K_RAM),a1
 	bhs.s	.x
 	cmpa.w	#(SortCords+6*SCstruct-M68K_RAM),a1
 	bhs.s	.v
-	move.l	(PcsTblH).w,d5
+.gl	move.l	(PcsTblH).w,d5
 	bra.s	.h
 .v	move.l	(PcsTblV).w,d5
 .h	beq.s	.x
 	cmpa.l	(PcsCartFL).w,a2
 	beq.s	.s
-	cmpi.w	#PcsFightInj,d4			;the fight mod's: 1-23 = 354-376, from 24 = 845 on
+	cmpi.w	#PcsFightInj,d4			;the fight mod's: 1-24 = 353-376 (1 the gloves on the ice), from 25 = 845 on
 	bhs.s	.i
-	addi.w	#353,d4
+	addi.w	#352,d4
 	bra.s	.s
 .i	addi.w	#845-PcsFightInj,d4
 .s	movea.l	d5,a2
@@ -1366,9 +1467,11 @@ PcsTileFix							;addframe2, for 'asl.w #4,d4': d2 = the piece's tile address, f
 	sub.w	(PcsGeom).l,d2
 	lsr.l	#2,d2
 	movea.w	a3,a0
+	cmpa.w	#(glovestruct-M68K_RAM),a0
+	beq.s	.lh						;(the gloves on the ice: the home template's, as PcsFrameTable)
 	cmpa.w	#(SortCords+6*SCstruct-M68K_RAM),a0
 	bhs.s	.lv
-	movea.l	(PcsLstH).w,a0
+.lh	movea.l	(PcsLstH).w,a0
 	bra.s	.l
 .lv	movea.l	(PcsLstV).w,a0
 .l	adda.l	d2,a0

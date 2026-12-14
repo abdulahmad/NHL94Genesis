@@ -232,7 +232,7 @@ function main() {
     const style = (process.env.FIGHT_STYLE || '').trim().toLowerCase();
     if (!(style in STYLES)) { console.error(`fight: FIGHT_STYLE=${process.env.FIGHT_STYLE} is not one of 93, 92, hybrid`); process.exit(1); }
     L.push(`FightStyle\tequ\t${STYLES[style]}\t\t\t\t;FIGHT_STYLE: 0 NHL 93's (hard hits, the fight ratings), 1 NHL 92's (a roll on aggression and the hit), 2 hybrid (93's hits and ratings, 92's roll)`);
-    L.push(`FightStyleStart\tequ\t${[2, 3, 0][STYLES[style]]}\t\t\t\t;FIGHT_STYLE as the Fighting line's first value (FightOpt: 0 Hybrid, 1 Off, 2 NHL 93, 3 NHL 92)`);
+    L.push(`FightStyleStart\tequ\t${[2, 3, 0][STYLES[style]]}\t\t\t\t;FIGHT_STYLE as the Fighting line's first value (FightOpt: 0 Hybrid, 1 Off, 2 NHLPA 93, 3 NHL 92)`);
     const { anim, table, shift } = found;
     // the frames' sprite entries, and the tile runs they use (each copied once, in order): the fight frames, then the
     // injured-on-the-ice ones

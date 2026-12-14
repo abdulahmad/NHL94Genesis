@@ -303,8 +303,18 @@ def crest_of(fr):
             if cm not in CMAPS: CMAPS.append(cm)
             r=(gx+sx+int(c0),gy+sy+int(r0),CMAPS.index(cm))
     CREST[fr]=r; return r
+# NHLPA 93's gloves on the ice (SPFgloves 353, the fight mod's glovestruct): its own frame has 6 pieces in 5 tiles (one
+# glove tile 4 times, one 4x1 stick tile twice, flipped), and glovestruct has room for just those 5 chars. So the PC-colour
+# picture (X93G, same place) is cut into that glove and that stick and laid out as 93's frame: (x, y, piece, flips)
+GLOVES93=[(-33,-9,0,0),(-37,0,0,0x800),(47,-1,0,0x800),(32,5,0,0),(-45,6,1,0),(13,0,1,0x800)]
+def gloves_entries(T,pool):
+    px,xo,yo=SRC[353][2]; idx=T['lut'][px]
+    cut=lambda x,y,w:idx[y+yo:y+yo+8,x+xo:x+xo+w*8]   # (the unflipped glove at -33,-9 and stick at -45,6)
+    pieces=[(pool.put(tilebytes(cut(-33,-9,1))),0),(pool.put(b''.join(tilebytes(cut(-45,6,4)[:,c*8:c*8+8]) for c in range(4))),0xC)]
+    return [(x,y,pieces[k][0],0x4000|f|pieces[k][1]) for x,y,k,f in GLOVES93]
 def frame_entries(T,pool,fr):
     s=SRC[fr]
+    if fr==353 and s[0]=='pic': return gloves_entries(T,pool)
     if s[0]=='pic' and LAY[s[1]] is not None:
         px,xo,yo=s[2]; gx,gy,sx,sy,Rc,nosh=LAY[s[1]]; idx=T['lut'][px]
         if nosh: idx=np.where(idx==15,0,idx)

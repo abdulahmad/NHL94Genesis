@@ -7,7 +7,13 @@ diff -r -U2 a/src/engine/video94.asm b/src/engine/video94.asm
 +	jsr	(PcsFoMen).l			;pcsfaceoff mod: each taker's tiles in his own jersey template
  	movea.w	#(fofdata2-M68K_RAM),a3
  	moveq	#2,d0
-@@ -274,5 +275,5 @@
+@@ -248,4 +249,5 @@
+ 	subq.w	#1,d5
+ 	adda.w	0(a2,d4.w),a2
++	jsr	(PcsFoRkSpr).l			;pcsfaceoff mod: his crest's rink colours (a sprite over his pieces)
+ .loop2								;each sprite of the frame
+ 	move.w	seY(a2),d2
+@@ -274,5 +276,5 @@
  	andi.w	#$F800,d1
  	eor.w	d1,d2
 -	add.w	(faceoffvrcset).w,d2

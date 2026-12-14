@@ -40,13 +40,19 @@ the data when it is missing or older than its inputs: only step 5 (about a minut
 `tools/fo7.py` changed, the whole pipeline (about 10 minutes) otherwise. The native port and NHL Classic run
 `node mods/pcsprites/ensureData.js --into <their build folder>`, which does the same and copies the 93-94 data to
 `build/pcs` and each league set to `build/rosters/<set>/pcs`. With no disc, roster sets or `Extracted/` it says so and the
-build keeps the data that is there.
+build keeps the data that is there; with no disc but the roster sets and `Extracted/`, it remakes the crests alone
+(`python3 mods/pcsprites/tools/focrest.py`, from the jersey tables step 5 left in the folder: `meta3.pkl`, `pcsfojt.bin`), so a
+new crest pick, hand-made cell or rink colour reaches the ROM; a new face-off map waits for the disc.
 
 **The face-off crest (`crest-engine.js`, Abdul 2026-12-13).** Step 5 (`tools/fo7.py`) draws each jersey's crest with
 `node mods/pcsprites/crest-engine.js` (one JSON request a line on stdin, one answer a line on stdout): the logo fit in
 10 x 8, turned 40 degrees, in a 16 x 16 cell, drawn in the jersey's colours by a method (M6 point sample by default; M1
 snap, M3 Floyd-Steinberg, M4 ordered, M5 majority, M7 2x then majority, `now`, `full` colour) with the rink fallback
-(rink colours of the same hue for logo colours the jersey can't show; not on the cartridge until its rink crest sprite).
+(rink colours of the same hue for logo colours the jersey can't show). On the cartridge (Abdul 2026-12-14) the rink-coloured
+pixels are a 16 x 16 sprite on palette line 0 over each taker's crest (`pcsforink.bin`, the pcsfaceoff mod), and in the
+crest list itself the nearest jersey colour, which shows with the pcsfaceoff mod's Crest colours set to Jersey only
+(that setting takes `pcsfocr0.bin`, the crest drawn without rink colours, as before). `FO_CREST_RINK=0` leaves rink colours
+out of the data altogether.
 NHL9X Studio's previews use a copy of the same file. A league picks a method per jersey in
 `<crests>/faceoff/picks.csv` (`team,jersey,method,rink`) and may hand-make a cell, `<crests>/faceoff/<TEAM>_<jersey>.png`
 (16 x 16, each pixel snapped to the jersey's colours at every ROM size). `<crests>` is the league's `art/logos`, or
@@ -128,13 +134,14 @@ explains what each data file is for in the ROM.
 | `pcsbanks.bin` | the SSF2 templates, one 512 KB bank each (`PCSB` header); `ssf2.js` appends them |
 | `pcstbl<n>.bin`, `pcsgeom.bin`, `pcslst.bin` | per-template frame tables, one shared geometry table, per-template tile lists |
 | `pcsteams.bin`, `pcstpl.bin`, `pcsnum.inc`, `pcsnames.inc` | each jersey's template and 16 colours, the template list, the base count, template names for the boot screen |
-| `pcslut.bin` | cartridge slot -> template slot (centre ice, banners) |
+| `pcslut.bin` | cartridge slot -> template slot (centre ice, banners; the build adds `pcsilut.bin`, the centre ice crest's own tables per jersey with the league's `art/ice/jersey/maps.csv` picks: `iceLut.js`, docs/CENTRE_ICE_ROM.md) |
 | `pcsclut.bin`, `pcscrest.bin` | crest cell -> colour slot per jersey, crest maps per frame |
 | `pcsfold.bin`, `pcsfolut.bin` | the face-off close-up's joint home/visitor slot table (the prebuild indexes it as `pcsfoix.bin`: a byte per team pair naming one of the distinct 32-byte groups; 2026-27 Current 43,808 -> 5,626 bytes) |
 | `pcsbox.bin`, `pcsboxc.bin`, `pcscrowd.bin` | the penalty box men in each template, their crest map, the box men's crowd frame table |
 | `pcsalts.bin`, `pcsjname.bin`, `pcsjkeys.json` | the jersey selector: alternates per team (other seasons' after the league's own, `PCS_ANY_SEASON`), names ("Remix" for Hometown Remix, "Away 2025-26"), the jersey keys |
 | `pcsanthem.bin`, `pcsalut.bin`, `pcsacrest.bin` | the selector's anthem skater: NHL 95 PC's anthem frame 369 through each template (480 bytes each), per jersey its two halves' templates, and the frame's crest pixels (coloured per jersey from `pcsclut.bin`) |
-| `pcsfo.bin`, `pcsfocr.bin`, `pcsfomap.bin`, `pcsfopak.bin` | the face-off close-up (`fo7.py`, the pcsfaceoff mod): FaceOff.anim's player frames 1-6 in NHL 95 PC's jersey parts (`tools/faceoff-parts.json`, Abdul's approved map) through every template (151 tiles each), each jersey's crest pixels (the league's logo art: `art/logos/source/jersey/TEAM_<jersey>.png`, else `dark/TEAM_altN.png` for an alternate, else `rgba/` or `dark/TEAM.png` by the jersey's brightness; the 1993-94 set: the look's `art/crests/1993-94_TEAM.png`; fitted to 10 x 8, turned 40 degrees, only on jersey and yoke pixels), each tile's place in a block, and the same-hand packing |
+| `pcsfo.bin`, `pcsfocr.bin` (`pcsfocr0.bin` without rink colours), `pcsforink.bin` and `pcsforkxy.bin` (the rink crest sprite's tiles and place), `pcsfomap.bin`, `pcsfopak.bin` | the face-off close-up (`fo7.py`, the pcsfaceoff mod): FaceOff.anim's player frames 1-6 in NHL 95 PC's jersey parts (`tools/faceoff-parts.json`, Abdul's approved map) through every template (151 tiles each), each jersey's crest pixels (the league's logo art: `art/logos/source/jersey/TEAM_<jersey>.png`, else `dark/TEAM_altN.png` for an alternate, else `rgba/` or `dark/TEAM.png` by the jersey's brightness; the 1993-94 set: the look's `art/crests/1993-94_TEAM.png`; fitted to 10 x 8, turned 40 degrees, only on jersey and yoke pixels), each tile's place in a block, and the same-hand packing |
+| `pcsfocrf.bin`, `pcsfoface.bin` | the native port's extras for the close-up (`fo7.py`): each jersey's crest in the logo's own colours, and the PC face (Abdul 2026-12-13, version D: `tools/faceoff-face.json`, every face pixel of frames 1-6 as light, mid, neck, jaw or eye, one list for every jersey; the port's Close-up faces row draws it, through the Skin tones row). The ROM's tiles keep the cartridge's two face shades |
 | `meta3.pkl` | gen7's choices, for the later steps |
 
 ## Checks
@@ -158,6 +165,7 @@ explains what each data file is for in the ROM.
 | `lgpal.py`, `setcfg.py` | step 4 and the set's teams and cartridge palettes |
 | `ppv.py`, `gen.py`, `gen2.py`, `purify.py` | PPV banks, the cartridge's frames and sprite layout, slot assignment, the template palette clean-up (yoke and pants never share a slot; stripe rows) |
 | `gen7.py`, `box.py`, `anthem7.py`, `fo7.py`, `geom.py`, `lut6.py`, `lut7.py`, `folut6.py`, `names.py` | step 5 |
+| `focrest.py` | the face-off crests alone (`pcsfocr.bin`, `pcsfocr0.bin`, `pcsforink.bin`, `pcsforkxy.bin`, `pcsfocrf.bin`) from step 5's jersey tables, no disc: `python3 mods/pcsprites/tools/focrest.py` (same environment as `rom.py`; `freshness.js` runs it when there is no disc) |
 | `rom.py` | runs step 5 |
 
 Still to do: read the league folder's `pcsprites-templates.csv` and `pcsprites.csv` (the NHL9X Studio's Cartridge jerseys
