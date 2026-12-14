@@ -301,4 +301,62 @@ for k in KEYS:
         offs.append(_seen[key])
     _cr_head += struct.pack('>II', *offs)
 open(f'{OUT}/pcsfocr.bin', 'wb').write(_cr_head + b''.join(_cr_lists))
+
+# The native port's full-colour crest (Abdul 2026-12-13: "native = full colour"): pcsfocrf.bin, per jersey a long (its list's
+# offset), each list = the crest's pixels on frames 1-3 (the same pixels the cartridge crest may use: jersey and yoke, clear of
+# the arm) as word nibble number in the block, byte r, g, b, coverage (255 solid; less: blended over the jersey's own pixel), $FFFF
+# ends. The logo in its own colours (crest-engine.js method 'full', drawn on black and on white to get each pixel's coverage); a
+# hand-made cell (<crests>/faceoff/<TEAM>_<jersey>.png) as it is.
+def _rgba_cells(reqs):
+    if not reqs: return {}
+    pics = {}; lines = []
+    for rid, path, under in reqs:
+        if path not in pics:
+            im = _Image.open(path).convert('RGBA'); pics[path] = dict(width=im.width, height=im.height, rgba=_b64.b64encode(im.tobytes()).decode())
+        lines.append(_json.dumps(dict(id=rid, logo=pics[path], method='full', pal=[], under=under, rink=False)))
+    out = _sp.run(['node', _ENGINE], input='\n'.join(lines), capture_output=True, text=True)
+    if out.returncode: raise SystemExit('crest-engine.js: ' + out.stderr[-2000:])
+    return {tuple(a['id']): _b64.b64decode(a['rgba']) for a in map(_json.loads, out.stdout.splitlines())}
+def _crest_pixels():
+    """every frame's crest pixels: (cell index 0-255, nibble number), as _crest_list takes them (without the jersey colour test)"""
+    out = []
+    for f in (1, 2, 3):
+        lab = _LBL[f]; cx, cy = _CREST[f]
+        for yy in range(16):
+            for xx in range(16):
+                q = (cx - 8 + xx, cy - 8 + yy)
+                if q not in _W[f] or lab.get(q) not in _CRESTV: continue
+                if any(lab.get((q[0] + d, q[1])) in _ARMV for d in (-1, 1)): continue
+                v, tn, px, py = _W[f][q]
+                out.append((yy * 16 + xx, ((_PLACE[tn] * 32 + py * 4 + px // 2) * 2 + (px & 1))))
+    return sorted(out, key=lambda t: t[1])
+_CPX = _crest_pixels()
+_freq = []
+for k in KEYS:
+    p = _halves[(k, 0)][0]
+    if p and _manual(k[0], k[1]) is None:
+        _freq += [((k[0], k[1], 0), p, [0, 0, 0]), ((k[0], k[1], 1), p, [255, 255, 255])]
+_FULL = _rgba_cells(_freq)
+_fh = b''; _fl = []; _fseen = {}; _foff = len(KEYS) * 4
+for k in KEYS:
+    man = _manual(k[0], k[1]); px = None
+    if man is not None:
+        d = list(man.getdata()); px = [(r, g, b, a) for r, g, b, a in d]
+    elif (k[0], k[1], 0) in _FULL:
+        bk, wt = _FULL[(k[0], k[1], 0)], _FULL[(k[0], k[1], 1)]; px = []
+        for i in range(256):
+            cb = bk[i * 4:i * 4 + 3]; cw = wt[i * 4:i * 4 + 3]
+            if not bk[i * 4 + 3]: px.append((0, 0, 0, 0)); continue
+            a = max(0.0, min(1.0, 1 - sum(w - b for w, b in zip(cw, cb)) / 765))
+            px.append(tuple(min(255, round(c / a)) if a > 0 else 0 for c in cb) + (round(a * 255),))
+    lst = b''
+    if px:
+        for ci, nib in _CPX:
+            r, g, b, a = px[ci]
+            if a >= 8: lst += struct.pack('>HBBBB', nib, r, g, b, a)
+    lst += b'\xff\xff'
+    if lst not in _fseen: _fseen[lst] = _foff + sum(len(x) for x in _fl); _fl.append(lst)
+    _fh += struct.pack('>I', _fseen[lst])
+open(f'{OUT}/pcsfocrf.bin', 'wb').write(_fh + b''.join(_fl))
+print('face-off full-colour crests: %d different, %d bytes' % (sum(1 for x in _fl if len(x) > 2), len(_fh) + sum(len(x) for x in _fl)))
 print('face-off close-up: %d templates x 151 tiles (%d in the main ROM), crests %d halves (%s), %d bytes' % (len(TPL), _NB, _ncrest, _LDIR, len(_cr_head) + sum(len(x) for x in _cr_lists)))
