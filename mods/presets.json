@@ -15,11 +15,12 @@
         "recommended"
       ],
       "era": "classic",
-      "about": "Abdul's recommended play, look and fix mods for a 1993-94 ROM: the cartridge's rosters (or pick Sega CD rosters in the League row; the Sega CD's Ron Barr script comes with them). Arena rinks, colour photos, NOSE4Web's rocket pass fix (in place of the drop pass: they conflict), shot block and the smarter CPU opponent.",
+      "about": "Abdul's recommended play, look and fix mods for a 1993-94 ROM: the cartridge's rosters (or pick Sega CD rosters in the League row; the Sega CD's Ron Barr script comes with them). Arena rinks, colour photos, NOSE4Web's rocket pass fix with the drop pass, shot block and the smarter CPU opponent.",
       "league": "",
       "mods": [
         "season",
         "fakeshot",
+        "droppass",
         "shotblock",
         "cpu",
         "difficulty",
@@ -82,11 +83,12 @@
       "name": "recommended-current",
       "title": "Recommended current",
       "era": "modern",
-      "about": "Abdul's recommended mods for a ROM with today's teams: a current league (the NHL9X Studio's 2026-27 Current set, unless a current league is already picked), today's rink markings, faceoffs on the dots and hybrid icing, the league's photos in colour (art/photos/cart, in place of the grey ones), shot block, the smarter CPU opponent and the rocket pass fix. No Sega CD rosters, no arena rinks (both are 1993-94 things and can't be built with a league). The bench floor is in too (left out on 2026-12-10 for space before $100000; it fits since it shrank, 2026-12-14). The Sega CD EA SPORTS logo and voice are in (its data is read only at power-on, so it sits past $300000); the Sega CD title and licence pages are not (Abdul, 2026-12-10).",
+      "about": "Abdul's recommended mods for a ROM with today's teams: a current league (the NHL9X Studio's 2026-27 Current set, unless a current league is already picked), today's rink markings, faceoffs on the dots and hybrid icing, the league's photos in colour (art/photos/cart, in place of the grey ones), shot block, the drop pass, the smarter CPU opponent and the rocket pass fix. No Sega CD rosters, no arena rinks (both are 1993-94 things and can't be built with a league). The bench floor is in too (left out on 2026-12-10 for space before $100000; it fits since it shrank, 2026-12-14). The Sega CD EA SPORTS logo and voice are in (its data is read only at power-on, so it sits past $300000); the Sega CD title and licence pages are not (Abdul, 2026-12-10).",
       "league": "studio:current",
       "mods": [
         "season",
         "fakeshot",
+        "droppass",
         "shotblock",
         "cpu",
         "difficulty",

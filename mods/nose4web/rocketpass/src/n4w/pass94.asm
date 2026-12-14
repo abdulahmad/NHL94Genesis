@@ -4,6 +4,9 @@
 ;	This works the time out in 1/64 s, the same way, and passtoa0 uses it in 1/64 s.
 ;	In: d0 = square root of the discriminant, d4 = j, d5 = k. Out: d2 = time in 1/64 s (8 to 192: 1/8 s to 3 s,
 ;	the cartridge's limits), puckvz set from it as before. d1, d3, d5 changed.
+;	With droppass (DROPPASS), a drop pass's time is 4 times as long and its puckvz as droppass sets it: that mod's
+;	passtoa0 hooks sit in the lines this replaces, so with both the build uses src.droppass.patch (mod.json
+;	"patchWith") and this does their work.
 
 N4WPassTime
 	asr.w	#2,d5					;k / 4, as the cartridge
@@ -42,5 +45,18 @@ N4WPassTime
 	bls.s	.vz
 	moveq	#$C,d1
 .vz
+	IF DROPPASS
+	btst	#1,(MovesFlags).w		;a drop pass (droppass mod, its DropPassTime + DropPassFlat in 1/64 s):
+	beq.s	.nodrop
+	asl.w	#2,d2					;4 times as long
+	move.w	d2,d1
+	lsr.w	#3,d1					;in 1/8 s
+	cmpi.w	#$C,d1
+	blt.s	.setvz					;short: puckvz from it, as DropPassTime
+	clr.w	(puckvz).w				;else on the ice, as DropPassFlat
+	rts
+.nodrop
+	ENDIF
+.setvz
 	move.b	d1,(puckvz).w
 	rts

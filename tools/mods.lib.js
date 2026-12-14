@@ -569,9 +569,12 @@ function prepare(mods) {
         let added = 0, changed = [];
         const extra = path.join(m.dir, 'src');
         if (fs.existsSync(extra)) { const n0 = count(extra); copyTree(extra, MODSRC); added = n0; }
-        const p = path.join(m.dir, 'src.patch');
+        // mod.json "patchWith": {"other mod": "file"}: with that mod in the build (laid before this one), this patch in
+        // place of src.patch (rocket pass fix over the drop pass's passtoa0 hooks)
+        const withName = Object.keys(m.patchWith || {}).find((n) => mods.some((x) => x.name === n));
+        const p = path.join(m.dir, withName ? m.patchWith[withName] : 'src.patch');
         const fuzzed = [];
-        if (fs.existsSync(p)) changed = applyPatch(fs.readFileSync(p, 'latin1'), MODSRC, `${m.rel}/src.patch`, { fuzz: mods.indexOf(m) > 0, fuzzed });
+        if (fs.existsSync(p)) changed = applyPatch(fs.readFileSync(p, 'latin1'), MODSRC, `${m.rel}/${path.basename(p)}`, { fuzz: mods.indexOf(m) > 0, fuzzed });
         if (fuzzed.length) changed.fuzz = fuzzed;
         notes.push(`${m.name}: ${added} files added, ${changed.length} stock files patched${changed.fuzz ? ` (${changed.fuzz.length} hunks fitted around earlier mods)` : ''}${(m.include || []).length ? `, ${m.include.length} includes` : ''}`);
     }
