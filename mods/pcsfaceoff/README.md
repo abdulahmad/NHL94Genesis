@@ -17,5 +17,5 @@ logo for that jersey, 10 x 8, turned 40 degrees clockwise, cut where the arm, gl
   (`"includeWindow"`: past the pool, may pass `$300000`; read with SSF2 windows 6 and 7 home). When both takers shoot the same
   way the visitor's frame of the moment goes in the other hand's chars (no one shows them), and `PcsFoTile` points his pieces
   there. No VRAM is added: plane B's map starts right after the close-up's chars.
-- RAM `PALflag+$F00`-`$1503` (docs/MODS.md "Mods and RAM").
+- RAM `PALflag+$F00`-`$191F` (docs/MODS.md "Mods and RAM").
 - The native port does the same in `mods/pcsprites.c` (`pcs_fo_men`, Game row "Face-off close-up").
