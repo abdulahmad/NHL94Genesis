@@ -26,14 +26,20 @@ and writes IceRink94mod.map.jim / IceRink94Reversemod.map.jim beside them (rink-
 lines at these). The rink itself does not change: boards, goal lines, blue lines, red line, nets and face-off dots
 stay where the cartridge has them, so the game plays the same.
 
-Always (rink-solid): the cartridge's dithered markings drawn solid. Goal lines, blue lines and the red line keep
+With rink-solid: the cartridge's dithered markings drawn solid. Goal lines, blue lines and the red line keep
 their shape and lose only their dithers (two colours alternating become one), the circles and the referee's crease a clean ring with the cartridge's light red as
-its soft edge, the crease and the net's floor one blue.
-With rink-modern (NHL94_MODS names the build's mods), the markings of today as well:
+its soft edge (the hash marks joined to it), the crease (the cartridge's size: 42 x 31.5) and the net's floor one blue.
+Glimmer streaks and starbursts run straight through every marking, as in the cartridge (a marking pixel on a streak
+takes the cartridge's crossing colour, its light grey).
+With rink-modern (NHL94_MODS names the build's mods), the markings of today as well, on the solid rink with
+rink-solid, else on the cartridge's own dithered lines:
   - goal crease: the cartridge's arc, cut off straight a foot outside each post (the cartridge's posts: its net is
     45 px wide, so a crease to real scale would be far too small for it); plain ice outside the cut
-  - trapezoid behind each net: from 8 ft outside each post at the goal line, widening to the end boards
+  - trapezoid behind each net: from 8 ft outside each post at the goal line, widening to the boards (at the far end
+    through the boards' reflection to the yellow kick plate, at the near end on the ice under the glass, whose rim
+    and angled design stay on top)
   - the four L marks round each end zone face-off dot (the circles stay the cartridge's size)
+Past the VRAM room (every bench mod as well) the markings give up tiles in steps: see redraw's rinkLevel.
 RINK_CREASE=dark fills the crease with the darker of the cartridge's two crease blues.
 
 A .map.jim: long palette offset, long map offset, word tile count, the tiles (32 bytes each, 4 bits a pixel), four

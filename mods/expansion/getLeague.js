@@ -41,15 +41,15 @@ const buildMods = (process.env.NHL94_MODS || '').split(',').filter(Boolean);
 // LgArenaData (league_arenas.asm: each arena's record, its map, its reverse record as an offset). Returns the parts or null
 function rosterRinks() {
     if (!buildMods.includes('rink-art')) return null;
-    const { redraw, arenaMaps } = require('../rink-art/rinkArt');
+    const { redrawBoth, arenaMaps } = require('../rink-art/rinkArt');
     const GFX = path.join(ROOT, 'Extracted', 'NHL94', 'Graphics');
-    const styles = { cartridge: [], solid: ['rink-solid'], modern: ['rink-modern'] };
+    const styles = { cartridge: [], solid: ['rink-solid'], modern: ['rink-modern', 'rink-solid'] };
     const arenas = buildMods.includes('arenas');
     // (every roster on the build's own rink: none of this; the arenas mod then reads Arenas.asm, gated by each roster's rule)
     const styleOf = (d) => { const r = modsLib.leagueRules(d).rink; return r in styles ? r : 'build'; };
     if (new Set(sets.map(styleOf)).size === 1) {
         const own = styleOf(sets[0]);
-        const mine = buildMods.includes('rink-modern') ? 'modern' : buildMods.includes('rink-solid') ? 'solid' : 'cartridge';
+        const mine = buildMods.includes('rink-modern') ? (buildMods.includes('rink-solid') ? 'modern' : 'modern-dithered') : buildMods.includes('rink-solid') ? 'solid' : 'cartridge';
         if (own === 'build' || own === mine) return null;
     }
     const pcs = buildMods.includes('pcsprites');
@@ -59,8 +59,9 @@ function rosterRinks() {
         const rink = modsLib.leagueRules(d).rink;
         const mods = rink in styles ? buildMods.filter((m) => m !== 'rink-solid' && m !== 'rink-modern').concat(styles[rink]) : buildMods;
         const pics = {}, bench = [];
+        const drawn = redrawBoth((name) => fs.readFileSync(path.join(GFX, `${name}.map.jim`)), { mods, crease: process.env.RINK_CREASE });
         for (const name of ['IceRink94', 'IceRink94Reverse']) {
-            const r = redraw(fs.readFileSync(path.join(GFX, `${name}.map.jim`)), name, { mods, crease: process.env.RINK_CREASE });
+            const r = drawn[name];
             pics[name] = r.jim; bench.push(JSON.stringify(r.bench || null));
         }
         const out = [pics.IceRink94, pics.IceRink94Reverse];

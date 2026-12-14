@@ -356,7 +356,7 @@ function league(name, env = process.env) {
 // the expansion mod (LEAGUE_SET) ticks them. faceoff_dots = 1 -> nose4webfodots, icing = hybrid -> nose4webhybridicing,
 // LEAGUE_SET's first roster (several: A;B;..., the expansion mod's multi-roster ROM; roster 1's rules and name lead)
 const firstSet = (env = process.env) => (env.LEAGUE_SET || '').split(';').map((x) => x.trim()).filter(Boolean)[0] || '';
-// rink = modern / solid -> rink-modern / rink-solid, arenas = 1 -> arenas, lines = 4 -> fourlines, overtime_skaters = 4 / 3 ->
+// rink = modern / solid -> rink-modern + rink-solid (today's markings on solid lines) / rink-solid, arenas = 1 -> arenas, lines = 4 -> fourlines, overtime_skaters = 4 / 3 ->
 // nose4webovertime (the regular season's overtime only: leagueRuleEnv)
 // a league folder's format.ini [rules] ({} when it has none)
 function leagueRules(dir) {
@@ -369,7 +369,7 @@ function ruleModsOf(r) {
     const out = [];
     if (Number(r.faceoff_dots) === 1) out.push('nose4webfodots');
     if (String(r.icing).toLowerCase() === 'hybrid') out.push('nose4webhybridicing');
-    if (r.rink === 'modern') out.push('rink-modern'); else if (r.rink === 'solid') out.push('rink-solid');
+    if (r.rink === 'modern') out.push('rink-modern', 'rink-solid'); else if (r.rink === 'solid') out.push('rink-solid');
     if (Number(r.arenas) === 1) out.push('arenas');
     if (Number(r.lines) === 4) out.push('fourlines');
     if (otFewer(r)) out.push('nose4webovertime');
@@ -390,8 +390,6 @@ function leagueRuleMods(mods, env = process.env) {
     const sets = env.LEAGUE_SET.split(';').map((x) => x.trim()).filter(Boolean);
     const out = [];
     for (const d of sets) for (const n of ruleModsOf(leagueRules(d))) if (!out.includes(n)) out.push(n);
-    // (rink-modern and rink-solid clash: the modern one, when rosters ask for both)
-    if (out.includes('rink-modern') && out.includes('rink-solid')) out.splice(out.indexOf('rink-solid'), 1);
     return out.filter((n) => !mods.some((m) => m.name === n));
 }
 // the settings a rule mod ticked by the league plays with (tools/build.js puts them in the environment): overtime_skaters ->
