@@ -643,12 +643,12 @@ PcsBenchComp						;a3 = list (tile, bench y, bench x; -1 ends; a3 left after it)
 .x	lea	32(sp),sp
 	rts
 
-;	---- the benches' men move (as NHL 95 PC's and NHL Classic's: DecayCrowdLevel's bench objects): every PC tick (two
-;	frames) each bench waits, then one of 17: nothing for 6 steps, a drink (the last man: 6 steps), a head turned back or
-;	lowered (one of men 0-4 or the last: 3 steps), a sip (4); a step is 12 PC ticks, then a wait of 0-124. Only the start
+;	---- the benches' men move (as NHL 95 PC's and NHL Classic's: DecayCrowdLevel's bench objects): every PC step (24 a
+;	second, as the PC's game: 4 of every 5 two-frame ticks) each bench waits, then one of 17: nothing for 6 steps, a drink (the last man: 6 steps), a head turned back
+;	or lowered (one of men 0-4 or the last: 3 steps), a sip (4); a step is 12 PC ticks, then a wait of 0-124. Only the start
 ;	and the end change a picture: the man's one tile (his head's, or the bottle's beside it) is read from VRAM, patched
 ;	and sent by the frame's DMA list, then the saved tile sent back. Run from setvideo (a5 = the DMA list) on the vertical
-;	rink after PcsBenchFix; a stopped instant replay holds still. Rows 0-4 and 8 of a bench have their own tiles
+;	rink after PcsBenchFix; an instant replay holds still. Rows 0-4 and 8 of a bench have their own tiles
 ;	(rinkArt.js), so one man moves alone.
 
 PcsBnRam	equ	PALflag+$C90		;168 bytes (to $D37): the benches' men
@@ -662,7 +662,7 @@ BnStep		equ	3					;byte
 BnLen		equ	4					;byte
 BnKind		equ	5					;byte: 0 still, 1 drink, 2 head back, 3 head down
 BnMan		equ	6					;byte
-BnTick		equ	7					;byte: bit 0 flips every frame (bench 0's only)
+BnTick		equ	7					;byte: bench 0's bit 0 flips every frame; bench 1's counts its ticks 0-4
 BnChar		equ	8					;word: the VRAM char changed (0 = none)
 BnOrig		equ	16					;32 bytes: that char as it was
 BnWork		equ	48					;32 bytes: as it is now
@@ -680,20 +680,24 @@ PcsBenchAnim						;setvideo: a5 = the DMA list (advanced past what this adds)
 	bne.s	.r
 	btst	#sfhor,(sflags).w		;the vertical rink only
 	bne.s	.r
-	btst	#sf2replay,(sflags2).w	;an instant replay stopped: still
-	beq.s	.g
-	btst	#sf3rmplay,(sflags3).w
-	beq.s	.r
-.g	bchg	#0,(PcsBn+BnTick).w		;a PC tick every two frames
+	btst	#sf2replay,(sflags2).w	;an instant replay: still (the game counts one held at its end as playing; Abdul 2026-12-13)
+	bne.s	.r
+	bchg	#0,(PcsBn+BnTick).w		;a PC tick every two frames
 	beq.s	.r
 	movem.l	d0-d7/a0-a4/a6,-(sp)
 	bsr.w	PcsRomIn
-	movea.w	#(PcsBn-M68K_RAM),a6
+	addq.b	#1,(PcsBn+BnSize+BnTick).w	;the men: the PC's 24 steps a second, so 4 of every 5 of these 30 (the pads keep 30)
+	cmpi.b	#5,(PcsBn+BnSize+BnTick).w
+	blo.s	.mv
+	clr.b	(PcsBn+BnSize+BnTick).w
+	bra.s	.gk
+.mv	movea.w	#(PcsBn-M68K_RAM),a6
 	moveq	#0,d7
 	bsr.s	.bench
 	lea	BnSize(a6),a6
 	moveq	#1,d7
 	bsr.s	.bench
+.gk
 	if	BENCHSTAFF
 	bsr.w	PcsGkAnim
 	endif
