@@ -34,7 +34,7 @@ function state() {
     return {
         mods: Object.fromEntries(shown.map((m) => [m.name, {
             title: m.title || m.name, code: m.code || '', about: m.about || '', source: m.source || '', by: credits.byLabel(cred, m), section: m.section,
-            recommended: m.recommended === true ? 1 : m.recommended === false ? -1 : 0, parent: !!m.parent, group: m.group || null,
+            recommended: lib.recommendedEras(m.name).length ? 1 : m.recommended === false ? -1 : 0, recEra: lib.recommendedEras(m.name).length === 1 ? lib.recommendedEras(m.name)[0] : '', parent: !!m.parent, group: m.group || null,
             needs: m.needs || [], conflicts: m.conflicts || [], cost: m.cost || null, previews: pics(m.name),
             settings: (m.settings || []).map((s) => ({ env: s.env, title: s.title, choices: s.choices.map((c) => ({ value: c.value, title: c.title })) })),
         }])),
@@ -194,7 +194,7 @@ function draw() {
       const m = S.mods[n], on = picks.has(n), pulled = !on && need.has(n);
       const cost = m.cost ? (m.cost.lines != null ? (m.cost.lines > 0 ? '+' : '') + m.cost.lines.toFixed(1) + ' ln ' : '') + kb(m.cost.lowBytes + m.cost.codeBytes + m.cost.highBytes) : '';
       h += '<div class="row' + (n === sel ? ' sel' : '') + (pulled ? ' pulled' : '') + '" data-m="' + n + '"><input type="checkbox" ' + (on || pulled ? 'checked' : '') + (pulled ? ' disabled' : '') + '><span class="t">' + esc(m.title) + '</span><span class="by">by ' + esc(m.by) + '</span>' +
-        (m.recommended > 0 ? '<span class="badge rec">recommended</span>' : m.recommended < 0 ? '<span class="badge notrec">not recommended</span>' : '') + '<span class="code">' + esc(m.code) + '</span><span class="cost">' + cost + '</span></div>';
+        (m.recommended > 0 ? '<span class="badge rec">recommended' + (m.recEra ? ' (' + esc(m.recEra) + ')' : '') + '</span>' : m.recommended < 0 ? '<span class="badge notrec">not recommended</span>' : '') + '<span class="code">' + esc(m.code) + '</span><span class="cost">' + cost + '</span></div>';
     }
   }
   $('list').innerHTML = h; detail(); summary();

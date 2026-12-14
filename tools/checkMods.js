@@ -106,6 +106,15 @@ for (const m of mods) {
     say(!missing.length, missing.length ? `${m.name}: its docs do not name ${missing.join(', ')} (say what each script does and its command)` : `${m.name}: documented (${path.relative(m.dir, readme)}${scripts.length ? `, ${scripts.length} scripts` : ''})`);
 }
 
+// the "recommended" badge (Abdul 2026-12-14): mod.json "recommended" says what the Recommended presets tick, so the
+// Studio's ROM mods page (which copies the flag) and the menu agree: true when a Recommended preset ticks the mod
+// (lib.recommendedEras), false or left out when none does
+for (const m of mods) {
+    const eras = lib.recommendedEras(m.name);
+    const ok = eras.length ? m.recommended === true : m.recommended !== true;
+    if (!ok) say(false, `${m.name}: mod.json "recommended" is ${m.recommended}, but ${eras.length ? `Recommended ${eras.join(' and ')} ${eras.length > 1 ? 'tick' : 'ticks'} it: set it to true` : 'no Recommended preset ticks it: take it out (or false)'}`);
+}
+
 // 2. builds
 // every preset (mods/presets.json) names mods that exist and can be built together
 // with each league it may build with: a "classic" preset with the cartridge's and the Sega CD's rosters, a "modern" one

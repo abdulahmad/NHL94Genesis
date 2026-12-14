@@ -96,8 +96,13 @@ function costTotal(picks) {
     return `Cost of the picks (about): ${lnText(ln)} raster lines a game loop, ${kb(code)} code and data${low ? `, ${kb(low)} in the first MB` : ''}${high ? `, ${kb(high)} data past the code` : ''}${miss ? ` (${miss} not measured)` : ''}`;
 }
 const c = { dim: sgr('2'), green: sgr('32'), yellow: sgr('33'), cyan: sgr('36'), bold: sgr('1'), inv: sgr('7') };
-// mod.json "recommended" (true / false; the nose4web fixes: NOSE4Web's own recommended set or not): a badge after the title
-const recBadge = (m) => (m.recommended === true ? '  ' + c.green('recommended') : m.recommended === false ? '  ' + c.yellow('not recommended') : '');
+// a badge after the title: "recommended" when a Recommended preset ticks the mod (with its era when only one does:
+// lib.recommendedEras), "not recommended" for mod.json "recommended": false (NOSE4Web's options it doesn't recommend)
+const recBadge = (m) => {
+    const eras = lib.recommendedEras(m.name);
+    if (eras.length) return '  ' + c.green(eras.length === 1 ? `recommended (${eras[0]})` : 'recommended');
+    return m.recommended === false ? '  ' + c.yellow('not recommended') : '';
+};
 
 // the needed-by closure of the ticked mods: name -> list of mods that pull it in
 // the ROM's file name for these picks (the same as tools/build.js names it: mods.lib.js romFile)
@@ -485,7 +490,7 @@ function keyMenu(ticked) {
         activePreset = 'custom';
         expandGroups(ticked);
         for (const m of lib.sectionMods(page())) {
-            const want = a === 'all' || (a === 'rec' && !!m.recommended);
+            const want = a === 'all' || (a === 'rec' && lib.presetMods(lib.eraPreset('recommended', leagueName), leagueName).includes(m.name));
             if (want !== ticked.has(m.name)) toggle(ticked, m.name);
         }
     };

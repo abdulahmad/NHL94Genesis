@@ -757,6 +757,30 @@ function presetMods(presetName, leagueName = readLeague(), env = process.env) {
     return mods;
 }
 
+/** the Recommended eras a mod is in (Abdul 2026-12-14: the menu's "recommended" badge must say what the Recommended
+ * presets tick): ['93/94', 'current'], one of them, or [] (in neither). A preset's league extras (whenLeague,
+ * whenModernLeague) count; a parent mod (nose4web) counts when the preset ticks every one of its sub-mods. mod.json "recommended" must
+ * agree (npm run check:mods): true when this is not empty, false or left out when it is. */
+let recCache = null;
+function recommendedEras(name) {
+    if (!recCache) { recCache = new Map(); setTimeout(() => { recCache = null; }, 2000).unref(); }   // (read again after a moment: the menu draws every row)
+    if (recCache.has(name)) return recCache.get(name);
+    const eras = [];
+    const all = new Map(list().map((m) => [m.name, m]));
+    const inP = (p, n) => {
+        const extra = Object.values(p.whenLeague || {}).flat().concat(p.whenModernLeague || []);
+        return (p.mods || []).includes(n) || extra.includes(n);
+    };
+    for (const [pn, era] of [['recommended-classic', '93/94'], ['recommended-current', 'current']]) {
+        const p = presets().find((x) => x.name === pn);
+        if (!p) continue;
+        const m = all.get(name);
+        if (inP(p, name) || (m && m.parent && (m.needs || []).length && m.needs.every((d) => inP(p, d)))) eras.push(era);
+    }
+    recCache.set(name, eras);
+    return eras;
+}
+
 /** the league a preset builds with, given the league picked now: a preset's "era" keeps a league of its own era
  * ("classic": the cartridge's or the Sega CD's rosters; "modern": a current league) and otherwise takes its "league"
  * ('' = the cartridge's; "studio:ID" = that NHL9X Studio demo set). null = leave the league as it is. Throws when the
@@ -860,4 +884,4 @@ function dropStock(mods, files, keep = new Set()) {
     return { dropped, kept, notes };
 }
 
-module.exports = { leagueRules, leagueRuleEnv, rulesBytes, lowFill, eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, groups, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
+module.exports = { recommendedEras, leagueRules, leagueRuleEnv, rulesBytes, lowFill, eraPreset, dropStock, sections, sectionTree, sectionMods, leagueRuleMods, ROOT, MODS, MODSRC, CONFIG, LEAGUES, STOCK_LEAGUE, SEGACD_LEAGUE, CARTRIDGE_LEAGUE_TITLE, MENU_PRESETS, MODERN_LEAGUE_FOLDER_IDS, studioLeaguesRoot, segacdDiscDir, segacdDiscDetect, parseRomSettings, leagueRomPresetsFromIni, leagueRomDefaultFromIni, leagueRomSetup, leaguePresetName, leagueIsModern, applyLeagueToPicks, presets, preset, presetMods, presetLeague, missingData, availablePicks, leagueDataId, list, groups, resolve, clashes, romNames, romLabel, romFile, ROM_NAME_MAX, readConfig, readConfigObj, readCustomSnapshot, readSettings, readLeague, readRomName, writeConfig, settingsEnv, leagues, league, leagueTitle, modInfo, applyPatch, prepare };
