@@ -219,7 +219,8 @@ def _lab(c):
     return (116 * h(Y) - 16, 500 * (h(X) - h(Y)), 200 * (h(Y) - h(Z)))
 
 # ---- each jersey's own colours (Abdul 2026-12-12: a template's slots hold no yoke, upper arm or pants of their own) ------
-_PCV = [0x00, 0x85, 0x86, 0x87, 0x88] + list(range(0x90, 0xC0))
+_PCV = [0x00, 0x85, 0x86, 0x87, 0x88] + list(range(0x90, 0xC0)) + [0x8C]   # (0x8C last, the PC face's eye: the ROM's
+# version D face, pcsfaceoff.js, puts the light, cheek, neck, jaw and eye in from pcsfoface.bin; the ids before it stay)
 _LID = {v: 2 + k for k, v in enumerate(_PCV)}; _LID[None] = 1
 assert 2 + len(_PCV) <= 64
 _lg = np.zeros((151, 8, 8), np.uint8)
