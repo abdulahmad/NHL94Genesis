@@ -10,6 +10,9 @@
     "n4w\\pass94.asm"
   ],
   "group": "nose4web",
+  "patchWith": {
+    "droppass": "src.droppass.patch"
+  },
   "cost": {
     "lowBytes": -54,
     "codeBytes": 98,

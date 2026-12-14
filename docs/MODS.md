@@ -186,6 +186,10 @@ still ticks the family. A ROM with the parent is named after it (`output/nhl94-s
 out of check:mods' own combinations: it is only built as another mod's `needs`. `needs` ticks the named mods along with this one. `conflicts` names mods
 that do the same job another way: the menu unticks one when you tick the other, and the build refuses both.
 `section` names the mod's page (see Sections below).
+`patchWith` (`{"other mod": "file"}`): with that mod in the build too (laid before this one), the mod's stock changes come
+from that file instead of `src.patch`. Two mods that need the same stock lines can then go together: nose4webrocketpass's
+`src.droppass.patch` takes the place of droppass's passtoa0 hooks, and its `N4WPassTime` does the drop pass's part
+(`IF DROPPASS`).
 `recommended`: `true` when Recommended 93/94 or Recommended current (`mods/presets.json`, its league extras too) ticks the
 mod, left out when neither does; `false` marks a NOSE4Web option NOSE4Web itself doesn't recommend (the "not recommended"
 badge). The menus' "recommended" badge (with its era when only one preset ticks it) and each page's Recommended action
