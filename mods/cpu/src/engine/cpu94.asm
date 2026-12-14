@@ -789,13 +789,17 @@ CpuPull								;CPgoalie, in place of cmpi.w #2,(gsp).w (a2 = the team, a1 = the
 	sub.w	tmscore(a2),d0
 	cmp.w	#1,d0
 	bne.s	.two
-	cmpi.w	#$3C,(gameclock).w
-	bgt.s	.no2
-	bra.s	.y
+	move.w	#$3C,d0
+	bra.s	.t2
 .two	cmp.w	#2,d0
 	bne.s	.no2
-	cmpi.w	#$5A,(gameclock).w
-	bgt.s	.no2
+	move.w	#$5A,d0
+.t2
+	IF DIFFICULTY
+	jsr	(DfPullTime).l			;(the difficulty mod: step 9 and up, 30 seconds earlier)
+	ENDIF
+	cmp.w	(gameclock).w,d0
+	blt.s	.no2					;more on the clock
 .y	movea.w	tmsort(a2),a0			;the play in his attack half
 	btst	#pfgoal,pflags(a0)
 	bne.s	.g

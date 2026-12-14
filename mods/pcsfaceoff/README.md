@@ -26,3 +26,14 @@ logo for that jersey, 10 x 8, turned 40 degrees clockwise, cut where the arm, gl
   (`tools/focrest.py`) from the step-5 data already there.
 - RAM `PALflag+$F00`-`$191F` (docs/MODS.md "Mods and RAM").
 - The native port does the same in `mods/pcsprites.c` (`pcs_fo_men`, Game row "Face-off close-up").
+- Faces (Abdul 2026-12-14: part of the PC sprites, no setting of its own): the faces shaded as the native
+  port's version D (`pcsfoface.bin`, fo7.py: light front, cheek, neck, jaw, eye), put into the block by the prebuild
+  (`pcsfologx.bin`, which `PcsFoLog` reads). Each goes to the jersey's slot for that PC colour (fo7.py `_jt`, the eye 0x8C last
+  in `_PCV`). The cartridge's jersey palettes keep two skin shades (slots 6 and 7) and no dark red, so on the ROM the cheek
+  draws in the light shade, the neck in the dark one and the eye stays black: the face's light and dark fall where the PC's do.
+- Speed: a taker's tiles are made with `PcsFoMk` from two tables a jersey (`pcsfojt.bin`, and `pcsfojts.bin` with the slots in
+  the high nibble), so the visitor's packed frame is made within the frame his pose changes in (2026-12-14: it took two).
+- Both centres of one hand (2026-12-14, Abdul's idea): the visitor's whole set (all three poses) is made once as the close-up
+  opens, in the other hand's chars and the 32 chars after the face-off tiles (free up to plane B's map in the pcsprites layout;
+  `pcsfopk3.bin`): his pose of the moment first, then 4 tiles a frame. His pose changes then only point his sprites elsewhere.
+  Where that room isn't there the old way (one pose packed as it changes, `pcsfopak.bin`) still runs.

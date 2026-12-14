@@ -3,6 +3,8 @@
 // sprite data (output/pcs/, copied there by the pcsprites prebuild) and makes the two small tables fo94.asm walks:
 //   pcsforun.bin : per set (0 = frames 1-3, 1 = frames 4-6) its runs of chars: word offset of set 1's list, then each list:
 //                  word count, then per run word first cartridge tile, word tiles, word place (in a template's block)
+//   pcsfologx.bin: pcsfolog.bin with the PC face (version D)
+//   pcsfojts.bin : pcsfojt.bin with each slot in the high nibble (PcsFoMk)
 //   pcsfoinv.bin : per place (151) the cartridge tile there (word), so a crest tile goes to faceoffvrcset + that
 //   pcsfocrh.bin, pcsfocrb.bin : pcsfocr.bin split: its table (offsets now from the lists) and the lists
 //   pcsforkh.bin, pcsforkb.bin : pcsforink.bin split the same way (the rink crest sprite's tiles: per jersey two longs, offset
@@ -36,6 +38,14 @@ if (jt.length !== njer * 128) bad(`pcsfojt.bin is ${jt.length} bytes, ${njer} je
 if (jt.some((x) => x > 15)) bad('pcsfojt.bin: a slot past 15');
 if (map.length < TILES || pak.length < 2 * TILES) bad('pcsfomap.bin / pcsfopak.bin too short');
 if (cr.length < njer * 8) bad(`pcsfocr.bin has no table for ${njer} jerseys`);
+// pcsfopk3.bin (fo7.py, from 2026-12-14): the visitor's whole set when both centres are of one hand. Data made before has none:
+// one standing in for it, every tile $FFFF and each set needing $600 chars, so PcsFoPack keeps packing one pose at a time.
+if (!has('pcsfopk3.bin')) {
+    const pk3 = Buffer.alloc(2 * TILES + 4, 0xFF);
+    pk3.writeUInt16BE(0x600, 2 * TILES); pk3.writeUInt16BE(0x600, 2 * TILES + 2);
+    fs.writeFileSync(path.join(dir, 'pcsfopk3.bin'), pk3);
+    console.warn('pcsfaceoff: output/pcs/ has no pcsfopk3.bin (made from 2026-12-14): the visitor\'s pose packed as it changes (npm run pcs:data again)');
+} else if (rd('pcsfopk3.bin').length !== 2 * TILES + 4) bad('pcsfopk3.bin is not ' + (2 * TILES + 4) + ' bytes');
 let most = 0;
 for (let j = 0; j < njer * 2; j++) {
     let at = cr.readUInt32BE(4 * j); const seen = new Set();
@@ -59,6 +69,32 @@ const lists = [0, 1].map((set) => {
 });
 const head = Buffer.alloc(2); head.writeUInt16BE(2 + lists[0].length, 0);
 fs.writeFileSync(path.join(dir, 'pcsforun.bin'), Buffer.concat([head, ...lists]));
+// the PC face (Abdul 2026-12-14: part of the PC sprites, no setting of its own; version D as the native port's): pcsfologx.bin, the block with the face's
+// pixels from pcsfoface.bin (fo7.py: nibble number = place x 64 + row x 8 + column, k 0 light 0x85, 1 cheek 0x86, 2 neck 0x88,
+// 3 jaw 0x87, 4 eye 0x8C, the PC colour numbers' logical colours), each drawn in the jersey's slot for that colour. Data with no 0x8C in the jersey tables (made before
+// 2026-12-14): the cartridge's faces, and a warning.
+const FACE = true;
+const FACE_ID = [3, 4, 6, 5, 55];
+const logx = Buffer.from(log);
+if (FACE) {
+    const okj = jt.length && [...Array(njer * 2).keys()].every((h) => jt[64 * h + 55] > 0);
+    if (!has('pcsfoface.bin') || !okj)
+        console.warn('pcsfaceoff: output/pcs/ has no PC face data (pcsfoface.bin and the eye in pcsfojt.bin, made from 2026-12-14): the cartridge\'s faces (npm run pcs:data again for the PC face)');
+    else {
+        const fc = rd('pcsfoface.bin'); let at = 0, n = 0;
+        for (; at + 2 <= fc.length && fc.readUInt16BE(at) !== 0xFFFF; at += 4, n++) {
+            const nib = fc.readUInt16BE(at), k = fc[at + 2];
+            if (nib >= BLOCK * 64 || k >= FACE_ID.length) bad('pcsfoface.bin: a pixel out of place');
+            if (log[nib] < 2) bad('pcsfoface.bin: a face pixel on a blank or shadow pixel');
+            logx[nib] = FACE_ID[k];
+        }
+        if (!n) bad('pcsfoface.bin: no pixels');
+    }
+}
+fs.writeFileSync(path.join(dir, 'pcsfologx.bin'), logx);
+// each jersey's table again with its slots in the high nibble (pcsfojts.bin), so fo94.asm's PcsFoMk makes a byte of a tile
+// from two table reads and an or, no shifts or masks: the visitor's packed frame is made within the frame (2026-12-14)
+fs.writeFileSync(path.join(dir, 'pcsfojts.bin'), Buffer.from(jt.map((x) => x << 4)));
 // the crest lists: their table (8 bytes a jersey) with the code, the lists themselves in the window data (offsets from them)
 const hl = njer * 8, crh = Buffer.alloc(hl);
 for (let k = 0; k < njer * 2; k++) crh.writeUInt32BE(cr.readUInt32BE(4 * k) - hl, 4 * k);

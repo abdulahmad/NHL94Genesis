@@ -1,6 +1,6 @@
 # Setup menu extra lines (`setuplines`)
 
-A part of other mods, ticked with them: the game setup menu's lines after Line Changes, one for each mod that adds one (msu's CD Music, fight's Fighting, cpu's CPU Opponent), with the menu's scrolling, Shootout's skips and the values. Each line names its values' Strings (On / Off lines use User Records').
+A part of other mods, ticked with them: the game setup menu's lines after Line Changes, one for each mod that adds one (msu's CD Music, fight's Fighting, cpu's CPU Opponent, or difficulty's Difficulty, Catch-up, Auto Level and Ref Leans in its place), with the menu's scrolling, Shootout's skips and the values. Each line names its values' Strings (On / Off lines use User Records').
 
 ## How it works
 
