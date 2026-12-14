@@ -15,7 +15,7 @@ The stock title's own layout (`src/front/title94.asm`, H32, 256 x 224):
 
 ## The art
 
-The pictures and logos are not ours to publish, so they are not in this repo. The prebuild (`deluxeTitle.js`) reads them from `DELUXE_TITLE_DIR`, else from a `deluxe-title/` folder in the repo folder (gitignored) or beside it. That folder holds `1993-94/` and `current/`, each with:
+The art is in `art/` here (Abdul 2026-12-14: it is part of the mod), made from Abdul's master PSD and his final 256 x 224 titles. The prebuild (`deluxeTitle.js`) reads it from `DELUXE_TITLE_DIR` or a `deluxe-title/` folder in the repo folder (gitignored) or beside it when one is there, else from `art/`. Each era (`1993-94/`, `current/`) has:
 
 - `photo.png`: 256 x 224, the picture under the logos, Genesis colour levels.
 - `logo.png`: 256 x 224 RGBA, the logos and shadows (alpha 255).
@@ -35,3 +35,5 @@ DELUXE_ERA=current npm run build -- --mods deluxetitle
 ```
 
 About 25 KB of data and 0.5 KB of code; the stock title's 4 pictures are dropped. The data is `includeBoot`: the title is shown only at power-on (Opening, from Begin), before any SSF2 window is paged, so it goes after the PC sprites pool and its tables and never takes their room below `$300000`.
+
+The `native-*` pictures in `art/` are the native port's layers of the same title (the port reads them from a `deluxe-title/` folder beside the program).

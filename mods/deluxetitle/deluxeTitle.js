@@ -9,8 +9,8 @@
 //   - title.json: { "split": N }: lines 0-N slide in from the left (the top logos), lines N+1-182 from the right;
 //     optional "backdrop" [r,g,b] and "palettes" (4 lists of [r,g,b], the first with black and white): the palettes
 //     worked out ahead when the greedy packing below finds none (an exact solver did the current era's).
-// The art is not in this repo (its photos and logos are not ours to publish): DELUXE_TITLE_DIR, else deluxe-title/ in
-// the repo folder (gitignored) or beside it, each with 1993-94/ and current/.
+// The art is in this mod's art/ folder (Abdul 2026-12-14: part of the mod), each era in 1993-94/ and current/;
+// DELUXE_TITLE_DIR, or a deluxe-title/ folder in the repo folder or beside it, overrides it.
 // The 4 palettes are shared by both planes: one palette per 8 x 8 tile of each plane. Line 1 holds black at 1 and white
 // at 13, the credits' shadow and face (TitleScreen's SmallFont remap $0D10...). Colour 0 of line 0 is the backdrop:
 // a photo pixel of that colour is left at 0 (the backdrop shows), a logo pixel of it gets its own slot (0 would show
@@ -27,7 +27,7 @@ const OUTDIR = path.join(ROOT, 'Extracted', 'Deluxe');
 const LEVELS = [0, 32, 65, 98, 139, 172, 205, 238];
 
 function artDir() {
-    const c = [process.env.DELUXE_TITLE_DIR, path.join(ROOT, 'deluxe-title'), path.join(ROOT, '..', 'deluxe-title')].filter(Boolean);
+    const c = [process.env.DELUXE_TITLE_DIR, path.join(ROOT, 'deluxe-title'), path.join(ROOT, '..', 'deluxe-title'), path.join(__dirname, 'art')].filter(Boolean);
     const d = c.find((x) => fs.existsSync(path.join(x, 'current', 'photo.png')));
     if (!d) { console.error(`deluxetitle: the title art is not in ${c.join(' or ')} (set DELUXE_TITLE_DIR)`); process.exit(1); }
     return d;
