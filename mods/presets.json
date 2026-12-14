@@ -34,6 +34,7 @@
         "pcsfaceoff",
         "benchstaff",
         "scorebox92",
+        "pausebanners",
         "ticker",
         "penname",
         "deluxetitle",
@@ -100,6 +101,7 @@
         "pcsfaceoff",
         "benchstaff",
         "scorebox92",
+        "pausebanners",
         "ticker",
         "penname",
         "deluxetitle",
@@ -152,7 +154,8 @@
         "matchupsync",
         "fight",
         "teamblock",
-        "scorebox92"
+        "scorebox92",
+        "pausebanners"
       ]
     },
     {

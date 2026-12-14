@@ -2,7 +2,7 @@
   "title": "NHL 94 Deluxe Edition title",
   "code": "DELUXE",
   "section": "scoreboard",
-  "source": "Abdul's Deluxe Edition art (not in this repo: DELUXE_TITLE_DIR); the cartridge's swipe-in",
+  "source": "Abdul's Deluxe Edition art (mods/deluxetitle/art, or DELUXE_TITLE_DIR); the cartridge's swipe-in",
   "about": "The title screen becomes NHL 94 Deluxe Edition: a 1993-94 picture with the classic NHL and NHLPA logos for the cartridge's rosters, the current NHL picture and logos for a current league. The logos and the lock-up slide in with their shadows the way the cartridge brings in its shield, NHLPA logo and title (after $50 frames, 20 pixels a frame, the top logos from the left, the lock-up from the right), then this ROM's credits roll under it (tools/credits.js: ours, each included mod's makers, High Score Productions, EA's pages), in white with a black shadow. The finished screen is the art pixel for pixel. The era follows the league (Era: Auto) or is picked. The High Score Productions page before it goes too (they get a page in the credits). Drops the stock title code and pictures and the High Score Productions page's code and pictures; about 31 KB.",
   "include": [
     "deluxe\\deluxe94.asm",
@@ -39,10 +39,11 @@
       "anyOf": [
         "$DELUXE_TITLE_DIR",
         "deluxe-title",
-        "../deluxe-title"
+        "../deluxe-title",
+        "mods/deluxetitle/art"
       ],
       "what": "the Deluxe Edition title art (1993-94/ and current/: photo.png, logo.png, title.json)",
-      "how": "put the deluxe-title folder in the repo folder or set DELUXE_TITLE_DIR"
+      "how": "it ships in mods/deluxetitle/art (or set DELUXE_TITLE_DIR)"
     }
   ]
 }

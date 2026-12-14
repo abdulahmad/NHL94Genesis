@@ -39,6 +39,8 @@ const ICE = 0xEE8, RED = 0x64C, LRED = 0x88E, CB1 = 0xEA8, CB2 = 0xEC8, BLUE = 0
 // Measured 2026-12-12 (GPGX, Recommended 93/94, 24000 frames of play from the opening face-off): the sprites' tiles end at
 // ExtraChars + grow + 178 every time (the close-up's 179), so the whole 58 is the rink's.
 const MAX_GROW = 58;
+// the pausebanners mod (opts.banners): the team banners' 44 chars are not loaded in play, so ExtraChars starts 44 sooner
+const BANNER_TILES = 44;
 // near misses (Abdul 12-14): stray cartridge pixels, 1 to 4 in a cell, that keep a cell from reusing a tile the rink
 // already has (glass dither, board edges, posts). Changed, each frees a tile: x, y, the cartridge's colour, the new colour.
 // Normal angle 20 tiles, reverse 16 (Abdul left out #21, the 13-cell one); sheet: rink-art-fixes/vram-near-misses.png
@@ -725,13 +727,14 @@ function redraw(jimBytes, name, opts = {}) {
     // more tiles than were freed: they go in before the crest's 24, which stay the last tiles of the set (the game
     // loads the crest "24 before the end"), so everything the game loads after the rink starts that much later in VRAM
     const grow = extra.length;
-    const room = MAX_GROW + Math.min(opts.spare || 0, SPARE_MAX);
+    const maxGrow = MAX_GROW + (opts.banners ? BANNER_TILES : 0);
+    const room = maxGrow + Math.min(opts.spare || 0, SPARE_MAX);
     if (grow > room && STAFF && staffLevel < 4) return redraw(jimBytes, name, { ...opts, staffLevel: staffLevel + 1 });
     if (grow > room && MODERN && rinkLevel < 3) return redraw(jimBytes, name, { ...opts, rinkLevel: rinkLevel + 1 });
     if (STAFF) coach.level = staffLevel;
     if (grow > room) throw new Error(`${name}: the redrawn rink needs ${grow} more tiles, over the ${room} there is room for in VRAM`);
     // past MAX_GROW: the first extra tiles (the markings': the benches' and coaches' come after them) go to the spare chars
-    const nSpare = Math.max(0, grow - MAX_GROW);
+    const nSpare = Math.max(0, grow - maxGrow);
     if (nSpare > markExtra) throw new Error(`${name}: ${nSpare} spare tiles wanted, only ${markExtra} are the markings'`);
     if (nSpare) {
         const to = (t) => (t >= crest0 && t < crest0 + grow ? (t - crest0 < nSpare ? SPARE0 + t - crest0 : t - nSpare) : t);
@@ -823,7 +826,7 @@ if (require.main === module) {
     const pictures = {}, notes = [], benches = {}, coaches = {};
     // (spare VRAM: not with the expansion, whose full-circle centre ice crest takes chars $7C0 on)
     const spare = mods.includes('expansion') ? 0 : SPARE_MAX;
-    const drawn = redrawBoth((name) => fs.readFileSync(path.join(GFX, `${name}.map.jim`)), { mods, crease: process.env.RINK_CREASE, spare });
+    const drawn = redrawBoth((name) => fs.readFileSync(path.join(GFX, `${name}.map.jim`)), { mods, crease: process.env.RINK_CREASE, spare, banners: mods.includes('pausebanners') });
     const hexb = (b) => Array.from({ length: b.length / 16 }, (_, i) => `\tdc.b\t${Array.from(b.subarray(i * 16, i * 16 + 16), (x) => `$${x.toString(16).padStart(2, '0')}`).join(',')}`);
     const sp = (n) => drawn[n].spare || Buffer.alloc(0);
     fs.writeFileSync(path.join(GFX, 'RinkSpare.asm'), [';rinkArt.js: the rink tiles in the spare VRAM (rink-art rinkspare94.asm), forward rink then reverse',
