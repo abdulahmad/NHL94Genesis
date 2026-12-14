@@ -265,7 +265,7 @@ print('face-off whole-set pack: frames 1-3 need %d chars, frames 4-6 %d' % tuple
 _ICE = set(range(0xB5, 0xBE))   # (socks and their two stripes: the slot the on-ice men wear them in. Abdul 2026-12-14: EDM's
 # black third jersey's close-up socks had no orange while its men on the ice had; NHL 95 PC's own sock stripes for it are grey,
 # and its template shows them in the orange slot, so the nearest colour gave grey. The socks are drawn as the template draws them)
-def _jt(j, T, pal):
+def _jt(j, T, pal, near=False):
     """logical colour -> slot for one half: a jersey colour number to the nearest of the jersey's slots 1-14 (the socks to the
     template's own slot, as on the ice), skin, stick and black to the template's own slots"""
     labs = {k: _lab(_rgb(pal[k])) for k in range(1, 15)}
@@ -273,19 +273,23 @@ def _jt(j, T, pal):
     for v in _PCV:
         if v in (0x85, 0x87): out[_LID[v]] = 6 if v == 0x85 else 7; continue    # (the face in the cartridge's own pair, slots 6
         if v < 0x90: out[_LID[v]] = int(T['lut'][v]); continue                    # and 7, which every jersey keeps: its shading back)
-        if v in _ICE and 1 <= int(T['lut'][v]) <= 14: out[_LID[v]] = int(T['lut'][v]); continue
+        if v in _ICE and not near and 1 <= int(T['lut'][v]) <= 14: out[_LID[v]] = int(T['lut'][v]); continue
         lc = _lab(tuple(int(x) for x in j['col'][v]))
         out[_LID[v]] = min(range(1, 15), key=lambda k: sum((a - b) ** 2 for a, b in zip(lc, labs[k])))
     return out
-_JT = {}
+_JT = {}; _JTN = {}   # (_JTN: the socks' nearest slots too, as before 2026-12-14: the crests' colour choice stays as it was)
 if _CREST_ONLY:
     _jtb = open(f'{OUT}/pcsfojt.bin', 'rb').read(); assert len(_jtb) == 128 * len(KEYS), 'pcsfojt.bin: not this set\'s jerseys'
     for _i, k in enumerate(KEYS): _JT[k] = (list(_jtb[128 * _i:128 * _i + 64]), list(_jtb[128 * _i + 64:128 * _i + 128]))
+    _jtn = open(f'{OUT}/pcsfojtn.bin', 'rb').read() if _os.path.exists(f'{OUT}/pcsfojtn.bin') else _jtb
+    for _i, k in enumerate(KEYS): _JTN[k] = (list(_jtn[128 * _i:128 * _i + 64]), list(_jtn[128 * _i + 64:128 * _i + 128]))
 else:
     for k in KEYS:
         r = JREC[k]; j = by[f'{k[0]} {k[1]}']
         _JT[k] = (_jt(j, TPL[r['full'] if r['full'] >= 0 else r['base']], r['pf'] if r['full'] >= 0 else r['pb']), _jt(j, TPL[r['base']], r['pb']))
+        _JTN[k] = (_jt(j, TPL[r['full'] if r['full'] >= 0 else r['base']], r['pf'] if r['full'] >= 0 else r['pb'], True), _jt(j, TPL[r['base']], r['pb'], True))
     open(f'{OUT}/pcsfojt.bin', 'wb').write(b''.join(bytes(a) + bytes(b) for a, b in (_JT[k] for k in KEYS)))
+    open(f'{OUT}/pcsfojtn.bin', 'wb').write(b''.join(bytes(a) + bytes(b) for a, b in (_JTN[k] for k in KEYS)))   # (crests only: the nearest-colour tables)
 
 # How each crest is drawn (Abdul 2026-12-13): mods/pcsprites/crest-engine.js (the same engine Studio's previews use) makes
 # the 16 x 16 cell in the jersey's colours with the league's pick (default M6, point sample); a hand-made cell
@@ -304,10 +308,10 @@ for (_t, _s), _e in _base.EXTRA.items():                  # (another season's je
     _pp = _os.path.join(_e['dir'], 'art', 'logos', 'faceoff', 'picks.csv')
     if _os.path.exists(_pp): _PICKS[(_t, _s)] = next((r for r in _csv.DictReader(open(_pp)) if (r['team'], r['jersey']) == (_t, _e['side'])), {})
 _DEFAULT_METHOD = _os.environ.get('FO_CREST_METHOD', 'M6')
-def _cands(jt):
+def _cands(jt, jtn):
     # (never the skin's or the stick's slots unless a jersey colour shares them: a light crest on a dark jersey went pink, ASW 12-13)
-    # (the socks left out: they wear the template's slot since 2026-12-14, not their nearest, and the crests stay as they were)
-    skin = {jt[_LID[v]] for v in (0x85, 0x86, 0x87, 0x88)} - {jt[_LID[v]] for v in range(0x90, 0xC0) if v not in _ICE}
+    # (jtn: the jersey colours' nearest slots, the socks' too, as before the socks took the template's slot: the crests stay as they were)
+    skin = {jt[_LID[v]] for v in (0x85, 0x86, 0x87, 0x88)} - {jtn[_LID[v]] for v in range(0x90, 0xC0)}
     return [k for k in range(1, 15) if k not in skin]
 def _manual(team, side):
     ld, side = _src(team, side) if _KIND == 'league' else (_LDIR, side)
@@ -361,7 +365,7 @@ for k in KEYS:
     for hi, (ti, pal) in enumerate(((r['full'] if r['full'] >= 0 else r['base'], r['pf'] if r['full'] >= 0 else r['pb']), (r['base'], r['pb']))):
         T = TPL[ti]; jt = _JT[k][hi]; under = jt[_LID[0xA5]]; light = sum(_rgb(pal[under])) > 380
         p = _logo_of(k[0], k[1], light) if _KIND else None
-        cand = _cands(jt); cols = [list(_rgb(pal[c])) for c in cand]
+        cand = _cands(jt, _JTN[k][hi]); cols = [list(_rgb(pal[c])) for c in cand]
         pick = _PICKS.get((k[0], k[1]), {}); m = pick.get('method') or _DEFAULT_METHOD
         _halves[(k, hi)] = (p, cand, cols, jt, under)
         if p and _manual(k[0], k[1]) is None: _reqs.append(((k[0], k[1], hi), p, m, cols, list(_rgb(pal[under])), _rink_on(k[0], k[1])))
