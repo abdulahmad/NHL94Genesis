@@ -254,18 +254,22 @@ function redraw(jimBytes, name, opts = {}) {
     // 1. the cartridge's own markings, solid instead of dithered --------------------------------------------------
     // a line across the ice keeps its shape (the red line's little windows and its slanted ends too); only its
     // dithers go: where two colours alternate, every pixel of the pair takes the one named
-    const undither = (rows, pairs) => {
+    const undither = (rows, pairs, streaks = true) => {
         for (const y of rows) for (let x = 0; x < W; x++) {
             const c = src[y * W + x], to = pairs.get(c);
             if (to === undefined || !LINECOLS.has(src[y * W + x - 1]) || !LINECOLS.has(src[y * W + x + 1])) continue;
-            if (c === LGREY && (src[y * W + x - 1] === LGREY || src[y * W + x + 1] === LGREY)) continue;   // a streak crossing the line
+            if (streaks && c === LGREY && (src[y * W + x - 1] === LGREY || src[y * W + x + 1] === LGREY)) continue;   // a streak crossing the line
             set(x, y, to);
         }
     };
     const LINECOLS = new Set([RED, LRED, PINK, LGREY, BLUE, CB1, CB2]);
     if (SOLID) for (const m of [(y) => y, mirror]) {
         undither([105].map(m), new Map([[LRED, RED]]));                               // goal line: red / light red
-        undither([104, 106].map(m), new Map([[LGREY, PINK], [LRED, PINK]]));          // its soft edges
+        undither([104, 106].map(m), new Map([[LGREY, PINK], [LRED, PINK]]), false);   // its soft edges: solid pink (Abdul 12-14)
+        // a streak's crossing of the goal line is the cartridge's 2-4 px of pink and grey on its red row; a lone 1 px one
+        // reads as a third streak there (Abdul 12-14): it goes red
+        for (const y of [105].map(m)) for (let x = 1; x < W - 1; x++)
+            if ((src[y * W + x] === PINK || src[y * W + x] === LGREY) && src[y * W + x - 1] === RED && src[y * W + x + 1] === RED) set(x, y, RED);
         undither([281, 282, 283].map(m), new Map([[CB1, BLUE]]));                     // blue line: blue / light blue
     }
     if (SOLID) {
