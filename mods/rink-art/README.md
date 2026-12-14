@@ -39,7 +39,12 @@ rink-solid, else on the cartridge's own dithered lines:
     through the boards' reflection to the yellow kick plate, at the near end on the ice under the glass, whose rim
     and angled design stay on top)
   - the four L marks round each end zone face-off dot (the circles stay the cartridge's size)
-Past the VRAM room (every bench mod as well) the markings give up tiles in steps: see redraw's rinkLevel.
+Past the VRAM room the rink first uses spare VRAM: up to 24 tiles in chars `$7C8`-`$7DF` (`$F900`-`$FBFF`, past the
+window's 32 x 32 map, never written on the rink screens; pcsfaceoff's crest sprites use `$7C0`-`$7C7`). `RinkSpare`
+(`src/rinkart/rinkspare94.asm`, called first in `LoadHomeTeamGfx`) sends them with one DMA at each rink load, so no frame
+time; `RinkSpare.asm` holds them (forward rink, then reverse). Recommended current uses 17 / 7 of them and gets the full
+trapezoid and both coach looks. Builds with the expansion (its full-circle centre ice crest loads tiles at `$7C0`) get
+no spare. Past that (every bench mod as well) the markings give up tiles in steps: see redraw's rinkLevel.
 RINK_CREASE=dark fills the crease with the darker of the cartridge's two crease blues.
 
 A .map.jim: long palette offset, long map offset, word tile count, the tiles (32 bytes each, 4 bits a pixel), four

@@ -1,6 +1,9 @@
 {
   "title": "Rink art (part of the rink mods)",
-  "about": "Redraws the cartridge's rink picture from your ROM at build time (rinkArt.js) for the rink-solid and rink-modern mods. The rink's size and every line's place stay the cartridge's. A few bytes of ROM, no code.",
+  "about": "Redraws the cartridge's rink picture from your ROM at build time (rinkArt.js) for the rink-solid and rink-modern mods. The rink's size and every line's place stay the cartridge's. Tiles past the VRAM room go in spare VRAM ($F900-$FBFF, never used on the rink screens), sent once at each rink load (RinkSpare): no frame time.",
   "prebuild": "rinkArt.js",
-  "hidden": true
+  "hidden": true,
+  "include": [
+    "rinkart\\rinkspare94.asm"
+  ]
 }
