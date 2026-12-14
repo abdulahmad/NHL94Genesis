@@ -4,9 +4,10 @@
 ;	tiles once, in the pair's joint colours (PcsFoLoad), and calls PcsFoInit: each side's block of tiles and his crest tiles
 ;	(built in RAM). As checkfo draws the takers (PcsFoMen: they can change with a line change after the tiles are loaded)
 ;	each taker's set of tiles is sent in his own template when it changes, his crest tiles after it. When both are of one
-;	hand the visitor's frame of the moment is put in the other hand's chars, which no one shows (PcsFoPak: each frame's
-;	pieces packed there), and PcsFoTile moves his pieces there. No VRAM past the cartridge's tiles: plane B's map starts
-;	right after them. The referee keeps the cartridge's colours (PcsFoLoad). The native port does the same (NHL94Genesis-C-Port
+;	hand the visitor's whole set is made once as the close-up opens (his pose of the moment first, then 4 tiles a frame) in
+;	the other hand's chars, which no one shows, and in the chars past the cartridge's tiles up to plane B's map (the pcsprites
+;	layout leaves 32 there; PcsFoPk3), and PcsFoTile moves his pieces there (Abdul 2026-12-14). Without that room his frame of
+;	the moment is packed there as it changes (PcsFoPak). The referee keeps the cartridge's colours (PcsFoLoad). The native port does the same (NHL94Genesis-C-Port
 ;	mods/pcsprites.c pcs_fo_men).
 ;	Each taker in his own jersey's colours (Abdul 2026-12-13: his hand-painted map, each pixel an NHL 95 PC colour number):
 ;	the tiles are kept as logical colours (PcsFoLog, a byte a pixel) and made for a taker through his jersey's table
@@ -48,6 +49,9 @@ PcsFoInv							;per place in a block the cartridge tile there (word)
 	incbin	..\output\pcs\pcsfoinv.bin
 PcsFoPak							;per cartridge tile starting a piece of frames 1-6 the char (from the first) it goes to
 	incbin	..\output\pcs\pcsfopak.bin	;when both takers are of one hand ($FFFF none)
+PcsFoPk3							;per cartridge tile of frames 1-6 its char (from the first) when both takers are of one hand
+	incbin	..\output\pcs\pcsfopk3.bin	;and the visitor's whole set is in the other hand's chars ($FFFF none), then
+									;per set the chars it needs
 PcsFoRun							;each set's runs of chars: tile, tiles, place
 	incbin	..\output\pcs\pcsforun.bin
 PcsFoCrH							;per jersey two longs: its SSF2 half's crest list, its base half's (from PcsFoCrB)
@@ -411,8 +415,16 @@ PcsFoCrRegs							;d5 = side -> d3 = his crest tiles, a3 = their places, a0 = th
 	movea.l	#PcsFoInv,a1
 	rts
 
-PcsFoPack							;both takers of one hand (d7 = the set): the visitor's frame of the moment in the other
-	move.w	(fofdata2+4).w,d3		;hand's chars, when it changed
+PcsFoPack							;both takers of one hand (d7 = the set): the visitor's whole set in the other hand's chars
+	movea.l	#PcsFoPk3+179*2,a0		;and past the cartridge's tiles, made once (Abdul 2026-12-14: as the close-up opens, so
+	move.w	d0,d4					;his frame changes make nothing; PcsFoTile looks his tiles up), when they are below plane
+	move.w	d7,d0					;B's map; else his frame of the moment there, made as it changes
+	add.w	d0,d0
+	move.w	0(a0,d0.w),d0
+	add.w	(faceoffvrcset).w,d0
+	cmpi.w	#$600,d0
+	bls.w	PcsFoAll
+	move.w	(fofdata2+4).w,d3
 	cmp.b	(PcsFoCopy).w,d7
 	bne.s	.go
 	cmp.w	(PcsFoCopied).w,d3
@@ -480,6 +492,123 @@ PcsFoPack							;both takers of one hand (d7 = the set): the visitor's frame of 
 	move.b	d7,(PcsFoCopy).w
 	move.w	d3,(PcsFoCopied).w
 .r	rts
+
+PcsFoAll							;d4 nonzero: a set was sent this frame. The visitor's whole set (d7) in the other hand's chars
+	cmp.b	(PcsFoCopy).w,d7		;(PcsFoPk3), written at once (no one shows those chars): his frame of the moment's tiles
+	bne.s	.go						;first, then 4 more a frame (all at once took five frames in the fade-in), his crest
+	cmpi.w	#$FFFF,(PcsFoCopied).w	;tiles (frames 1-3) with theirs. PcsFoPk (16 longs, unused now) marks the tiles made,
+	bne.s	.go						;PcsFoNP is the next tile to look at
+	cmpi.w	#179,(PcsFoNP).w
+	bhs.w	.r
+	bra.s	.more
+.go	movea.w	#(PcsFoSet-M68K_RAM),a0	;(whoever had the other hand's set in place has it no more)
+	move.w	d7,d0
+	eori.w	#1,d0
+	cmp.b	(a0),d0
+	bne.s	.a
+	st	(a0)
+.a	cmp.b	1(a0),d0
+	bne.s	.b
+	st	1(a0)
+.b	movea.w	#(PcsFoPk-M68K_RAM),a0
+	moveq	#5,d0
+.z	clr.l	(a0)+
+	dbf	d0,.z
+	clr.w	(PcsFoNP).w
+	move.b	d7,(PcsFoCopy).w
+	move.w	#$FFFF,(PcsFoCopied).w
+	moveq	#1,d4					;(the first frame: his frame of the moment only)
+.more	movea.l	(PcsFoBlk0+4).w,a2		;the visitor's block
+	moveq	#1,d5
+	movea.l	#FaceOffSprites,a4		;his frame of the moment: its pieces' tiles
+	adda.l	jimdata(a4),a4
+	move.w	(fofdata2+4).w,d0
+	add.w	d0,d0
+	move.w	2(a4,d0.w),d6
+	sub.w	0(a4,d0.w),d6
+	lsr.w	#3,d6
+	adda.w	0(a4,d0.w),a4
+	bra.s	.n1
+.l1	move.w	seTile(a4),d2
+	andi.w	#$7FF,d2
+	moveq	#0,d3
+	move.b	seSize(a4),d3
+	move.w	d3,d0
+	lsr.w	#2,d0
+	andi.w	#3,d0
+	addq.w	#1,d0
+	andi.w	#3,d3
+	addq.w	#1,d3
+	mulu.w	d0,d3
+	bra.s	.tn
+.tl	bsr.w	PcsFoW1
+	addq.w	#1,d2
+.tn	dbf	d3,.tl
+	addq.w	#8,a4
+.n1	dbf	d6,.l1
+	tst.w	d4
+	bne.s	.r
+	moveq	#4,d6					;then the rest of his set
+.l2	move.w	(PcsFoNP).w,d2
+	cmpi.w	#179,d2
+	bhs.s	.r
+	addq.w	#1,(PcsFoNP).w
+	bsr.s	PcsFoW1
+	sub.w	d0,d6
+	bne.s	.l2
+.r	rts
+
+PcsFoW1								;d2 = a cartridge tile, d7 = the visitor's set, a2 = his block: when it is of his set and
+	movem.l	d1-d6/a0-a3,-(sp)		;not made yet, made at once in its char (PcsFoPk3), his crest tile there after it on the
+	moveq	#0,d0					;frame's list -> d0 = 1 when made
+	cmpi.w	#179,d2
+	bhs.s	.r
+	movea.w	#(PcsFoPk-M68K_RAM),a0
+	move.w	d2,d5
+	lsr.w	#3,d5
+	btst	d2,0(a0,d5.w)
+	bne.s	.r
+	movea.l	#PcsFoMap,a1
+	moveq	#0,d4
+	move.b	0(a1,d2.w),d4			;its place
+	cmpi.w	#151,d4
+	bhs.s	.r
+	cmpi.w	#75,d4
+	scc	d1
+	andi.w	#1,d1
+	cmp.w	d7,d1
+	bne.s	.r
+	movea.l	#PcsFoPk3,a1
+	move.w	d2,d1
+	add.w	d1,d1
+	move.w	0(a1,d1.w),d1			;its char
+	cmpi.w	#$FFFF,d1
+	beq.s	.r
+	bset	d2,0(a0,d5.w)
+	add.w	(faceoffvrcset).w,d1
+	moveq	#1,d5
+	move.w	d4,d3
+	lsl.w	#5,d3
+	movea.l	a2,a0
+	adda.w	d3,a0
+	moveq	#1,d0
+	bsr.w	PcsFoQs
+	tst.w	d7
+	bne.s	.m
+	bsr.w	PcsFoCrRegs				;frames 1-3: his crest tile at this place, if any
+	bra.s	.cn
+.cl	moveq	#0,d0
+	move.b	(a3)+,d0
+	cmp.w	d4,d0
+	bne.s	.cs
+	moveq	#1,d0
+	bsr.w	PcsFoQ
+	bra.s	.m
+.cs	lea	32(a0),a0
+.cn	dbf	d3,.cl
+.m	moveq	#1,d0
+.r	movem.l	(sp)+,d1-d6/a0-a3
+	rts
 
 PcsFoPkCr							;a visitor's piece packed: d2 = its first tile, d1 = its packed char, d4 = its tiles; his crest
 	movem.l	d0-d5/a0-a3,-(sp)		;tiles among them to their packed chars
@@ -649,7 +778,19 @@ PcsFoTile							;checkfo: d2 = a piece's tile word, a3 = its taker's entry -> d2
 	movem.l	d0-d1/a0,-(sp)
 	move.w	d2,d0
 	andi.w	#$7FF,d0
-	movea.w	#(PcsFoPk-M68K_RAM),a0
+	cmpi.w	#$FFFF,(PcsFoCopied).w	;his whole set: looked up
+	bne.s	.pk
+	cmpi.w	#179,d0
+	bhs.s	.r
+	add.w	d0,d0
+	movea.l	#PcsFoPk3,a0
+	move.w	0(a0,d0.w),d1
+	cmpi.w	#$FFFF,d1
+	beq.s	.r
+	andi.w	#$F800,d2
+	or.w	d1,d2
+	bra.s	.r
+.pk	movea.w	#(PcsFoPk-M68K_RAM),a0
 	move.w	(PcsFoNP).w,d1
 	bra.s	.c
 .lp	cmp.w	(a0)+,d0

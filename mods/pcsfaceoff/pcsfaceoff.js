@@ -38,6 +38,14 @@ if (jt.length !== njer * 128) bad(`pcsfojt.bin is ${jt.length} bytes, ${njer} je
 if (jt.some((x) => x > 15)) bad('pcsfojt.bin: a slot past 15');
 if (map.length < TILES || pak.length < 2 * TILES) bad('pcsfomap.bin / pcsfopak.bin too short');
 if (cr.length < njer * 8) bad(`pcsfocr.bin has no table for ${njer} jerseys`);
+// pcsfopk3.bin (fo7.py, from 2026-12-14): the visitor's whole set when both centres are of one hand. Data made before has none:
+// one standing in for it, every tile $FFFF and each set needing $600 chars, so PcsFoPack keeps packing one pose at a time.
+if (!has('pcsfopk3.bin')) {
+    const pk3 = Buffer.alloc(2 * TILES + 4, 0xFF);
+    pk3.writeUInt16BE(0x600, 2 * TILES); pk3.writeUInt16BE(0x600, 2 * TILES + 2);
+    fs.writeFileSync(path.join(dir, 'pcsfopk3.bin'), pk3);
+    console.warn('pcsfaceoff: output/pcs/ has no pcsfopk3.bin (made from 2026-12-14): the visitor\'s pose packed as it changes (npm run pcs:data again)');
+} else if (rd('pcsfopk3.bin').length !== 2 * TILES + 4) bad('pcsfopk3.bin is not ' + (2 * TILES + 4) + ' bytes');
 let most = 0;
 for (let j = 0; j < njer * 2; j++) {
     let at = cr.readUInt32BE(4 * j); const seen = new Set();

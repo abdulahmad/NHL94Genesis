@@ -33,3 +33,7 @@ logo for that jersey, 10 x 8, turned 40 degrees clockwise, cut where the arm, gl
   draws in the light shade, the neck in the dark one and the eye stays black: the face's light and dark fall where the PC's do.
 - Speed: a taker's tiles are made with `PcsFoMk` from two tables a jersey (`pcsfojt.bin`, and `pcsfojts.bin` with the slots in
   the high nibble), so the visitor's packed frame is made within the frame his pose changes in (2026-12-14: it took two).
+- Both centres of one hand (2026-12-14, Abdul's idea): the visitor's whole set (all three poses) is made once as the close-up
+  opens, in the other hand's chars and the 32 chars after the face-off tiles (free up to plane B's map in the pcsprites layout;
+  `pcsfopk3.bin`): his pose of the moment first, then 4 tiles a frame. His pose changes then only point his sprites elsewhere.
+  Where that room isn't there the old way (one pose packed as it changes, `pcsfopak.bin`) still runs.
