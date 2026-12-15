@@ -50,7 +50,7 @@ before. The native port's `fight_give_pad` does the same.
 
 ## After the final horn
 
-NHL 92's way (the NHL 92 and Hybrid styles) lets two players start a fight after the game is over (`gmeog`), while the
+NHL 92's way (the NHL 92, On and Arcade styles) lets two players start a fight after the game is over (`gmeog`), while the
 Stars of the Game box is up. That fight is kept (Abdul 2026-12-15: "you can get into a fight after the game, its
 actually fun and i want to leave it in, but the 3 stars banner has to disappear or be out of the way, and there should
 be no penalty called"), with:
@@ -72,11 +72,16 @@ The native port does the same (`mods/fight/fight.c`, `stars_box`).
 
 ## Style (the Fighting line, FIGHT_STYLE)
 
-The game setup menu's Fighting line picks how a fight starts for each game (Hybrid, NHLPA 93, NHL 92), as the C port's
-Fighting row's choices (`mods/fight.c` checkfight). The build setting `FIGHT_STYLE` only picks the line's first value:
+The game setup menu's Fighting line picks how a fight starts for each game (On, NHLPA 93, NHL 92, Arcade), as the C
+port's Fighting row's choices (`mods/fight.c` checkfight). The build setting `FIGHT_STYLE` only picks the line's first value:
 
-- unset or `hybrid` (default): either game's way starts a fight. NHL 93's (below) first; if that does not start one,
-  NHL 92's (below), each with its own game's tests.
+- unset or `on` (default; `hybrid`, the old name, is On too): either game's way starts a fight. NHL 93's (below) first;
+  if that does not start one, NHL 92's (below), each with its own game's tests, but a won NHL 92 roll starts a fight only
+  one time in three (`FightRoll92`: `randomd0(3)` = 0). Abdul 2026-12-15 played Hybrid: the fights after the whistle
+  came far too easily and NHLPA 93's during play hardly at all ("maybe reduce 92 fights to about 1/3rd as often").
+- `arcade`: what Hybrid was: either game's way in full, every won NHL 92 roll a fight. A fight NHL 92's way does not
+  reset NHLPA 93's check counts (`ChkCnt`, `pchecks`), so 93's fights during play still build up (Abdul 2026-12-15: "in
+  Arcade, 92 fights shouldn't reset the 93 check count"). Every other fight resets them, as in NHLPA 93.
 - `93`: NHLPA 93's (`hockey93.asm` checkfight): no one knocked down, no goalie, the clock running, a hit of 10 or more
   on both, then `SetInst`: the ratings against the checks so far.
 - `92`: NHL 92's (`hockey.asm` checkfight): its only test is the two players' positions ANDed (0 for a goalie, and also
@@ -95,23 +100,28 @@ Fights per game, measured in GPGX (2026-12-11, Chicago at Pittsburgh, 5-minute p
 | NHLPA 93 cart           | 0.5  | 1.0    |
 | this mod, style 92      | 1.3  | 2.3    |
 | this mod, style 93      | 1.0  | 1.6    |
-| this mod, Hybrid        | 1.8  | 3.1    |
+| this mod, Arcade (then Hybrid) | 1.8  | 3.1    |
 
 The same rules give somewhat more fights in 94's play than in the original carts (counts vary about 25% run to run).
 Tools: mods/fight/tools (proof.py proves the ROM code = fight_ref.py in 6000 cases per style).
 
-The fight itself (pad, punches, box) is 93's in all three. With `nose4webinstigator` the starter serves the
-instigator's minor in all three.
+Why Arcade's (then Hybrid's) fights are mostly NHL 92's: after the whistle 94's `CCStart` makes both impacts $100 on
+any burst check, so the 92 roll (512 against random(range) + 64) wins about 12-30% of such checks, and the impacts fade
+only 2 at a time, so bumps roll again. NHLPA 93's needs the clock running and, for a rating 14 starter, 24 knockdown
+checks since the last fight, and every fight reset that count.
+
+The fight itself (pad, punches, box) is 93's in every style. With `nose4webinstigator` the starter serves the
+instigator's minor in every style.
 
 ## The Fighting line
 
-The mod adds a Fighting line (Hybrid / Off / NHLPA 93 / NHL 92) below Penalties on the game setup menu, through the
+The mod adds a Fighting line (On / Off / NHLPA 93 / NHL 92 / Arcade) below Penalties on the game setup menu, through the
 `setuplines` mod (shared with `msu`'s CD Music line). Off is NHL '94 as it shipped. With `season`, SEASON SETUP has a
-Fighting line too, with the same four values, kept in the season's save (the header's pad byte after Line Changes;
-0 = Hybrid, 1 = Off, so older saves keep On as Hybrid), and each season game uses it.
+Fighting line too, with the same five values, kept in the season's save (the header's pad byte after Line Changes;
+0 = On, 1 = Off, so older saves keep On), and each season game uses it.
 
 RAM: `FightAvail` (`PALflag+$680`, nonzero once the setup menu has shown the line) and `FightOpt` (`PALflag+$682`,
-0 Hybrid, 1 Off, 2 NHLPA 93, 3 NHL 92; 0 / 1 are the old On / Off). The season mod and the C port use the same two words.
+0 On, 1 Off, 2 NHLPA 93, 3 NHL 92, 4 Arcade; 0 was Hybrid until 2026-12-15). The season mod and the C port use the same two words.
 
 ## The gloves on the ice
 
@@ -127,9 +137,9 @@ cartridge with them (frame 1 of `Fight93Frames`).
 | `extractFight93.js` | (prebuild; `mod.json`) | Reads your NHLPA 93 cartridge and writes `Extracted/.../fight93.asm` (frames, tiles, ratings, `FightStyle`). |
 | `fight_ref.py` | (imported by `proof.py`) | Python copy of the native port's `checkfight` start decision (`mods/fight.c`). |
 | `fight_unicorn.py` | (imported by `proof.py`) | Runs `FightRoll92` / `FightSetInst` from a built ROM listing in Unicorn (`pip install unicorn`). |
-| `proof.py` | `python3 mods/fight/tools/proof.py --ref-only` or `npm run fight:proof` | Random cases: ref smoke always; with `--rom` and `--lst` after a fight build, compares ROM to the ref (6000 cases, `--style hybrid\|92\|93`), then runs `FightCheck` on a hard check that is plain, with an injured player, in a penalty shot (called, attempt) and in a shootout: only the plain one may go on to the fight tests. |
+| `proof.py` | `python3 mods/fight/tools/proof.py --ref-only` or `npm run fight:proof` | Random cases: ref smoke always; with `--rom` and `--lst` after a fight build, compares ROM to the ref (6000 cases, `--style on\|arcade\|92\|93`), then runs `FightCheck` on a hard check that is plain, with an injured player, in a penalty shot (called, attempt) and in a shootout: only the plain one may go on to the fight tests. |
 
-Full ROM proof needs Wine/SNASM plus `NHLPA93_ROM` and the retail NHL 94 ROM (`npm run build -- --mods fight`, then pass `output/nhl94-fight.bin` and `output/obj/nhl94 .lst`); one build has all three styles (`--style hybrid|92|93`). `fight` + `nose4webinstigator`: build all three styles and playtest the instigator hook separately.
+Full ROM proof needs Wine/SNASM plus `NHLPA93_ROM` and the retail NHL 94 ROM (`npm run build -- --mods fight`, then pass `output/nhl94-fight.bin` and `output/obj/nhl94 .lst`); one build has all four styles (`--style on|arcade|92|93`). `fight` + `nose4webinstigator`: build all four styles and playtest the instigator hook separately.
 
 ## Credits
 

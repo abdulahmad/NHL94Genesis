@@ -11,7 +11,7 @@
 
 ;	RAM, in the stack's far end (shared with the C port and the season mod's SEASON SETUP: docs in mods/fight/README.md)
 FightAvail	equ	PALflag+$680		;word: nonzero = this game has fighting (the menus show a Fighting line)
-FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 Hybrid (On), 1 Off, 2 NHLPA 93, 3 NHL 92
+FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 On, 1 Off, 2 NHLPA 93, 3 NHL 92, 4 Arcade (0 was Hybrid)
 FightHorn	equ	PALflag+$684		;word: after the final horn (FightStarsBox): bit 0 the Stars of the Game box is off, bit 1 a
 									;fight that started after the horn has no loser yet (it holds the game)
 
@@ -31,25 +31,38 @@ FightChangeOption					;setuplines: the Fighting line, d2 = the step (0: keep it 
 	move.w	#FightStyleStart,(FightOpt).w
 .had	move.w	#1,(FightAvail).w
 	move.w	(FightOpt).w,d0
-	add.w	d2,d0
-	andi.w	#3,d0					;Hybrid / Off / NHLPA 93 / NHL 92: either way wraps
-	move.w	d0,(FightOpt).w
+	cmpi.w	#4,d0
+	bls.s	.in
+	clr.w	d0						;(out of range: On)
+.in	add.w	d2,d0
+	bpl.s	.pos
+	moveq	#4,d0					;On / Off / NHLPA 93 / NHL 92 / Arcade: either way wraps
+.pos	cmpi.w	#4,d0
+	bls.s	.set
+	clr.w	d0
+.set	move.w	d0,(FightOpt).w
 	move.w	(sp)+,d0
 	rts
 
 FightValues							;the Fighting line's values (FightOpt), as User Records' Strings
-	String	'Hybrid              '
+	String	'On                  '
 	String	'Off                 '
 	String	'NHLPA 93            '
 	String	'NHL 92              '
+	String	'Arcade              '
 
-FightNow							;d0 = this game's fight style from the Fighting line: 0 NHL 93's, 1 NHL 92's, 2 hybrid
+FightNow							;d0 = this game's fight style from the Fighting line: 0 NHL 93's, 1 NHL 92's, 2 On
+									;(either way, NHL 92's a third as often), 3 Arcade (either way in full, NHL 92's
+									;fights leave 93's check counts; what Hybrid was). Abdul 2026-12-15
 	move.w	(FightOpt).w,d0			;(FightOpt 1, Off, gives 2: callers test Off first)
-	andi.w	#3,d0
-	move.b	.t(pc,d0.w),d0
+	cmpi.w	#4,d0
+	bls.s	.in
+	clr.w	d0
+.in	move.b	.t(pc,d0.w),d0
 	ext.w	d0
 	rts
-.t	dc.b	2,2,0,1
+.t	dc.b	2,2,0,1,3
+	even
 
 ;	---- the animations (frames93.asm), each: 8 direction offsets, the attribute word (0), the frame / time lists.
 ;	Directions 0-2 take the first list, 3-7 the second (one list: all of them)
@@ -297,6 +310,7 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	btst	#pf2fight,(puckx+pflags2).w
 	bne.w	FightRts
 	movem.l	d0-d4/a0-a3,-(sp)
+	moveq	#0,d4					;d4 = 1: the fight is NHL 92's roll's (Arcade keeps 93's check counts then)
 	movea.w	#(puckx-M68K_RAM),a0
 	move.w	assnum(a0),d0
 	cmpi.b	#pfaceoff,asslist(a0,d0.w)
@@ -344,15 +358,21 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	and.w	position(a2),d0			;such as a centre and a defenceman). Knocked down players and the checks
 	beq.w	.ex						;after the whistle ($100 each) start most of 92's fights
 	bsr.w	FightRoll92
-	bne.w	.fight
-	bra.w	.ex
+	beq.w	.ex
+	moveq	#1,d4
 .fight
-	clr.w	(ChkCnt).w
+	tst.w	d4						;Arcade: a fight NHL 92's way leaves NHLPA 93's check counts (Abdul 2026-12-15: "in
+	beq.s	.reset					;Arcade, 92 fights shouldn't reset the 93 check count")
+	bsr.w	FightNow
+	cmpi.w	#3,d0
+	beq.s	.kept
+.reset	clr.w	(ChkCnt).w
 	moveq	#$19,d0					;26 players per team
 	movea.w	#(tmstruct+pchecks-M68K_RAM),a0	;check count per player
 .clr	clr.b	tmsize(a0)			;away team
 	clr.b	(a0)+					;home team
 	dbf	d0,.clr
+.kept
 	addi.w	#$3E8,(Crowdlevel).w	;add 1000
 	addi.w	#$23,(CwdExciteLvl).w
 	bclr	#sfspdir,(sflags).w
@@ -510,6 +530,14 @@ FightRoll92							;NHL 92's start of a fight (hockey.asm checkfight; the C port'
 	add.w	impact(a2),d1
 	cmp.w	d1,d0
 	bhi.w	.no						;roll > the two impacts: no fight
+	bsr.w	FightNow				;On: a third as often (Abdul 2026-12-15: "reduce 92 fights to about 1/3rd as often")
+	cmpi.w	#2,d0
+	bne.s	.go
+	moveq	#3,d0
+	jsr	(randomd0).l
+	tst.w	d0
+	bne.w	.no
+.go
 	bset	#pf2fight,pflags2(a3)
 	bset	#pf2fight,pflags2(a2)
 	tst.w	(OptPen).w

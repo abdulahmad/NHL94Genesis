@@ -22,7 +22,7 @@ from fight_ref import Players, decide_start, random_players, roll92  # noqa: E40
 
 def ref_smoke(cases: int, seed: int) -> None:
     rng = random.Random(seed)
-    for mode in (1, 2, 3):
+    for mode in (1, 2, 3, 4):
         fights = 0
         for _ in range(cases):
             pl = random_players(rng)
@@ -37,10 +37,11 @@ def unicorn_proof(rom: Path, lst: Path, cases: int, seed: int, style: str) -> No
     from fight_unicorn import load_rom_lst
 
     h = load_rom_lst(rom, lst)
-    if style in ("92", "hybrid") and "FightRoll92" not in h.lst.by_name:
+    if style in ("92", "on", "arcade") and "FightRoll92" not in h.lst.by_name:
         print("listing has no FightRoll92 (wrong FIGHT_STYLE build?)", file=sys.stderr)
         sys.exit(1)
-    mode = {"93": 1, "92": 2, "hybrid": 3}[style]
+    mode = {"93": 1, "92": 2, "on": 3, "arcade": 4}[style]
+    h.fight_opt = {"93": 2, "92": 3, "on": 0, "arcade": 4}[style]   # (FightOpt: FightRoll92 reads it for On's third)
     rng = random.Random(seed)
     diffs = 0
     for i in range(cases):
@@ -50,7 +51,7 @@ def unicorn_proof(rom: Path, lst: Path, cases: int, seed: int, style: str) -> No
         pl_ref = copy.deepcopy(pl)
         expect = decide_start(mode, pl_ref, chk, rand_raw=r)
         pl_cpu = copy.deepcopy(pl)
-        if style == "hybrid":
+        if style in ("on", "arcade"):
             got = h.hybrid_start(pl_cpu, chk, r)
         elif style == "92":
             got = h.run_roll92(pl_cpu, r)
@@ -89,7 +90,7 @@ def main() -> None:
     ap.add_argument("--ref-only", action="store_true", help="reference self-check only (no ROM)")
     ap.add_argument("--rom", type=Path)
     ap.add_argument("--lst", type=Path)
-    ap.add_argument("--style", choices=("93", "92", "hybrid"), default="hybrid")
+    ap.add_argument("--style", choices=("93", "92", "on", "arcade"), default="on")
     ap.add_argument("--cases", type=int, default=6000)
     ap.add_argument("--seed", type=int, default=0xF1B7)
     args = ap.parse_args()

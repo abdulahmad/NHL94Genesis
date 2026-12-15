@@ -104,6 +104,8 @@ class M68kHarness:
         uc.mem_map(STUB, 0x1000)
         uc.mem_write(STUB, bytes.fromhex("4E714E714E71"))  # nops; stop at RET
         self.lst = lst
+        self.fight_opt = 0                              # FightOpt for FightRoll92's FightNow (0 On, 3 NHL 92, 4 Arcade)
+        self.fight_opt_addr = None                      # (RAM offset, set by load_rom_lst from the listing)
         self._rand = 0
         self._hook_rand = None
         rd = lst.by_name.get("randomd0")
@@ -146,6 +148,8 @@ class M68kHarness:
     def run_roll92(self, pl: Players, rand_raw: int) -> bool:
         self.ram.w16(RAM_OFF_OptPen, 0)
         a3, a2 = self.ram.fill_players(pl)
+        if self.fight_opt_addr is not None:
+            self.ram.w16(self.fight_opt_addr, self.fight_opt)
         self._rand = rand_raw & 0xFFFF
         _, p3, p2 = self._run_routine("FightRoll92", a2, a3)
         pl.pf2fight_a3, pl.pf2fight_a2 = p3, p2
@@ -163,7 +167,7 @@ class M68kHarness:
         return pl.pf2fight_a3 != 0
 
     def hybrid_start(self, pl: Players, chk_cnt: int, rand_raw: int) -> bool:
-        """FightStyle 2 ROM path: NHL 93 SetInst pair then FightRoll92 (port mode 3)."""
+        """On / Arcade ROM path: NHL 93 SetInst pair then FightRoll92 (port mode 3 / 4; set fight_opt 0 / 4)."""
         need = max(0, 0x28 - chk_cnt)
         need = (need >> 2) + 0xA
         pl.pf2fight_a3 = pl.pf2fight_a2 = 0
@@ -232,4 +236,6 @@ def load_rom_lst(rom_path: Path, lst_path: Path) -> M68kHarness:
     rom = rom_path.read_bytes()
     if len(rom) & 1:
         rom += b"\xff"
-    return M68kHarness(rom, Listing(lst_path))
+    h = M68kHarness(rom, Listing(lst_path))
+    h.fight_opt_addr = _lst_ram_syms(lst_path).get("FightOpt")
+    return h
