@@ -46,8 +46,11 @@ Stars of the Game box is up. That fight is kept (Abdul 2026-12-15: "you can get 
 actually fun and i want to leave it in, but the 3 stars banner has to disappear or be out of the way, and there should
 be no penalty called"), with:
 
-- no penalty: no fighting major (`.sf`), no instigator minor (`FightSetInst`, `FightInst92`), so no penalty screen and
-  nothing in the box score;
+- no penalty call: no fighting major (`.sf`), no instigator minor (`FightSetInst`, `FightInst92`), so no referee, box or
+  penalty screen. In a season game (`GameFlags` bit 3, with the season mod) or a playoff game (Play Mode 1-3) the penalties
+  are still tracked (Abdul 2026-12-15: "in season/playoff mode for end of game fights the penalties should be tracked, but
+  again shouldn't have the penalty scene play out"): `FightPen` writes them to the penalty summary (`PenSum`), the team's
+  penalties and minutes and the player's PIM, as `InProgress` logs a penalty. In any other game nothing is recorded;
 - no injury: the loser falls;
 - the game waits for the fight (`PenCntDwn` held at `$7FFF` until the loser falls, then the 60 frames), then ends as before
   (a fight that starts right at the horn is held too, though the game's own end of game call sets `PenCntDwn` after it);
