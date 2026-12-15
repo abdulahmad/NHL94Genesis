@@ -15,5 +15,6 @@
   },
   "patchWith": {
     "deluxetitle": "src-deluxe.patch"
-  }
+  },
+  "recommended": true
 }
