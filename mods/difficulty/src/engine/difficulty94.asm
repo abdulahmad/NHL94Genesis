@@ -967,8 +967,19 @@ DfPageChange						;the page's row DfRow by d2 (+1 / -1)
 	bne.s	.nstep
 	bra.w	DfChangeOption			;the step (and the battery)
 .nstep	cmp.b	#1,d0
-	bne.s	.addon
-	lea	(DfCus).w,a1			;a Custom value: -10 ... +10, and the step Custom
+	bne.w	.addon
+	cmpi.w	#DF_CUSTOM,(DfStep).w	;from a step: Custom starts from that step's values (Blended)
+	beq.s	.sd
+	movem.l	d0-d1/a1,-(sp)
+	lea	(DfCus).w,a1
+	moveq	#11,d1
+.sl	move.w	d1,d0
+	bsr.w	DfShown
+	move.b	d0,0(a1,d1.w)
+	dbf	d1,.sl
+	clr.w	(DfFlat).w
+	movem.l	(sp)+,d0-d1/a1
+.sd	lea	(DfCus).w,a1			;a Custom value: -10 ... +10, and the step Custom
 	move.b	0(a1,d1.w),d0
 	add.b	d2,d0
 	cmp.b	#10,d0
@@ -979,9 +990,9 @@ DfPageChange						;the page's row DfRow by d2 (+1 / -1)
 	bsr.w	DfRefresh				;a0 = this play mode's step byte
 	cmpi.w	#1,(OptPlayMode).w
 	beq.s	.w						;(Continue Playoffs: the run's step stays)
-	move.b	#DF_CUSTOM,(a0)
-	move.w	#DF_CUSTOM,(DfStep).w
-	moveq	#DF_CUSTOM,d0
+	bsr.w	DfMatch					;Custom, or the step these values are (Blended)
+	move.b	d0,(a0)
+	move.w	d0,(DfStep).w
 	bsr.w	DfSetCpu
 .w	bra.w	DfWrite
 .addon	moveq	#1,d2					;an add-on: On / Off
@@ -993,6 +1004,67 @@ DfPageChange						;the page's row DfRow by d2 (+1 / -1)
 	beq.w	DfRefChange
 	bra.w	DfScaleChange
 .x	rts
+
+DfShown								;d0.w = a Custom row's DfCus byte number: d0.b = its value as shown: Custom: the page's;
+									;a step 2 ... 10: what the step is in Custom's Blended terms (the computer's groups
+									;+step, yours -step, its leans the step's own: DfCusCurve row v is step v's); else
+									;0. Keeps every other register
+	movem.l	d1/a1,-(sp)
+	move.w	(DfStep).w,d1
+	cmp.w	#DF_CUSTOM,d1
+	bne.s	.st
+	lea	(DfCus).w,a1
+	move.b	0(a1,d0.w),d0
+	bra.s	.x
+.st	bsr.s	DfEquiv
+.x	movem.l	(sp)+,d1/a1
+	rts
+DfEquiv								;d0.w = a Custom row's DfCus byte number, d1.w = a step 0 ... 10: d0.b = that row's
+									;value for the step (DfShown). Keeps every other register
+	movem.l	d1/a1,-(sp)
+	cmp.w	#2,d1
+	bhs.s	.go
+	moveq	#0,d0
+	bra.s	.x
+.go	cmp.w	#4,d0
+	blo.s	.cpu
+	cmp.w	#8,d0
+	bhs.s	.you
+	lsl.w	#4,d1
+	lea	DfTable(pc),a1
+	adda.w	d1,a1
+	move.b	0(a1,d0.w),d0
+	bra.s	.x
+.cpu	move.b	d1,d0
+	bra.s	.x
+.you	move.b	d1,d0
+	neg.b	d0
+.x	movem.l	(sp)+,d1/a1
+	rts
+
+DfMatch								;d0.w = the step the Custom values stand for: 1 Human-like if all 0, a step 2 ... 10
+									;whose DfEquiv values they are (Blended only), else DF_CUSTOM
+	movem.l	d1-d2/a1,-(sp)
+	lea	(DfCus).w,a1
+	moveq	#1,d1
+.st	moveq	#11,d2
+.v	move.w	d2,d0
+	bsr.w	DfEquiv
+	cmp.b	0(a1,d2.w),d0
+	bne.s	.no
+	dbf	d2,.v
+	cmp.w	#1,d1
+	beq.s	.hit
+	tst.w	(DfFlat).w
+	beq.s	.hit
+.no	addq.w	#1,d1
+	cmp.w	#DF_TOP,d1
+	bls.s	.st
+	moveq	#DF_CUSTOM,d0
+	bra.s	.x
+.hit	move.w	d1,d0
+.x	movem.l	(sp)+,d1-d2/a1
+	rts
 
 DfPageRows							;every row of the page: its label and value cyan, the cursor's row yellow
 	movem.l	d0-d7/a0-a2,-(sp)
@@ -1023,13 +1095,13 @@ DfPageRows							;every row of the page: its label and value cyan, the cursor's 
 	bra.s	.pr
 .v1	cmp.b	#1,d1
 	bne.s	.v2
-	lea	(DfCus).w,a1			;a Custom value: "+3", "-10", "0", padded
-	move.b	0(a1,d0.w),d0
+	bsr.w	DfShown					;a Custom value (or the step's own): "+3", "-10", "0", padded
 	ext.w	d0
 	move.b	#' ',d1
 	tst.w	d0
 	beq.s	.s
 	move.b	#'+',d1
+	tst.w	d0						;(the move above set the flags on '+')
 	bpl.s	.s
 	move.b	#'-',d1
 	neg.w	d0
