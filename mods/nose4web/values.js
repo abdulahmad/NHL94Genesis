@@ -25,15 +25,18 @@ module.exports = function values(dir) {
         const v = parseInt(raw, 10);
         const file = path.join(src, e.file);
         let t = fs.readFileSync(file, 'latin1');
+        // (a Windows checkout has CRLF line ends: match and write "find"/"to" with the file's own line ends)
+        const eol = (s) => (t.includes('\r\n') ? s.replace(/\r?\n/g, '\r\n') : s);
+        const find = eol(e.find);
         const want = e.count || 1;
-        const parts = t.split(e.find);
+        const parts = t.split(find);
         if (e.optional && parts.length === 1) continue;   // ("optional": already changed by another mod, e.g. the fight mod's rtss21)
         if (parts.length - 1 !== want) {
             console.error(`${name}: modsrc/${e.file}: "${e.find.trim()}" is there ${parts.length - 1} times, not ${want} (another mod changed it?)`);
             process.exit(1);
         }
         const m = e.map ? e.map[raw] : undefined;   // (a value of its own for each choice: {m})
-        const to = e.to.replace(/\{m\}/g, String(m)).replace(/\{v\}/g, String(v)).replace(/\{h2\}/g, v.toString(16).toUpperCase().padStart(2, '0'))
+        const to = eol(e.to).replace(/\{m\}/g, String(m)).replace(/\{v\}/g, String(v)).replace(/\{h2\}/g, v.toString(16).toUpperCase().padStart(2, '0'))
             .replace(/\{h\}/g, v.toString(16).toUpperCase()).replace(/\{nh\}/g, ((-v) & 0xFFFF).toString(16).toUpperCase());
         t = parts.join(to);
         fs.writeFileSync(file, t, 'latin1');
