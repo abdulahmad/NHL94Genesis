@@ -388,7 +388,8 @@ MODS += [
 FODOTS_ASM = f""";{T}nose4webfodots: every faceoff on one of the nine dots (mods/nose4web/fodots). Our own code.
 ;{T}After a goal: centre ice (the cartridge's own). After a penalty: the end zone dot of the penalised player's own end,
 ;{T}on the side the puck was. Any other stoppage: the nearest of the four neutral zone dots or the four end zone dots.
-;{T}Dots: end zones x +-70, y +-206; neutral zone x +-70, y +-65 (the cartridge's own .xspot/.yspot and .nux/.nuy).
+;{T}Dots: end zones x +-70, y +-206; neutral zone x +-70, y +-65 (the cartridge's own .xspot/.yspot and .nux/.nuy); with
+;{T}fospots the painted dots' (x +-72, y +-208 and +-72): FOSPOTS is 1.
 
 N4WFoDots{T}{T}{T}{T}{T}{T}{T};Stop4Pen: d0/d1 = the cartridge's spot (x clamped, sign kept), a0 = entry +2.
 {T}{T}{T}{T}{T}{T}{T}{T}{T};Stores fox/foy
@@ -405,7 +406,7 @@ N4WFoDots{T}{T}{T}{T}{T}{T}{T};Stop4Pen: d0/d1 = the cartridge's spot (x clamped
 {T}ext.w{T}d2
 {T}asl.w{T}#scsize,d2
 {T}movea.w{T}#(SortCords-M68K_RAM),a1
-{T}move.w{T}#$CE,d1
+{T}move.w{T}#$CE+2*FOSPOTS,d1
 {T}btst{T}#pfgoal,pflags(a1,d2.w){T};shoots at the top goal: his own end is the bottom
 {T}beq.s{T}.side
 {T}neg.w{T}d1
@@ -415,12 +416,12 @@ N4WFoDots{T}{T}{T}{T}{T}{T}{T};Stop4Pen: d0/d1 = the cartridge's spot (x clamped
 {T}bpl.s{T}.ay
 {T}neg.w{T}d2
 .ay
-{T}cmpi.w{T}#136,d2{T}{T}{T}{T};halfway between 65 and 206
+{T}cmpi.w{T}#136+4*FOSPOTS,d2{T}{T};halfway between 65 and 206 (fospots: 72 and 208)
 {T}blt.s{T}.nz
-{T}move.w{T}#$CE,d2
+{T}move.w{T}#$CE+2*FOSPOTS,d2
 {T}bra.s{T}.sy
 .nz
-{T}moveq{T}#$41,d2
+{T}moveq{T}#$41+7*FOSPOTS,d2
 .sy
 {T}tst.w{T}d1
 {T}bpl.s{T}.py
@@ -430,10 +431,10 @@ N4WFoDots{T}{T}{T}{T}{T}{T}{T};Stop4Pen: d0/d1 = the cartridge's spot (x clamped
 .side{T}{T}{T}{T}{T}{T}{T}{T};x: the dot on the puck's side
 {T}tst.w{T}d0
 {T}bmi.s{T}.l
-{T}moveq{T}#$46,d0
+{T}moveq{T}#$46+2*FOSPOTS,d0
 {T}bra.s{T}.store
 .l
-{T}moveq{T}#-$46,d0
+{T}moveq{T}#-$46-2*FOSPOTS,d0
 .store
 {T}move.w{T}d0,(fox).w
 {T}move.w{T}d1,(foy).w
@@ -448,12 +449,12 @@ HYBRID_ASM = f""";{T}nose4webhybridicing: hybrid icing (mods/nose4web/hybridicin
 
 N4WHybridIcing{T}{T}{T}{T}{T}{T};PuckIChk, the puck past the goal line outside the crease width
 {T}movem.l{T}d0-d7/a0-a3,-(sp)
-{T}move.w{T}#$46,d4{T}{T}{T}{T};the dot: x +-70 on the puck's side, y +-206 at this end
+{T}move.w{T}#$46+2*FOSPOTS,d4{T}{T};the dot: x +-70 on the puck's side, y +-206 at this end (fospots: 72, 208)
 {T}tst.w{T}(puckx).w
 {T}bpl.s{T}.dx
 {T}neg.w{T}d4
 .dx
-{T}move.w{T}#$CE,d5
+{T}move.w{T}#$CE+2*FOSPOTS,d5
 {T}tst.w{T}(pucky).w
 {T}bpl.s{T}.dy
 {T}neg.w{T}d5
