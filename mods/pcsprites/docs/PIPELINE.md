@@ -97,7 +97,7 @@ Run each step from `mods/pcsprites/tools`. The times are from a cloud run.
 | 4 | `python3 lgpal.py LEAGUE_DIR` (only for `PCS_SET=current`) | `league.inc`, `league.bin` (the expansion mod's `LEAGUE_DIR`; the C port's `build/romleague ROM SET OUT_DIR` makes them) | `lgpal.json`: each team's cartridge home and away palettes | 1 s |
 | 5 | `python3 rom.py` | all of the above, the cartridge's graphics, the PPV banks, the league folder, `PCS_CHOICES` | `PCS_OUT`: the `pcs*` files below, plus `layout3_<MAXP>.pkl` (a cache) in the work folder | 1-2 min |
 
-Step 5 runs `gen7.py`, `box.py`, `anthem7.py` and `fo7.py` in one Python (they use gen7's templates), then `geom.py`, `lut7.py` and
+Step 5 runs `gen7.py`, `box.py`, `benchup.py`, `anthem7.py` and `fo7.py` in one Python (they use gen7's templates), then `geom.py`, `lut7.py` and
 `folut6.py`. You can run those last three again on their own (each reads what gen7 wrote to `PCS_OUT`).
 
 ### Step 5's settings (environment)
@@ -138,6 +138,7 @@ explains what each data file is for in the ROM.
 | `pcsclut.bin`, `pcscrest.bin` | crest cell -> colour slot per jersey, crest maps per frame |
 | `pcsfold.bin`, `pcsfolut.bin` | the face-off close-up's joint home/visitor slot table (the prebuild indexes it as `pcsfoix.bin`: a byte per team pair naming one of the distinct 32-byte groups; 2026-27 Current 43,808 -> 5,626 bytes) |
 | `pcsbox.bin`, `pcsboxc.bin`, `pcscrowd.bin` | the penalty box men in each template, their crest map, the box men's crowd frame table |
+| `pcsbnup.bin`, `pcsbnups.bin`, `pcsbnupl.bin` | the stand-up bench men (arena animations 6 and 7, `benchup.py`): the cartridge's 50 tiles in each template, the frames' pieces (tile = load index), each frame's tile runs (side, first tile, count) |
 | `pcsalts.bin`, `pcsjname.bin`, `pcsjkeys.json` | the jersey selector: alternates per team (other seasons' after the league's own, `PCS_ANY_SEASON`), names ("Remix" for Hometown Remix, "Away 2025-26"), the jersey keys |
 | `pcsanthem.bin`, `pcsalut.bin`, `pcsacrest.bin` | the selector's anthem skater: NHL 95 PC's anthem frame 369 through each template (480 bytes each), per jersey its two halves' templates, and the frame's crest pixels (coloured per jersey from `pcsclut.bin`) |
 | `pcsfo.bin`, `pcsfocr.bin` (`pcsfocr0.bin` without rink colours), `pcsforink.bin` and `pcsforkxy.bin` (the rink crest sprite's tiles and place), `pcsfomap.bin`, `pcsfopak.bin` | the face-off close-up (`fo7.py`, the pcsfaceoff mod): FaceOff.anim's player frames 1-6 in NHL 95 PC's jersey parts (`tools/faceoff-parts.json`, Abdul's approved map) through every template (151 tiles each), each jersey's crest pixels (the league's logo art: `art/logos/source/jersey/TEAM_<jersey>.png`, else `dark/TEAM_altN.png` for an alternate, else `rgba/` or `dark/TEAM.png` by the jersey's brightness; the 1993-94 set: the look's `art/crests/1993-94_TEAM.png`; fitted to 10 x 8, turned 40 degrees, only on jersey and yoke pixels), each tile's place in a block, and the same-hand packing |
@@ -164,7 +165,7 @@ explains what each data file is for in the ROM.
 | `fallback2.py` | step 3: base choice and fallbacks |
 | `lgpal.py`, `setcfg.py` | step 4 and the set's teams and cartridge palettes |
 | `ppv.py`, `gen.py`, `gen2.py`, `purify.py` | PPV banks, the cartridge's frames and sprite layout, slot assignment, the template palette clean-up (yoke and pants never share a slot; stripe rows) |
-| `gen7.py`, `box.py`, `anthem7.py`, `fo7.py`, `geom.py`, `lut6.py`, `lut7.py`, `folut6.py`, `names.py` | step 5 |
+| `gen7.py`, `box.py`, `benchup.py`, `anthem7.py`, `fo7.py`, `geom.py`, `lut6.py`, `lut7.py`, `folut6.py`, `names.py` | step 5 |
 | `focrest.py` | the face-off crests alone (`pcsfocr.bin`, `pcsfocr0.bin`, `pcsforink.bin`, `pcsforkxy.bin`, `pcsfocrf.bin`) from step 5's jersey tables, no disc: `python3 mods/pcsprites/tools/focrest.py` (same environment as `rom.py`; `freshness.js` runs it when there is no disc) |
 | `rom.py` | runs step 5 |
 

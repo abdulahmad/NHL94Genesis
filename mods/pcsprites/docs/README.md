@@ -69,6 +69,16 @@ Rows 0-4 and 8 have their own tiles (19 a bench), so one man moves alone. RAM `P
 that overwrites a copy has it redone at its XIceHold copy (PcsBenchFixHold, after XIceFree). Shot blocks are in the data, no game code
 uses them yet. Real carts that mirror backup RAM up to $3FFFFF would hide the banks while backup RAM is mapped.
 
+Stand-up bench men (arena animations 6 and 7: a face-off by the benches, a check into one): NHL 95 PC has no standing
+bench men, so these are the cartridge's own 50 tiles (`NHLPALogoMap+$32DA`) with each pixel given a PC colour number by
+`tools/benchup.py` (skin, helmet in the head, jersey, yoke at the neck, arm stripes, pants, stick, blade; hand fixes in
+`tools/benchup-map.json`), then through every template (pcsbnup.bin, 50 tiles each). With the PC benches built
+(`PcsBnOK`), PcsArenaAnim (setvideo, in place of its `jsr AddArenaAnimSprite`) points `arenaspritelist` at PcsBuJim once
+RunArenaAnim has loaded the cartridge's tiles, and on each new frame puts that frame's tiles (44 at most, frame 7) on the DMA
+list from the home and visitors' templates into the stock 50-char slot (pcsbnupl.bin: at most 15 runs a frame; pcsbnups.bin:
+the pieces, tile = load index). The stock routine then draws them (same frames, timing and RNG; nothing in a reverse angle or
+instant replay, as the cartridge). Measured: 21 DMA list entries at most (of 140) during the animation.
+
 ## The prebuild
 
 `pcsprites.js` (the prebuild) makes nothing: it checks that `output/pcs/` holds every data file above and stops the build,

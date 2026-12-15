@@ -18,6 +18,16 @@ PcsBox								;the penalty box men: per template 14 chars (side view 2 x 4, fron
 PcsBoxC								;the front view's crest map: crest cell + 1 a pixel (0 = the template's pixel)
 	incbin	..\output\pcs\pcsboxc.bin
 	even
+PcsBuJim							;the stand-up bench men's sprite list as a .map.jim header (PcsArenaAnim), then their
+	dc.l	0,PcsBuS-PcsBuJim		;pieces per frame (tile = the load index), each frame's tile runs, and the tiles
+PcsBuS								;per template (50 each): tools/benchup.py
+	incbin	..\output\pcs\pcsbnups.bin
+PcsBuL
+	incbin	..\output\pcs\pcsbnupl.bin
+	even
+PcsBnup
+	incbin	..\output\pcs\pcsbnup.bin
+	even
 	if	PcsTabHigh				;the jersey tables past the pool (a league cartridge: room below 2 MB is short)
 	include	..\output\pcs\pcstabs2.asm
 	if	(*>$300000)&(MEASURE=0)&(PCS4MB=0)	;(not in tools/build.js lowFill's measuring assemble)

@@ -56,7 +56,12 @@ diff -r -U2 a/src/engine/video94.asm b/src/engine/video94.asm
 +dodmalist_0
  	movea.l	(DMAlistend).w,a6
  	cmpa.l	#DMAList,a6
-@@ -117,3 +119,4 @@
+@@ -113,7 +115,8 @@
+ 	bsr.w	showclock
+ 	bsr.w	showzam
+-	jsr	(AddArenaAnimSprite).l
++	jsr	(PcsArenaAnim).l		;pcsprites mod: AddArenaAnimSprite, the men standing up at the benches in PC colours
+ 	bsr.w	showcrowd
  	bsr.w	showref
  	jsr	(Crowd_Noise).l
 +	jsr	(PcsBenchAnim).l		;pcsprites mod: the benches' men move
