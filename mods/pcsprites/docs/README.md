@@ -41,6 +41,11 @@ season mod there is no selector (each side wears its own jersey).
 
 1-844 the cartridge's frames, 845-856 NHLPA 93's bleeding frames (fight mod), 857-912 NHL 95 PC's shot blocks.
 With the fight mod its own frame numbers (1 the gloves on the ice, 2-24 fights, 25+ bleeding) are turned back into these.
+Ice spray and the Stanley Cup: the cartridge draws them as pieces of their own in palette line 0 (the rink's), not in the
+team's colours. The data does the same with NHL 95 PC's pictures (`gen7.py` `ICE` / `CUP`): the PC's fixed spray greys
+(20-22) in the scrape stops (145-160) and the goalie's glove saves (535-538, and the goalie's ready frames that have one),
+and the Cup's greys (16-22, frames 217-224), are cut into line 0 pieces in the cartridge's own spray colours (white, ice
+blue, light grey) within the player's 20 chars. `PCS_RINKLAYER=0` makes the data without it.
 
 ## SSF2
 

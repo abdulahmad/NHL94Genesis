@@ -53,10 +53,12 @@ The 26 files in `logos/` are made in two steps. Nothing but the 16 x 16 results 
 | # | Command | Reads | Writes |
 | --- | --- | --- | --- |
 | 1 | `python3 mods/scorebox92/tools/fetchLogos.py OUT` (needs `pip install cairosvg pillow numpy` and network access) | nhl.com's standings of 1994-03-01 (`api-web.nhle.com`), which name each team's logo that season, and those SVGs (`assets.nhle.com`; the dark-background one where nhl.com has one in more than one colour) | `OUT/1993-94_TEAM.png`: each logo full colour, 96 x 96, clear round it (rendered 1024 wide, the trademark marks cleared, fitted into 92 x 92 at 8 times the size, averaged 8 x 8 in linear light); `OUT/svg/` caches the downloads |
-| 2 | `node mods/scorebox92/scoreBox92.js --logos OUT` | `OUT/1993-94_TEAM.png` (or `OUT/TEAM.png`; any size, transparent background) | `logos/TEAM.png`: `crestShrink` (step 1 above; not step 2), opaque over black, 16 x 16 RGBA, written by `png.js` `writePng` |
+| 2 | `node mods/scorebox92/scoreBox92.js --logos OUT` | `OUT/1993-94_TEAM.png` (or `OUT/TEAM.png`; any size, transparent background) | `logos/TEAM.png`: `boxLogo` (`crestShrink` then `firmUp`, as every league logo; since 2026-12-15, was `crestShrink` alone), opaque over black, 16 x 16 RGBA, written by `png.js` `writePng` |
 
 Checked 2026-12-08: step 1 gives the same 96 x 96 PNGs byte for byte as the ones the logos were first made from, and step 2
-gives today's 26 `logos/*.png` byte for byte. The all-star teams' logos are not in `logos/`: the build takes them from the
+gave the 26 `logos/*.png` of then byte for byte. 2026-12-15 (Abdul: the 1993-94 logos looked muddy next to the current
+league's) they were made again with `boxLogo` from the same 96 x 96 PNGs (NHLClassic `classic/look/art/crests/1993-94_TEAM.png`
+are those files). The all-star teams' logos are not in `logos/`: the build takes them from the
 cartridge's own setup screen logo (`cartLogo`, no rim).
 
 ## In the ROM

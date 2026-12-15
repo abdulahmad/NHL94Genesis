@@ -11,7 +11,7 @@
 
 ;	RAM, in the stack's far end (shared with the C port and the season mod's SEASON SETUP: docs in mods/fight/README.md)
 FightAvail	equ	PALflag+$680		;word: nonzero = this game has fighting (the menus show a Fighting line)
-FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 Hybrid (On), 1 Off, 2 NHLPA 93, 3 NHL 92
+FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 On, 1 Off, 2 NHLPA 93, 3 NHL 92, 4 Arcade (0 was Hybrid)
 FightHorn	equ	PALflag+$684		;word: after the final horn (FightStarsBox): bit 0 the Stars of the Game box is off, bit 1 a
 									;fight that started after the horn has no loser yet (it holds the game)
 
@@ -31,25 +31,38 @@ FightChangeOption					;setuplines: the Fighting line, d2 = the step (0: keep it 
 	move.w	#FightStyleStart,(FightOpt).w
 .had	move.w	#1,(FightAvail).w
 	move.w	(FightOpt).w,d0
-	add.w	d2,d0
-	andi.w	#3,d0					;Hybrid / Off / NHLPA 93 / NHL 92: either way wraps
-	move.w	d0,(FightOpt).w
+	cmpi.w	#4,d0
+	bls.s	.in
+	clr.w	d0						;(out of range: On)
+.in	add.w	d2,d0
+	bpl.s	.pos
+	moveq	#4,d0					;On / Off / NHLPA 93 / NHL 92 / Arcade: either way wraps
+.pos	cmpi.w	#4,d0
+	bls.s	.set
+	clr.w	d0
+.set	move.w	d0,(FightOpt).w
 	move.w	(sp)+,d0
 	rts
 
 FightValues							;the Fighting line's values (FightOpt), as User Records' Strings
-	String	'Hybrid              '
+	String	'On                  '
 	String	'Off                 '
 	String	'NHLPA 93            '
 	String	'NHL 92              '
+	String	'Arcade              '
 
-FightNow							;d0 = this game's fight style from the Fighting line: 0 NHL 93's, 1 NHL 92's, 2 hybrid
+FightNow							;d0 = this game's fight style from the Fighting line: 0 NHL 93's, 1 NHL 92's, 2 On
+									;(either way, NHL 92's a third as often), 3 Arcade (either way in full, NHL 92's
+									;fights leave 93's check counts; what Hybrid was). Abdul 2026-12-15
 	move.w	(FightOpt).w,d0			;(FightOpt 1, Off, gives 2: callers test Off first)
-	andi.w	#3,d0
-	move.b	.t(pc,d0.w),d0
+	cmpi.w	#4,d0
+	bls.s	.in
+	clr.w	d0
+.in	move.b	.t(pc,d0.w),d0
 	ext.w	d0
 	rts
-.t	dc.b	2,2,0,1
+.t	dc.b	2,2,0,1,3
+	even
 
 ;	---- the animations (frames93.asm), each: 8 direction offsets, the attribute word (0), the frame / time lists.
 ;	Directions 0-2 take the first list, 3-7 the second (one list: all of them)
@@ -297,6 +310,7 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	btst	#pf2fight,(puckx+pflags2).w
 	bne.w	FightRts
 	movem.l	d0-d4/a0-a3,-(sp)
+	moveq	#0,d4					;d4 = 1: the fight is NHL 92's roll's (Arcade keeps 93's check counts then)
 	movea.w	#(puckx-M68K_RAM),a0
 	move.w	assnum(a0),d0
 	cmpi.b	#pfaceoff,asslist(a0,d0.w)
@@ -344,15 +358,21 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	and.w	position(a2),d0			;such as a centre and a defenceman). Knocked down players and the checks
 	beq.w	.ex						;after the whistle ($100 each) start most of 92's fights
 	bsr.w	FightRoll92
-	bne.w	.fight
-	bra.w	.ex
+	beq.w	.ex
+	moveq	#1,d4
 .fight
-	clr.w	(ChkCnt).w
+	tst.w	d4						;Arcade: a fight NHL 92's way leaves NHLPA 93's check counts (Abdul 2026-12-15: "in
+	beq.s	.reset					;Arcade, 92 fights shouldn't reset the 93 check count")
+	bsr.w	FightNow
+	cmpi.w	#3,d0
+	beq.s	.kept
+.reset	clr.w	(ChkCnt).w
 	moveq	#$19,d0					;26 players per team
 	movea.w	#(tmstruct+pchecks-M68K_RAM),a0	;check count per player
 .clr	clr.b	tmsize(a0)			;away team
 	clr.b	(a0)+					;home team
 	dbf	d0,.clr
+.kept
 	addi.w	#$3E8,(Crowdlevel).w	;add 1000
 	addi.w	#$23,(CwdExciteLvl).w
 	bclr	#sfspdir,(sflags).w
@@ -510,6 +530,14 @@ FightRoll92							;NHL 92's start of a fight (hockey.asm checkfight; the C port'
 	add.w	impact(a2),d1
 	cmp.w	d1,d0
 	bhi.w	.no						;roll > the two impacts: no fight
+	bsr.w	FightNow				;On: a third as often (Abdul 2026-12-15: "reduce 92 fights to about 1/3rd as often")
+	cmpi.w	#2,d0
+	bne.s	.go
+	moveq	#3,d0
+	jsr	(randomd0).l
+	tst.w	d0
+	bne.w	.no
+.go
 	bset	#pf2fight,pflags2(a3)
 	bset	#pf2fight,pflags2(a2)
 	tst.w	(OptPen).w
@@ -556,51 +584,89 @@ FightInst92							;NHL 92's SetInst (hockey.asm): a3 in a shoulder check started
 	movea.l	a4,a3
 	rts
 
-FightSetPlayer						;hockey93.asm setd0player (94 has it as collide94.asm puckglue's .setd0player): give
-									;control of player d0 to a controller if his team is controlled (pads 3 and 4 too)
-	cmp.w	(c1playernum).w,d0
-	beq.w	FightRts
-	cmp.w	(c2playernum).w,d0
-	beq.w	FightRts
+FightSetPlayer						;a fighter's pad (hockey93.asm setd0player, changed Abdul 2026-12-15: "if you are player 3
+									;or player 4 and you start the fight, that it remains as your player ... if the computer
+									;starts a fight on your team and you have multiple players, it should probably randomize
+									;between who gets to actually fight"). d0 = the fighter. A pad that plays him keeps him
+									;(pads 3 and 4 too). Else every pad on his team (1-4; 93's gave him to pad 1 or 2 only)
+									;is a candidate, pads not playing their goalie first, and randomd0 picks one when there
+									;are several (with one, no number is drawn, as 93). The port's fight_give_pad. Keeps
+									;every register
+	movem.l	d0-d6/a0-a1,-(sp)
+	move.w	d0,d5					;d5 = the fighter
+	cmp.w	(c1playernum).w,d5
+	beq.w	.ex
+	cmp.w	(c2playernum).w,d5
+	beq.w	.ex
 	tst.w	(cont3team).w
-	beq.w	.cont4chk
-	cmp.w	(c3playernum).w,d0
-	beq.w	FightRts
-.cont4chk
-	tst.w	(cont4team).w
-	beq.w	.0
-	cmp.w	(c4playernum).w,d0
-	beq.w	FightRts
-.0	tst.w	(cont3team).w
-	bne.w	.1
-	tst.w	(cont4team).w
-	beq.w	.2
-.1	movem.l	d0/a3,-(sp)
-	asl.w	#7,d0
-	movea.l	#SortCords,a3
-	tst.w	position(a3,d0.w)
-	bne.w	.n
-	btst	#pfjoycon,pflags(a3,d0.w)
-	beq.w	.n
-	movem.l	(sp)+,d0/a3				;a goalie a pad plays: leave him
-	rts
-.n	movem.l	(sp)+,d0/a3
-.2	cmp.w	#6,d0
+	beq.w	.c4
+	cmp.w	(c3playernum).w,d5
+	beq.w	.ex
+.c4	tst.w	(cont4team).w
+	beq.w	.team
+	cmp.w	(c4playernum).w,d5
+	beq.w	.ex
+.team	cmp.w	#6,d5
 	slt	d1
 	ext.w	d1
 	addq.w	#2,d1					;d1 = 1 home (SCnum < 6), 2 visitors
-	move.w	(lastplayer).w,d2
-	cmp.w	(c2playernum).w,d2
-	beq.w	.3
-	cmp.w	(cont1team).w,d1
-	bne.w	.3
-	jmp	(setc1player).l
-.3	cmp.w	(cont2team).w,d1
-	bne.w	.4
-	jmp	(setc2player).l
-.4	cmp.w	(cont1team).w,d1
-	bne.w	FightRts
-	jmp	(setc1player).l
+	moveq	#0,d4					;d4 = the pass: 0 pads not on their goalie, 1 any
+.pass	moveq	#0,d2				;d2 = the candidates (bit k: pad k+1)
+	moveq	#0,d3					;d3 = how many
+	moveq	#0,d0					;d0 = k
+	lea	FightPads(pc),a1
+.k	movea.w	(a1)+,a0				;the pad's team
+	move.w	(a1)+,d6				;the pad's player word
+	cmp.w	(a0),d1
+	bne.w	.nx
+	tst.w	d4
+	bne.w	.add
+	movea.w	d6,a0
+	move.w	(a0),d6					;the pad's player
+	cmpi.w	#$B,d6
+	bhi.w	.add					;none
+	asl.w	#7,d6
+	movea.l	#SortCords,a0
+	tst.w	position(a0,d6.w)
+	beq.w	.nx						;on his goalie: not on the first pass
+.add	bset	d0,d2
+	addq.w	#1,d3
+.nx	addq.w	#1,d0
+	cmpi.w	#4,d0
+	blt.w	.k
+	tst.w	d3
+	bne.w	.pick
+	addq.w	#1,d4
+	cmpi.w	#2,d4
+	blt.w	.pass
+	bra.w	.ex						;no pad on his team: the computer fights
+.pick	moveq	#0,d0
+	cmpi.w	#1,d3
+	beq.w	.one
+	move.w	d3,d0
+	jsr	(randomd0).l			;d0 = 0 .. count - 1
+.one	moveq	#-1,d4
+.f	addq.w	#1,d4				;d4 = the d0-th candidate's k
+	btst	d4,d2
+	beq.s	.f
+	subq.w	#1,d0
+	bpl.s	.f
+	lea	FightPads(pc),a1
+	add.w	d4,d4
+	add.w	d4,d4
+	movea.w	2(a1,d4.w),a1			;a1 = his new pad's player word
+	move.w	(a1),d1					;the pad's old player
+	move.w	d5,d0
+	jsr	(restorepl).l			;the old one back to the computer, the fighter to the pad
+	move.w	d0,(a1)
+.ex	movem.l	(sp)+,d0-d6/a0-a1
+	rts
+
+FightPads							;FightSetPlayer: each pad's team and player words
+	dc.w	(cont1team-M68K_RAM),(c1playernum-M68K_RAM)
+	dc.w	(cont2team-M68K_RAM),(c2playernum-M68K_RAM)
+	dc.w	(cont3team-M68K_RAM),(c3playernum-M68K_RAM)
+	dc.w	(cont4team-M68K_RAM),(c4playernum-M68K_RAM)
 
 ;	---- logic93.asm
 

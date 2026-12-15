@@ -1,0 +1,10 @@
+{
+  "title": "Puck shadow in the players' shadow colour",
+  "code": "PUCKSHAD",
+  "section": "rink-players",
+  "source": "Our own",
+  "about": "The puck's shadow drawn in the players' ice shadow blue instead of the cartridge's pale pink (the rink palette's colour 8), which shows on white ice and beside white jerseys. Data only: the shadow's one 8 x 8 piece takes the team palette's shadow colour. No ROM space, no extra VRAM or CPU.",
+  "prebuild": "puckShadow.js",
+  "prebuildLast": true,
+  "recommended": true
+}

@@ -425,14 +425,14 @@ function build({ srcDir = path.join(ROOT(), 'modsrc'), league = null, out = path
 module.exports = { PAR_H32, crestShrink, boxLogo, keyColours, firmUp, snapTiles, ownColours, SWAP_HOME, SWAP_AWAY, pcsShown, rgbOf, LEVEL, SIZE, readJim, cartLogo, cartCrest, cartPalettes, leagueTeams, build, remakeLogos, CART };
 
 // remakeLogos(srcDir): logos/TEAM.png again from full-colour logos (srcDir/1993-94_TEAM.png or srcDir/TEAM.png, any size,
-// transparent background): crestShrink, opaque over black, 16 x 16 RGBA. The cartridge's 26 teams; the all-star teams
+// transparent background): boxLogo (crestShrink + firmUp, as league logos), opaque over black, 16 x 16 RGBA. The cartridge's 26 teams; the all-star teams
 // come from the cartridge itself. Returns the teams written.
 function remakeLogos(srcDir, outDir = path.join(__dirname, 'logos')) {
     const done = [];
     for (const t of CART.filter((x) => !x.startsWith('AS'))) {
         const f = [`1993-94_${t}.png`, `${t}.png`].map((n) => path.join(srcDir, n)).find((n) => fs.existsSync(n));
         if (!f) { console.log(`warning no full-colour logo for ${t} in ${srcDir}: logos/${t}.png left as it is`); continue; }
-        const p = readPng(fs.readFileSync(f)), rgb = crestShrink(p.rgba, p.width, p.height), rgba = new Uint8Array(16 * 16 * 4);
+        const p = readPng(fs.readFileSync(f)), rgb = boxLogo(p.rgba, p.width, p.height), rgba = new Uint8Array(16 * 16 * 4);
         for (let i = 0; i < 256; i++) { rgba.set(rgb.subarray(i * 3, i * 3 + 3), i * 4); rgba[i * 4 + 3] = 255; }
         fs.writeFileSync(path.join(outDir, `${t}.png`), writePng(16, 16, rgba));
         done.push(t);

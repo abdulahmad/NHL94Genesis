@@ -86,13 +86,16 @@ def setinst(need: int, pl: Players, mov: str) -> None:
 
 
 def roll92(pl: Players, mode: int, rand_raw: int) -> bool:
-    """Port 92 roll (mode 2 or 3). rand_raw is randomd0(range) before +64."""
+    """Port 92 roll (mode 2, 3 or 4). rand_raw is randomd0(range) before +64. Mode 3 (On) then lets a won roll start a
+    fight only when a second randomd0(3) is 0 (the harness's stub: the same draw reduced, rand_raw % 4)."""
     agg = (0x28 - pl.aggress_a3 - pl.aggress_a2) & 0xFFFF
     range_ = (agg << 7) & 0xFFFF
     r = rand_raw % (range_ + 1)  # (the harness's randomd0 stub: the same draw reduced to the range)
     roll = (r + 64) & 0xFFFF
     impact_sum = (pl.impact_a3 + pl.impact_a2) & 0xFFFF
     if roll <= impact_sum:
+        if mode == 3 and rand_raw % 4 != 0:
+            return False
         pl.pf2fight_a3 = 1
         pl.pf2fight_a2 = 1
         return True
@@ -117,7 +120,7 @@ def decide_start(
     *,
     rng: random.Random | None = None,
 ) -> bool:
-    """mode 1 = NHL 93, 2 = NHL 92, 3 = hybrid (port rules.fighting values)."""
+    """mode 1 = NHL 93, 2 = NHL 92, 3 = On (92's a third as often), 4 = Arcade (port fight_mode() values)."""
     pl.pf2fight_a3 = 0
     pl.pf2fight_a2 = 0
     fight = False
