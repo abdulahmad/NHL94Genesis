@@ -26,6 +26,9 @@ Sb92Load							;the two teams' logo tiles (current HomeTeam / VisTeam) to Sb92Ch
 	moveq	#1,d1					;visitors: their away logo
 	move.w	#Sb92Chars+4,d2
 	bsr.s	Sb92Logo
+	if	SB92COL
+	jsr	(Sb92ColOn).l			;the logos' own colours on their rows (mods/scorebox92colours)
+	endif
 	movem.l	(sp)+,d0-d2/a0
 	rts
 
