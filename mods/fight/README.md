@@ -39,6 +39,25 @@ players piled up at the boards), and the penalty shot's mark that keeps the cloc
 on, so the clock then ran through face-offs. NHL 92's roll also let a player who had just been hurt get up and fight.
 `proof.py --rom ... --lst ...` checks each case (below). The native port has the same tests (`mods/fight/fight.c`).
 
+## After the final horn
+
+NHL 92's way (the NHL 92 and Hybrid styles) lets two players start a fight after the game is over (`gmeog`), while the
+Stars of the Game box is up. That fight is kept (Abdul 2026-12-15: "you can get into a fight after the game, its
+actually fun and i want to leave it in, but the 3 stars banner has to disappear or be out of the way, and there should
+be no penalty called"), with:
+
+- no penalty: no fighting major (`.sf`), no instigator minor (`FightSetInst`, `FightInst92`), so no penalty screen and
+  nothing in the box score;
+- no injury: the loser falls;
+- the game waits for the fight (`PenCntDwn` held at `$7FFF` until the loser falls, then the 60 frames), then ends as before
+  (a fight that starts right at the horn is held too, though the game's own end of game call sets `PenCntDwn` after it);
+- `FightStarsBox` (from `FightAss`): the Stars of the Game box comes off (blank tiles where `ShowThreeStars` drew it)
+  while the two fight, and goes back up, with the same three stars and without the home win song, once the fight is
+  over. If the box was not up yet when the fight started, it is taken off the frame after `ShowThreeStars` draws it.
+  `FightHorn` (`PALflag+$684`): bit 0 while the box is off, bit 1 while a fight that started after the horn has no loser.
+
+The native port does the same (`mods/fight/fight.c`, `stars_box`).
+
 ## Style (the Fighting line, FIGHT_STYLE)
 
 The game setup menu's Fighting line picks how a fight starts for each game (Hybrid, NHLPA 93, NHL 92), as the C port's

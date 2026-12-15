@@ -12,6 +12,8 @@
 ;	RAM, in the stack's far end (shared with the C port and the season mod's SEASON SETUP: docs in mods/fight/README.md)
 FightAvail	equ	PALflag+$680		;word: nonzero = this game has fighting (the menus show a Fighting line)
 FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 Hybrid (On), 1 Off, 2 NHLPA 93, 3 NHL 92
+FightHorn	equ	PALflag+$684		;word: after the final horn (FightStarsBox): bit 0 the Stars of the Game box is off, bit 1 a
+									;fight that started after the horn has no loser yet (it holds the game)
 
 	include	..\Extracted\NHL94\Fight93\fight93.asm
 
@@ -390,6 +392,12 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	move.l	#pnothing,d0
 	jsr	(assinsert).l
 	st	(collflag).w
+	clr.w	(FightHorn).w
+	btst	#gmeog,(gmode).w		;after the final horn no fighting major holds the game: the fight does, until the
+	beq.w	.nh						;loser falls (FightChkHit: PenCntDwn 60), then the game's end goes on as before
+	move.w	#2,(FightHorn).w
+	move.w	#$7FFF,(PenCntDwn).w
+.nh
 	movea.l	(sp)+,a3
 .ex	movem.l	(sp)+,d0-d4/a0-a3		;restore registers
 	rts
@@ -408,8 +416,11 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 .aw	rts
 
 .sf	move.w	SCnum(a2),impactp(a3)	;start fight for a3 against a2
+	btst	#gmeog,(gmode).w		;after the final horn: no penalty (FightAfterHorn)
+	bne.w	.sfnp
 	move.l	#PenFighting,d0			;penalty $26
 	jsr	(AddPenalty2).l
+.sfnp
 	move.w	SCnum(a3),d0
 	bsr.w	FightSetPlayer
 	move.l	#afight,d0
@@ -455,6 +466,8 @@ FightSetInst						;hockey93.asm SetInst. d0 = fight rating a3 needs. Returns unl
 	bne.w	FightRts				;a3 was already fighting
 	tst.w	(OptPen).w
 	beq.w	FightRts
+	btst	#gmeog,(gmode).w		;after the final horn: no penalty
+	bne.w	FightRts
 	move.w	(HVcount).l,d0			;HV counter
 	andi.w	#3,d0
 	bne.w	FightRts				;3 of 4 times no penalty
@@ -516,6 +529,8 @@ FightRoll92							;NHL 92's start of a fight (hockey.asm checkfight; the C port'
 FightInst92							;NHL 92's SetInst (hockey.asm): a3 in a shoulder check started the fight: the instigator's
 									;penalty ($2A) to the first skater on a3's team (not a3) with no penalty, available.
 									;a3 is kept. Uses d0, a4
+	btst	#gmeog,(gmode).w		;after the final horn: no penalty
+	bne.w	FightRts
 	cmpi.w	#SPAshoulderchkl,SPA(a3)
 	beq.w	.chk
 	cmpi.w	#SPAshoulderchkr,SPA(a3)
@@ -641,6 +656,10 @@ FightPadInput							;fightinput: controller processing for fighting. d0 = the pa
 FightAss							;assfight (asstab afight): fighting logic. a3 = player, d7 = frames elapsed
 	btst	#pfalock,pflags(a3)		;check if animation lock
 	bne.w	FightRts
+	btst	#gmeog,(gmode).w		;after the final horn: the stars box off while they fight, back after
+	beq.w	.nhorn
+	bsr.w	FightStarsBox
+.nhorn
 	tst.w	(PenCntDwn).w			;fight over?
 	bmi.w	.nothing
 	bclr	#pfna,pflags(a3)		;clear new assignment
@@ -827,6 +846,7 @@ FightChkHit							;chkhit: a3 = player, a0 = opponent. When a3's frame changed: 
 	move.b	#PenFighting2,(a1)
 .nf	movem.l	(sp)+,a1
 	move.w	#$3C,(PenCntDwn).w		;60
+	bclr	#1,(FightHorn+1).w		;a loser: a fight after the horn no longer holds the game
 	move.w	#$FFFF,temp3(a0)
 	addi.w	#$258,(Crowdlevel).w	;600
 	addi.w	#$1E,(CwdExciteLvl).w
@@ -834,6 +854,8 @@ FightChkHit							;chkhit: a3 = player, a0 = opponent. When a3's frame changed: 
 	jsr	(randomd0).l
 	cmp.b	checking(a0),d0
 	bgt.w	.noinj
+	btst	#gmeog,(gmode).w		;after the final horn: no injury, the loser falls
+	bne.w	.noinj
 	move.w	#$B4,(PenCntDwn).w		;180: player is injured
 	bset	#pf2inj,pflags2(a3)
 	move.w	#SPAfinjuryM,d1
@@ -852,6 +874,68 @@ FightChkHit							;chkhit: a3 = player, a0 = opponent. When a3's frame changed: 
 	move.w	#SFXcrowdboo,(sp)
 .snd	jsr	(song).l
 	bra.w	.ex
+
+FightStarsBox						;FightAss after the final horn (gmeog). A fight then is for fun (Abdul 2026-12-15: "you can
+									;get into a fight after the game, its actually fun and i want to leave it in, but the 3 stars
+									;banner has to disappear or be out of the way, and there should be no penalty called"): no
+									;fighting major or instigator minor, no injury, and the Stars of the Game box (ShowThreeStars)
+									;is taken off while the fight goes on (PenCntDwn >= 0) and put back, with the same three stars
+									;(no song), once it is over. FightHorn: bit 0 while it is off; bit 1 (a fight that started
+									;after the horn, no loser yet) keeps PenCntDwn up: the end of game's own call can set it
+									;lower after the fight started
+	movem.l	d0-d5/a0-a4,-(sp)
+	btst	#1,(FightHorn+1).w
+	beq.w	.nhold
+	move.w	#$7FFF,(PenCntDwn).w	;no loser yet: the game waits
+.nhold	tst.w	(PenCntDwn).w
+	bmi.w	.back					;the fight is over
+	btst	#0,(FightHorn+1).w
+	bne.w	.ex						;already off
+	btst	#gmstars,(gmode).w
+	beq.w	.ex						;not up (yet: when ShowThreeStars draws it, the next frame takes it off)
+	bset	#0,(FightHorn+1).w
+	jsr	(printz).l				;where ShowThreeStars put it: blank tiles
+	String	CC_Font1Pri,2,$E
+	moveq	#$1C,d0
+	moveq	#9,d1
+	move.w	#$7FF,d2
+	jsr	(eraser).l
+	bra.w	.ex
+.back	bclr	#0,(FightHorn+1).w
+	beq.w	.ex						;not taken off
+	jsr	(printz).l				;ShowThreeStars' box again (setup94.asm), without its song
+	String	CC_Font1Pri,2,$E
+	moveq	#$1C,d0
+	moveq	#9,d1
+	jsr	(Framer).l
+	jsr	(printz).l
+	String	CC_Font1Pri,9,$10,'Stars of the Game',CC_Font1Pri,3,$F
+	movea.l	#Rinktilelist,a1
+	movea.w	#null,a2
+	adda.l	jimdata(a1),a1
+	moveq	#$D,d0
+	moveq	#$5B,d1
+	moveq	#6,d2
+	moveq	#4,d3
+	move.w	(rinkvrcset).w,d4
+	clr.w	d5
+	jsr	(dobitmap).l
+	jsr	(CalcStarScores).l
+	move.w	#$12,(printy).w
+	moveq	#2,d2					;3 stars
+.loop	jsr	(TakeTopStarScore).l	;a2 = team, d0 = player
+	move.w	#$1A,(printx).w
+	addq.w	#1,(printy).w
+	movea.l	tmdata(a2),a1
+	adda.w	Teamname(a1),a1
+	adda.w	(a1),a1
+	jsr	(print).l
+	jsr	(getname).l				;a1 = number and name of player d0
+	move.w	#3,(printx).w
+	jsr	(print).l
+	dbf	d2,.loop
+.ex	movem.l	(sp)+,d0-d5/a0-a4
+	rts
 
 FightClearMessageLine				;logic93.asm ClearMessageLine
 	jsr	(printz).l
