@@ -186,7 +186,16 @@ for j in load_jerseys():
     if c in seen: continue
     seen.add(c); pals.append(dict(n=j['name'] + ('' if j['src'] == '95pc' else '  [' + j['src'].split(':')[-1] + ']'), c=c))
 import review
-data = dict(sets=SETS, pals=pals, genpal=genpal, review=review.data())
+# Abdul's colour-zone names and the PC -> cartridge zone map (EA-NHL-Tools Sprite-Tagger data/colour_zone_map.json; the
+# cartridge's line colours 1-15 are its zones 33-47)
+zm = {}
+zf = os.path.join(paths.TOOLS, 'Sprite-Tagger', 'data', 'colour_zone_map.json')
+if os.path.exists(zf):
+    m = json.load(open(zf))
+    zm = dict(pcnames=m['names'].get('95PC', {}), gnames={str(k - 32): v for k, v in ((int(k), v) for k, v in m['names'].get('94G', {}).items()) if 33 <= k <= 47},
+              pc2g={k: (v['console'] - 32 if v.get('console') else None) for k, v in m['pc_to_genesis'].items()},
+              g2pc={str(int(k) - 32): v for k, v in m.get('reverse_priority', {}).get('genesis', {}).items()})
+data = dict(sets=SETS, pals=pals, genpal=genpal, review=review.data(), zones=zm)
 page = open(os.path.join(HERE, 'review', 'page.html')).read()
 open(OUT, 'w').write(page.replace('/*DATA*/null', json.dumps(data, separators=(',', ':'))))
 print(OUT, sum(len(s['items']) for s in SETS), 'pictures in', len(SETS), 'sets,', len(pals), 'palettes')
