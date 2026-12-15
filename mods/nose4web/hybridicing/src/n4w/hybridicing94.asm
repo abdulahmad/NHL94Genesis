@@ -12,12 +12,12 @@ N4WHybridIcing						;PuckIChk, the puck past the goal line outside the crease wi
 .hybrid
 	ENDIF
 	movem.l	d0-d7/a0-a3,-(sp)
-	move.w	#$46,d4				;the dot: x +-70 on the puck's side, y +-206 at this end
+	move.w	#$46+2*FOSPOTS,d4		;the dot: x +-70 on the puck's side, y +-206 at this end (fospots: 72, 208)
 	tst.w	(puckx).w
 	bpl.s	.dx
 	neg.w	d4
 .dx
-	move.w	#$CE,d5
+	move.w	#$CE+2*FOSPOTS,d5
 	tst.w	(pucky).w
 	bpl.s	.dy
 	neg.w	d5

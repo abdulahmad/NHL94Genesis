@@ -1,0 +1,20 @@
+{
+  "title": "Score box logos in their own colours",
+  "code": "SB92COL",
+  "section": "scoreboard",
+  "source": "Our own",
+  "about": "With NHL 92's score box: on the logos' rows a line interrupt puts each logo's own colours in 7 crowd colours nothing else there uses (the home logo 4, the visitors' 3), and puts the crowd's back below the box, so Florida keeps its navy and tan and Edmonton its navy and orange. The colours are picked at build for each team's logo. Three short line interrupts a frame (about 1 to 2 scanlines). The crowd's fans in those 7 colours on rows 182-207 take the logos' colours too.",
+  "needs": [
+    "scorebox92"
+  ],
+  "include": [
+    "scorebox92\\sb92col94.asm"
+  ],
+  "defines": {
+    "SB92COL": 1
+  },
+  "patchWith": {
+    "deluxetitle": "src-deluxe.patch"
+  },
+  "recommended": true
+}

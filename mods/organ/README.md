@@ -19,10 +19,10 @@ reads them:
 - Notes louder by pitch: the Hammond reads as loud as the cartridge's patch 11 on a level meter, but the cartridge patch is
   bright (one operator modulating the others) and the Hammond is close to pure tones, so to the ear (A-weighted level of a
   held note on the YM2612) it is quieter, more so for lower notes: 1.5 dB from C6 up, 3 dB at C5, 6 dB at C4, 10.5 dB at C3.
-  `louder` keys each organ note on that much louder (`LOUDER_STEPS`, steps of the driver's 0.75 dB attenuation) but not
-  past attenuation `$0A` (`LOUDEST_ATT`): louder than that, the Hammond's four carriers clip the chip's channel output.
-  So notes below about C4 get only part: `$3F`'s low C3 / C#3 notes (the ones Abdul heard too quiet) went from about
-  9 dB short of the cartridge to about 3.5 dB.
+  `louder` keys each organ note on that much louder (`LOUDER_STEPS`, steps of the driver's 0.75 dB attenuation), all the
+  way (`LOUDEST_ATT` 0): `$3F`'s low C3 / C#3 notes (the ones Abdul heard too quiet) match the cartridge. Below attenuation
+  `$0A` the Hammond's four carriers clip the chip's channel output a little on the lowest loud notes; Abdul compared a
+  clean cap at `$0A` (3.5 dB short at C3) and picked full bass (2026-12-14).
 - v2 (2026-12-14): the first fit only counted the tune's notes, so it missed tunes that key a frame's new notes on
   before the old ones off, and which voice a 6-note chord steals. 32 of the 72 tunes lost or swapped notes of their
   own (Abdul heard `$3F`'s quiet octaves at 4.1 s and 7.1 s; NHL9XStudio's Check notes lists them). With v2 none do

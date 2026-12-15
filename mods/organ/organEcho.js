@@ -30,10 +30,11 @@ const ORGAN_PATCH = 11;
 // above: the ends). The Hammond's level matches the cartridge's patch 11 on a level meter, but the cartridge's patch is
 // bright (one operator modulating the others) and the Hammond is close to pure tones, so to the ear (A-weighted level of
 // a held note on the YM2612, ymfm) the Hammond is quieter, the more the lower the note: 1.5 dB from C6 up, 3 dB at C5,
-// 6 dB at C4, 10.5 dB at C3 ($3F's low notes). The steps make up that difference, down to LOUDEST_ATT: the Hammond's four
-// carriers clip the YM2612's channel output (a harsh buzz) below attenuation $0A, so notes below about C4 get only part.
+// 6 dB at C4, 10.5 dB at C3 ($3F's low notes). The steps make up all of that difference (LOUDEST_ATT 0, Abdul's pick
+// "full bass" 2026-12-14): below attenuation $0A the Hammond's four carriers clip the YM2612's channel output a little,
+// so the lowest loud notes get some grit; $0A instead would keep them clean but about 3.5 dB short at C3.
 const LOUDER_STEPS = [21,20,20,19,18,18,17,17,16,15,15,14,14,13,13,12,12,11,11,10,10,9,9,9,8,8,7,7,7,6,6,6,5,5,5,4,4,4,4,3,3,3,3,3,3,3,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1];
-const LOUDEST_ATT = 0x0A;
+const LOUDEST_ATT = 0x00;
 const VELTAB = [0x1A, 0x18, 0x16, 0x14, 0x12, 0x10, 0x0E, 0x0C, 0x0A, 0x08, 0x06, 0x04, 0x03, 0x02, 0x01, 0x00];   // sound94.asm SetChannelVolume .veltab
 
 function parse(buf) {

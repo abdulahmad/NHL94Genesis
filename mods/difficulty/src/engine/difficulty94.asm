@@ -32,6 +32,7 @@ DfCus	equ	PALflag+$9D8		;16 bytes: the Custom page's values, -10 ... +10, laid o
 									;computer's Offence, Defence, Goalie, Speed, its leans Shoots, Hits, Reacts, Stars,
 									;then your Offence, Defence, Goalie, Speed; 4 spare)
 DfRow	equ	PALflag+$9E8		;word: the Difficulty page's cursor row
+DfScroll	equ	PALflag+$9EC		;word: the Difficulty page's list scroll (lines), 0 ... 2
 
 	IF SEASON
 DfSave	equ	SRLineData+$100		;battery: 6 free bytes after the playoff block (rosters keeps +6, +7)
@@ -825,6 +826,12 @@ DfIsLine							;Z set when menu line d7 is the Difficulty line (GameSetUp's, the
 	rts
 
 DF_ROWS	equ	17
+DF_YTOP	equ	8					;the scrolling rows' window (lines)
+DF_YBOT	equ	22
+DF_SCMAX	equ	2					;the most it scrolls: the last row's line (24) - DF_YBOT
+DF_YINFO	equ	24				;the info lines; the controls at 27
+DfMark	equ	$A000				;the scroll marks: white, as the setup menu's
+DfInfoA	equ	$A000				;the info lines: white
 
 DfRows								;each row: its y, its kind (0 the step, 1 a Custom value: its DfCus byte, 2 an
 									;add-on: its handler number), its label
@@ -893,7 +900,12 @@ DfPage								;the Difficulty page, until Start or B (the screen black on the wa
 	moveq	#7,d2
 	move.w	#DfHead,d3
 	bsr.w	DfText
+	lea	.t4(pc),a0				;the controls, at the bottom
+	moveq	#3,d1
+	moveq	#27,d2
+	bsr.w	DfText
 	clr.w	(DfRow).w
+	clr.w	(DfScroll).w
 	bsr.w	DfPageRows
 	move.w	#$18,(palcount).w		;fade in
 	bclr	#dfng,(disflags).w
@@ -948,6 +960,7 @@ DfPage								;the Difficulty page, until Start or B (the screen black on the wa
 	rts
 .t1	dc.b	'DIFFICULTY',0
 .t2	dc.b	'Custom (changing one picks Custom)',0
+.t4	dc.b	'Left/Right: change    Start/B: back',0
 	even
 
 DfPageChange						;the page's row DfRow by d2 (+1 / -1)
@@ -1063,8 +1076,8 @@ DfMatch								;d0.w = the step the Custom values stand for: 1 Human-like if all
 DfInfo								;the Difficulty page's info lines, by row (2 x 36 chars)
 	dc.b	'Steps 2-10 raise the CPU and lower  ',0
 	dc.b	'your team. Custom: your own numbers.',0
-	dc.b	'Blended: values work like the steps.',0
-	dc.b	'Flat: values are added as they are. ',0
+	dc.b	'Blended: weak players change most.  ',0
+	dc.b	'Flat: every player changes the same.',0
 	dc.b	'CPU shooting, passing, stickhandling',0
 	dc.b	'and offensive awareness.            ',0
 	dc.b	'CPU checking, agility and defensive ',0
@@ -1097,19 +1110,61 @@ DfInfo								;the Difficulty page's info lines, by row (2 x 36 chars)
 	dc.b	'checks, more on yours.              ',0
 	even
 
-DfPageRows							;every row of the page: its label and value cyan, the cursor's row yellow
+DfPageRows							;every row of the page: its label and value cyan, the cursor's row yellow. The
+									;Difficulty row stays put; the rows under the heading scroll in lines DF_YTOP ...
+									;DF_YBOT so the cursor's row shows (Abdul 2026-12-14: room for the info and controls)
 	movem.l	d0-d7/a0-a2,-(sp)
-	lea	DfRows(pc),a2
+	move.w	(DfScroll).w,d4			;d4 = the scroll as it was
+	moveq	#0,d5					;d5 = the scroll the cursor needs
+	move.w	(DfRow).w,d0
+	beq.s	.sc
+	mulu	#DF_ROWB,d0
+	lea	DfRows(pc),a0
+	moveq	#0,d1
+	move.b	0(a0,d0.w),d1			;its line
+	move.w	d4,d5
+	move.w	d1,d2
+	sub.w	d5,d2
+	cmp.w	#DF_YBOT,d2
+	ble.s	.s1
+	move.w	d1,d5					;below the window: its line the last
+	subi.w	#DF_YBOT,d5
+	bra.s	.sc
+.s1	cmp.w	#DF_YTOP,d2
+	bge.s	.sc
+	move.w	d1,d5					;above it: its line the first
+	subi.w	#DF_YTOP,d5
+.sc	move.w	d5,(DfScroll).w
+	cmp.w	d4,d5
+	beq.s	.drw
+	lea	DfBlank(pc),a0			;a new scroll: the window cleared
+	moveq	#38,d0
+	moveq	#2,d1
+	moveq	#DF_YTOP,d2
+	move.w	#DfLab,d3
+.clr	bsr.w	DfText
+	addq.w	#1,d2
+	cmp.w	#DF_YBOT,d2
+	bls.s	.clr
+.drw	lea	DfRows(pc),a2
 	moveq	#0,d7					;d7 = the row
-.row	move.w	#DfLab,d3
+.row	moveq	#0,d6					;d6 = its line on screen
+	move.b	(a2),d6
+	tst.w	d7
+	beq.s	.vis
+	sub.w	d5,d6
+	cmp.w	#DF_YTOP,d6
+	blt.w	.nx
+	cmp.w	#DF_YBOT,d6
+	bgt.w	.nx
+.vis	move.w	#DfLab,d3
 	cmp.w	(DfRow).w,d7
 	bne.s	.nc
 	move.w	#DfCur,d3				;the cursor
 .nc	lea	4(a2),a0
 	moveq	#24,d0
 	moveq	#3,d1
-	moveq	#0,d2
-	move.b	(a2),d2
+	move.w	d6,d2
 	bsr.w	DfText
 	cmp.w	#DfCur,d3
 	beq.s	.vc
@@ -1162,24 +1217,38 @@ DfPageRows							;every row of the page: its label and value cyan, the cursor's 
 	lea	.on(pc),a0
 .pr	moveq	#12,d0
 	moveq	#27,d1
-	moveq	#0,d2
-	move.b	(a2),d2
+	move.w	d6,d2
 	bsr.w	DfText
-	lea	DF_ROWB(a2),a2
+.nx	lea	DF_ROWB(a2),a2
 	addq.w	#1,d7
 	cmp.w	#DF_ROWS,d7
 	blo.w	.row
+	lea	DfUpMk(pc),a0			;the scroll marks, as the setup menu's (PrintScrollMarks): '{' at the
+	tst.w	d5						;window's top line when rows are above, '}' at its bottom line when
+	bne.s	.mu						;rows are below, else a blank
+	lea	DfNoMk(pc),a0
+.mu	moveq	#1,d0
+	moveq	#2,d1
+	moveq	#DF_YTOP,d2
+	move.w	#DfMark,d3
+	bsr.w	DfText
+	lea	DfDnMk(pc),a0
+	cmp.w	#DF_SCMAX,d5
+	blo.s	.md
+	lea	DfNoMk(pc),a0
+.md	moveq	#DF_YBOT,d2
+	bsr.w	DfText
 	lea	DfInfo(pc),a0			;the cursor row's info lines
 	move.w	(DfRow).w,d0
 	mulu	#74,d0
 	adda.w	d0,a0
 	moveq	#36,d0
 	moveq	#2,d1
-	moveq	#26,d2
-	move.w	#DfVal,d3
+	moveq	#DF_YINFO,d2
+	move.w	#DfInfoA,d3
 	bsr.w	DfText
 	lea	37(a0),a0
-	moveq	#27,d2
+	moveq	#DF_YINFO+1,d2
 	bsr.w	DfText
 	movem.l	(sp)+,d0-d7/a0-a2
 	rts
@@ -1187,6 +1256,11 @@ DfPageRows							;every row of the page: its label and value cyan, the cursor's 
 .ble	dc.b	'Blended',0
 .fla	dc.b	'Flat   ',0
 .on	dc.b	'On ',0
+	even
+DfUpMk	dc.b	'{',0
+DfDnMk	dc.b	'}',0
+DfNoMk	dc.b	' ',0
+DfBlank	dc.b	'                                      ',0
 	even
 
 DfLab	equ	$8000				;the page's colours, as the stats screens (printsmall attribute, priority): the

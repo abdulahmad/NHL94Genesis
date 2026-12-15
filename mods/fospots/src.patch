@@ -1,0 +1,57 @@
+diff --git a/src/engine/penalty94.asm b/src/engine/penalty94.asm
+index 842569f..71619ef 100644
+--- a/src/engine/penalty94.asm
++++ b/src/engine/penalty94.asm
+@@ -467,26 +467,26 @@ Stop4Pen							;a0 = penaltylist penalty +2. Stop the clock, set the face off sp
+ 	neg.w	d1
+ .noticing							;faceoff Y at this end
+ 	movem.w	d0-d1,-(sp)				;keep the unclamped x/y (x sign is tested below)
+-	cmp.w	#$46,d0					;.xspot = 70
++	cmp.w	#$48,d0					;fospots: .xspot = 72 (the painted dot)
+ 	blt.w	.0
+-	move.w	#$46,d0
++	move.w	#$48,d0
+ .0									;X not past the right spot
+-	cmp.w	#$FFBA,d0				;-.xspot
++	cmp.w	#$FFB8,d0				;fospots: -.xspot
+ 	bgt.w	.1
+-	move.w	#$FFBA,d0
++	move.w	#$FFB8,d0
+ .1									;X not past the left spot
+ 	cmp.w	#$A6,d1					;.yspot-.ygive = 206-40
+ 	blt.w	.2
+-	move.w	#$CE,d1					;.yspot = 206
+-	move.w	#$46,d0
++	move.w	#$D0,d1					;fospots: .yspot = 208
++	move.w	#$48,d0
+ 	tst.w	(sp)
+ 	bpl.w	.2
+ 	neg.w	d0
+ .2									;Y not past the top spot
+ 	cmp.w	#$FF5A,d1				;-.yspot+.ygive
+ 	bgt.w	.3
+-	move.w	#$FF32,d1				;-.yspot
+-	move.w	#$46,d0
++	move.w	#$FF30,d1				;fospots: -.yspot
++	move.w	#$48,d0
+ 	tst.w	(sp)
+ 	bpl.w	.3
+ 	neg.w	d0
+@@ -525,14 +525,14 @@ limitfo								;limit face off to 5-20 feet from walls of rink.
+ 	neg.w	d1
+ 	cmp.w	(foy).w,d1
+ 	blt.w	rtss2
+-	move.w	#$FFBF,(foy).w			;-.nuy = -65
++	move.w	#$FFB8,(foy).w			;fospots: -.nuy = -72
+ 	bra.w	.sx
+ .0									;pfgoal set
+ 	cmp.w	(foy).w,d1
+ 	bgt.w	rtss2
+-	move.w	#$41,(foy).w			;.nuy = 65
++	move.w	#$48,(foy).w			;fospots: .nuy = 72
+ .sx									;Y past the limit: keep the spot X out of the corner
+-	move.w	#$46,d0					;.nux = 70
++	move.w	#$48,d0					;fospots: .nux = 72
+ 	tst.w	(fox).w
+ 	bpl.w	.1
+ 	neg.w	d0						;keep the sign of fox

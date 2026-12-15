@@ -44,6 +44,16 @@ if (fs.existsSync(src) && !miss(src).length) {
 }
 // PcsNumExtra: the SSF2 templates in this data (one a 512 KB bank)
 fs.writeFileSync(path.join(dir, 'pcsextra.inc'), `PcsNumExtra\tequ\t${bankCount(dir)}\t\t\t\t\t;SSF2 templates (pcsprites.js: output/pcs/pcsbanks.bin's 512 KB banks)\r\n`);
+// past 6 SSF2 banks (a 15 MB, 32 MB or unlimited ROM) the jersey tables go with the pool (PcsTabHigh) in the 93-94 data too:
+// their anthem skaters and face-off crests grow with the templates, and in the low area they pushed the 1.7 MB pool (6 base
+// templates) from $140000 to $160000, past $300000 (2026-12-15). The 4 and 7 MB ROMs keep them low, as made.
+if (bankCount(dir) > 6) {
+    const f = path.join(dir, 'pcsnum.inc'), t = fs.readFileSync(f, 'latin1');
+    if (/^PcsTabHigh\s+equ\s+0/m.test(t)) {
+        fs.writeFileSync(f, t.replace(/^(PcsTabHigh\s+equ\s+)0/m, '$11'), 'latin1');
+        console.log(`pcsprites: ${bankCount(dir)} SSF2 banks: the jersey tables go with the pool (PcsTabHigh 1)`);
+    }
+}
 // the centre ice crest's own slot tables per jersey (iceLut.js: the jersey's colours, or the league's art/ice/jersey/maps.csv
 // pick, NHL9XStudio's Generated art page), only where they differ from PcsLut's
 {

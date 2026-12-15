@@ -1,7 +1,8 @@
 ;	nose4webfodots: every faceoff on one of the nine dots (mods/nose4web/fodots). Our own code.
 ;	After a goal: centre ice (the cartridge's own). After a penalty: the end zone dot of the penalised player's own end,
 ;	on the side the puck was. Any other stoppage: the nearest of the four neutral zone dots or the four end zone dots.
-;	Dots: end zones x +-70, y +-206; neutral zone x +-70, y +-65 (the cartridge's own .xspot/.yspot and .nux/.nuy).
+;	Dots: end zones x +-70, y +-206; neutral zone x +-70, y +-65 (the cartridge's own .xspot/.yspot and .nux/.nuy); with
+;	fospots the painted dots' (x +-72, y +-208 and +-72): FOSPOTS is 1.
 
 N4WFoDots							;Stop4Pen: d0/d1 = the cartridge's spot (x clamped, sign kept), a0 = entry +2.
 									;Stores fox/foy
@@ -26,7 +27,7 @@ N4WFoDots							;Stop4Pen: d0/d1 = the cartridge's spot (x clamped, sign kept), 
 	ext.w	d2
 	asl.w	#scsize,d2
 	movea.w	#(SortCords-M68K_RAM),a1
-	move.w	#$CE,d1
+	move.w	#$CE+2*FOSPOTS,d1
 	btst	#pfgoal,pflags(a1,d2.w)	;shoots at the top goal: his own end is the bottom
 	beq.s	.side
 	neg.w	d1
@@ -36,12 +37,12 @@ N4WFoDots							;Stop4Pen: d0/d1 = the cartridge's spot (x clamped, sign kept), 
 	bpl.s	.ay
 	neg.w	d2
 .ay
-	cmpi.w	#136,d2				;halfway between 65 and 206
+	cmpi.w	#136+4*FOSPOTS,d2		;halfway between 65 and 206 (fospots: 72 and 208)
 	blt.s	.nz
-	move.w	#$CE,d2
+	move.w	#$CE+2*FOSPOTS,d2
 	bra.s	.sy
 .nz
-	moveq	#$41,d2
+	moveq	#$41+7*FOSPOTS,d2
 .sy
 	tst.w	d1
 	bpl.s	.py
@@ -51,10 +52,10 @@ N4WFoDots							;Stop4Pen: d0/d1 = the cartridge's spot (x clamped, sign kept), 
 .side								;x: the dot on the puck's side
 	tst.w	d0
 	bmi.s	.l
-	moveq	#$46,d0
+	moveq	#$46+2*FOSPOTS,d0
 	bra.s	.store
 .l
-	moveq	#-$46,d0
+	moveq	#-$46-2*FOSPOTS,d0
 .store
 	move.w	d0,(fox).w
 	move.w	d1,(foy).w
