@@ -26,8 +26,15 @@ const ECHO_VEL = 0.45;
 const ECHO_CH = 6;
 const FM_VOICES = 5;
 const ORGAN_PATCH = 11;
-const HELD_FRAMES = 12;       // an organ note held this long or longer ...
-const HELD_BOOST = 16;        // ... keys on this much louder (2 steps of the driver's volume table: about 3 dB)
+// How much louder each organ note keys on, in steps of the driver's attenuation (0.75 dB), by MIDI note 24-96 (below and
+// above: the ends). The Hammond's level matches the cartridge's patch 11 on a level meter, but the cartridge's patch is
+// bright (one operator modulating the others) and the Hammond is close to pure tones, so to the ear (A-weighted level of
+// a held note on the YM2612, ymfm) the Hammond is quieter, the more the lower the note: 1.5 dB from C6 up, 3 dB at C5,
+// 6 dB at C4, 10.5 dB at C3 ($3F's low notes). The steps make up that difference, down to LOUDEST_ATT: the Hammond's four
+// carriers clip the YM2612's channel output (a harsh buzz) below attenuation $0A, so notes below about C4 get only part.
+const LOUDER_STEPS = [21,20,20,19,18,18,17,17,16,15,15,14,14,13,13,12,12,11,11,10,10,9,9,9,8,8,7,7,7,6,6,6,5,5,5,4,4,4,4,3,3,3,3,3,3,3,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1];
+const LOUDEST_ATT = 0x0A;
+const VELTAB = [0x1A, 0x18, 0x16, 0x14, 0x12, 0x10, 0x0E, 0x0C, 0x0A, 0x08, 0x06, 0x04, 0x03, 0x02, 0x01, 0x00];   // sound94.asm SetChannelVolume .veltab
 
 function parse(buf) {
     // -> { events: [{t, st, a, b}] } with absolute frame times, filler dropped
@@ -118,27 +125,25 @@ function diverge(a, b) {
     return -1;
 }
 
-// Held organ notes louder: the cartridge's patch 11 swells while a note is held (its carriers' slower attack), so its
-// long notes sound about 2-3 dB louder than its short ones; the Hammond is level from the first frame, so without this
-// the long notes (e.g. $3F's held octaves) come out about 3 dB quieter than on the cartridge. A note of the organ
-// channels held HELD_FRAMES or longer keys on HELD_BOOST louder (at most 127); short notes keep their velocity.
-function louderHeld(events) {
+// The organ's notes louder by their pitch (LOUDER_STEPS): each key-on of an organ channel gets the velocity whose
+// attenuation (SetChannelVolume: velocity * the voice volume $7F / 128 / 8 -> .veltab) is that many steps less, at most
+// none, but not past LOUDEST_ATT. Never quieter; key-offs and the other channels as they are.
+function attOf(v) { return VELTAB[((v * 0x7F) >> 7) >> 3]; }
+function louder(events) {
     const organCh = new Set();
     for (const e of events) if ((e.st & 0xF0) === 0xC0 && e.a === ORGAN_PATCH) organCh.add(e.st & 15);
-    const out = events.map((e) => ({ ...e }));
-    const open = new Map();
-    for (const e of out) {
-        const ch = e.st & 15;
-        if (!organCh.has(ch)) continue;
-        const k = `${ch}:${e.a}`;
-        if (isOn(e)) open.set(k, e);
-        else if (isOff(e) && open.has(k)) { const s = open.get(k); open.delete(k); if (e.t - s.t >= HELD_FRAMES) s.b = Math.min(127, s.b + HELD_BOOST); }
-    }
-    return out;
+    return events.map((e) => {
+        if (!organCh.has(e.st & 15) || !isOn(e)) return e;
+        const want = Math.max(LOUDEST_ATT, attOf(e.b) - LOUDER_STEPS[Math.min(96, Math.max(24, e.a)) - 24]);
+        let i = 0;
+        while (VELTAB[i] > want) i++;
+        const v = Math.min(127, i * 8 + 4);
+        return v > e.b ? { ...e, b: v } : e;
+    });
 }
 
 function addEcho(events) {
-    events = louderHeld(events);
+    events = louder(events);
     const organCh = new Set();
     for (const e of events) if ((e.st & 0xF0) === 0xC0 && e.a === ORGAN_PATCH) organCh.add(e.st & 15);
     // notes of the organ channels
@@ -213,7 +218,7 @@ function endDelayOf(buf) {
     return last;
 }
 
-module.exports = { HAMMOND, ECHO_DELAY, ECHO_VEL, ECHO_CH, FM_VOICES, ORGAN_PATCH, HELD_FRAMES, HELD_BOOST, louderHeld, parse, addEcho, write, endDelayOf, voiceSim, merge, diverge };
+module.exports = { HAMMOND, ECHO_DELAY, ECHO_VEL, ECHO_CH, FM_VOICES, ORGAN_PATCH, LOUDER_STEPS, LOUDEST_ATT, louder, parse, addEcho, write, endDelayOf, voiceSim, merge, diverge };
 
 if (require.main === module) {
     fs.mkdirSync(OUT, { recursive: true });
