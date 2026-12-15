@@ -49,11 +49,12 @@ be no penalty called"), with:
 - no penalty: no fighting major (`.sf`), no instigator minor (`FightSetInst`, `FightInst92`), so no penalty screen and
   nothing in the box score;
 - no injury: the loser falls;
-- the game waits for the fight (`PenCntDwn` held at `$7FFF` until the loser falls, then the 60 frames), then ends as before;
+- the game waits for the fight (`PenCntDwn` held at `$7FFF` until the loser falls, then the 60 frames), then ends as before
+  (a fight that starts right at the horn is held too, though the game's own end of game call sets `PenCntDwn` after it);
 - `FightStarsBox` (from `FightAss`): the Stars of the Game box comes off (blank tiles where `ShowThreeStars` drew it)
   while the two fight, and goes back up, with the same three stars and without the home win song, once the fight is
   over. If the box was not up yet when the fight started, it is taken off the frame after `ShowThreeStars` draws it.
-  `FightStarsOff` (`PALflag+$684`) is 1 while it is off.
+  `FightHorn` (`PALflag+$684`): bit 0 while the box is off, bit 1 while a fight that started after the horn has no loser.
 
 The native port does the same (`mods/fight/fight.c`, `stars_box`).
 

@@ -12,7 +12,8 @@
 ;	RAM, in the stack's far end (shared with the C port and the season mod's SEASON SETUP: docs in mods/fight/README.md)
 FightAvail	equ	PALflag+$680		;word: nonzero = this game has fighting (the menus show a Fighting line)
 FightOpt	equ	PALflag+$682		;word: the Fighting line, 0 Hybrid (On), 1 Off, 2 NHLPA 93, 3 NHL 92
-FightStarsOff	equ	PALflag+$684		;word: 1 while a fight after the final horn has the Stars of the Game box off (FightStarsBox)
+FightHorn	equ	PALflag+$684		;word: after the final horn (FightStarsBox): bit 0 the Stars of the Game box is off, bit 1 a
+									;fight that started after the horn has no loser yet (it holds the game)
 
 	include	..\Extracted\NHL94\Fight93\fight93.asm
 
@@ -391,9 +392,10 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 	move.l	#pnothing,d0
 	jsr	(assinsert).l
 	st	(collflag).w
-	clr.w	(FightStarsOff).w
+	clr.w	(FightHorn).w
 	btst	#gmeog,(gmode).w		;after the final horn no fighting major holds the game: the fight does, until the
 	beq.w	.nh						;loser falls (FightChkHit: PenCntDwn 60), then the game's end goes on as before
+	move.w	#2,(FightHorn).w
 	move.w	#$7FFF,(PenCntDwn).w
 .nh
 	movea.l	(sp)+,a3
@@ -844,6 +846,7 @@ FightChkHit							;chkhit: a3 = player, a0 = opponent. When a3's frame changed: 
 	move.b	#PenFighting2,(a1)
 .nf	movem.l	(sp)+,a1
 	move.w	#$3C,(PenCntDwn).w		;60
+	bclr	#1,(FightHorn+1).w		;a loser: a fight after the horn no longer holds the game
 	move.w	#$FFFF,temp3(a0)
 	addi.w	#$258,(Crowdlevel).w	;600
 	addi.w	#$1E,(CwdExciteLvl).w
@@ -877,15 +880,20 @@ FightStarsBox						;FightAss after the final horn (gmeog). A fight then is for f
 									;banner has to disappear or be out of the way, and there should be no penalty called"): no
 									;fighting major or instigator minor, no injury, and the Stars of the Game box (ShowThreeStars)
 									;is taken off while the fight goes on (PenCntDwn >= 0) and put back, with the same three stars
-									;(no song), once it is over. FightStarsOff: 1 while it is off
+									;(no song), once it is over. FightHorn: bit 0 while it is off; bit 1 (a fight that started
+									;after the horn, no loser yet) keeps PenCntDwn up: the end of game's own call can set it
+									;lower after the fight started
 	movem.l	d0-d5/a0-a4,-(sp)
-	tst.w	(PenCntDwn).w
+	btst	#1,(FightHorn+1).w
+	beq.w	.nhold
+	move.w	#$7FFF,(PenCntDwn).w	;no loser yet: the game waits
+.nhold	tst.w	(PenCntDwn).w
 	bmi.w	.back					;the fight is over
-	tst.w	(FightStarsOff).w
+	btst	#0,(FightHorn+1).w
 	bne.w	.ex						;already off
 	btst	#gmstars,(gmode).w
 	beq.w	.ex						;not up (yet: when ShowThreeStars draws it, the next frame takes it off)
-	move.w	#1,(FightStarsOff).w
+	bset	#0,(FightHorn+1).w
 	jsr	(printz).l				;where ShowThreeStars put it: blank tiles
 	String	CC_Font1Pri,2,$E
 	moveq	#$1C,d0
@@ -893,9 +901,8 @@ FightStarsBox						;FightAss after the final horn (gmeog). A fight then is for f
 	move.w	#$7FF,d2
 	jsr	(eraser).l
 	bra.w	.ex
-.back	tst.w	(FightStarsOff).w
+.back	bclr	#0,(FightHorn+1).w
 	beq.w	.ex						;not taken off
-	clr.w	(FightStarsOff).w
 	jsr	(printz).l				;ShowThreeStars' box again (setup94.asm), without its song
 	String	CC_Font1Pri,2,$E
 	moveq	#$1C,d0
