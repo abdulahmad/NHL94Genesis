@@ -830,37 +830,37 @@ DfRows								;each row: its y, its kind (0 the step, 1 a Custom value: its DfCu
 									;add-on: its handler number), its label
 	dc.b	6,0,0,0
 	dc.b	'Difficulty',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	9,2,3,0
+	dc.b	8,2,3,0
 	dc.b	'Custom Scaling',0,0,0,0,0,0,0,0,0,0
-	dc.b	10,1,0,0
+	dc.b	9,1,0,0
 	dc.b	'CPU Offence',0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	11,1,1,0
+	dc.b	10,1,1,0
 	dc.b	'CPU Defence',0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	12,1,2,0
+	dc.b	11,1,2,0
 	dc.b	'CPU Goalie',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	13,1,3,0
+	dc.b	12,1,3,0
 	dc.b	'CPU Speed',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	14,1,8,0
+	dc.b	13,1,8,0
 	dc.b	'Your Offence',0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	15,1,9,0
+	dc.b	14,1,9,0
 	dc.b	'Your Defence',0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	16,1,10,0
+	dc.b	15,1,10,0
 	dc.b	'Your Goalie',0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	17,1,11,0
+	dc.b	16,1,11,0
 	dc.b	'Your Speed',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	18,1,4,0
+	dc.b	17,1,4,0
 	dc.b	'CPU Shoots More',0,0,0,0,0,0,0,0,0
-	dc.b	19,1,5,0
+	dc.b	18,1,5,0
 	dc.b	'CPU Hits More',0,0,0,0,0,0,0,0,0,0,0
-	dc.b	20,1,6,0
+	dc.b	19,1,6,0
 	dc.b	'CPU Reacts Quicker',0,0,0,0,0,0
-	dc.b	21,1,7,0
+	dc.b	20,1,7,0
 	dc.b	'CPU Rides Its Stars',0,0,0,0,0
-	dc.b	23,2,0,0
+	dc.b	22,2,0,0
 	dc.b	'Catch-up',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	24,2,1,0
+	dc.b	23,2,1,0
 	dc.b	'Auto Level',0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	dc.b	25,2,2,0
+	dc.b	24,2,2,0
 	dc.b	'Ref Leans',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 DF_ROWB	equ	28					;bytes a row
 
@@ -890,12 +890,7 @@ DfPage								;the Difficulty page, until Start or B (the screen black on the wa
 	lea	.t2(pc),a0				;the headings
 	moveq	#38,d0
 	moveq	#3,d1
-	moveq	#8,d2
-	move.w	#DfHead,d3
-	bsr.w	DfText
-	lea	.t4(pc),a0
-	moveq	#3,d1
-	moveq	#27,d2
+	moveq	#7,d2
 	move.w	#DfHead,d3
 	bsr.w	DfText
 	clr.w	(DfRow).w
@@ -953,7 +948,6 @@ DfPage								;the Difficulty page, until Start or B (the screen black on the wa
 	rts
 .t1	dc.b	'DIFFICULTY',0
 .t2	dc.b	'Custom (changing one picks Custom)',0
-.t4	dc.b	'Left/Right: change    Start/B: back',0
 	even
 
 DfPageChange						;the page's row DfRow by d2 (+1 / -1)
@@ -1066,6 +1060,43 @@ DfMatch								;d0.w = the step the Custom values stand for: 1 Human-like if all
 .x	movem.l	(sp)+,d1-d2/a1
 	rts
 
+DfInfo								;the Difficulty page's info lines, by row (2 x 36 chars)
+	dc.b	'Steps 2-10 raise the CPU and lower  ',0
+	dc.b	'your team. Custom: your own numbers.',0
+	dc.b	'Blended: values work like the steps.',0
+	dc.b	'Flat: values are added as they are. ',0
+	dc.b	'CPU shooting, passing, stickhandling',0
+	dc.b	'and offensive awareness.            ',0
+	dc.b	'CPU checking, agility and defensive ',0
+	dc.b	'awareness.                          ',0
+	dc.b	'Every rating of the CPU goalie.     ',0
+	dc.b	'                                    ',0
+	dc.b	'CPU skating speed and endurance.    ',0
+	dc.b	'                                    ',0
+	dc.b	'Your shooting, passing, stick-      ',0
+	dc.b	'handling and offensive awareness.   ',0
+	dc.b	'Your checking, agility and          ',0
+	dc.b	'defensive awareness.                ',0
+	dc.b	'Every rating of your goalie.        ',0
+	dc.b	'                                    ',0
+	dc.b	'Your skating speed and endurance.   ',0
+	dc.b	'                                    ',0
+	dc.b	'CPU shoots more often instead of    ',0
+	dc.b	'passing.                            ',0
+	dc.b	'CPU throws more body checks.        ',0
+	dc.b	'                                    ',0
+	dc.b	'CPU reads plays faster (higher      ',0
+	dc.b	'offensive and defensive awareness). ',0
+	dc.b	'CPU keeps its best lines on longer  ',0
+	dc.b	'(higher endurance).                 ',0
+	dc.b	'CPU gets +2 to its ratings while    ',0
+	dc.b	'it is 2 or more goals behind.       ',0
+	dc.b	'Win by 3: next game a step harder.  ',0
+	dc.b	'Lose by 3: a step easier.           ',0
+	dc.b	'Fewer penalties called on the CPU''s ',0
+	dc.b	'checks, more on yours.              ',0
+	even
+
 DfPageRows							;every row of the page: its label and value cyan, the cursor's row yellow
 	movem.l	d0-d7/a0-a2,-(sp)
 	lea	DfRows(pc),a2
@@ -1138,6 +1169,18 @@ DfPageRows							;every row of the page: its label and value cyan, the cursor's 
 	addq.w	#1,d7
 	cmp.w	#DF_ROWS,d7
 	blo.w	.row
+	lea	DfInfo(pc),a0			;the cursor row's info lines
+	move.w	(DfRow).w,d0
+	mulu	#74,d0
+	adda.w	d0,a0
+	moveq	#36,d0
+	moveq	#2,d1
+	moveq	#26,d2
+	move.w	#DfVal,d3
+	bsr.w	DfText
+	lea	37(a0),a0
+	moveq	#27,d2
+	bsr.w	DfText
 	movem.l	(sp)+,d0-d7/a0-a2
 	rts
 .off	dc.b	'Off',0
