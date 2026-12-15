@@ -556,51 +556,89 @@ FightInst92							;NHL 92's SetInst (hockey.asm): a3 in a shoulder check started
 	movea.l	a4,a3
 	rts
 
-FightSetPlayer						;hockey93.asm setd0player (94 has it as collide94.asm puckglue's .setd0player): give
-									;control of player d0 to a controller if his team is controlled (pads 3 and 4 too)
-	cmp.w	(c1playernum).w,d0
-	beq.w	FightRts
-	cmp.w	(c2playernum).w,d0
-	beq.w	FightRts
+FightSetPlayer						;a fighter's pad (hockey93.asm setd0player, changed Abdul 2026-12-15: "if you are player 3
+									;or player 4 and you start the fight, that it remains as your player ... if the computer
+									;starts a fight on your team and you have multiple players, it should probably randomize
+									;between who gets to actually fight"). d0 = the fighter. A pad that plays him keeps him
+									;(pads 3 and 4 too). Else every pad on his team (1-4; 93's gave him to pad 1 or 2 only)
+									;is a candidate, pads not playing their goalie first, and randomd0 picks one when there
+									;are several (with one, no number is drawn, as 93). The port's fight_give_pad. Keeps
+									;every register
+	movem.l	d0-d6/a0-a1,-(sp)
+	move.w	d0,d5					;d5 = the fighter
+	cmp.w	(c1playernum).w,d5
+	beq.w	.ex
+	cmp.w	(c2playernum).w,d5
+	beq.w	.ex
 	tst.w	(cont3team).w
-	beq.w	.cont4chk
-	cmp.w	(c3playernum).w,d0
-	beq.w	FightRts
-.cont4chk
-	tst.w	(cont4team).w
-	beq.w	.0
-	cmp.w	(c4playernum).w,d0
-	beq.w	FightRts
-.0	tst.w	(cont3team).w
-	bne.w	.1
-	tst.w	(cont4team).w
-	beq.w	.2
-.1	movem.l	d0/a3,-(sp)
-	asl.w	#7,d0
-	movea.l	#SortCords,a3
-	tst.w	position(a3,d0.w)
-	bne.w	.n
-	btst	#pfjoycon,pflags(a3,d0.w)
-	beq.w	.n
-	movem.l	(sp)+,d0/a3				;a goalie a pad plays: leave him
-	rts
-.n	movem.l	(sp)+,d0/a3
-.2	cmp.w	#6,d0
+	beq.w	.c4
+	cmp.w	(c3playernum).w,d5
+	beq.w	.ex
+.c4	tst.w	(cont4team).w
+	beq.w	.team
+	cmp.w	(c4playernum).w,d5
+	beq.w	.ex
+.team	cmp.w	#6,d5
 	slt	d1
 	ext.w	d1
 	addq.w	#2,d1					;d1 = 1 home (SCnum < 6), 2 visitors
-	move.w	(lastplayer).w,d2
-	cmp.w	(c2playernum).w,d2
-	beq.w	.3
-	cmp.w	(cont1team).w,d1
-	bne.w	.3
-	jmp	(setc1player).l
-.3	cmp.w	(cont2team).w,d1
-	bne.w	.4
-	jmp	(setc2player).l
-.4	cmp.w	(cont1team).w,d1
-	bne.w	FightRts
-	jmp	(setc1player).l
+	moveq	#0,d4					;d4 = the pass: 0 pads not on their goalie, 1 any
+.pass	moveq	#0,d2				;d2 = the candidates (bit k: pad k+1)
+	moveq	#0,d3					;d3 = how many
+	moveq	#0,d0					;d0 = k
+	lea	FightPads(pc),a1
+.k	movea.w	(a1)+,a0				;the pad's team
+	move.w	(a1)+,d6				;the pad's player word
+	cmp.w	(a0),d1
+	bne.w	.nx
+	tst.w	d4
+	bne.w	.add
+	movea.w	d6,a0
+	move.w	(a0),d6					;the pad's player
+	cmpi.w	#$B,d6
+	bhi.w	.add					;none
+	asl.w	#7,d6
+	movea.l	#SortCords,a0
+	tst.w	position(a0,d6.w)
+	beq.w	.nx						;on his goalie: not on the first pass
+.add	bset	d0,d2
+	addq.w	#1,d3
+.nx	addq.w	#1,d0
+	cmpi.w	#4,d0
+	blt.w	.k
+	tst.w	d3
+	bne.w	.pick
+	addq.w	#1,d4
+	cmpi.w	#2,d4
+	blt.w	.pass
+	bra.w	.ex						;no pad on his team: the computer fights
+.pick	moveq	#0,d0
+	cmpi.w	#1,d3
+	beq.w	.one
+	move.w	d3,d0
+	jsr	(randomd0).l			;d0 = 0 .. count - 1
+.one	moveq	#-1,d4
+.f	addq.w	#1,d4				;d4 = the d0-th candidate's k
+	btst	d4,d2
+	beq.s	.f
+	subq.w	#1,d0
+	bpl.s	.f
+	lea	FightPads(pc),a1
+	add.w	d4,d4
+	add.w	d4,d4
+	movea.w	2(a1,d4.w),a1			;a1 = his new pad's player word
+	move.w	(a1),d1					;the pad's old player
+	move.w	d5,d0
+	jsr	(restorepl).l			;the old one back to the computer, the fighter to the pad
+	move.w	d0,(a1)
+.ex	movem.l	(sp)+,d0-d6/a0-a1
+	rts
+
+FightPads							;FightSetPlayer: each pad's team and player words
+	dc.w	(cont1team-M68K_RAM),(c1playernum-M68K_RAM)
+	dc.w	(cont2team-M68K_RAM),(c2playernum-M68K_RAM)
+	dc.w	(cont3team-M68K_RAM),(c3playernum-M68K_RAM)
+	dc.w	(cont4team-M68K_RAM),(c4playernum-M68K_RAM)
 
 ;	---- logic93.asm
 

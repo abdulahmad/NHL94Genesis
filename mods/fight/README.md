@@ -39,6 +39,15 @@ players piled up at the boards), and the penalty shot's mark that keeps the cloc
 on, so the clock then ran through face-offs. NHL 92's roll also let a player who had just been hurt get up and fight.
 `proof.py --rom ... --lst ...` checks each case (below). The native port has the same tests (`mods/fight/fight.c`).
 
+## Who plays a fighter (2 to 4 players)
+
+`FightSetPlayer` (Abdul 2026-12-15): a pad that already plays a fighter keeps him (pads 3 and 4 too, so in EA's 4 Way Play
+the player who started the fight fights it). A fighter no pad plays goes to a pad on his team: every pad on that team
+(1 to 4) is a candidate, pads not playing their goalie first, and `randomd0` picks one when there are several. NHLPA 93's
+`setd0player` gave him only to pad 1 or 2, so a team played only from pad 3 or 4 fought as the computer's (NHL 96 Genesis
+gives fighters to all four pads). With one candidate no number is drawn, so a 2-player game with one pad a team goes as
+before. The native port's `fight_give_pad` does the same.
+
 ## After the final horn
 
 NHL 92's way (the NHL 92 and Hybrid styles) lets two players start a fight after the game is over (`gmeog`), while the
