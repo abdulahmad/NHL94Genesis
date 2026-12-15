@@ -20,6 +20,24 @@ def mirror(p):
 BLOOD={0x4C:13,0x4E:12}
 MAXPB=6                       # most pieces with the blood's (VRoffs: 8 bytes)
 def x93key(k): return 'x93b' if np.isin(X93[k][0],list(BLOOD)).any() else 'x93'
+# The ice spray and the Stanley Cup (Abdul 2026-12-15: the spray was in the jersey's colours). The cartridge draws them as
+# pieces of their own in palette line 0, the rink's (frameSprData: the scrape stops 145-160, the goalie's glove saves
+# 535-538, the Cup 217-224); NHL 95 PC paints them in its fixed greys (spray 20-22, Cup 16-22), never a team colour. So
+# those pixels leave the template's pieces and become line 0 pieces in the cartridge's own spray / Cup colours (white,
+# ice blue, light grey; the Cup's greys), laid out with the rest in the player's 20 chars like the blood. The goalie's
+# ready frames (539-562) get the same where the PC picture has a spray; a frame that doesn't fit keeps one layer.
+ICE={0x16:1,0x15:2,0x14:3}    # PC 231 / 195 / 162 grey -> line 0 white, ice blue (216,252,252), light grey (216)
+CUP={0x10:14,0x11:7,0x12:6,0x13:6,0x14:5,0x15:3,0x16:1}
+RINKL={'ice':ICE,'cup':CUP}
+def rinkkey(fr,px):
+    if 217<=fr<=224 and np.isin(px,list(CUP)).any(): return 'cup'
+    if (145<=fr<=160 or 535<=fr<=562) and np.isin(px,list(ICE)).sum()>=6: return 'ice'
+    return None
+def layer_of(key):
+    """the frame's own-palette layer: (PC value -> slot, palette line bits) or None"""
+    if key[0]=='x93b': return BLOOD,0x2000
+    if key[0]=='pcr': return RINKL[key[2]],0x0000
+    return None
 def source(fr):
     """-> ('pic', key, (px,xo,yo)) or ('stock',)"""
     if fr in NONPLAYER: return ('stock',)
@@ -31,12 +49,15 @@ def source(fr):
         if s in XG: return ('pic',('xg',s,m),mirror(XG[s]) if m else XG[s])
     if fr in XG: return ('pic',('xg',fr,0),XG[fr])
     p=pc_frame(fr)
-    if p>=0 and p in PF: return ('pic',('pc',p),(PF[p],)+XY[p])
+    if p>=0 and p in PF:
+        rk=None if os.environ.get('PCS_RINKLAYER','1')=='0' else rinkkey(fr,PF[p])
+        return ('pic',('pcr',p,rk) if rk else ('pc',p),(PF[p],)+XY[p])
     if fr in X94: return ('pic',('x94',fr),X94[fr])
     return ('stock',)
-def layout_blood(px,xo,yo,noshadow=False):
-    """a layout for the picture with its blood in pieces of its own: (.., Rc, noshadow, Rb), all within 20 chars"""
-    b=np.isin(px,list(BLOOD)); m=(px!=0xFF)&~b
+def layout_blood(px,xo,yo,noshadow=False,layer=BLOOD):
+    """a layout for the picture with its blood (or its rink-coloured layer) in pieces of its own: (.., Rc, noshadow, Rb),
+    all within 20 chars"""
+    b=np.isin(px,list(layer)); m=(px!=0xFF)&~b
     if noshadow:
         for v in SH: m&=(px!=v)
     h,w=m.shape; best=None
@@ -81,9 +102,12 @@ SRC={}
 for fr in range(1,NFX):
     s=source(fr); SRC[fr]=s
     if s[0]=='pic' and s[1] not in LAY:
-        px,xo,yo=s[2]
-        lay=layout_blood if s[1][0]=='x93b' else layout_px
+        px,xo,yo=s[2]; ly=layer_of(s[1])
+        lay=(lambda *a: layout_blood(*a,layer=ly[0])) if ly else layout_px
         LAY[s[1]]=lay(px,xo,yo) or lay(px,xo,yo,True)
+    if s[0]=='pic' and s[1][0]=='pcr' and LAY[s[1]] is None:   # no room for the layer: the picture as one layer
+        print('frame',fr,'rink layer does not fit: one layer'); s=SRC[fr]=('pic',('pc',s[1][1]),s[2])
+        if s[1] not in LAY: LAY[s[1]]=layout_px(*s[2]) or layout_px(*s[2],True)
 pickle.dump(LAY,open(LC,'wb'))
 cnt=collections.Counter(s[1][0] if s[0]=='pic' else 'stock' for s in SRC.values())
 nofit=[fr for fr,s in SRC.items() if s[0]=='pic' and LAY[s[1]] is None]
@@ -379,8 +403,8 @@ def frame_entries(T,pool,fr):
     if s[0]=='pic' and LAY[s[1]] is not None:
         px,xo,yo=s[2]; gx,gy,sx,sy,Rc,nosh=LAY[s[1]][:6]; Rb=LAY[s[1]][6] if len(LAY[s[1]])>6 else []; idx=T['lut'][px]
         if nosh: idx=np.where(idx==15,0,idx)
-        bl=np.zeros(idx.shape,np.uint8)
-        for v,q in BLOOD.items(): bl[px==v]=q
+        bl=np.zeros(idx.shape,np.uint8); lmap,lpal=layer_of(s[1]) or (BLOOD,0x2000)
+        for v,q in lmap.items(): bl[px==v]=q
         if Rb: idx=np.where(bl>0,0,idx)
         h,w=idx.shape; H=max(r[1]+r[3] for r in Rc+Rb); W_=max(r[0]+r[2] for r in Rc+Rb)
         g=np.zeros((max(H*8,h+sy),max(W_*8,w+sx)),np.uint8); g[sy:sy+h,sx:sx+w]=idx
@@ -393,7 +417,7 @@ def frame_entries(T,pool,fr):
             gb=np.zeros(g.shape,np.uint8); gb[sy:sy+h,sx:sx+w]=bl
             for (tx,ty,wd,ht) in Rb:
                 b=b''.join(tilebytes(gb[(ty+r)*8:(ty+r)*8+8,(tx+c)*8:(tx+c)*8+8]) for c in range(wd) for r in range(ht))
-                out.append((gx+tx*8,gy+ty*8,pool.put(b),hi|0x2000|((wd-1)<<2)|(ht-1)))
+                out.append((gx+tx*8,gy+ty*8,pool.put(b),hi|lpal|((wd-1)<<2)|(ht-1)))
         for (tx,ty,wd,ht) in Rc:
             b=b''.join(tilebytes(g[(ty+r)*8:(ty+r)*8+8,(tx+c)*8:(tx+c)*8+8]) for c in range(wd) for r in range(ht))
             out.append((gx+tx*8,gy+ty*8,pool.put(b),hi|0x4000|((wd-1)<<2)|(ht-1)))
