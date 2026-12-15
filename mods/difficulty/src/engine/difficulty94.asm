@@ -1076,8 +1076,8 @@ DfMatch								;d0.w = the step the Custom values stand for: 1 Human-like if all
 DfInfo								;the Difficulty page's info lines, by row (2 x 36 chars)
 	dc.b	'Steps 2-10 raise the CPU and lower  ',0
 	dc.b	'your team. Custom: your own numbers.',0
-	dc.b	'Blended: values work like the steps.',0
-	dc.b	'Flat: values are added as they are. ',0
+	dc.b	'Blended: weak players change most.  ',0
+	dc.b	'Flat: every player changes the same.',0
 	dc.b	'CPU shooting, passing, stickhandling',0
 	dc.b	'and offensive awareness.            ',0
 	dc.b	'CPU checking, agility and defensive ',0
