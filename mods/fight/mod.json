@@ -4,7 +4,7 @@
   "section": "fighting",
   "source": "From NHLPA Hockey '93 and NHL Hockey (1991), EA; needs your NHLPA 93 cartridge",
   "credits": "Fights from NHLPA Hockey '93 (EA) and NHL Hockey (1991)'s start test. chaos (Chaos81) first brought 93's fights to NHL 94 as a ROM patch. Our own code on NHL 94's RAM: it shares only the NHLPA 93 code both are built from.",
-  "about": "NHLPA Hockey '93's fights in NHL 94: a hard check can drop the gloves, both players fight with the pad (high / low punches, grab), the loser falls (or is hurt) and both go to the box, the gloves and sticks lie on the ice, the other skaters watch. Fighting ratings on NHLPA 93's scale (matched by name), and a player out for the game lies bleeding with 93's frames. A Fighting line on the game setup menu picks the style (Hybrid, NHLPA 93, NHL 92) or turns all of it off for each game (and the season setup's, with the season mod). Needs your NHLPA 93 cartridge (NHLPA93_ROM, or ../NHLPA93Genesis): its fight and injury frames and ratings.",
+  "about": "NHLPA Hockey '93's fights in NHL 94: a hard check can drop the gloves, both players fight with the pad (high / low punches, grab), the loser falls (or is hurt) and both go to the box, the gloves and sticks lie on the ice, the other skaters watch. Fighting ratings on NHLPA 93's scale (matched by name), and a player out for the game lies bleeding with 93's frames. A Fighting line on the game setup menu picks the style (On, NHLPA 93, NHL 92, Arcade) or turns all of it off for each game (and the season setup's, with the season mod). Needs your NHLPA 93 cartridge (NHLPA93_ROM, or ../NHLPA93Genesis): its fight and injury frames and ratings.",
   "include": [
     "engine\\fight94.asm"
   ],
@@ -19,18 +19,23 @@
       "choices": [
         {
           "value": "",
-          "title": "Hybrid",
-          "about": "Either game's way starts a fight: NHL 93's, else NHL 92's, each with its own game's tests. Default and the native port's Recommended."
+          "title": "On",
+          "about": "Either game's way starts a fight: NHL 93's, else NHL 92's, each with its own game's tests, NHL 92's a third as often as in NHL 92. Default and the native port's Recommended."
         },
         {
           "value": "93",
-          "title": "NHL 93",
+          "title": "NHLPA 93",
           "about": "NHLPA 93's way: a hit of 10 or more on both while the clock runs, no one knocked down, then each player's fighting rating against how many checks there have been."
         },
         {
           "value": "92",
           "title": "NHL 92",
           "about": "NHL 92's way: any hit can start one, also after the whistle and with a knocked down player, more likely the harder the hit and the more aggressive the two players (their aggression ratings). A shoulder checker who starts it sends a teammate to serve the instigator's minor."
+        },
+        {
+          "value": "arcade",
+          "title": "Arcade",
+          "about": "Either game's way in full (what Hybrid was): NHL 93's, else NHL 92's every time it rolls; a fight NHL 92's way leaves NHL 93's check counts, so 93's fights still come."
         }
       ]
     }
