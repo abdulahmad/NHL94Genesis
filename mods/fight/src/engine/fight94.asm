@@ -416,11 +416,8 @@ FightCheck							;checkfight: look for the start of a fight between players a2 &
 .aw	rts
 
 .sf	move.w	SCnum(a2),impactp(a3)	;start fight for a3 against a2
-	btst	#gmeog,(gmode).w		;after the final horn: no penalty (FightAfterHorn)
-	bne.w	.sfnp
 	move.l	#PenFighting,d0			;penalty $26
-	jsr	(AddPenalty2).l
-.sfnp
+	jsr	(FightPen).l			;(after the final horn: no call; logged in a season / playoff game)
 	move.w	SCnum(a3),d0
 	bsr.w	FightSetPlayer
 	move.l	#afight,d0
@@ -466,7 +463,7 @@ FightSetInst						;hockey93.asm SetInst. d0 = fight rating a3 needs. Returns unl
 	bne.w	FightRts				;a3 was already fighting
 	tst.w	(OptPen).w
 	beq.w	FightRts
-	btst	#gmeog,(gmode).w		;after the final horn: no penalty
+	bsr.w	FightHornNoPen			;after the final horn: no penalty (a season / playoff game logs it)
 	bne.w	FightRts
 	move.w	(HVcount).l,d0			;HV counter
 	andi.w	#3,d0
@@ -486,7 +483,7 @@ FightSetInst						;hockey93.asm SetInst. d0 = fight rating a3 needs. Returns unl
 	btst	#pf2unav,pflags2(a3)	;unavailable
 	bne.w	.next
 	move.l	#$2A,d0					;penalty $2A
-	jsr	(AddPenalty2).l
+	jsr	(FightPen).l
 	movea.l	a4,a3
 	rts
 .next	adda.w	#SCstruct,a3		;next skater
@@ -529,7 +526,7 @@ FightRoll92							;NHL 92's start of a fight (hockey.asm checkfight; the C port'
 FightInst92							;NHL 92's SetInst (hockey.asm): a3 in a shoulder check started the fight: the instigator's
 									;penalty ($2A) to the first skater on a3's team (not a3) with no penalty, available.
 									;a3 is kept. Uses d0, a4
-	btst	#gmeog,(gmode).w		;after the final horn: no penalty
+	bsr.w	FightHornNoPen			;after the final horn: no penalty (a season / playoff game logs it)
 	bne.w	FightRts
 	cmpi.w	#SPAshoulderchkl,SPA(a3)
 	beq.w	.chk
@@ -551,7 +548,7 @@ FightInst92							;NHL 92's SetInst (hockey.asm): a3 in a shoulder check started
 	btst	#pf2unav,pflags2(a3)	;unavailable
 	bne.w	.next
 	move.l	#$2A,d0					;penalty $2A (instigator): NHL 92's teammate
-	jsr	(AddPenalty2).l
+	jsr	(FightPen).l
 	movea.l	a4,a3
 	rts
 .next	adda.w	#SCstruct,a3		;next skater
@@ -874,6 +871,67 @@ FightChkHit							;chkhit: a3 = player, a0 = opponent. When a3's frame changed: 
 	move.w	#SFXcrowdboo,(sp)
 .snd	jsr	(song).l
 	bra.w	.ex
+
+FightPen							;the fight's AddPenalty2 (d0 = penalty, a3 = player). After the final horn (gmeog) no call
+									;(no referee, box or penalty screen); in a season or playoff game the penalty still goes
+									;into the game's stats (Abdul 2026-12-15: "in season/playoff mode for end of game fights
+									;the penalties should be tracked, but again shouldn't have the penalty scene play out"):
+									;InProgress's log (PenSum), the team's penalties and minutes and his PIM
+	btst	#gmeog,(gmode).w
+	bne.s	.horn
+	jmp	(AddPenalty2).l
+.horn	bsr.w	FightHornTracked
+	beq.w	FightRts				;not a season / playoff game: dropped
+	movem.l	d0-d2/a0-a4,-(sp)
+	movea.l	#Penaltylist,a1
+	adda.w	0(a1,d0.w),a1
+	clr.w	d2
+	move.b	penmins(a1),d2
+	ble.w	.ex						;no minutes
+	move.w	d0,d1					;d1 = penalty
+	jsr	(GetPeriodTimeRemaining).l
+	movea.w	#(PenSum-M68K_RAM),a4
+	adda.w	(PenSumLength).w,a4
+	cmpi.w	#$EC,(PenSumLength).w	;log full: the last entry again (as InProgress)
+	beq.s	.full
+	addq.w	#4,(PenSumLength).w
+.full	move.w	d0,(a4)+			;time
+	move.b	d1,(a4)+				;penalty
+	movea.w	#(tmstruct-M68K_RAM),a2
+	btst	#pfteam,pflags(a3)
+	beq.s	.home
+	bset	#7,-1(a4)				;visitors
+	lea	tmsize(a2),a2
+.home	move.b	pnum(a3),(a4)			;player
+	addq.w	#1,tmPenalties(a2)
+	add.w	d2,tmPenmin(a2)
+	move.b	pnum(a3),d0
+	ext.w	d0
+	addi.w	#$102,d0				;his penalty minutes (byte at $102+pnum)
+	add.b	d2,0(a2,d0.w)
+.ex	movem.l	(sp)+,d0-d2/a0-a4
+	rts
+
+FightHornTracked					;Z clear: a season's game, or a playoff game (Play Mode 1-3). Keeps all registers
+	IF SEASON
+	btst	#3,(GameFlags).w		;a season's game (it plays as Regular Season, OptPlayMode 0)
+	bne.s	.y
+	ENDIF
+	tst.w	(OptPlayMode).w
+	beq.s	.n
+	cmpi.w	#3,(OptPlayMode).w
+	bhi.s	.n
+.y	andi	#$FB,ccr				;Z clear
+	rts
+.n	ori	#4,ccr					;Z set
+	rts
+
+FightHornNoPen						;Z clear: after the final horn and not a season / playoff game (no penalty at all)
+	btst	#gmeog,(gmode).w
+	beq.s	.r						;Z set: before the horn
+	bsr.w	FightHornTracked
+	eori	#4,ccr					;tracked -> Z set
+.r	rts
 
 FightStarsBox						;FightAss after the final horn (gmeog). A fight then is for fun (Abdul 2026-12-15: "you can
 									;get into a fight after the game, its actually fun and i want to leave it in, but the 3 stars
