@@ -6,7 +6,7 @@ import os, sys, subprocess, runpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 g = runpy.run_path(os.path.join(HERE, 'gen7.py'), run_name='__main__')
-for s in ('box.py', 'anthem7.py', 'fo7.py'):
+for s in ('box.py', 'benchup.py', 'anthem7.py', 'fo7.py'):
     exec(compile(open(os.path.join(HERE, s)).read(), os.path.join(HERE, s), 'exec'), g)
 for s in ('geom.py', 'lut7.py', 'folut6.py'):
     r = subprocess.run([sys.executable, os.path.join(HERE, s)])

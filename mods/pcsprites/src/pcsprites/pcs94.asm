@@ -849,6 +849,134 @@ PcsBnRand							;d1 = n -> d0.w = 0 ... n-1 (xorshift 13 / 17 / 5). Uses d2-d3
 	swap	d0
 	rts
 
+PcsBuFr		equ	PALflag+$D38		;word: the stand-up bench men's frame whose PC tiles are in VRAM (0 = the cartridge's)
+
+PcsArenaAnim						;setvideo's jsr AddArenaAnimSprite (a5 = the DMA list, a6 = the sprites, d6 = the
+									;link). With the PC benches built (PcsBnOK), arena animations 6 and 7 (the men
+									;standing up at the benches: a face-off by the benches, a check into one) are
+									;drawn in each bench's template colours (tools/benchup.py): arenaspritelist goes
+									;to PcsBuJim (its pieces: PcsBuS) once RunArenaAnim loaded the cartridge's tiles,
+									;and each new frame's tiles go from PcsBnup to arenaanimchars on the DMA list
+									;(PcsBuL's runs: 44 tiles at most). Then the stock routine draws, the ROM mapped
+	move.l	(arenaspritelist).w,d0
+	beq.s	.stock
+	cmpi.w	#'BN',(PcsBnOK).w
+	bne.s	.off
+	move.w	(arenaanim).w,d1
+	subq.w	#6,d1
+	cmpi.w	#1,d1
+	bhi.s	.stock					;not 6 or 7
+	cmpi.l	#PcsBuJim,d0
+	beq.s	.ours
+	cmpi.l	#NHLPALogoMap+$32DA,d0
+	bne.s	.stock
+	clr.w	(PcsBuFr).w				;just loaded: the cartridge's tiles are in VRAM
+	move.l	#PcsBuJim,(arenaspritelist).w
+.ours	bsr.w	PcsRomIn
+	bsr.s	PcsBuLoad
+	jsr	(AddArenaAnimSprite).l
+	bra.w	PcsRomOut
+.off	cmpi.l	#PcsBuJim,d0			;the benches gone mid-animation: RunArenaAnim loads it again
+	bne.s	.stock
+	clr.l	(arenaspritelist).w
+	rts
+.stock	jmp	(AddArenaAnimSprite).l
+
+PcsBuLoad							;PcsArenaAnim: the frame's PC tiles onto the DMA list (a5) when it changed and the
+									;stock routine draws it (not in a reverse angle replay, an instant replay or the
+									;horizontal view)
+	move.w	(arenaframe).w,d0
+	beq.w	.r
+	cmpi.w	#10,d0
+	bhi.w	.r
+	cmp.w	(PcsBuFr).w,d0
+	beq.w	.r
+	btst	#4,(sflags4).w
+	bne.w	.r
+	btst	#sf2replay,(sflags2).w
+	bne.w	.r
+	btst	#sfhor,(sflags).w
+	bne.w	.r
+	movem.l	d0-d5/a0-a4,-(sp)
+	move.w	d0,(PcsBuFr).w
+	move.w	(HomeTeam).w,d0
+	moveq	#0,d1
+	bsr.w	PcsBuOf
+	movea.l	a0,a1					;a1 = the home bench's tiles
+	move.w	(VisTeam).w,d0
+	moveq	#1,d1
+	bsr.w	PcsBuOf
+	movea.l	a0,a2					;a2 = the visitors'
+	move.w	(PcsBuFr).w,d0
+	add.w	d0,d0
+	lea	PcsBuL,a3
+	lea	0(a3,d0.w),a4
+	move.w	2(a4),d1
+	lea	0(a3,d1.w),a4			;a4 = the frame's runs' end
+	move.w	0(a3,d0.w),d1
+	adda.w	d1,a3					;a3 = its runs: side, first tile, count, 0
+	move.w	(arenaanimchars).w,d5
+	lsl.w	#5,d5					;d5 = the VRAM address
+.run	cmpa.l	a4,a3
+	bhs.s	.x
+	movea.l	a1,a0
+	tst.b	(a3)+
+	beq.s	.h
+	movea.l	a2,a0
+.h	moveq	#0,d2
+	move.b	(a3)+,d2
+	lsl.w	#5,d2
+	adda.w	d2,a0
+	moveq	#0,d3
+	move.b	(a3)+,d3
+	addq.w	#1,a3
+	lsl.w	#4,d3					;words
+	move.l	a0,d1					;a VDP DMA cannot cross a 128 KB block: split there
+	move.l	d3,d2
+	add.l	d2,d2
+	add.l	d1,d2
+	subq.l	#1,d2
+	eor.l	d1,d2
+	andi.l	#$FFFE0000,d2
+	beq.s	.one
+	move.l	d1,d2
+	andi.l	#$1FFFF,d2
+	neg.l	d2
+	addi.l	#$20000,d2				;bytes to the block's end
+	lsr.w	#1,d2
+	move.l	a0,(a5)+
+	move.w	d2,(a5)+
+	move.w	d5,(a5)+
+	sub.w	d2,d3
+	add.w	d2,d2
+	adda.w	d2,a0
+	add.w	d2,d5
+.one	move.l	a0,(a5)+
+	move.w	d3,(a5)+
+	move.w	d5,(a5)+
+	add.w	d3,d3
+	add.w	d3,d5
+	bra.s	.run
+.x	movem.l	(sp)+,d0-d5/a0-a4
+.r	rts
+
+PcsBuOf								;d0 = team, d1 = 0 home / 1 away -> a0 = its template's stand-up men (PcsBnup, 50
+	movem.l	d0-d3/a1-a2,-(sp)		;tiles each; the same template as PcsBoxOf)
+	bsr.w	PcsPick
+	lea	PcsTeams,a1
+	move.w	d3,d1
+	mulu.w	#68,d1
+	adda.l	d1,a1
+	tst.w	d2
+	bne.s	.f
+	lea	34(a1),a1				;the base template's word
+.f	move.w	(a1),d1
+	mulu.w	#50*32,d1
+	movea.l	#PcsBnup,a0
+	adda.l	d1,a0
+	movem.l	(sp)+,d0-d3/a1-a2
+	rts
+
 PcsBnSend							;a0 = 32 bytes in RAM, d0 = char: onto the frame's DMA list (a5)
 	move.l	a0,(a5)+
 	move.w	#16,(a5)+
