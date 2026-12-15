@@ -1,7 +1,7 @@
 """The cartridge's stand-up bench men (arena animations 6 and 7: a face-off by the benches, a check into the bench) in NHL 95 PC's
 colours (Abdul 2026-12-15). NHL 95 PC has no standing bench men, so these are the cartridge's own drawings with each pixel given an
 NHL 95 PC sprite colour number (generated PC style, as the penalty box men): the cartridge colour and where it sits on the man (helmet,
-face, neck and shoulder, body, arm) pick the number (`pc_of`), then the hand-made changes in benchup-map.json win (the mapping tool's).
+face, neck and shoulder, body, arm) pick the number (`pc_of`), then the hand-made changes in pcs-review.json win (the mapping tool's).
 
 Run in rom.py after gen7.py (it needs TPL, OUT, tilebytes, np), or alone to look at the map:
   python3 benchup.py --json OUT.json        the pieces in PC colour numbers ({"tile:attr": rows}), for the mapping tool and previews
@@ -98,20 +98,18 @@ def pc_of(p):
 
 def key(t, at): return f'{t}:{at & 0x18FF}'
 
-def pc_pieces(tiles, frames):
-    """each piece (cartridge tile + flips) in PC colour numbers, with benchup-map.json's changes"""
-    edits = {}
-    mp = os.path.join(HERE, 'benchup-map.json')
-    if os.path.exists(mp): edits = json.load(open(mp)).get('edits', {})
+def pc_pieces(tiles, frames, review=True):
+    """each piece (cartridge tile + flips) in PC colour numbers, with the colour review's changes (pcs-review.json, set
+    benchup, item = the piece's key; null = pc_of's colour)"""
+    import review as _rv
     out = {}
     for fr in frames.values():
         for x, y, t, at in fr:
             k = key(t, at)
             if k in out: continue
             m = pc_of(piece_img(tiles, t, at))
-            for xy, v in edits.get(k, {}).items():
-                px, py = map(int, xy.split(','))
-                m[py, px] = 255 if v is None else int(v)
+            for px, py, v in (_rv.edits('benchup', k) if review else []):
+                if v is not None and 0 <= py < m.shape[0] and 0 <= px < m.shape[1]: m[py, px] = int(v)
             out[k] = m
     return out
 

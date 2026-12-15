@@ -19,7 +19,7 @@ function inputs() {
     const palfix = first([process.env.PCS_PALFIX, rosters && path.join(rosters, '..', 'draw', 'pcpalfix.c')]);
     return { iso, rosters, palfix };
 }
-const STEP5 = ['fo7.py', 'faceoff-map.json', 'faceoff-face.json', 'focrest.py', 'benchup.py', 'benchup-map.json'];
+const STEP5 = ['fo7.py', 'faceoff-map.json', 'faceoff-face.json', 'focrest.py', 'benchup.py'];
 // other seasons' jerseys in a league's selector (PCS_ANY_SEASON, on unless 0; never for 93-94): the roster sets beside it
 const anySeason = (set) => set !== '93-94' && process.env.PCS_ANY_SEASON !== '0';
 const otherSets = (rosters, set) => {

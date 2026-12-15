@@ -145,6 +145,11 @@ open(f'{OUT}/pcsfopak.bin', 'wb').write(b''.join(struct.pack('>H', _PAK.get(t, 0
 
 _MAP = _json.load(open(paths.here('faceoff-map.json')))['frames']
 _LBL = {f: {(x, y): v for x, y, v in _MAP[str(f)]} for f in range(1, 7)}
+import review as _rv                                   # (the colour review's changes, set faceoff: frame coordinates, null = stock)
+for _f in range(1, 7):
+    for _x, _y, _v in _rv.edits('faceoff', _f):
+        if _v is None: _LBL[_f].pop((_x, _y), None)
+        else: _LBL[_f][(_x, _y)] = int(_v)
 _CRESTV = {0xA1, 0xA2, 0xA3, 0xA5, 0xA6, 0xA7}          # (the crest goes on the body and the yoke lines)
 _ARMV = set(range(0x90, 0x9F))                         # (forearm, arm stripes, upper arm: the crest stays 1 px clear)
 _SKIN, _STICK, _BLACK = {6: 0x85, 7: 0x87}, 0x88, 0x00     # (the cartridge's face pair: light 6, shade 7; Abdul 12-13 "the original had shading")

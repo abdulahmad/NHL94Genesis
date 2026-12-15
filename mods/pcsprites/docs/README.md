@@ -2,6 +2,8 @@
 
 NHL 95 PC's player pictures on the cartridge, in shared jersey templates.
 
+[REVIEW.md](REVIEW.md): the colour review page for every colour-expanded picture (mark correct, fix the map, export `pcs-review.json`).
+
 ## Data (never committed)
 
 `output/pcs/` is made by the scripts in [../tools/](../tools/) from your NHL 95 PC disc, the PC-style gap pictures and the

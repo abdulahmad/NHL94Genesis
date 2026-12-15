@@ -88,6 +88,15 @@ if (process.env.NHL94_MODS && !process.env.NHL94_MODS.split(',').includes('pcspr
 if (process.env.NHL94_MODS) {
     try { require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'pcsprites', 'pcsprites.js')], { stdio: 'inherit' }); } catch { process.exit(1); }
 }
+// the colour review's changes (mods/pcsprites/tools/pcs-review.json, set goalie, item A: {"x,y": PC colour number or null})
+{
+    const rv = process.env.PCS_REVIEW || path.join(__dirname, '..', 'pcsprites', 'tools', 'pcs-review.json');
+    const e = fs.existsSync(rv) ? (((JSON.parse(fs.readFileSync(rv, 'utf8')).sets || {}).goalie || {}).A || {}).edits || {} : {};
+    for (const [k, v] of Object.entries(e)) {
+        const [x, y] = k.split(',').map(Number);
+        if (GOALIE[y] && x >= 0 && x < 16) GOALIE[y][x] = v == null ? '..' : v.toString(16).toUpperCase().padStart(2, '0');
+    }
+}
 const file = path.join(dir, 'pcsbox.bin');
 if (!fs.existsSync(file)) { console.error('benchstaff: no output/pcs/pcsbox.bin (the pcsprites mod\'s data: mods/pcsprites/docs/PIPELINE.md)'); process.exit(1); }
 const box = fs.readFileSync(file), n = box.length / (14 * 32);
