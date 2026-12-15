@@ -828,7 +828,9 @@ DfIsLine							;Z set when menu line d7 is the Difficulty line (GameSetUp's, the
 DF_ROWS	equ	17
 DF_YTOP	equ	8					;the scrolling rows' window (lines)
 DF_YBOT	equ	22
+DF_SCMAX	equ	2					;the most it scrolls: the last row's line (24) - DF_YBOT
 DF_YINFO	equ	24				;the info lines; the controls at 27
+DfMark	equ	$A000				;the scroll marks: white, as the setup menu's
 DfInfoA	equ	$A000				;the info lines: white
 
 DfRows								;each row: its y, its kind (0 the step, 1 a Custom value: its DfCus byte, 2 an
@@ -1221,6 +1223,21 @@ DfPageRows							;every row of the page: its label and value cyan, the cursor's 
 	addq.w	#1,d7
 	cmp.w	#DF_ROWS,d7
 	blo.w	.row
+	lea	DfUpMk(pc),a0			;the scroll marks, as the setup menu's (PrintScrollMarks): '{' at the
+	tst.w	d5						;window's top line when rows are above, '}' at its bottom line when
+	bne.s	.mu						;rows are below, else a blank
+	lea	DfNoMk(pc),a0
+.mu	moveq	#1,d0
+	moveq	#2,d1
+	moveq	#DF_YTOP,d2
+	move.w	#DfMark,d3
+	bsr.w	DfText
+	lea	DfDnMk(pc),a0
+	cmp.w	#DF_SCMAX,d5
+	blo.s	.md
+	lea	DfNoMk(pc),a0
+.md	moveq	#DF_YBOT,d2
+	bsr.w	DfText
 	lea	DfInfo(pc),a0			;the cursor row's info lines
 	move.w	(DfRow).w,d0
 	mulu	#74,d0
@@ -1240,6 +1257,9 @@ DfPageRows							;every row of the page: its label and value cyan, the cursor's 
 .fla	dc.b	'Flat   ',0
 .on	dc.b	'On ',0
 	even
+DfUpMk	dc.b	'{',0
+DfDnMk	dc.b	'}',0
+DfNoMk	dc.b	' ',0
 DfBlank	dc.b	'                                      ',0
 	even
 
