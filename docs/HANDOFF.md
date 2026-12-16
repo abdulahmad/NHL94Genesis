@@ -4,8 +4,8 @@
 
 - Stage / unit: league tools build a roster set in JavaScript (`tools/league/native/rosters.js`, `rosterBuild.js`, `rosterExport.js`, `rosterFolder.js`, `ratings.js`). No WebAssembly and no C binary on the build path. `rosters_check` builds and discards; `rosters_power_on` installs. `rosters_hash` is a BigInt.
 - Branch: `cursor/romleague-js-port-98bc`.
-- Last check: `npm run league:test` (PNG IEND CRC `0xAE426082` round-trip). Unsigned fixes for `png.js` CRC/Adler, `rs32`/`be32`, live `rom_cart` in `romsrc_game`, `art_shared_make` Buffer copy. Cloud VM still has no ROM (`verify-port` / `verify_all` skip).
-- Next: owner re-runs full `verify-port.js` (80 combos) and `npm run mods` with retail ROM on PR #604 branch.
+- Last check: `npm run league:test` (PNG CRC + import-exports). `rom_ptr` from `native/rom.js`; `league.inc` hex/abbrev match C. Cloud VM: season smoke needs retail ROM (zero 1 MiB fails at cartridge art read).
+- Next: owner re-runs `verify-port.js` (80 combos) and `npm run mods` with retail ROM on PR #604.
 
 ## Status (2026-10-20)
 

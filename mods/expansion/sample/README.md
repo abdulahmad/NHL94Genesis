@@ -12,8 +12,8 @@ A league has two forms:
 
 ## Try it
 
-You need your NHL 94 Genesis ROM in this repo's folder (any file name) and the C port cloned beside this repo
-(`../NHL94Genesis-C-Port`; or set `PORT_DIR`).
+You need your NHL 94 Genesis ROM in this repo's folder (any file name). League packing uses
+`tools/league/romleague.js` (no C port build required).
 
 ```
 npm run league:sample

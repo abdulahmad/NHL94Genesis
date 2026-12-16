@@ -14,7 +14,8 @@ const {
   ROSTERS_MAX, RS_ROSTER, RS_TEXT, ART_ASSETS, ROSTERS_PHOTO_BASE,
   LEAGUE_DIR_MAGIC, LEAGUE_DIR_VERSION, SF_BYTES, SF_GROUPS,
 } = require('./native/constants.js');
-const { be16, be32, rom_ptr } = require('./native/rostersRead.js');
+const { be16, be32 } = require('./native/rostersRead.js');
+const { rom_ptr } = rom;
 const { league_format } = require('./native/leaguefmt.js');
 const rostersMod = require('./native/rosters.js');
 
@@ -31,7 +32,18 @@ const assetName = [
 ];
 
 function rd16(buf, off) { return (buf[off] << 8) | buf[off + 1]; }
-function rd32(buf, off) { return (rd16(buf, off) << 16) | rd16(buf, off + 2); }
+function rd32(buf, off) { return ((rd16(buf, off) << 16) | rd16(buf, off + 2)) >>> 0; }
+function hexX(v) { return (v >>> 0).toString(16).toUpperCase(); }
+function hex6(v) { return hexX(v).padStart(6, '0'); }
+function abbrText(a) {
+  const raw = Buffer.isBuffer(a) ? a : Buffer.from(a);
+  let len = ((raw[0] << 8) | raw[1]) - 2;
+  if (len < 0) len = 0;
+  let s = raw.subarray(2, 2 + len);
+  const nul = s.indexOf(0);
+  if (nul >= 0) s = s.subarray(0, nul);
+  return s.toString('ascii');
+}
 
 function main(argv) {
   if (argv.length === 5 && argv[1] === '--export') {
@@ -419,42 +431,42 @@ function main(argv) {
   fs.writeFileSync(path.join(outDir, 'league-photos.bin'), cphotos ? cphotos.subarray(0, cphotosN) : Buffer.alloc(0));
   fs.writeFileSync(path.join(outDir, 'league.rel'), relAt.map((at, k) => `${relKind[k] === 'a' ? 'abs' : relKind[k] === 'o' ? 'own' : 'rel'} ${at.toString(16).toUpperCase()}`).join('\n') + (relAt.length ? '\n' : ''));
   const inc = [];
-  inc.push(`;\tThe league of the roster set ${rostersMod.rosters_name()} (${setDir}), written by tools/league/romleague.js: league.bin goes at $${ROM_SIZE.toString(16).toUpperCase()}.`);
-  inc.push(`LgPhotoBase equ $${ROSTERS_PHOTO_BASE.toString(16).toUpperCase()}`);
-  inc.push(`LgPhotoBytes equ $${cphotosN.toString(16).toUpperCase()}`);
-  inc.push(`LgBytes equ $${n.toString(16).toUpperCase()}`);
-  inc.push(`LgEnd equ $${here().toString(16).toUpperCase()}`);
+  inc.push(`;\tThe league of the roster set ${rostersMod.rosters_name()} (${setDir}), written by tools/league/romleague.js: league.bin goes at $${hex6(ROM_SIZE)}.`);
+  inc.push(`LgPhotoBase equ $${hex6(ROSTERS_PHOTO_BASE)}`);
+  inc.push(`LgPhotoBytes equ $${hexX(cphotosN)}`);
+  inc.push(`LgBytes equ $${hexX(n)}`);
+  inc.push(`LgEnd equ $${hex6(here())}`);
   inc.push(`LgTeams equ ${teams}`);
   inc.push(`LgPlayoffTeams equ ${rosters.playoff_teams}`);
   inc.push(`LgPlayoffRows equ ${rosters.playoff_rows}`);
-  inc.push(`LgTeamList equ $${tl.toString(16).toUpperCase()}`);
-  inc.push(`LgTeamPalettes equ $${pals.toString(16).toUpperCase()}`);
-  inc.push(`LgTeamLogoBitmaps equ $${logos.toString(16).toUpperCase()}`);
-  inc.push(`LgTeamGfxList equ $${ice.toString(16).toUpperCase()}`);
-  inc.push(`LgTeamSongs equ $${songs.toString(16).toUpperCase()}`);
-  inc.push(`LgTeamRatings equ $${ratings.toString(16).toUpperCase()}`);
-  inc.push(`LgTeamLogoPalettes equ $${logopals.toString(16).toUpperCase()}`);
-  inc.push(`LgFeaturedPictures equ $${feat.toString(16).toUpperCase()}`);
-  inc.push(`Lgplayoffseats equ $${seats.toString(16).toUpperCase()}`);
-  inc.push(`LgPlayerRecordOffsets equ $${recs.toString(16).toUpperCase()}`);
-  inc.push(`LgOptionTeamNames equ $${names.toString(16).toUpperCase()}`);
-  inc.push(`LgTeamblocksmap equ $${rosters.table[10].toString(16).toUpperCase()}`);
-  inc.push(`LgBannerSlotMap equ $${rosters.table[11].toString(16).toUpperCase()}`);
-  inc.push(`LgBlockRow equ $${blockrow.toString(16).toUpperCase()}`);
-  inc.push(`LgArtTeam equ $${artteam.toString(16).toUpperCase()}`);
-  inc.push(`LgBlockTiles equ $${blocktiles.toString(16).toUpperCase()}`);
-  inc.push(`LgBannerTiles equ $${bannertiles.toString(16).toUpperCase()}`);
+  inc.push(`LgTeamList equ $${hex6(tl)}`);
+  inc.push(`LgTeamPalettes equ $${hex6(pals)}`);
+  inc.push(`LgTeamLogoBitmaps equ $${hex6(logos)}`);
+  inc.push(`LgTeamGfxList equ $${hex6(ice)}`);
+  inc.push(`LgTeamSongs equ $${hex6(songs)}`);
+  inc.push(`LgTeamRatings equ $${hex6(ratings)}`);
+  inc.push(`LgTeamLogoPalettes equ $${hex6(logopals)}`);
+  inc.push(`LgFeaturedPictures equ $${hex6(feat)}`);
+  inc.push(`Lgplayoffseats equ $${hex6(seats)}`);
+  inc.push(`LgPlayerRecordOffsets equ $${hex6(recs)}`);
+  inc.push(`LgOptionTeamNames equ $${hex6(names)}`);
+  inc.push(`LgTeamblocksmap equ $${hex6(rosters.table[10])}`);
+  inc.push(`LgBannerSlotMap equ $${hex6(rosters.table[11])}`);
+  inc.push(`LgBlockRow equ $${hex6(blockrow)}`);
+  inc.push(`LgArtTeam equ $${hex6(artteam)}`);
+  inc.push(`LgBlockTiles equ $${hex6(blocktiles)}`);
+  inc.push(`LgBannerTiles equ $${hex6(bannertiles)}`);
   inc.push(`LgSeason equ ${hasSeason === 0 ? 1 : 0}`);
-  inc.push(`LgDirectory equ $${dir.toString(16).toUpperCase()}`);
+  inc.push(`LgDirectory equ $${hex6(dir)}`);
   if (hasSeason === 0) {
-    inc.push(`LgSeasonSchedule equ $${atSched.toString(16).toUpperCase()}`);
-    inc.push(`LgSeasonScheduleEnd equ $${atSchedEnd.toString(16).toUpperCase()}`);
-    inc.push(`LgSeasonCalendar equ $${atCal.toString(16).toUpperCase()}`);
-    inc.push(`LgCalendarFirstX equ $${atCalX.toString(16).toUpperCase()}`);
-    inc.push(`LgCalendarFirstDay equ $${atCalD.toString(16).toUpperCase()}`);
-    inc.push(`LgStandingsGroups equ $${atGroups.toString(16).toUpperCase()}`);
-    inc.push(`LgSeasonFormat equ $${atFormat.toString(16).toUpperCase()}`);
-    inc.push(`LgSeasonBlocks equ $${atBlocks.toString(16).toUpperCase()}`);
+    inc.push(`LgSeasonSchedule equ $${hex6(atSched)}`);
+    inc.push(`LgSeasonScheduleEnd equ $${hex6(atSchedEnd)}`);
+    inc.push(`LgSeasonCalendar equ $${hex6(atCal)}`);
+    inc.push(`LgCalendarFirstX equ $${hex6(atCalX)}`);
+    inc.push(`LgCalendarFirstDay equ $${hex6(atCalD)}`);
+    inc.push(`LgStandingsGroups equ $${hex6(atGroups)}`);
+    inc.push(`LgSeasonFormat equ $${hex6(atFormat)}`);
+    inc.push(`LgSeasonBlocks equ $${hex6(atBlocks)}`);
   }
   inc.push(`LgFirstTeam1 equ ${rosters.first_team[0]}`);
   inc.push(`LgFirstTeam2 equ ${rosters.first_team[1]}`);
@@ -464,15 +476,14 @@ function main(argv) {
   inc.push(`LgHiScoreImgY equ ${rosters.hiscore_at[1][1]}`);
   for (let k = 0; k < ART_ASSETS; k++) {
     const v = rosters.asset[k] !== rosters_cartridge.asset[k] ? rosters.asset[k] : 0;
-    inc.push(`LgArt${assetName[k]} equ $${v.toString(16).toUpperCase()}`);
+    inc.push(`LgArt${assetName[k]} equ $${hex6(v)}`);
   }
   for (let t = 0; t < teams; t++) {
     const a = roster_team[t].abbr.s;
-    const len = ((a[0] << 8) | a[1]) - 2;
-    inc.push(`;\tteam ${String(t).padStart(2)} ${Buffer.from(a).slice(2, 2 + len).toString('ascii')}: record $${rec[t].toString(16).toUpperCase()}, art team ${rosters_art(t)}, banner row ${rosters_block(t)}${rosters.block_tiles[t] ? ' (its own)' : ''}`);
+    inc.push(`;\tteam ${String(t).padStart(2)} ${abbrText(a)}: record $${hex6(rec[t])}, art team ${rosters_art(t)}, banner row ${rosters_block(t)}${rosters.block_tiles[t] ? ' (its own)' : ''}`);
   }
   fs.writeFileSync(path.join(outDir, 'league.inc'), inc.join('\n') + '\n');
-  console.log(`${rostersMod.rosters_name()}: ${teams} teams (${rosters.playoff_teams} playoff), ${n >> 10} KB from $${ROM_SIZE.toString(16)} to $${here().toString(16)} -> ${outDir}/league.bin, league.inc`);
+  console.log(`${rostersMod.rosters_name()}: ${teams} teams (${rosters.playoff_teams} playoff), ${n >> 10} KB from $${hex6(ROM_SIZE)} to $${hex6(here())} -> ${outDir}/league.bin, league.inc`);
   return 0;
 }
 
