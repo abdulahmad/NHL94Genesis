@@ -1,0 +1,8 @@
+{
+  "title": "Glove and jersey pixel fixes",
+  "code": "GLOVEFIX",
+  "section": "rink-players",
+  "source": "Our own (Abdul's hand-painted fixes)",
+  "about": "Abdul's hand-painted fixes to the skater sprites: gloves drawn in the jersey's colours put back in black, and stray glove black on the dark jersey put back to the dark jersey shade, 520 pixels in 113 sprite tiles on 71 skater frames (pixels.txt). Only those pixels change, each checked to hold the cartridge's colour first; no tile it changes is shown by any other frame. Data only: no code, no ROM space, no VRAM, no CPU. With pcsprites it changes nothing (the players come from its templates).",
+  "prebuild": "gloveFix.js"
+}
