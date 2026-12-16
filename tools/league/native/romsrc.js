@@ -8,7 +8,6 @@ const {
   ART_Rinktilelist,
   ART_Rinktiles,
   ART_PicturePalette,
-  makeRetailRosters,
 } = require('./constants');
 const { rosters, rosters_cartridge } = require('./rostersState');
 const { rom_cart, rom_limit, rom_ptr } = require('./rom');
