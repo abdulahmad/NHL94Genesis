@@ -1,31 +1,14 @@
 'use strict';
 /**
- * Roster sets. Read: rostersRead.js. Build and export: rostersBuild.js.
+ * Roster sets (native/rosters.c and src/rosters.c).
+ * A folder or a built-in set becomes the tables and the art past the cartridge.
  */
 const read = require('./rostersRead.js');
 const S = require('./rosterState.js');
 const B = require('./rosterBuild.js');
-const rostersBuild = require('./rostersBuild.js');
+const E = require('./rosterExport.js');
 
 function rosters_error() { return S.err; }
-
-function buildDir(dir, describe) {
-  const ctx = {
-    dir,
-    describe: !!describe,
-    flags: {
-      bannersAlways: S.flags.bannersAlways,
-      photosCart: S.flags.photosCart,
-      photosStarters: S.flags.photosStarters,
-      iceKind: S.flags.iceKind,
-    },
-  };
-  return rostersBuild.buildDir(ctx);
-}
-
-function exportFrom(from, dir) {
-  return rostersBuild.exportFrom(from, dir, { setError() {} });
-}
 
 module.exports = {
   get rosters() { return read.rosters; },
@@ -54,16 +37,27 @@ module.exports = {
   rosters_ice_whole: S.rosters_ice_whole,
   rosters_set_other_seasons(on) { S.flags.otherSeasons = on ? 1 : 0; },
   rosters_error,
-  buildDir,
-  rosters_check: buildDir,
+  rosters_check: B.rosters_check,
   rosters_next: B.rosters_next,
   rosters_power_on: B.rosters_power_on,
   rosters_hash: B.rosters_hash,
   rosters_dir: B.rosters_dir,
   rosters_name: B.rosters_name,
-  exportFrom,
-  rosters_export: require('./rosterExport').rosters_export,
-  rosters_export_from: exportFrom,
-  rosters_extract: require('./rosterExport').rosters_extract,
-  rosters_pack: require('./rosterExport').rosters_pack,
+  rosters_export: E.rosters_export,
+  rosters_export_from: E.rosters_export_from,
+  rosters_extract: E.rosters_extract,
+  rosters_pack: E.rosters_pack,
+  rosters_set_base: B.rosters_set_base,
+  rosters_root: B.rosters_root,
+  rosters_fourth_line: B.rosters_fourth_line,
+  rosters_jerseys: B.rosters_jerseys,
+  rosters_jersey: B.rosters_jersey,
+  rosters_jersey_name: B.rosters_jersey_name,
+  rosters_pc_jersey: B.rosters_pc_jersey,
+  rosters_full_colour: B.rosters_full_colour,
+  rosters_alt_logo: B.rosters_alt_logo,
+  rosters_colour_photo: B.rosters_colour_photo,
+  rosters_national: B.rosters_national,
+  rosters_season_key: B.rosters_season_key,
+  rosters_cart_abbr: B.rosters_cart_abbr,
 };

@@ -2,9 +2,9 @@
 
 ## Now
 
-- Stage / unit: league tools build a roster set in JavaScript (`tools/league/native/rostersBuild.js`). No WebAssembly and no C binary on the build path.
+- Stage / unit: league tools build a roster set in JavaScript (`tools/league/native/rosters.js`, `rosterBuild.js`, `rosterExport.js`, `rosterFolder.js`, `ratings.js`). No WebAssembly and no C binary on the build path. `rosters_check` builds and discards; `rosters_power_on` installs. `rosters_hash` is a BigInt.
 - Branch: `cursor/romleague-js-port-98bc`.
-- Last check: `node tools/league/verify-port.js` printed `skip: no NHL 94 ROM` and exited 0 (no retail ROM, `LIBRARY_PATH` unset, so no byte compare). `node --check` on the league scripts passed. `npm run check:mods`: every `src.patch` applies; the builds fail only because this machine has no retail ROM.
+- Last check: `node tools/league/verify-port.js` printed `skip: no NHL 94 ROM` and exited 0 (no retail ROM, so no byte compare with C `romleague`). `node --check` on the league scripts passed. The four `studio-leagues/leagues` folders parse (teams, players, lines, draws) with art left unread.
 - Next: with a retail ROM and `LIBRARY_PATH` set, run `node tools/league/verify-port.js` against the C `build/romleague` for current, deadline, opening, and opening27.
 
 ## Status (2026-10-20)

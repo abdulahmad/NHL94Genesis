@@ -499,6 +499,30 @@ function rosters_export(dir) {
   return rosters_extract(s, dir, "NHL '94 (from the cartridge)");
 }
 
+function pictureRows(text, max) {
+  const key = [];
+  const name = [];
+  const s = String(text || '');
+  let i = 0;
+  while (i < s.length && key.length < max) {
+    let e = s.indexOf('\n', i);
+    if (e < 0) e = s.length;
+    const l = s.slice(i, e);
+    i = e < s.length ? e + 1 : s.length;
+    if (!l || l[0] === '#' || l.startsWith('team,')) continue;
+    const c1 = l.indexOf(',');
+    if (c1 < 0) continue;
+    const c2 = l.indexOf(',', c1 + 1);
+    if (c2 < 0 || c2 >= 48) continue;
+    let nm = '';
+    for (let q = c2 + 1; q < l.length && l[q] !== '\r' && nm.length < S.LEN_PHOTO; q++) nm += l[q];
+    if (!nm) continue;
+    key.push(l.slice(0, c2));
+    name.push(nm);
+  }
+  return { key, name };
+}
+
 function league_files(romBytes, size, dir) {
   const magic = 'NHL94LEAGUEFILES';
   let at = 0;
@@ -521,6 +545,26 @@ function league_files(romBytes, size, dir) {
     const outRef = [null];
     const n = mdrt_zip_read(z, i, outRef);
     if (n < 0) { mdrt_zip_close(z); return S.fail('its league files: %s does not read', nm); }
+    if (nm === 'pictures.csv') {
+      const was = F.file_bytes(path.join(dir, 'pictures.csv'), 4 << 20);
+      const ng = was.n > 0 ? pictureRows(was.b.subarray(0, was.n).toString('latin1'), S.PHOTOS_MAX * 2) : { key: [], name: [] };
+      const nz = pictureRows(outRef[0].subarray(0, n).toString('latin1'), S.PHOTOS_MAX * 2);
+      for (let a = 0; a < nz.key.length; a++) {
+        for (let j = 0; j < ng.key.length; j++) {
+          if (nz.key[a] !== ng.key[j] || nz.name[a] === ng.name[j]) continue;
+          const from = path.join(dir, 'art', 'photos', `${ng.name[j].slice(0, 40)}.png`);
+          const to = path.join(dir, 'art', 'photos', `${nz.name[a].slice(0, 40)}.png`);
+          const px = F.file_bytes(from, 1 << 20);
+          if (px.n > 0 && px.b) { try { fs.writeFileSync(to, px.b.subarray(0, px.n)); } catch { /* the C writer ignores a failed copy */ } }
+          break;
+        }
+      }
+      for (let j = 0; j < ng.name.length; j++) {
+        let kept = 0;
+        for (let a = 0; a < nz.name.length && !kept; a++) kept = nz.name[a] === ng.name[j] ? 1 : 0;
+        if (!kept) { try { fs.unlinkSync(path.join(dir, 'art', 'photos', `${ng.name[j].slice(0, 40)}.png`)); } catch { /* none */ } }
+      }
+    }
     const filePath = path.join(dir, nm);
     try { fs.writeFileSync(filePath, outRef[0].subarray(0, n)); }
     catch { mdrt_zip_close(z); return S.fail('cannot write %s', filePath); }

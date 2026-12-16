@@ -1016,8 +1016,14 @@ function use_cartridge() {
   rom.rom_limit = ROM_SIZE;
   read.rosters_retail();
   now.art = null; now.dir = ''; now.name = ''; now.hash = 0n;
-  extra.full = null; extra.fullGen += 1n;
+  extra.full = null; extra.f4 = null; extra.alts = null; extra.alt = null; extra.alt_name = null;
+  extra.pcj = null; extra.pcj_rec = null; extra.alt_logo = null; extra.alt_logo_has = null;
+  extra.colour_pic = null; extra.colour_rgb = null; extra.colours = 0;
+  extra.fullp_pic = null; extra.fullp_rgb = null; extra.fullps = 0;
+  extra.cartp_pic = null; extra.cartp_rgb = null; extra.cartps = 0;
+  extra.fullGen += 1n;
   art.art_map_make();
+  classic_ice('1992-93');
   skintone_rosters();
 }
 
@@ -1032,9 +1038,11 @@ function use_built(B, dir, name) {
   now.name = name.slice(0, 63);
   for (let t = 0; t < ROSTERS_MAX; t++) installTeam(read.roster_team[t], B.tables.team[t]);
   for (let r = 0; r < 32; r++) for (let k = 0; k < 16; k++) read.roster_seats[r][k] = (B.tables.seats[r] && B.tables.seats[r][k]) || 0;
-  extra.full = B.tables.full;
+  extra.full = null;
   extra.fullGen += 1n;
+  takeExtra(B.tables);
   art.art_map_make();
+  if (!extra.full && F.is_builtin(clean)) classic_ice(F.builtin_of(clean) ? '1993-94' : '1992-93');
   skintone_rosters();
 }
 
@@ -1093,8 +1101,69 @@ function rosters_hash() { return now.hash; }
 function rosters_dir() { return now.dir; }
 function rosters_name() { return now.name ? now.name : "NHL '94"; }
 
+function rosters_fourth_line(team, f4) {
+  if (team >= ROSTERS_MAX || !extra.f4 || !extra.f4[team][0] || !extra.f4[team][1] || !extra.f4[team][2]) return 0;
+  f4[0] = extra.f4[team][0]; f4[1] = extra.f4[team][1]; f4[2] = extra.f4[team][2];
+  return 1;
+}
+function rosters_jerseys(team) { return team < ROSTERS_MAX && extra.alts ? extra.alts[team] : 0; }
+function rosters_jersey_name(team, k) {
+  if (team >= ROSTERS_MAX || !extra.alts || k < 0 || k >= extra.alts[team] || !extra.alt_name || !extra.alt_name[team][k]) return null;
+  return extra.alt_name[team][k];
+}
+function rosters_jersey(team, k, c) {
+  if (team >= ROSTERS_MAX || !extra.alts || k < 0 || k >= extra.alts[team]) return -1;
+  for (let i = 0; i < 16; i++) c[i] = extra.alt[team][k][i];
+  return 0;
+}
+function rosters_pc_jersey(team, which, rgb) {
+  if (team >= ROSTERS_MAX || !extra.pcj_rec || which < 0 || which >= 2 + S.ALTS || !extra.pcj_rec[team][which]) return -1;
+  for (let i = 0; i < S.PCJ_N; i++) { rgb[i][0] = extra.pcj[team][which][i][0]; rgb[i][1] = extra.pcj[team][which][i][1]; rgb[i][2] = extra.pcj[team][which][i][2]; }
+  return extra.pcj_rec[team][which] - 1;
+}
+function rosters_full_colour(team, gen) {
+  if (gen) gen[0] = extra.fullGen;
+  return extra.full && team >= 0 && team < ROSTERS_MAX ? extra.full[team] : null;
+}
+function rosters_alt_logo(team, k) {
+  if (k < 0) k = S.ALTS;
+  if (team >= ROSTERS_MAX || k > S.ALTS || !extra.alt_logo || !extra.alt_logo_has || !extra.alt_logo_has[team][k]) return null;
+  return extra.alt_logo[team][k];
+}
+function rosters_colour_photo(pic, kind) {
+  if (kind === 2 && extra.fullp_pic) for (let k = 0; k < extra.fullps; k++) if (extra.fullp_pic[k] === pic) return extra.fullp_rgb[k];
+  if (kind === 3 && extra.cartp_pic) for (let k = 0; k < extra.cartps; k++) if (extra.cartp_pic[k] === pic) return extra.cartp_rgb[k];
+  if (extra.colour_pic) for (let k = 0; k < extra.colours; k++) if (extra.colour_pic[k] === pic) return extra.colour_rgb[k];
+  return null;
+}
+function city_is_nickname(team) {
+  const T = read.roster_team[team];
+  const a = T && T.city && T.city.s; const b = T && T.nickname && T.nickname.s;
+  if (!a || !b) return 0;
+  const n = (a[0] << 8) | a[1];
+  if (!(n > 2 && n === ((b[0] << 8) | b[1]))) return 0;
+  for (let i = 0; i < n - 2; i++) if (a[2 + i] !== b[2 + i]) return 0;
+  return 1;
+}
+function rosters_national(team) { return team < read.rosters.teams && city_is_nickname(team); }
+function rosters_season_key() {
+  const b = F.builtin_of(now.dir);
+  if (!now.dir) return '1992-93-cart';
+  if (b === 0) return '1992-93-segacd';
+  if (b > 0) return '1993-94';
+  return null;
+}
+function rosters_cart_abbr(team) {
+  if (team >= read.rosters.teams) return null;
+  const a = read.rosters_art(team);
+  return a < S.CART_TEAMS ? S.cart_abbr[a] : null;
+}
+
 module.exports = {
   build, build_dir, use_built, use_cartridge, rosters_check, rosters_power_on, rosters_next, rosters_hash,
   rosters_dir, rosters_name, now, extra, blankRosters, shared_colours, cart_photo_record,
+  rosters_set_base, rosters_root, rosters_fourth_line, rosters_jerseys, rosters_jersey, rosters_jersey_name,
+  rosters_pc_jersey, rosters_full_colour, rosters_alt_logo, rosters_colour_photo, rosters_national,
+  rosters_season_key, rosters_cart_abbr,
   get nextDir() { return nextDir; },
 };
