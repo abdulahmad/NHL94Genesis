@@ -56,8 +56,9 @@ function unpack(c, srcRef, out, cap) {
   let n = 0;
   let src = srcRef[0];
   const PUT = (v) => {
-    ring[idx] = v;
-    if (++idx === 0) {
+    ring[idx] = v & 0xff;
+    idx = (idx + 1) & 0xff;
+    if (idx === 0) {
       if (n + 256 > cap) return false;
       Buffer.from(ring).copy(out, n);
       n += 256;

@@ -25,7 +25,7 @@ const {
   RS_BannerSlotMap,
   RS_OptionTeamNames,
 } = require('./constants');
-const { rosters, rosters_cartridge } = require('./rostersState');
+const { rosters, rosters_cartridge } = require('./rostersRead.js');
 const { rom_cart, rom_limit, rom_ptr } = require('./rom');
 
 function rs8(s, a) {

@@ -477,4 +477,5 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv));
+else main(['romleague']);
 module.exports = { main };

@@ -1,6 +1,6 @@
 'use strict';
-const zlib = require('zlib');
 const { MDRT_PNG_MAX_SIDE, MDRT_PNG_MAX_PIXELS } = require('./constants');
+const { mdrt_inflate, mdrt_deflate } = require('./deflate');
 
 function crcStep(c, p, n) {
   c = ~c >>> 0;
@@ -15,29 +15,6 @@ function crcStep(c, p, n) {
 function mdrt_crc32(crc, p, n) {
   const buf = Buffer.isBuffer(p) ? p : Buffer.from(p);
   return crcStep(crc >>> 0, buf, n);
-}
-
-function mdrt_inflate(inBuf, n, out, max, used) {
-  try {
-    const raw = zlib.inflateRawSync(inBuf.subarray(0, n));
-    if (raw.length > max) return -1;
-    raw.copy(out, 0, 0, raw.length);
-    if (used) used[0] = n;
-    return raw.length;
-  } catch {
-    return -1;
-  }
-}
-
-function mdrt_deflate(inBuf, n, outRef) {
-  try {
-    const z = zlib.deflateRawSync(inBuf.subarray(0, n), { level: zlib.constants.Z_DEFAULT_COMPRESSION });
-    outRef[0] = Buffer.from(z);
-    return z.length;
-  } catch {
-    outRef[0] = null;
-    return 0;
-  }
 }
 
 function be(p) { return (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
@@ -230,19 +207,17 @@ function mdrt_png_read(png, size, out, why, whySize) {
   return 0;
 }
 
-function chunk(outOff, type, len) {
-  const p = Buffer.alloc(12 + len);
-  p.writeUInt32BE(len, 0);
-  p.write(type, 4, 4, 'ascii');
-  const c = crcStep(0, p.subarray(4), 4 + len);
-  p.writeUInt32BE(c, 8 + len);
-  return p;
+function sealChunk(buf, at, type, len) {
+  buf.writeUInt32BE(len, at);
+  buf.write(type, at + 4, 4, 'ascii');
+  buf.writeUInt32BE(crcStep(0, buf.subarray(at + 4, at + 8 + len), 4 + len), at + 8 + len);
+  return 12 + len;
 }
 
 function mdrt_png_write_indexed(index, width, height, pitch, palette, colours, transparent0, outRef) {
   outRef[0] = null;
   if (width <= 0 || height <= 0 || pitch < width || colours < 1 || colours > 256) return 0;
-  if (width > MDRT_PNG_MAX_SIDE || height > MDRT_PNG_MAX_PIXELS / height) return 0;
+  if (width > MDRT_PNG_MAX_SIDE || height > MDRT_PNG_MAX_SIDE) return 0;
   const row = 1 + width;
   const rawN = row * height;
   const raw = Buffer.alloc(rawN);
@@ -255,36 +230,34 @@ function mdrt_png_write_indexed(index, width, height, pitch, palette, colours, t
   const sum = adler(raw, rawN);
   if (!zn) return 0;
   const z = zRef[0];
-  const total = 8 + 25 + 12 + 3 * colours + (transparent0 ? 13 : 0) + 22 + zn + 12;
+  const total = 8 + 25 + (12 + 3 * colours) + (transparent0 ? 13 : 0) + (18 + zn) + 12;
   const b = Buffer.alloc(total);
   let p = 0;
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, p); p += 8;
-  const ihdr = chunk(0, 'IHDR', 13);
-  ihdr.writeUInt32BE(width, 8); ihdr.writeUInt32BE(height, 12);
-  ihdr[16] = 8; ihdr[17] = 3; ihdr[18] = 0; ihdr[19] = 0; ihdr[20] = 0;
-  ihdr.copy(b, p); p += ihdr.length;
-  const plte = Buffer.alloc(12 + 3 * colours + 8);
-  plte.writeUInt32BE(3 * colours, 0); plte.write('PLTE', 4);
+  b.writeUInt32BE(width, p + 8);
+  b.writeUInt32BE(height, p + 12);
+  b[p + 16] = 8; b[p + 17] = 3; b[p + 18] = 0; b[p + 19] = 0; b[p + 20] = 0;
+  p += sealChunk(b, p, 'IHDR', 13);
   for (let i = 0; i < colours; i++) {
-    plte[8 + 3 * i] = (palette[i] >> 16) & 0xff;
-    plte[9 + 3 * i] = (palette[i] >> 8) & 0xff;
-    plte[10 + 3 * i] = palette[i] & 0xff;
+    b[p + 8 + 3 * i] = (palette[i] >> 16) & 0xff;
+    b[p + 9 + 3 * i] = (palette[i] >> 8) & 0xff;
+    b[p + 10 + 3 * i] = palette[i] & 0xff;
   }
-  const pc = crcStep(0, plte.subarray(4), 4 + 3 * colours);
-  plte.writeUInt32BE(pc, 8 + 3 * colours);
-  plte.copy(b, p, 0, 12 + 3 * colours); p += 12 + 3 * colours;
+  p += sealChunk(b, p, 'PLTE', 3 * colours);
   if (transparent0) {
-    const tr = chunk(0, 'tRNS', 1); tr[8] = 0; tr.copy(b, p); p += tr.length;
+    b[p + 8] = 0;
+    p += sealChunk(b, p, 'tRNS', 1);
   }
-  const idatLen = 2 + zn + 4;
-  const idat = Buffer.alloc(12 + idatLen);
-  idat.writeUInt32BE(idatLen, 0); idat.write('IDAT', 4);
-  idat[8] = 0x78; idat[9] = 0x01;
-  z.copy(idat, 10); idat.writeUInt32BE(sum, 10 + zn);
-  idat.writeUInt32BE(crcStep(0, idat.subarray(4), 4 + idatLen), 8 + idatLen);
-  idat.copy(b, p, 0, 12 + idatLen); p += 12 + idatLen;
-  chunk(0, 'IEND', 0).copy(b, p); p += 12;
-  outRef[0] = b.subarray(0, p);
+  b[p + 8] = 0x78; b[p + 9] = 0x01;
+  z.copy(b, p + 10, 0, zn);
+  b.writeUInt32BE(sum >>> 0, p + 10 + zn);
+  p += sealChunk(b, p, 'IDAT', 2 + zn + 4);
+  p += sealChunk(b, p, 'IEND', 0);
+  const written = b.subarray(0, p);
+  if (outRef) {
+    outRef[0] = written;
+    outRef.buf = written;
+  }
   return p;
 }
 

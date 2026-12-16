@@ -146,8 +146,9 @@ function tiles_at(s, a, out, max, endRef) {
   let idx = 0;
   let src = a + 2;
   const PUT = (v) => {
-    ring[idx] = v;
-    if (++idx === 0) {
+    ring[idx] = v & 0xff;
+    idx = (idx + 1) & 0xff;
+    if (idx === 0) {
       for (let q = 0; q < 256 && got < want; q++, got++) if (out) out[got] = ring[q];
     }
   };
@@ -657,9 +658,10 @@ function art_save(path, px, w, h, pal, n, transparent0) {
   for (let k = 0; k < n; k++) rgb[k] = art_rgb(pal[k]);
   const outRef = { buf: null };
   const size = mdrt_png_write_indexed(px, w, h, w, rgb, n, transparent0, outRef);
-  if (!size || !outRef.buf) return fail('cannot write %s', path);
+  const png = outRef.buf || outRef[0];
+  if (!size || !png) return fail('cannot write %s', path);
   try {
-    fs.writeFileSync(path, outRef.buf.subarray(0, size));
+    fs.writeFileSync(path, png);
   } catch {
     return fail('cannot write %s', path);
   }
