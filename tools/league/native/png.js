@@ -195,8 +195,7 @@ function mdrt_png_read(png, size, out, why, whySize) {
     let prior = null;
     for (let y = 0; y < ph; y++, at += 1 + row) {
       const rowBuf = raw.subarray(at + 1, at + 1 + row);
-      if (unfilter(Buffer.from(rowBuf), prior, row, bpp, raw[at]) < 0) { say = 'a PNG damaged (a row\'s filter)'; break; }
-      rowBuf.copy(raw, at + 1);
+      if (unfilter(rowBuf, prior, row, bpp, raw[at]) < 0) { say = 'a PNG damaged (a row\'s filter)'; break; }
       prior = raw.subarray(at + 1, at + 1 + row);
       for (let x = 0; x < pw; x++) {
         const ox = H.interlace ? px0[p] + x * dx[p] : x;

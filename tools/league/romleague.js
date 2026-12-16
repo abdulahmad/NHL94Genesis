@@ -293,7 +293,7 @@ function main(argv) {
     if (((here() + 10) >> 17) !== ((here() + 10 + 32 * (count + extra)) >> 17)) while ((here() + 10) & 0x1ffff) put8(0);
     atBlocks = here();
     reloc('r', atBlocks - ROM_SIZE);
-    put32((src + rd32(sp.buf, sp.off)) - atBlocks);
+    put32((src + rd32(sp, 0)) - atBlocks);
     put32(0);
     put16(count + extra);
     const spTiles = sp.subarray(10, 10 + 32 * count);
