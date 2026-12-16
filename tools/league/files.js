@@ -1,5 +1,5 @@
 // The league folder's own files kept in a ROM built with it (the expansion mod's league_files.asm), so that a tool can open
-// the ROM again as the league it was built from: the native port's `romleague --export NHL94ROM BUILT.bin DIR`, NHL9XStudio's
+// the ROM again as the league it was built from: `node tools/league/romleague.js --export NHL94ROM BUILT.bin DIR`, NHL9XStudio's
 // League editor (New from: another game's ROM). Its tables and pictures are found by the directory romleague writes at
 // the end of league.bin; these are the folder's text files as they were (rosters.ini and every top-level .csv: names,
 // positions, conferences, PC jerseys, divisions, the schedule ...), which the ROM's tables do not keep word for word.

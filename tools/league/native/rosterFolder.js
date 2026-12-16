@@ -1193,5 +1193,5 @@ function builtin_folder(L, kind) {
 module.exports = {
   newTeam, newFolder, copyPlayer, read_rosters, src_team, cart_team, art_of, src_draws,
   builtin_folder, builtin_of, is_builtin, src_close, src_open, src_read, file_bytes, sent, src,
-  cart_src, art_png,
+  cart_src, art_png, csv_open, csv_row, get,
 };
