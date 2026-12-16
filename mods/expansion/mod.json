@@ -102,7 +102,7 @@
         {
           "value": "",
           "title": "Kept",
-          "about": "The league folder's own text files (rosters.ini and its .csv files, about 50 KB zipped) go in the ROM past the game's data, so the native port's romleague --export and NHL9XStudio's League editor can open the ROM again as this league."
+          "about": "The league folder's own text files (rosters.ini and its .csv files, about 50 KB zipped) go in the ROM past the game's data, so tools/league/romleague.js --export and NHL9XStudio's League editor can open the ROM again as this league."
         },
         {
           "value": "none",

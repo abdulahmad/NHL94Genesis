@@ -11,10 +11,10 @@ npm run league:check -- leagues/my-league       # every rule it breaks for a car
 LEAGUE_SET=leagues/my-league npm run build -- --mods expansion
 ```
 
-`league:new` writes a league folder (a roster set: the native port's format, its `docs/ROSTERS.md`) to edit in a
+`league:new` writes a league folder (a roster set: `docs/ROSTERS.md`) to edit in a
 spreadsheet and a paint program, or in NHL9XStudio's League editor. `LEAGUE_SET` checks it (the same list
 `league:check` prints: the build stops when a rule is broken, and says as warnings what the cartridge leaves out), has
-the native port's `build/romleague` write it as the cartridge's tables, and builds `output/nhl94-expansion.bin`. Add
+`tools/league/romleague.js` write it as the cartridge's tables, and builds `output/nhl94-expansion.bin`. Add
 `,season` to the mods for a 32-team season (`--season` on the check; needs your NHL 95 Genesis ROM in the repo folder
 too). [leagues/README.md](../../leagues/README.md) lists every rule.
 
@@ -25,7 +25,7 @@ Centre ice: each team's crest in the ROM is the folder's `art/ice/TEAM.png` (48 
 Regenerate league art with NHLClassic `classic/rosters-modern/` (`icecolours.py`, `centre.py`) and
 `mods/expansion/tools/composeIceFull.py` for `art/ice/full/` (rgba + text → indexed crest;
 `python3 mods/expansion/tools/composeIceFull.py path/to/league-set --all`). To smoke-test **`LEAGUE_CREST=full`** locally,
-`mods/expansion/tools/packIceFullSmoke.sh` runs compose for every team, then `build/romleague --ice full` into a temp
+`mods/expansion/tools/packIceFullSmoke.sh` runs compose for every team, then `romleague.js --ice full` into a temp
 folder (`mods/expansion/tools/packIceFullSmoke.sh path/to/league-set` with the NHL 94 retail ROM in the repo folder, or pass the ROM as a second argument).
 **`LEAGUE_CREST=realistic`** uses `art/ice/realistic/` (the real logo inside the cartridge's own ring, line and dot), laid the
 same way as `full`. A crest saved as an indexed PNG in the crowd's palette (`EE8 CCC 888 444 222 08C 06A 000
@@ -38,14 +38,13 @@ explains every file, line by line).
 
 ## Build by hand
 
-1. In the native port, build its league tool and write the league folder as a cartridge league:
+1. Write the league folder as a cartridge league:
 
    ```
-   make build/romleague
-   build/romleague "NHL 94 (UE) [!].gen" path/to/league /tmp/league
+   node tools/league/romleague.js "NHL 94 (UE) [!].gen" path/to/league /tmp/league
    ```
 
-   It builds the league exactly as the port does (its own logos, centre ice, photos and banners in the cartridge's formats, past the cartridge's 1 MB), writes every team table the cartridge's code reads after that art, reads them back as the game would, and writes `league.bin` (everything from `$100000`) and `league.inc` (each table's address, the counts).
+   It builds the league (its own logos, centre ice, photos and banners in the cartridge's formats, past the cartridge's 1 MB), writes every team table the cartridge's code reads after that art, reads them back as the game would, and writes `league.bin` (everything from `$100000`) and `league.inc` (each table's address, the counts).
 
 2. Here: `LEAGUE_DIR=/tmp/league npm run build -- --mods expansion` → `output/nhl94-expansion.bin` (`,season` for the season: the mod sets `LEAGUE=32` itself). `LEAGUE_DIR` skips the checks.
 
@@ -68,7 +67,7 @@ The league's data is never committed: the ROM is built from it on your machine, 
 `league.bin` ends with romleague's league directory (`LgDirectory`: where its tables and pictures are, with a version
 number), and `getLeague.js` writes `output/obj/league-files.bin` (`tools/league/files.js`: the league folder's
 `rosters.ini` and `.csv` files, zipped), which `expansion/league_files.asm` lays after the game's code (`includeHigh`).
-The native port's `romleague --export` and NHL9XStudio read a built ROM back as its league from them
+`node tools/league/romleague.js --export` and NHL9XStudio read a built ROM back as its league from them
 ([leagues/README.md](../../leagues/README.md), "Open a built ROM again"). `LEAGUE_FILES=none` leaves the files out.
 
 ## With the season mod

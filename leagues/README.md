@@ -50,7 +50,7 @@ the ROM doesn't have. Pictures stay PNG (lossless): a JPEG is reported, never co
 
 ## Open a built ROM again
 
-A ROM built with a league can be opened again as that league, by the native port (`build/romleague --export NHL94ROM
+A ROM built with a league can be opened again as that league, with `node tools/league/romleague.js --export NHL94ROM
 output/nhl94-expansion.bin leagues/back`, or `nhl94 --export-rosters DIR --from output/nhl94-expansion.bin`) and by
 NHL9XStudio's League editor (New from: another game's ROM). romleague ends the league with a versioned directory of its
 tables (the port's docs/ROSTERS.md "A league in a ROM"), and the build keeps the folder's own text files in the ROM too

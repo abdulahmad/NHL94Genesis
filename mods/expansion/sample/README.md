@@ -5,7 +5,7 @@ A league has two forms:
 
 1. A **roster set**: a folder of text files you write and edit (a spreadsheet will do). It is the same format the C port
    plays ([NHL94Genesis-C-Port docs/ROSTERS.md](https://github.com/abdulahmad/NHL94Genesis-C-Port/blob/main/docs/ROSTERS.md)).
-2. **`league.bin` + `league.inc`**: that set turned into the cartridge's own tables by the C port's `build/romleague`.
+2. **`league.bin` + `league.inc`**: that set turned into the cartridge's own tables by `tools/league/romleague.js`.
    The ROM build includes these two files. You never edit them by hand.
 
 `makeSampleLeague.js` does both steps for a made-up league, so you can see every file and build a ROM straight away.

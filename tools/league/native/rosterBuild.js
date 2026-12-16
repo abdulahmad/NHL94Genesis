@@ -549,8 +549,187 @@ function bytesEq(a, b, n) {
   return 1;
 }
 
+function palEq(a, b) {
+  for (let i = 0; i < 16; i++) if ((a[i] & 0xffff) !== (b[i] & 0xffff)) return 0;
+  return 1;
+}
+function osClose(a, b) {
+  for (let i = 0; i < S.PCJ_N; i++) for (let k = 0; k < 3; k++) if (Math.abs(a[i][k] - b[i][k]) > 6) return 0;
+  return 1;
+}
+function osFile(dir, name) {
+  try {
+    const b = fs.readFileSync(path.join(dir, name));
+    if (b.length >= (4 << 20)) return null;
+    return b.toString('latin1');
+  } catch { return null; }
+}
+function osSide(w) {
+  if (S.same_word(w, 'home')) return 0;
+  if (S.same_word(w, 'away')) return 1;
+  for (let k = 0; k < S.ALTS; k++) if (S.same_word(w, `alt${k + 1}`)) return 2 + k;
+  return -1;
+}
+function blankJersey() {
+  return {
+    pal: new Array(16).fill(0),
+    pcj: Array.from({ length: S.PCJ_N }, () => [0, 0, 0]),
+    rec: 0, has: 0, name: '',
+  };
+}
+function osRead(dir, L, J) {
+  let t = osFile(dir, 'colours.csv');
+  if (t) {
+    const opened = F.csv_open(t, 'colours.csv', ['team', 'palette', 'colours', 'name'], 3);
+    if (opened.r === 0) {
+      let r;
+      while ((r = F.csv_row(opened.c)) > 0) {
+        const tm = (() => { for (let i = 0; i < L.teams; i++) if (S.same_word(L.t[i].abbr, F.get(opened.c, 0))) return i; return -1; })();
+        const j = osSide(F.get(opened.c, 1));
+        if (tm < 0 || j < 0) continue;
+        let s = F.get(opened.c, 2);
+        let k = 0;
+        for (; k < 16; k++) {
+          const u = S.strtoul16(s);
+          if (!u.ok) break;
+          J[tm][j].pal[k] = u.v & 0xffff;
+          s = u.rest;
+        }
+        if (k < 16) continue;
+        J[tm][j].has |= 1;
+        J[tm][j].name = F.get(opened.c, 3);
+      }
+    }
+  }
+  t = osFile(dir, 'pcjerseys.csv');
+  if (t) {
+    const opened = F.csv_open(t, 'pcjerseys.csv', ['team', 'jersey', 'record', 'colours'], 4);
+    if (opened.r === 0) {
+      let r;
+      while ((r = F.csv_row(opened.c)) > 0) {
+        const tm = (() => { for (let i = 0; i < L.teams; i++) if (S.same_word(L.t[i].abbr, F.get(opened.c, 0))) return i; return -1; })();
+        const j = osSide(F.get(opened.c, 1));
+        if (tm < 0 || j < 0) continue;
+        let s = F.get(opened.c, 3);
+        let k = 0;
+        for (; k < S.PCJ_N; k++) {
+          const u = S.strtoul16(s);
+          if (u.digits !== 6) break;
+          J[tm][j].pcj[k][0] = (u.v >> 16) & 0xff;
+          J[tm][j].pcj[k][1] = (u.v >> 8) & 0xff;
+          J[tm][j].pcj[k][2] = u.v & 0xff;
+          s = u.rest;
+        }
+        if (k < S.PCJ_N) continue;
+        J[tm][j].rec = S.same_word(F.get(opened.c, 2), 'away') ? 2 : 1;
+        J[tm][j].has |= 2;
+      }
+    }
+  }
+}
+function osSeason(dir, folder) {
+  let out = folder.slice(0, 15);
+  const t = osFile(dir, 'rosters.ini');
+  if (!t) return out;
+  for (let i = 0; i < t.length - 6; i++) {
+    const p0 = t[i];
+    if (!(p0 >= '1' && p0 <= '2' && t[i + 1] >= '0' && t[i + 1] <= '9' && t[i + 2] >= '0' && t[i + 2] <= '9' && t[i + 3] >= '0' && t[i + 3] <= '9' && t[i + 4] === '-' && t[i + 5] >= '0' && t[i + 5] <= '9' && t[i + 6] >= '0' && t[i + 6] <= '9')) continue;
+    let line = i;
+    while (line > 0 && t[line - 1] !== '\n') line--;
+    if (t.slice(line, line + 4) !== 'name') continue;
+    out = t.slice(i, i + 7);
+    break;
+  }
+  return out;
+}
+function setOrder(root, name) {
+  let o = 1 << 20;
+  const t = osFile(path.join(root, name), 'rosters.ini');
+  if (!t) return o;
+  for (const raw of t.split('\n')) {
+    let p = raw.replace(/^[ \t]+/, '');
+    if (!p.startsWith('order')) continue;
+    p = p.slice(5).replace(/^[ \t]+/, '');
+    if (p[0] !== '=') continue;
+    let i = 1;
+    while (p[i] === ' ' || p[i] === '\t') i++;
+    let n = 0; let any = 0; let sign = 1;
+    if (p[i] === '-') { sign = -1; i++; }
+    while (p[i] >= '0' && p[i] <= '9') { n = n * 10 + (p.charCodeAt(i) - 48); any = 1; i++; }
+    o = any ? sign * n : 0;
+    break;
+  }
+  return o;
+}
+function other_seasons(L, T) {
+  const root = rosters_root();
+  let names = [];
+  try { names = fs.readdirSync(root); } catch { return; }
+  const me = path.basename(L.dir);
+  const found = [];
+  for (const e of names) {
+    if (found.length >= 64) break;
+    if (!e || e[0] === '.' || e.length >= 64 || e === me) continue;
+    try { fs.statSync(path.join(root, e, 'pcjerseys.csv')); } catch { continue; }
+    found.push(e.slice(0, 63));
+  }
+  if (!found.length) return;
+  found.sort((a, b) => {
+    const oa = setOrder(root, a); const ob = setOrder(root, b);
+    if (oa !== ob) return oa < ob ? -1 : 1;
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+  for (let i = found.length - 1; i >= 0; i--) {
+    const dir = path.join(root, found[i]);
+    const J = Array.from({ length: ROSTERS_MAX }, () => Array.from({ length: 2 + S.ALTS }, blankJersey));
+    osRead(dir, L, J);
+    const season = osSeason(dir, found[i]);
+    for (let t = 0; t < L.teams; t++) {
+      for (let j = 0; j < 2 + S.ALTS && T.alts[t] < S.ALTS; j++) {
+        const o = J[t][j];
+        if (o.has !== 3) continue;
+        let dup = 0;
+        for (let k = 0; k < 2 + T.alts[t] && !dup; k++) {
+          if (k < 2 ? L.t[t].pcj_rec[k] : T.pcj_rec[t][k])
+            dup = osClose(o.pcj, T.pcj[t][k]) || (k < 2 && !L.t[t].pcj_rec[k] && palEq(o.pal, L.t[t].pal[k]));
+          else dup = palEq(o.pal, k < 2 ? L.t[t].pal[k] : T.alt[t][k - 2]) ? 1 : 0;
+        }
+        if (dup) continue;
+        const a = T.alts[t]++;
+        T.alt[t][a] = o.pal.slice();
+        const own = o.name ? o.name : j === 0 ? 'Home' : j === 1 ? 'Away' : 'Alternate';
+        const prec = S.ALT_NAME - 2 - season.length;
+        T.alt_name[t][a] = `${own.slice(0, Math.max(0, prec))} ${season.slice(0, 15)}`;
+        T.pcj[t][2 + a] = o.pcj.map((rgb) => rgb.slice());
+        T.pcj_rec[t][2 + a] = o.rec;
+        const logoName = j >= 2 ? `${L.t[t].abbr}_alt${j - 1}` : L.t[t].abbr;
+        for (let pass = 0; pass < 2; pass++) {
+          const logoPath = path.join(dir, 'art', pass ? 'logos' : 'logos/dark', `${logoName}.png`);
+          let b;
+          try { b = fs.readFileSync(logoPath); } catch { continue; }
+          const p = {};
+          if (art.art_load_bytes(logoPath, b, b.length, p, ART_LOGO, ART_LOGO) === 0) {
+            if (!T.alt_logo) T.alt_logo = Array.from({ length: ROSTERS_MAX }, () => Array.from({ length: S.ALTS + 1 }, () => new Uint32Array(ART_LOGO * ART_LOGO)));
+            T.alt_logo[t][a].set(p.rgba.subarray(0, ART_LOGO * ART_LOGO));
+            T.alt_logo_has[t][a] = 1;
+            mdrt_png_free(p);
+          }
+          break;
+        }
+      }
+    }
+  }
+}
+
+let baseRosters = '';
+function rosters_set_base(base) { baseRosters = base ? `${base}rosters` : ''; }
+function rosters_root() {
+  try { if (fs.statSync('rosters').isDirectory()) return 'rosters'; } catch { /* none */ }
+  if (baseRosters) { try { if (fs.statSync(baseRosters).isDirectory()) return baseRosters; } catch { /* none */ } }
+  return 'rosters';
+}
+
 function build(L, c) {
-  read.rosters_retail();
   const b = new S.Buf();
   const made = Array.from({ length: ROSTERS_MAX }, () => Buffer.alloc(ART_BANNER_H * ART_BANNER_W));
   const ownPx = new Array(ROSTERS_MAX).fill(null);
@@ -685,7 +864,9 @@ function build(L, c) {
     tables.alts[t] = L.t[t].alts & 0xff;
     tables.f4[t] = L.t[t].f4.slice();
   }
-  if (L.dir && L.dir[0] !== '@') { colour_photos(L, photoAt, tables); full_colour(L, tables); alt_logos(L, tables); }
+  if (L.dir && L.dir[0] !== '@') { colour_photos(L, photoAt, tables); full_colour(L, tables); }
+  if (L.dir && L.dir[0] !== '@') alt_logos(L, tables);
+  if (S.flags.otherSeasons && L.dir && L.dir[0] !== '@' && !F.is_builtin(L.dir)) other_seasons(L, tables);
   for (let r = 0; r < L.rows; r++) for (let k = 0; k < 16; k++) tables.seats[r][k] = L.seats[r][k];
   rs.table[RS_Teamblocksmap] = SYM.SYM_Teamblocksmap;
   for (let t = 0; t < L.teams; t++) rs.block[t] = L.t[t].art & 0xff;
@@ -739,7 +920,73 @@ function build(L, c) {
 
 const now = { dir: '', name: '', hash: 0n, art: null };
 let nextDir = '';
-const extra = { full: null, fullGen: 0n };
+const extra = { full: null, fullGen: 0n, f4: null, alts: null, alt_name: null, alt: null, pcj: null, pcj_rec: null, alt_logo: null, alt_logo_has: null, colour_pic: null, colour_rgb: null, colours: 0, fullp_pic: null, fullp_rgb: null, fullps: 0, cartp_pic: null, cartp_rgb: null, cartps: 0 };
+
+function blankFull() {
+  return {
+    logo_px: Buffer.alloc(ART_LOGO * ART_LOGO), logo: new Uint32Array(ART_LOGO * ART_LOGO), has_logo: 0,
+    ice_px: Buffer.alloc(ROSTERS_FULL_ICE), ice: new Uint32Array(ROSTERS_FULL_ICE),
+    ice_w: 0, ice_h: 0, ice_rw: 0, ice_rh: 0, has_ice: 0,
+    text: new Uint32Array(ROSTERS_FULL_ICE), has_text: 0,
+    line: new Uint32Array(ROSTERS_LINE_W * ROSTERS_LINE_H), line_w: 0,
+  };
+}
+function classic_ice(season) {
+  const cs = F.cart_src();
+  const px = Buffer.alloc(S.ICE_MAX);
+  for (let a = 0; a < S.CART_TEAMS; a++) {
+    let filePath = path.join(rosters_root(), 'centre-ice', season, `${S.cart_abbr[a]}.png`);
+    const p = {};
+    if (art.art_load(filePath, p, 0, 0) <= 0) continue;
+    const wRef = { w: 0 }; const hRef = { h: 0 };
+    const pal = new Array(16).fill(0);
+    if (p.width > 128 || p.height > 128 || art.art_ice(cs, a, px, wRef, hRef, pal) < 0 || wRef.w * hRef.h > ROSTERS_FULL_ICE) {
+      mdrt_png_free(p);
+      continue;
+    }
+    if (!extra.full) extra.full = Array.from({ length: ROSTERS_MAX }, blankFull);
+    const Fc = extra.full[a];
+    Fc.ice_px.set(px.subarray(0, wRef.w * hRef.h));
+    Fc.ice.set(p.rgba.subarray(0, p.width * p.height));
+    Fc.ice_w = wRef.w; Fc.ice_h = hRef.h; Fc.ice_rw = p.width; Fc.ice_rh = p.height; Fc.has_ice = 1;
+    mdrt_png_free(p);
+    filePath = path.join('rosters', 'centre-ice', season, 'text', `${S.cart_abbr[a]}.png`);
+    Fc.has_text = 0;
+    const tp = {};
+    if (art.art_load(filePath, tp, Fc.ice_rw, Fc.ice_rh) > 0) {
+      Fc.text.set(tp.rgba.subarray(0, tp.width * tp.height));
+      Fc.has_text = 1;
+      mdrt_png_free(tp);
+    }
+    filePath = path.join('rosters', 'centre-ice', season, 'line', `${S.cart_abbr[a]}.png`);
+    Fc.line_w = 0;
+    const lp = {};
+    if (art.art_load(filePath, lp, 0, ROSTERS_LINE_H) > 0) {
+      if (lp.width <= ROSTERS_LINE_W) { Fc.line.set(lp.rgba.subarray(0, lp.width * lp.height)); Fc.line_w = lp.width; }
+      mdrt_png_free(lp);
+    }
+  }
+}
+function takeExtra(tables) {
+  extra.alt = tables.alt;
+  extra.alt_name = tables.alt_name;
+  extra.pcj_rec = tables.pcj_rec;
+  extra.pcj = tables.pcj;
+  extra.f4 = tables.f4;
+  extra.alts = tables.alts;
+  extra.full = tables.full;
+  extra.colour_pic = tables.colour_pic;
+  extra.colour_rgb = tables.colour_rgb;
+  extra.colours = tables.colours;
+  extra.fullp_pic = tables.fullp_pic;
+  extra.fullp_rgb = tables.fullp_rgb;
+  extra.fullps = tables.fullps;
+  extra.cartp_pic = tables.cartp_pic;
+  extra.cartp_rgb = tables.cartp_rgb;
+  extra.cartps = tables.cartps;
+  extra.alt_logo = tables.alt_logo;
+  extra.alt_logo_has = tables.alt_logo_has;
+}
 
 function installTeam(dst, src) {
   dst.data = src.data;
