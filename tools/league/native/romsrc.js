@@ -243,7 +243,11 @@ function romsrc_league(s, d, rom, size, whyRef) {
   }
   if (!at) return 0;
   Object.assign(s, emptyRomsrc());
-  Object.keys(d).forEach((k) => { d[k] = 0; });
+  Object.keys(d).forEach((k) => {
+    if (Array.isArray(d[k])) d[k].fill(0);
+    else d[k] = 0;
+  });
+  if (!Array.isArray(d.first_team)) d.first_team = [0, 0];
   s.b = rom;
   s.size = size;
   s.hack = 1;

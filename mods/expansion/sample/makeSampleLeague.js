@@ -8,16 +8,16 @@
 //
 // It writes
 //   output/league-sample/set/      the roster set: rosters.ini, teams.csv, goalies.csv, players.csv, divisions.csv,
-//                                  schedule.csv (the C port's format: NHL94Genesis-C-Port docs/ROSTERS.md)
-//   output/league-sample/league/   league.inc, league.bin and league.rel: the set as cartridge tables, written by the
-//                                  C port's build/romleague (when the port is found beside this repo, or PORT_DIR)
+//                                  schedule.csv (docs/ROSTERS.md)
+//   output/league-sample/league/   league.inc, league.bin and league.rel: the set as cartridge tables, written by
+//                                  node tools/league/romleague.js
 // and prints the build command. To make your own league, copy output/league-sample/set/, change it, and run
 //   node mods/expansion/sample/makeSampleLeague.js --set path/to/your/set
 // which skips writing the sample and only turns your set into league.inc / league.bin.
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
-const { romPath } = require('../../../tools/roms');
+const { spawnSync } = require('child_process');
+const { romleague, cartridge } = require('../../../tools/league/port');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const OUT = path.join(ROOT, 'output', 'league-sample');
@@ -138,26 +138,18 @@ function schedule() {
     return out;
 }
 
-// ---- the league: the C port's romleague turns the set into the cartridge's tables ----
-function findPort() {
-    for (const d of [process.env.PORT_DIR, path.join(ROOT, '..', 'NHL94Genesis-C-Port')].filter(Boolean))
-        if (fs.existsSync(path.join(d, 'tools', 'romleague.c'))) return d;
-    return null;
-}
-
+// ---- the league: tools/league/romleague.js turns the set into the cartridge's tables ----
 if (!own) writeSet();
 console.log(`roster set: ${path.relative(ROOT, SET) || SET}`);
-const port = findPort();
-const rom = romPath('retail');
-if (!port || !rom) {
-    console.log(`\nNext: turn it into league.inc / league.bin with the C port (github.com/abdulahmad/NHL94Genesis-C-Port):\n` +
-        `  make build/romleague && build/romleague "NHL 94 ROM" "${SET}" "${LEAGUE}"\n` +
-        (port ? 'Your NHL 94 ROM is not in this repo folder (any file name will do).\n' : 'Clone the port beside this repo, or set PORT_DIR, and this script runs it for you.\n'));
+const rom = cartridge();
+if (!rom) {
+    console.log(`\nNext: put your NHL 94 ROM in this repo folder (any file name), then run this again.\n` +
+        `  node tools/league/romleague.js "NHL 94 ROM" "${SET}" "${LEAGUE}"\n`);
     process.exit(0);
 }
-execFileSync('make', ['-C', port, 'build/romleague'], { stdio: 'inherit' });
 fs.mkdirSync(LEAGUE, { recursive: true });
-execFileSync(path.join(port, 'build', 'romleague'), [rom, SET, LEAGUE], { stdio: 'inherit' });
+const built = spawnSync(process.execPath, [romleague(), rom, SET, LEAGUE], { stdio: 'inherit' });
+if (built.status) process.exit(built.status || 1);
 const rel = path.relative(ROOT, LEAGUE);
 const setRel = path.relative(ROOT, SET) || SET;
 console.log(`\nleague: ${rel}/league.inc, league.bin, league.rel\nBuild a ROM with it:\n` +

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // npm run league:check -- FOLDER [--season] [--fourlines] [--port-only] [--fix]
 //
-// Lists every rule a league folder (a roster set: the native port's format, its docs/ROSTERS.md) breaks for a cartridge ROM
+// Lists every rule a league folder (a roster set, docs/ROSTERS.md) breaks for a cartridge ROM
 // built with the expansion mod (--season: with the season mod too), then what the cartridge leaves out of it. When no rule
-// is broken, the native port's romleague builds it as the cartridge will (each picture's colours, the league's size) and
-// says how big the ROM's league is. Exits 1 when a rule is broken. --port-only: the native port's rules only (no
+// is broken, tools/league/romleague.js builds it as the cartridge will (each picture's colours, the league's size) and
+// says how big the ROM's league is. Exits 1 when a rule is broken. --port-only: the folder rules only (no
 // cartridge rules). The expansion mod's prebuild runs the same check (mods/expansion/getLeague.js).
 // --fix first mends in the folder what people and spreadsheets do to its files (tools/league/fix.js: semicolons, dates,
 // lost leading zeros, renamed teams ...; NHL9XStudio's League editor has the same fixes as buttons), then checks.
@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { checkLeague, format } = require('./rules');
-const { romleague, cartridge, findPort } = require('./port');
+const { romleague, cartridge } = require('./port');
 const { findFixes, fixLeague } = require('./fix');
 
 /** a folder's files as { 'teams.csv': Buffer, 'art/logos/BOS.png': Buffer ... } */
@@ -39,14 +39,14 @@ function checkFolder(dir, opts = {}) {
     const warnings = report.length - errors;
     let league = null;
     if (!errors && !opts.noBuild) {                       // (the port builds it: what only a build shows)
-        const exe = romleague(true), rom = cartridge();
-        if (!exe || !rom) lines.push(`note    ${!exe ? (findPort() ? `the native port's build/romleague is not built (and make could not build it): make -C ${findPort()} build/romleague (MSYS2 on Windows)` : 'the native port is not beside this repository (or PORT_DIR)') : 'no NHL 94 ROM in this folder'}: the pictures' colours and the league's size are checked when the ROM is built`);
+        const script = romleague(), rom = cartridge();
+        if (!rom) lines.push('note    no NHL 94 ROM in this folder: the pictures\' colours and the league\'s size are checked when the ROM is built');
         else {
             league = opts.out || fs.mkdtempSync(path.join(os.tmpdir(), 'league-'));
             fs.mkdirSync(league, { recursive: true });
             let crest = process.env.LEAGUE_CREST || opts.crest;   // (LEAGUE_CREST: romleague --ice KIND; docs/CENTRE_ICE_ROM.md)
             const photos = opts.photos || process.env.LEAGUE_PHOTOS;   // (cart: art/photos/cart in colour for the colourcards mod: romleague --photos cart)
-            const r = spawnSync(exe, [...(photos === 'cart' ? ['--photos', 'cart'] : []), ...(opts.starters ? ['--starters'] : []), ...(crest ? ['--ice', crest] : []), rom, path.resolve(dir), league], { encoding: 'utf8' });
+            const r = spawnSync(process.execPath, [script, ...(photos === 'cart' ? ['--photos', 'cart'] : []), ...(opts.starters ? ['--starters'] : []), ...(crest ? ['--ice', crest] : []), rom, path.resolve(dir), league], { encoding: 'utf8' });
             if (r.status !== 0) {
                 errors++;
                 lines.unshift(`ERROR   ${(r.stderr || r.stdout || 'romleague failed').trim().split('\n').join('\n        ')}`);
@@ -58,7 +58,7 @@ function checkFolder(dir, opts = {}) {
                 if (!opts.portOnly && end > 0x200000) { errors++; lines.unshift(`ERROR   the league ends at $${end.toString(16).toUpperCase()}, past the cartridge's 2 MB: fewer photos or teams of their own art (a league past 2 MB needs the save RAM switch, not built yet)`); }
                 if (!opts.portOnly && !eq('LgArtTeamBitmaps')) { errors++; lines.unshift('ERROR   every team shows the cartridge\'s own setup banners: such a league needs no expansion ROM (the cartridge, or the segacd-rosters mod, plays it); give a team a city or banner of its own'); }
                 if (opts.season && !opts.portOnly && !eq('LgSeason')) { errors++; lines.unshift('ERROR   romleague wrote no season tables (32 playoff teams, 34 teams or more, schedule.csv and divisions.csv)'); }
-                lines.push(`ok      built by the native port: ${eq('LgTeams')} teams (${eq('LgPlayoffTeams')} playoff), the league ${Math.round((end - 0x100000) / 1024)} KB from $100000 to $${end.toString(16).toUpperCase()}`);
+                lines.push(`ok      built by tools/league/romleague.js: ${eq('LgTeams')} teams (${eq('LgPlayoffTeams')} playoff), the league ${Math.round((end - 0x100000) / 1024)} KB from $100000 to $${end.toString(16).toUpperCase()}`);
             }
         }
     }

@@ -1,4 +1,4 @@
-// multi.js: several rosters in one ROM (the expansion mod with LEAGUE_SET=A;B;...). Each roster is the port's romleague
+// multi.js: several rosters in one ROM (the expansion mod with LEAGUE_SET=A;B;...). Each roster is tools/league/romleague.js
 // output (league.bin at $100000, league.inc, league.rel, league-photos.bin). The game code reads a league's tables at the
 // addresses league.inc gives, so every roster is laid out the same way here: each table (the span from one league.inc
 // address to the next) starts where it does in the roster that needs it biggest, and every pointer league.rel lists is
@@ -41,7 +41,7 @@ function readRoster(dir) {
         const r = line.match(/^(abs|rel|own) ([0-9A-F]+)$/);
         if (r) rel.push([r[1], parseInt(r[2], 16)]);
     }
-    if (!rel.some(([k]) => k === 'own')) throw new Error(`${dir}: league.rel lists none of the league's own pointers (the native port's romleague is too old: rebuild it)`);
+    if (!rel.some(([k]) => k === 'own')) throw new Error(`${dir}: league.rel lists none of the league's own pointers (tools/league/romleague.js is too old: rebuild the league)`);
     const pf = path.join(dir, 'league-photos.bin');
     const photos = fs.existsSync(pf) ? fs.readFileSync(pf) : Buffer.alloc(0);
     // the tables: (art) from $100000, then one a league.inc address inside league.bin, in address order

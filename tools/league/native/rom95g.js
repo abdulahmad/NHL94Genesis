@@ -25,12 +25,18 @@ function be16(p) { return (p[0] << 8) | p[1]; }
 function be32(p) { return (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
 
 function rom95g_key(s, out) {
+  const src = typeof s === 'string' ? s : '';
+  const cap = out && out.length > 1 ? out.length : 64;
   let k = 0;
-  for (let i = 0; s[i] && k + 1 < out.length; i++) {
-    const c = s[i];
+  for (let i = 0; i < src.length && k + 1 < cap; i++) {
+    const c = src[i];
+    if (c === '\0') break;
     if (/[0-9A-Za-z]/.test(c)) out[k++] = c.toLowerCase();
   }
-  out[k] = '';
+  if (out) out[k] = '';
+  let key = '';
+  for (let i = 0; i < k; i++) key += out[i];
+  return key;
 }
 
 function readPhotos(b, a, first) {
@@ -99,10 +105,9 @@ function readAt(b, a) {
       if (len <= 2) break;
       if (len > 40 || q + len + 8 > ROM95) return 0;
       if (R.n < PLAYERS95) {
-        const raw = b.toString('ascii', q + 2, q + len);
-        rom95g_key(raw, R.name[R.n] ||= []);
-        const key = R.name[R.n];
-        R.name[R.n] = key;
+        const raw = b.toString('latin1', q + 2, q + len);
+        const keyBuf = new Array(64);
+        R.name[R.n] = rom95g_key(raw, keyBuf);
         const nib = R.nib[R.n] ||= new Array(14).fill(0);
         for (let k = 0; k < 14; k++) nib[k] = (b[q + len + 1 + (k >> 1)] >> ((k & 1) ? 0 : 4)) & 15;
         R.nib[R.n] = nib;
@@ -181,11 +186,10 @@ function rom95g_image(sizeRef) {
 }
 
 function rom95g_ratings(name, nib) {
-  const k = [];
   if (!rom95g_have()) return 0;
-  rom95g_key(name, k);
+  const key = rom95g_key(name, new Array(64));
   for (let i = 0; i < R.n; i++) {
-    if (R.name[i] === k.join ? R.name[i] === k : R.name[i] === k) {
+    if (R.name[i] === key) {
       for (let j = 0; j < 14; j++) nib[j] = R.nib[i][j];
       return 1;
     }
@@ -194,11 +198,10 @@ function rom95g_ratings(name, nib) {
 }
 
 function rom95g_photo(name, px) {
-  const k = [];
   if (!rom95g_have()) return 0;
-  rom95g_key(name, k);
+  const key = rom95g_key(name, new Array(64));
   for (let i = 0; i < R.n; i++) {
-    if ((R.name[i] === k || R.name[i] === (Array.isArray(k) ? k.join('') : k)) && R.photo[i] >= 0) {
+    if (R.name[i] === key && R.photo[i] >= 0) {
       R.px[R.photo[i]].copy(px, 0, 0, PHOTO95 * PHOTO95);
       return 1;
     }

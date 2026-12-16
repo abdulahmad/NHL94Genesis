@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Build a roster set as cartridge league data (C-Port tools/romleague.c).
+ * Build a roster set as cartridge league data.
  *
  *   node tools/league/romleague.js [--photos cart] [--starters] [--ice KIND] ROM SET OUT_DIR
  *   node tools/league/romleague.js --export ROM WHAT DIR
@@ -476,6 +476,5 @@ function main(argv) {
   return 0;
 }
 
-if (require.main === module) process.exit(main(process.argv));
-else main(['romleague']);
+if (require.main === module) process.exit(main(process.argv.slice(1)));
 module.exports = { main };
