@@ -147,8 +147,8 @@ const ROSTERS_LINE_H = 6;
 
 /** Cartridge roster set (src/rosters.c RETAIL), built from symbols */
 function makeRetailRosters() {
-  const artTeams = [];
-  for (let i = 0; i < 32; i++) artTeams.push(i);
+  const artTeams = new Array(ROSTERS_MAX).fill(0);
+  for (let i = 0; i < 32; i++) artTeams[i] = i;
   return {
     table: [
       SYM.SYM_TeamList, SYM.SYM_TeamPalettes, SYM.SYM_TeamLogoBitmaps, SYM.SYM_TeamGfxList,

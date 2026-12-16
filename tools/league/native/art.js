@@ -64,6 +64,7 @@ const {
   ART_SmallFontMap,
   ART_PrintFont2Map,
   ART_Sprites,
+  ART_Spritetiles,
   ART_CrowdFrameList,
   ART_ZamFrameList,
   ART_FaceOffSprites,
@@ -87,7 +88,7 @@ const {
   ROSTERS_MAX,
 } = require('./constants');
 const SYM = require('./symbols');
-const { rosters, roster_team } = require('./rostersState');
+const { rosters, roster_team } = require('./rostersRead.js');
 
 let err = '';
 function art_error() { return err; }
@@ -798,4 +799,445 @@ function art_shared_tiles(i, atRef) { atRef.at = shared[i].tiles_at; return shar
 
 function max_u32(a, b) { return a > b ? a : b; }
 
-/* PLACEHOLDER_PART4 */
+function picture_size(s, a) {
+  const pal = rs32(s, a);
+  const map = rs32(s, a + 4);
+  const endRef = { end: 0 };
+  if (map >= s.size || (pal !== 0xffffffff && pal >= s.size) || tiles_at(s, a + 8, null, TILES_MAX, endRef) < 0) return 0;
+  let n = endRef.end - a;
+  const mw = rs16(s, a + map);
+  const mh = rs16(s, a + map + 2);
+  if (!mw || !mh || mw > 128 || mh > 256) return 0;
+  n = max_u32(n, map + 4 + 2 * mw * mh);
+  if (pal !== 0xffffffff) n = max_u32(n, pal + 128);
+  return a + n <= s.size ? n : 0;
+}
+
+function sprites_size(s, a) {
+  const pal = rs32(s, a);
+  const frames = rs32(s, a + 4);
+  const endRef = { end: 0 };
+  if (frames >= s.size || (pal !== 0xffffffff && pal >= s.size) || tiles_at(s, a + 8, null, TILES_MAX, endRef) < 0) return 0;
+  let n = endRef.end - a;
+  const table = a + frames;
+  const first = rs16(s, table + 2);
+  if (first < 4 || first & 1) return 0;
+  n = max_u32(n, frames + rs16(s, table + first - 2));
+  if (pal !== 0xffffffff) n = max_u32(n, pal + 128);
+  return a + n <= s.size ? n : 0;
+}
+
+function art_shared_size(s, i, a) {
+  switch (shared[i].kind) {
+    case PICTURE:
+      return picture_size(s, a);
+    case SPRITES: {
+      let n = sprites_size(s, a);
+      if (n && shared[i].sub) {
+        const sub = picture_size(s, a + shared[i].sub);
+        n = sub ? max_u32(n, shared[i].sub + sub) : 0;
+      }
+      return n;
+    }
+    default: {
+      const t = rs16(s, a + 8);
+      const n = 10 + 24 * t;
+      return t >= 1 && t <= 36 && a + n <= s.size ? n : 0;
+    }
+  }
+}
+
+function art_view_free(v) {
+  v.px = null;
+}
+
+function put_be32(p, off, v) {
+  p[off] = (v >> 24) & 0xff; p[off + 1] = (v >> 16) & 0xff; p[off + 2] = (v >> 8) & 0xff; p[off + 3] = v & 0xff;
+}
+
+function span(s, a, off, len) {
+  return off === 0xffffffff ? 0 : (a + off + len <= s.size ? len : 0);
+}
+
+function art_shared_copy(s, i, a, outRef) {
+  let n = art_shared_size(s, i, a);
+  outRef.buf = null;
+  if (shared[i].kind === PHOTO || shared[i].sub || (n && n <= SHARED_MAX)) {
+    if (!n) return 0;
+    const b = Buffer.alloc(n);
+    for (let k = 0; k < n; k++) b[k] = rs8(s, a + k);
+    outRef.buf = b;
+    return n;
+  }
+  const endRef = { end: 0 };
+  if (tiles_at(s, a + 8, null, TILES_MAX, endRef) < 0) return 0;
+  const pal = rs32(s, a);
+  const rest = rs32(s, a + 4);
+  const tiles_len = endRef.end - a - 8;
+  const pal_len = span(s, a, pal, 128);
+  let rest_len;
+  if (shared[i].kind === PICTURE) rest_len = 4 + 2 * rs16(s, a + rest) * rs16(s, a + rest + 2);
+  else rest_len = rs16(s, a + rest + rs16(s, a + rest + 2) - 2);
+  if ((pal !== 0xffffffff && !pal_len) || !span(s, a, rest, rest_len) || rest_len < 4) return 0;
+  n = 8 + tiles_len + pal_len + rest_len;
+  const b = Buffer.alloc(n);
+  put_be32(b, 0, pal_len ? 8 + tiles_len : 0xffffffff);
+  put_be32(b, 4, 8 + tiles_len + pal_len);
+  for (let k = 0; k < tiles_len; k++) b[8 + k] = rs8(s, a + 8 + k);
+  for (let k = 0; k < pal_len; k++) b[8 + tiles_len + k] = rs8(s, a + pal + k);
+  for (let k = 0; k < rest_len; k++) b[8 + tiles_len + pal_len + k] = rs8(s, a + rest + k);
+  outRef.buf = b;
+  return n;
+}
+
+const sharedViewTiles = new Uint8Array(TILES_MAX * 32);
+
+function art_shared_view(s, i, a, screen, team, v) {
+  v.w = 0; v.h = 0; v.n = 0; v.own = 0; v.px = null;
+  v.pal = v.pal || new Uint16Array(64);
+  if (!art_shared_size(s, i, a)) return -1;
+  if (shared[i].kind === PHOTO) {
+    v.w = v.h = ART_LOGO;
+    v.n = 16;
+    v.px = new Uint8Array(ART_LOGO * ART_LOGO);
+    art_photo_palette(s, v.pal);
+    if (art_photo(s, a, v.px) < 0) { art_view_free(v); return -1; }
+    return 0;
+  }
+  const pal = rs32(s, a);
+  const endRef = { end: 0 };
+  const n = tiles_at(s, a + 8, sharedViewTiles, TILES_MAX, endRef);
+  if (n < 0) return -1;
+  if (shared[i].kind === SPRITES) {
+    v.w = 128;
+    v.h = Math.ceil(n / 16) * 8;
+    v.n = 16;
+    for (let k = 0; k < 16; k++) v.pal[k] = (pal !== 0xffffffff ? rs16(s, a + pal + 2 * k) : team[k]) & 0x0eee;
+    v.px = new Uint8Array(v.w * (v.h || 1));
+    for (let t = 0; t < n; t++)
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 8; x++)
+          v.px[(Math.floor(t / 16) * 8 + y) * 128 + (t % 16) * 8 + x]
+            = (sharedViewTiles[t * 32 + y * 4 + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15;
+    return 0;
+  }
+  const map = a + rs32(s, a + 4);
+  const mw = rs16(s, map);
+  const mh = rs16(s, map + 2);
+  v.w = mw * 8;
+  v.h = mh * 8;
+  v.n = 64;
+  v.own = pal !== 0xffffffff;
+  for (let k = 0; k < 64; k++) v.pal[k] = (v.own ? rs16(s, a + pal + 2 * k) : screen[k]) & 0x0eee;
+  v.px = new Uint8Array(v.w * v.h);
+  for (let y = 0; y < v.h; y++)
+    for (let x = 0; x < v.w; x++) {
+      const w = rs16(s, map + 4 + 2 * (Math.floor(y / 8) * mw + Math.floor(x / 8)));
+      v.px[y * v.w + x] = (((w >> 13) & 3) * 16) + cell_pixel(sharedViewTiles, n, 0, w, x % 8, y % 8);
+    }
+  return 0;
+}
+
+function art_shared_read(path, p, i, base, v) {
+  v.w = base.w; v.h = base.h; v.n = base.n; v.own = base.own;
+  v.pal = new Uint16Array(64);
+  for (let k = 0; k < 64; k++) v.pal[k] = base.pal[k];
+  v.px = null;
+  if (p.width !== base.w || p.height !== base.h)
+    return fail('%s: %d x %d pixels; it must be %d x %d', path, p.width, p.height, base.w, base.h);
+  v.px = new Uint8Array(v.w * v.h);
+  const kind = shared[i].kind;
+  if (kind === PICTURE && base.own && p.index && p.colours >= 64)
+    for (let k = 0; k < 64; k++) v.pal[k] = art_word(p.palette[k] & 0xffffff);
+  for (let at = 0; at < v.w * v.h; at++) {
+  const line = kind === PICTURE ? Math.floor(base.px[at] / 16) : 0;
+    if (kind === PHOTO) {
+      if (p.index && p.index[at] >= 5 && p.index[at] <= 12) { v.px[at] = p.index[at]; continue; }
+      const c = p.rgba[at];
+      const lum = ((c >> 16) & 0xff) * 299 + ((c >> 8) & 0xff) * 587 + (c & 0xff) * 114;
+      let best = -1;
+      for (let k = 5; k <= 12; k++) {
+        const q = art_rgb(base.pal[k]);
+        const d = Math.abs(((q >> 16) & 0xff) * 299 + ((q >> 8) & 0xff) * 587 + (q & 0xff) * 114 - lum);
+        if (best < 0 || d < best) { best = d; v.px[at] = k; }
+      }
+      continue;
+    }
+    if (p.index) {
+      const k = p.index[at];
+      if (kind === PICTURE ? k >= 64 : 0) return fail('%s: the pixel at %d, %d is colour %d (a picture has 64)', path, at % v.w, Math.floor(at / v.w), k);
+      v.px[at] = kind === PICTURE ? k : k & 15;
+      continue;
+    }
+    const c = p.rgba[at];
+    let k = 0;
+    if (c >> 24 >= 0x80) {
+      const want = art_word(c & 0xffffff);
+      for (k = 1; k < 16 && v.pal[line * 16 + k] !== want; k++) {}
+      if (k === 16 && v.pal[line * 16] !== want)
+        return fail('%s: the colour #%06X at %d, %d is none of its line\'s (the PNG as written has them)', path, c & 0xffffff, at % v.w, Math.floor(at / v.w));
+      if (k === 16) k = 0;
+    }
+    v.px[at] = line * 16 + k;
+  }
+  return 0;
+}
+
+function art_view_same(a, b) {
+  if (a.w !== b.w || a.h !== b.h || a.n !== b.n) return 0;
+  for (let k = 0; k < 64; k++) if (a.pal[k] !== b.pal[k]) return 0;
+  if (!a.px || !b.px) return a.px === b.px ? 1 : 0;
+  for (let i = 0; i < a.w * a.h; i++) if (a.px[i] !== b.px[i]) return 0;
+  return 1;
+}
+
+const makeTiles = new Uint8Array(TILES_MAX * 32);
+const makeGot = new Uint8Array(TILES_MAX);
+
+function art_shared_make(s, i, a, v, outRef) {
+  outRef.buf = null;
+  let size = art_shared_size(s, i, a);
+  if (!size) return fail_size('%s cannot be read', shared[i].name);
+  if (shared[i].kind === PHOTO) {
+    const b = Buffer.alloc(ART_PHOTO_BYTES);
+    if (art_photo_make(v.px, b) < 0) return fail_size('%s: a photo has 8 shades, colours 5 to 12 of its palette', shared[i].name);
+    outRef.buf = b;
+    return ART_PHOTO_BYTES;
+  }
+  const endRef = { end: 0 };
+  const n = tiles_at(s, a + 8, makeTiles, TILES_MAX, endRef);
+  if (n < 0) return fail_size('%s cannot be read', shared[i].name);
+  makeGot.fill(0, 0, n);
+  const pal = rs32(s, a);
+  const map = a + rs32(s, a + 4);
+  if (shared[i].kind === SPRITES) {
+    for (let t = 0; t < n; t++) {
+      makeTiles.fill(0, t * 32, t * 32 + 32);
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 8; x++)
+          makeTiles[t * 32 + y * 4 + (x >> 1)] |= (v.px[(Math.floor(t / 16) * 8 + y) * 128 + (t % 16) * 8 + x] & 15) << (x & 1 ? 0 : 4);
+    }
+  } else {
+    const mw = rs16(s, map);
+    const mh = rs16(s, map + 2);
+    for (let cy = 0; cy < mh; cy++)
+      for (let cx = 0; cx < mw; cx++) {
+        const w = rs16(s, map + 4 + 2 * (cy * mw + cx));
+        const k = w & 0x7ff;
+        const line = (w >> 13) & 3;
+        if (k >= n) continue;
+        const t = new Uint8Array(32);
+        for (let y = 0; y < 8; y++)
+          for (let x = 0; x < 8; x++) {
+            const c = v.px[(cy * 8 + y) * v.w + cx * 8 + x] - line * 16;
+            const sx = w & 0x800 ? 7 - x : x;
+            const sy = w & 0x1000 ? 7 - y : y;
+            if (c < 0 || c > 15) return fail_size('%s: the pixel at %d, %d is not one of its line\'s colours (%d to %d)', shared[i].name, cx * 8 + x, cy * 8 + y, line * 16, line * 16 + 15);
+            t[sy * 4 + (sx >> 1)] |= c << (sx & 1 ? 0 : 4);
+          }
+        if (makeGot[k] && bcmp32(makeTiles, k * 32, t)) return fail_size('%s: the picture differs at %d, %d from another place the same tile shows', shared[i].name, cx * 8, cy * 8);
+        makeTiles.set(t, k * 32);
+        makeGot[k] = 1;
+      }
+  }
+  const packed = rs16(s, a + 8) & 0x8000;
+  if (packed && shared[i].sub) return fail_size('%s: its tiles are packed and a picture inside it is where the game knows it: it is taken as it is', shared[i].name);
+  if (!packed) {
+    const b = Buffer.alloc(size);
+    for (let k = 0; k < size; k++) b[k] = rs8(s, a + k);
+    makeTiles.subarray(0, 32 * n).copy(b, 10);
+    if (shared[i].kind === PICTURE && pal !== 0xffffffff)
+      for (let k = 0; k < 64 && pal + 2 * k + 2 <= size; k++) {
+        const cur = ((b[pal + 2 * k] << 8) | b[pal + 2 * k + 1]) & 0x0eee;
+        if (v.pal[k] !== cur) { b[pal + 2 * k] = (v.pal[k] >> 8) & 0xff; b[pal + 2 * k + 1] = v.pal[k] & 0xff; }
+      }
+    outRef.buf = b;
+    return size;
+  }
+  const tiles_len = 10 + 32 * n;
+  const pal_len = pal !== 0xffffffff ? 128 : 0;
+  let rest_at; let rest_len;
+  if (shared[i].kind === PICTURE) { rest_at = map; rest_len = 4 + 2 * rs16(s, map) * rs16(s, map + 2); }
+  else { rest_at = a + rs32(s, a + 4); rest_len = rs16(s, rest_at + rs16(s, rest_at + 2) - 2); }
+  const b = Buffer.alloc(tiles_len + pal_len + rest_len);
+  put_be32(b, 0, pal_len ? tiles_len : 0xffffffff);
+  put_be32(b, 4, tiles_len + pal_len);
+  b[8] = (n >> 8) & 0xff;
+  b[9] = n & 0xff;
+  makeTiles.subarray(0, 32 * n).copy(b, 10);
+  for (let k = 0; k < pal_len / 2; k++) {
+    let c = rs16(s, a + pal + 2 * k);
+    if (shared[i].kind === PICTURE && v.pal[k] !== (c & 0x0eee)) c = v.pal[k];
+    b[tiles_len + 2 * k] = (c >> 8) & 0xff;
+    b[tiles_len + 2 * k + 1] = c & 0xff;
+  }
+  for (let k = 0; k < rest_len; k++) b[tiles_len + pal_len + k] = rs8(s, rest_at + k);
+  outRef.buf = b;
+  return tiles_len + pal_len + rest_len;
+}
+
+const pieces = [];
+let npieces = 0;
+let overlaps = 0;
+const overlapped = Array.from({ length: 8 }, () => [null, null]);
+
+function logo_size(s, a) {
+  const endRef = { end: 0 };
+  const map = a + rs32(s, a + 4);
+  if (tiles_at(s, a + 8, null, 64, endRef) < 0) return 0;
+  return max_u32(endRef.end, map + 4 + 2 * 6 * 6) - a;
+}
+
+function banners_size(s, a) {
+  const endRef = { end: 0 };
+  const map = a + rs32(s, a + 4);
+  if (tiles_at(s, a + 8, null, TILES_MAX, endRef) < 0) return 0;
+  return max_u32(endRef.end, map + 4 + 2 * rs16(s, map) * rs16(s, map + 2)) - a;
+}
+
+function photo_size(s, a) {
+  const n = 10 + 24 * rs16(s, a + 8);
+  const map = rs32(s, a + 4);
+  return map ? max_u32(n, map + 4 + 2 * 6 * 6) : n;
+}
+
+function piece(at, psize, kind, which) {
+  if (!at || !psize || npieces >= 512) return;
+  for (let i = 0; i < npieces; i++) if (pieces[i].at === at) return;
+  pieces[npieces++] = { at, size: psize, kind, which };
+}
+
+function art_map_make() {
+  const s = {};
+  romsrc_game(s);
+  overlaps = 0;
+  npieces = 0;
+  pieces.length = 0;
+  for (let i = 0; i < SHARED; i++) {
+    const addr = rosters.asset[shared[i].art];
+    piece(addr, art_shared_size(s, i, addr), PIECE_SHARED, shared[i].art);
+  }
+  piece(rosters.asset[ART_TeamBitmaps], banners_size(s, rosters.asset[ART_TeamBitmaps]), PIECE_BANNERS, ART_TeamBitmaps);
+  piece(SYM.SYM_Teamblocksmap, banners_size(s, SYM.SYM_Teamblocksmap), PIECE_BANNERS, 0);
+  piece(rosters.table[RS_Teamblocksmap], banners_size(s, rosters.table[RS_Teamblocksmap]), PIECE_BANNERS, 0);
+  for (let k = 0; k < 8; k++) {
+    const addr = rs32(s, SYM.SYM_ArenaAnims + 8 * k + 4);
+    piece(addr, sprites_size(s, addr), PIECE_ARENA, k);
+  }
+  const slots = rosters.table[RS_BannerSlotMap];
+  if (slots) piece(slots, 4 + 2 * rs16(s, slots) * rs16(s, slots + 2), PIECE_BANNER_SLOTS, 0);
+  for (let t = 0; t < rosters.teams && t < ROSTERS_MAX; t++) {
+    const T = roster_team[t];
+    piece(T.logo, logo_size(s, T.logo), PIECE_LOGO, t);
+    const endRef = { end: 0 };
+    if (tiles_at(s, T.ice + 8, null, 24, endRef) === 24) piece(T.ice, endRef.end - T.ice, PIECE_ICE, t);
+    for (let k = 0; k < T.pictures; k++) piece(T.picture[k].pic, photo_size(s, T.picture[k].pic), PIECE_PHOTO, t);
+    piece(rosters.banner_tiles[t], 22 * 32, PIECE_TEAM_BANNERS, t);
+  }
+  pieces.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
+  let n = 0;
+  for (let i = 0; i < npieces; i++) {
+    const cur = pieces[i];
+    if (n && cur.at < pieces[n - 1].at + pieces[n - 1].size) {
+      if (cur.at + cur.size > pieces[n - 1].at + pieces[n - 1].size) pieces[n - 1].size = cur.at - pieces[n - 1].at;
+      else {
+        if (overlaps < 8) { overlapped[overlaps][0] = cur; overlapped[overlaps][1] = pieces[n - 1]; }
+        overlaps++;
+        continue;
+      }
+    }
+    pieces[n++] = cur;
+  }
+  npieces = n;
+  pieces.length = npieces;
+}
+
+function art_map(nRef) {
+  nRef.n = npieces;
+  return pieces;
+}
+
+function art_map_overlaps() { return overlaps; }
+
+function art_map_report() {
+  for (let k = 0; k < overlaps && k < 8; k++) {
+    const n0 = art_piece_name(overlapped[k][0]);
+    const n1 = art_piece_name(overlapped[k][1]);
+    console.log('  overlapping: %s at $%06X (%u bytes), inside %s at $%06X (%u bytes)',
+      n0, overlapped[k][0].at, overlapped[k][0].size,
+      n1, overlapped[k][1].at, overlapped[k][1].size);
+  }
+}
+
+let pieceLast = 0;
+
+function art_piece_at(number) {
+  if (pieceLast < npieces && number - pieces[pieceLast].at < pieces[pieceLast].size) return pieces[pieceLast];
+  let lo = 0; let hi = npieces - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (number < pieces[mid].at) hi = mid - 1;
+    else if (number - pieces[mid].at >= pieces[mid].size) lo = mid + 1;
+    else return pieces[pieceLast = mid];
+  }
+  return null;
+}
+
+const pieceKinds = ['', 'logo', 'centre ice', 'photo', 'banners', 'banner slots', 'banner tiles', ''];
+
+function art_piece_name(p, out, size) {
+  let shared_name = '?';
+  for (let i = 0; i < SHARED; i++) if (shared[i].art === p.which) shared_name = shared[i].name;
+  let name;
+  if (p.kind === PIECE_SHARED) name = shared_name;
+  else if (p.kind === PIECE_BANNERS) name = p.which ? 'TeamBitmaps' : 'Teamblocksmap';
+  else if (p.kind === PIECE_BANNER_SLOTS) name = 'BannerSlotMap';
+  else if (p.kind === PIECE_ARENA) name = `arena animation ${p.which + 1}`;
+  else name = `team ${p.which}'s ${pieceKinds[p.kind]}`;
+  if (out != null && size) {
+    const s = name.slice(0, size - 1);
+    if (Buffer.isBuffer(out)) out.write(s, 0, 'utf8');
+    else if (typeof out === 'object' && out.fill) { out.fill(0); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); }
+  }
+  return name;
+}
+
+module.exports = {
+  art_error,
+  art_rgb,
+  art_word,
+  art_tiles,
+  art_logo,
+  art_logo_at,
+  art_logo_make,
+  art_photo_palette,
+  art_photo,
+  art_photo_make,
+  art_ice,
+  art_ice_crowd,
+  art_ice_make,
+  art_ice_make_full,
+  art_banners,
+  art_save,
+  art_load,
+  art_load_bytes,
+  art_indexes,
+  art_own_palette,
+  art_shared,
+  art_shared_name,
+  art_shared_asset,
+  art_shared_tiles,
+  art_shared_size,
+  art_shared_view,
+  art_shared_read,
+  art_view_same,
+  art_view_free,
+  art_shared_make,
+  art_shared_copy,
+  art_map_make,
+  art_map,
+  art_map_overlaps,
+  art_map_report,
+  art_piece_at,
+  art_piece_name,
+};

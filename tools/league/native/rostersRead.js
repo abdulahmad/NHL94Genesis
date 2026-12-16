@@ -72,7 +72,9 @@ function read_text(addrRef, t) {
   }
   t.at = addrRef.addr;
   const p = rom_ptr(addrRef.addr);
-  t.s = Buffer.from(p.subarray(0, n));
+  const s = Buffer.alloc(RS_TEXT);
+  p.copy(s, 0, 0, n);
+  t.s = s;
   addrRef.addr += n;
 }
 
@@ -81,8 +83,16 @@ function roster_attr(p, k) {
   return (p.rating[2 * k - 2] << 4) | p.rating[2 * k - 1];
 }
 
+function installRosters(src) {
+  const art = src.art.slice();
+  const block = src.block.slice();
+  while (art.length < ROSTERS_MAX) art.push(0);
+  while (block.length < ROSTERS_MAX) block.push(0);
+  Object.assign(rosters, src, { art, block });
+}
+
 function rosters_retail() {
-  rosters = makeRetailRosters();
+  installRosters(makeRetailRosters());
   rosters_read();
 }
 
@@ -196,4 +206,5 @@ module.exports = {
   ART_ASSETS,
   RS_TeamList,
   RS_TABLES,
+  installRosters,
 };
