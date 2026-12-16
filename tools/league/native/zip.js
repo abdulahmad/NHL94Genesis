@@ -18,7 +18,7 @@ function no(why, whySize, say) {
 }
 
 function le16(p) { return p[0] | (p[1] << 8); }
-function le32(p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24); }
+function le32(p) { return (p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24)) >>> 0; }
 
 function plainName(s) {
   if (!s || s[0] === '/') return 0;

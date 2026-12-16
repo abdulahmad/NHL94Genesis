@@ -19,6 +19,7 @@
     "league:new": "node tools/league/new.js",
     "league:check": "node tools/league/check.js",
     "league:sample": "node mods/expansion/sample/makeSampleLeague.js",
+    "league:test": "node tools/league/test/png-crc.test.js",
     "build:segacd": "node tools/build.js --segacd",
     "sync": "node tools/sync.js",
     "seg": "node tools/build.js --seg",

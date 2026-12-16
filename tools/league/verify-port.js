@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Optional byte compare of a C romleague binary against node tools/league/romleague.js.
- * Skips (exit 0) when there is no NHL 94 ROM, or when LIBRARY_PATH is unset, or when
- * PORT_DIR / ../NHL94Genesis-C-Port has no tools/romleague.c.
+ * Optional regression check: compare outputs of node tools/league/romleague.js against the
+ * legacy C build/romleague from NHL94Genesis-C-Port. Normal builds and npm run league:check
+ * use only the Node implementation; this script never replaces it.
+ * Skips (exit 0) when there is no NHL 94 ROM, LIBRARY_PATH is unset, or the C port tree
+ * has no tools/romleague.c.
  */
 const fs = require('fs');
 const os = require('os');

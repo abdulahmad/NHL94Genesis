@@ -531,7 +531,8 @@ function league_files(romBytes, size, dir) {
   }
   if (!at) { console.log('  the ROM keeps no league files (built with LEAGUE_FILES=none, or before they were kept): names, positions, conferences and PC jerseys are what its tables say'); return 0; }
   const version = (romBytes[at + magic.length] << 8) | romBytes[at + magic.length + 1];
-  const len = (romBytes[at + magic.length + 2] << 24) | (romBytes[at + magic.length + 3] << 16) | (romBytes[at + magic.length + 4] << 8) | romBytes[at + magic.length + 5];
+  const len = ((romBytes[at + magic.length + 2] << 24) | (romBytes[at + magic.length + 3] << 16)
+    | (romBytes[at + magic.length + 4] << 8) | romBytes[at + magic.length + 5]) >>> 0;
   if (!len) { console.log('  the ROM keeps no league files (built with LEAGUE_FILES=none)'); return 0; }
   if (version > 1) { console.log(`  its league files are a newer version (${version}; this reads up to 1): left out, update the tools`); return 0; }
   if (at + magic.length + 6 + len > size) return S.fail('its league files are cut short');

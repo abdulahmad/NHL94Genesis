@@ -26,7 +26,8 @@ const {
   RS_OptionTeamNames,
 } = require('./constants');
 const { rosters, rosters_cartridge } = require('./rostersRead.js');
-const { rom_cart, rom_limit, rom_ptr } = require('./rom');
+const romMod = require('./rom');
+const { rom_ptr } = romMod;
 
 function rs8(s, a) {
   if (a >= s.size) return 0;
@@ -39,7 +40,7 @@ function rs16(s, a) {
 }
 
 function rs32(s, a) {
-  return (rs16(s, a) << 16) | rs16(s, a + 2);
+  return ((rs16(s, a) << 16) | rs16(s, a + 2)) >>> 0;
 }
 
 function emptyRomsrc() {
@@ -83,9 +84,9 @@ function romsrc_cartridge(s, cart) {
 
 function romsrc_game(s) {
   if (!s.table) Object.assign(s, emptyRomsrc());
-  romsrc_cartridge(s, rom_cart);
+  romsrc_cartridge(s, romMod.rom_cart);
   s.b = null;
-  s.size = rom_limit;
+  s.size = romMod.rom_limit;
   rosters.table.forEach((v, i) => { s.table[i] = v; });
   rosters.asset.forEach((v, i) => { s.asset[i] = v; });
   s.teams = rosters.teams;
@@ -124,7 +125,7 @@ function moved(s, cart, addr) {
   let n = 0;
   for (let p = 0x202; p + 4 <= ROM_SIZE; p += 2) {
     if (!takes_address((cart[p - 2] << 8) | cart[p - 1])) continue;
-    const want = (cart[p] << 24) | (cart[p + 1] << 16) | (cart[p + 2] << 8) | cart[p + 3];
+    const want = ((cart[p] << 24) | (cart[p + 1] << 16) | (cart[p + 2] << 8) | cart[p + 3]) >>> 0;
     if (want !== addr) continue;
     if (rs16(s, p - 2) !== ((cart[p - 2] << 8) | cart[p - 1])) continue;
     const v = rs32(s, p);

@@ -48,7 +48,7 @@ let made_from = null;
 const glyphs = Array.from({ length: 128 }, () => ({ w: 0, rows: new Array(BOTTOM - TOP + 1).fill(0) }));
 
 function c16(c, a) { return (c[a] << 8) | c[a + 1]; }
-function c32(c, a) { return (c16(c, a) << 16) | c16(c, a + 2); }
+function c32(c, a) { return ((c16(c, a) << 16) | c16(c, a + 2)) >>> 0; }
 
 function unpack(c, srcRef, out, cap) {
   const ring = new Uint8Array(256);

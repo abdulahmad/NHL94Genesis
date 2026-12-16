@@ -1047,7 +1047,7 @@ function art_shared_make(s, i, a, v, outRef) {
   if (!packed) {
     const b = Buffer.alloc(size);
     for (let k = 0; k < size; k++) b[k] = rs8(s, a + k);
-    makeTiles.subarray(0, 32 * n).copy(b, 10);
+    Buffer.from(makeTiles.subarray(0, 32 * n)).copy(b, 10);
     if (shared[i].kind === PICTURE && pal !== 0xffffffff)
       for (let k = 0; k < 64 && pal + 2 * k + 2 <= size; k++) {
         const cur = ((b[pal + 2 * k] << 8) | b[pal + 2 * k + 1]) & 0x0eee;
@@ -1066,7 +1066,7 @@ function art_shared_make(s, i, a, v, outRef) {
   put_be32(b, 4, tiles_len + pal_len);
   b[8] = (n >> 8) & 0xff;
   b[9] = n & 0xff;
-  makeTiles.subarray(0, 32 * n).copy(b, 10);
+  Buffer.from(makeTiles.subarray(0, 32 * n)).copy(b, 10);
   for (let k = 0; k < pal_len / 2; k++) {
     let c = rs16(s, a + pal + 2 * k);
     if (shared[i].kind === PICTURE && v.pal[k] !== (c & 0x0eee)) c = v.pal[k];

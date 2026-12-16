@@ -17,7 +17,9 @@ function mdrt_crc32(crc, p, n) {
   return crcStep(crc >>> 0, buf, n);
 }
 
-function be(p) { return (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
+function be(p) {
+  return ((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0;
+}
 
 function adler(p, n) {
   let a = 1, b = 0;

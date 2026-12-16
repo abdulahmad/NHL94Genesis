@@ -19,7 +19,7 @@ function be16(a) {
 }
 
 function be32(a) {
-  return (be16(a) << 16) | be16(a + 2);
+  return ((be16(a) << 16) | be16(a + 2)) >>> 0;
 }
 
 function RS(name) {

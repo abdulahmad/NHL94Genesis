@@ -75,7 +75,7 @@ function be16(addr) {
 }
 
 function be32(addr) {
-  return (be16(addr) << 16) | be16(addr + 2);
+  return ((be16(addr) << 16) | be16(addr + 2)) >>> 0;
 }
 
 /** Pointer into cart or art buffer at ROM address */

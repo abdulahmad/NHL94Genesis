@@ -70,7 +70,7 @@ for 1993-94 NHL Classic's `look/art/crests`. Both are in the step 5 fingerprint.
   never drew).
 - EA-NHL-Tools: `NHL-exclusive-sprites-PC-colors/ppv_banks/X93G.PPV` and `X94G.PPV`.
 - For a league cartridge (`PCS_SET=current`), the league's romleague output folder (`league.inc` and `league.bin`, the
-  expansion mod's `LEAGUE_DIR`). The C port makes it with `build/romleague ROM SET OUT_DIR`.
+  expansion mod's `LEAGUE_DIR`). This repo builds it with `node tools/league/romleague.js ROM SET OUT_DIR` (or `npm run league:check`).
 
 Paths come from the environment (`tools/paths.py`). By default they assume the other repos sit beside this one:
 
@@ -94,7 +94,7 @@ Run each step from `mods/pcsprites/tools`. The times are from a cloud run.
 | 1 | `python3 extract.py NHL95.iso ../../../output/pcs-work/pc95.pkl` | the PC disc: player frames, palette, `HOMEPALS.BIN`/`AWAYPALS.BIN` | `pc95.pkl` | 1 s |
 | 2 | `python3 group3.py` | `pc95.pkl`, every set's `pcjerseys.csv`, `tdef.json` (the part map) | `groups4.pkl`: each set's exact sub-templates at each reduction cap | 4 min |
 | 3 | `python3 fallback2.py 1.6` | `groups4.pkl` | `fallback2_1.6.pkl`: the base templates for 1.6 MB of pool and every jersey's fallback with its dE | 5 min |
-| 4 | `python3 lgpal.py LEAGUE_DIR` (only for `PCS_SET=current`) | `league.inc`, `league.bin` (the expansion mod's `LEAGUE_DIR`; the C port's `build/romleague ROM SET OUT_DIR` makes them) | `lgpal.json`: each team's cartridge home and away palettes | 1 s |
+| 4 | `python3 lgpal.py LEAGUE_DIR` (only for `PCS_SET=current`) | `league.inc`, `league.bin` (the expansion mod's `LEAGUE_DIR`; `node tools/league/romleague.js ROM SET OUT_DIR` makes them) | `lgpal.json`: each team's cartridge home and away palettes | 1 s |
 | 5 | `python3 rom.py` | all of the above, the cartridge's graphics, the PPV banks, the league folder, `PCS_CHOICES` | `PCS_OUT`: the `pcs*` files below, plus `layout3_<MAXP>.pkl` (a cache) in the work folder | 1-2 min |
 
 Step 5 runs `gen7.py`, `box.py`, `benchup.py`, `anthem7.py` and `fo7.py` in one Python (they use gen7's templates), then `geom.py`, `lut7.py` and
