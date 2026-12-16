@@ -20,35 +20,9 @@ LEAGUE_SET=/path/to/league npm run build -- --mods expansion
 npm run mods -- expansion --set LEAGUE_CREST=full
 ```
 
-The native port must understand `romleague --ice full` (see NHL94Genesis-C-Port `docs/ROSTERS.md`). Set `PORT_DIR` if the port is not beside this repository.
+League roster and art packing uses **`node tools/league/romleague.js`** (same flags as the old C tool, including `--ice full`). See `tools/league/` and NHL94Genesis-C-Port `docs/ROSTERS.md` for roster layout. `npm run league:check` and expansion builds call this script; you do not need to build the C port’s `romleague` binary for cartridge work.
 
-**Build `romleague` locally:** `git submodule update --init ext/pulseman` in the port, then `make build/romleague`. On Linux if the linker misses `-lstdc++`, link with `-L/usr/lib/gcc/$(gcc -dumpmachine)/$(gcc -dumpversion) -lstdc++` (see port `Makefile` CXXLIB).
-
-### Cloud agent could not push the port PR
-
-The Cursor Cloud Agent can open **NHL94Genesis** PRs, but GitHub denied **push** to **NHL94Genesis-C-Port** (`403` for `cursor[bot]`). That does not block you locally.
-
-Apply the port side from this repo (no bot access needed):
-
-```bash
-cd ../NHL94Genesis-C-Port
-git checkout -b centre-ice-rom-full
-git am ../NHL94Genesis/mods/expansion/docs/c-port-ice-full-64b8591.patch
-# push and merge your port PR, then build romleague
-```
-
-Or copy the same changes by hand and commit on the port.
-
-### Pulseman vs romleague
-
-`romleague` does **not** run the game. It links **PulseMan’s** static library `libmdrt.a` because roster building uses **`mdrt_png_read`** (league PNGs) and **`mdrt_zip_*`** (packed roster zips). The Makefile currently pulls in the whole library (VDP, FM, net, …), not just PNG/zip.
-
-| Approach | What it means |
-| --- | --- |
-| **Pull PulseMan (today)** | In the port: `git submodule update --init ext/pulseman`, then `make build/romleague`. One-time per clone; same as building the native game’s dependency. |
-| **Remove PulseMan later** | Possible refactor: link only `src/platform/png.c` + zip (or replace with stb_image/miniz). Would shrink romleague builds; not implemented yet. |
-
-You cannot drop the submodule **and** keep today’s `romleague` unchanged — something must decode PNGs.
+Optional: `node tools/league/verify-port.js` byte-compares against the legacy C `build/romleague` when a ROM and NHL94Genesis-C-Port checkout are present.
 
 ## Split full-circle ROM format (`ART_ICE_FULL`)
 
@@ -99,9 +73,9 @@ Regeneration uses the **NHLClassic** `classic/rosters-modern/` scripts and refer
 1. `export ROSTERS_MODERN_WORK=/tmp/ci/rm` (or your cache dir).
 2. `python3 centre.py …` and `python3 icecolours.py SET` for upright/turned `art/ice/` and `art/ice/turned/`.
 3. **Full circle for ROM:** `art/ice/full/TEAM.png` indexed, home palette, centred on the stock 48×32 box; **48×32 to 128×128** (multiples of 8). Smoke: `composeIceFull.py` crops rgba+text to 48×32; true circles from NHLClassic `art/ice/own/full` when available. `romleague --ice full` packs via `art_ice_make_full` (≤65 main + 16 `$6F0` + 32 `$7C0` tiles).
-4. Point `LEAGUE_SET` at the set folder; `LEAGUE_CREST=full` and a built port `romleague --ice full`; then `npm run league:check` and build.
+4. Point `LEAGUE_SET` at the set folder; `LEAGUE_CREST=full` (league packing uses `node tools/league/romleague.js --ice full` via `npm run league:check`); then build.
 
-One-team trial: add a single `art/ice/full/TEAM.png` (indexed, home palette, circle at cartridge size per handoff geometry) and build with `LEAGUE_CREST=full` once `romleague --ice full` is available in the port beside this repo.
+One-team trial: add a single `art/ice/full/TEAM.png` (indexed, home palette, circle at cartridge size per handoff geometry) and build with `LEAGUE_CREST=full`.
 
 ## Emulator check
 

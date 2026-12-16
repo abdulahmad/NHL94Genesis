@@ -2,10 +2,10 @@
 
 ## Now
 
-- Stage / unit: `fight` mod: no fight with an injured player (or one kept off a penalty shot), during a penalty shot or in a shootout (Abdul's penalty shot freeze and injury fight reports).
-- Branch: `claude/project-thread-cianyr` (PR into `main`). The native port has the same fix (NHL94Genesis-C-Port PR 587); NHL Classic next.
-- Last check: `tools/verify_all.sh -q` ALL MATCH; `npm run check:mods`: every failing build lacks only private data (colored faces, NHL 95 PC disc); `proof.py` stop cases pass on the fight build and fail on main's.
-- Next: a played penalty shot on a fight ROM in an emulator.
+- Stage / unit: league tools build a roster set in JavaScript (`tools/league/native/rosters.js`, `rosterBuild.js`, `rosterExport.js`, `rosterFolder.js`, `ratings.js`). No WebAssembly and no C binary on the build path. `rosters_check` builds and discards; `rosters_power_on` installs. `rosters_hash` is a BigInt.
+- Branch: `cursor/romleague-js-port-98bc`.
+- Last check: `npm run league:test` (PNG CRC + import-exports). `rom_ptr` from `native/rom.js`; `league.inc` hex/abbrev match C. Cloud VM: season smoke needs retail ROM (zero 1 MiB fails at cartridge art read).
+- Next: owner re-runs `verify-port.js` (80 combos) and `npm run mods` with retail ROM on PR #604.
 
 ## Status (2026-10-20)
 

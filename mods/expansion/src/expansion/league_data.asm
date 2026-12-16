@@ -1,5 +1,5 @@
 ;	The expansion mod's league at $100000: the roster set's art and tables (output/obj/league.bin and league.inc, from the
-;	port's build/romleague; mods/expansion/README.md). It must be the first thing after the cartridge's 1 MB.
+;	tools/league/romleague.js; mods/expansion/README.md). It must be the first thing after the cartridge's 1 MB.
 	IF *<>$100000
 		inform	3,"The expansion league must start at $100000: the code before it grew past the 1 MB (fewer mods with hooks)"
 	ENDIF

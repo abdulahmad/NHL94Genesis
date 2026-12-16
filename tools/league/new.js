@@ -2,7 +2,7 @@
 // npm run league:new -- FOLDER [--from WHAT]      (FOLDER a bare name: leagues/FOLDER)
 //
 // Writes a league folder (a roster set: teams.csv, players.csv, goalies.csv, lines.csv, colours.csv, pictures.csv and
-// art/ PNGs; the native port's format, its docs/ROSTERS.md) to start editing from, read out of a game you own:
+// art/ PNGs; docs/ROSTERS.md) to start editing from, read out of a game you own:
 //
 //   --from nhl94 (the default)   NHL '94's 26 teams and two All-Star teams, from your NHL 94 ROM
 //   --from segacd                NHL '94 on the Sega CD (31 players fewer, its lines)
@@ -11,8 +11,8 @@
 //   --from nhl95                 NHL '95, from your NHL 95 ROM
 //   --from FILE                  a ROM file: NHLPA 93, NHL 95, or a hack on the 32-team template
 //
-// ROMs are found in this repository's folder under any name (NHL94_ROM, NHLPA93_ROM, NHL95_ROM to name one). The native
-// port (beside this repository, or PORT_DIR) reads them, as data, never run: build/romleague --export. Nothing from them
+// ROMs are found in this repository's folder under any name (NHL94_ROM, NHLPA93_ROM, NHL95_ROM to name one).
+// tools/league/romleague.js --export reads them, as data. Nothing from them
 // goes anywhere but FOLDER. Then: npm run league:check -- FOLDER, and LEAGUE_SET=FOLDER npm run build -- --mods expansion.
 const fs = require('fs');
 const path = require('path');
@@ -66,13 +66,12 @@ switch ((from || '').toLowerCase()) {
 }
 const rom = cartridge();
 if (!rom) { console.error('No NHL 94 ROM in this folder (any file name will do; or NHL94_ROM=path): the art comes from it.'); process.exit(1); }
-const exe = romleague();
-if (!exe) process.exit(1);
+const script = romleague();
 if (fs.existsSync(path.join(dir, 'teams.csv')) && !args.includes('--force')) {
     console.error(`${dir} has a league already (teams.csv): choose another folder, or --force to write over it.`);
     process.exit(1);
 }
-const r = spawnSync(exe, ['--export', rom, what, path.resolve(dir)], { stdio: 'inherit' });
+const r = spawnSync(process.execPath, [script, '--export', rom, what, path.resolve(dir)], { stdio: 'inherit' });
 if (r.status !== 0) process.exit(r.status || 1);
 console.log(`\nEdit it (a spreadsheet for the .csv files, a paint program for art/, or NHL9XStudio's League editor), then:\n` +
     `  npm run league:check -- ${dir}\n  LEAGUE_SET=${dir} npm run build -- --mods expansion`);

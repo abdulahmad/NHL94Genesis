@@ -2,8 +2,8 @@
 //
 //   LEAGUE_SET=FOLDER   a league folder (a roster set: teams.csv, players.csv, art/ ...; npm run league:new makes one). Every
 //                       rule it breaks for the cartridge is listed (tools/league/check.js, the same as npm run league:check)
-//                       and the build stops; what the cartridge leaves out of it is said as warnings. The native port's
-//                       build/romleague then writes it as the cartridge's tables (league.inc, league.bin, league.rel).
+//                       and the build stops; what the cartridge leaves out of it is said as warnings. tools/league/romleague.js
+//                       then writes it as the cartridge's tables (league.inc, league.bin, league.rel).
 //   LEAGUE_DIR=FOLDER   romleague's output already made (league.inc, league.bin and league.rel), as before.
 //   LEAGUE_CREST=turned with LEAGUE_SET: each team's centre ice crest from the folder's art/ice/turned/ (its logo turned as its
 //                       arena paints it) where it has one, art/ice/ elsewhere (romleague --ice turned).
@@ -14,7 +14,7 @@
 //                       lays them out alike; roster 1 is the ROM's own, the others go in SSF2 banks the setup menu's Roster
 //                       line pages in (mods/rosters).
 //   LEAGUE_FILES=none   leave the league folder's own text files out of the ROM (they go in by default: tools/league/files.js,
-//                       so the native port and NHL9XStudio can open the built ROM again as this league).
+//                       so romleague --export and NHL9XStudio can open the built ROM again as this league).
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
@@ -141,7 +141,7 @@ if (set) {
                 'Fix them in the league folder (or NHL9XStudio\'s League editor) and build again.');
             process.exit(1);
         }
-        if (!r.league) { console.error('the native port (beside this repository, or PORT_DIR) with its build/romleague, and your NHL 94 ROM, are needed to build a league folder (the note above says which is missing)'); process.exit(1); }
+        if (!r.league) { console.error('your NHL 94 ROM and tools/league/romleague.js are needed to build a league folder (the note above says which is missing)'); process.exit(1); }
         outs.push(r.league);
         const nm = (fs.readFileSync(path.join(r.league, 'league.inc'), 'latin1').match(/^;\s*The league of the roster set (.*?) \(/m) || [])[1];
         rosterNames.push(nm || path.basename(path.resolve(one)));
@@ -166,7 +166,7 @@ if (set) {
 }
 if (!dir || !['league.inc', 'league.bin'].every((f) => fs.existsSync(path.join(dir, f)))) {
     console.error('the expansion mod needs LEAGUE_SET: a league folder (npm run league:new -- FOLDER makes one from your ROM),\n' +
-        'or LEAGUE_DIR: a folder with league.inc and league.bin (the native port: build/romleague ROM SET DIR).\n' +
+        'or LEAGUE_DIR: a folder with league.inc and league.bin (node tools/league/romleague.js ROM SET DIR).\n' +
         'New to this? `npm run league:sample` makes a sample 32-team league (mods/expansion/sample/README.md).');
     process.exit(1);
 }
