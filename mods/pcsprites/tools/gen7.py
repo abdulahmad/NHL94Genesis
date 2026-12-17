@@ -399,8 +399,33 @@ def gloves_entries(T,pool):
     cut=lambda x,y,w:idx[y+yo:y+yo+8,x+xo:x+xo+w*8]   # (the unflipped glove at -33,-9 and stick at -45,6)
     pieces=[(pool.put(tilebytes(cut(-33,-9,1))),0),(pool.put(b''.join(tilebytes(cut(-45,6,4)[:,c*8:c*8+8]) for c in range(4))),0xC)]
     return [(x,y,pieces[k][0],0x4000|f|pieces[k][1]) for x,y,k,f in GLOVES93]
+# NHLPA 93's injury frames 640 and 643 (ROM frames 852 and 855): 93 lays them out as overlapping pieces off one grid:
+# the blood in a line 1 piece on top, the body, stick and shadow in line 2 pieces (93 also has a line 0 effect piece,
+# not used here). Our one-grid, no-overlap search could not keep the stick and shadow (PC 88) within 20 chars / 6 pieces
+# and dropped them; 93's line 2 pieces cover every one of those pixels. Pieces (x, y, w, h tiles, palette line), anchor coords.
+N93LAYOUT={852:[(-3,-16,2,1,1),(-10,-30,2,1,2),(-10,-22,1,1,2),(-12,-14,3,4,2)],
+           855:[(-3,-19,2,2,1),(-10,-30,2,1,2),(-10,-22,1,1,2),(-12,-14,3,4,2)]}
+def n93_entries(T,pool,fr):
+    px,xo,yo=SRC[fr][2]; idx=T['lut'][px]
+    bl=np.zeros(idx.shape,np.uint8)
+    for v,q in BLOOD.items(): bl[px==v]=q
+    body=np.where(bl>0,0,idx)
+    h,w=idx.shape; out=[]
+    cr=crest_of(fr)
+    if cr: out.append((cr[0],cr[1],0xC000|cr[2],0x4000))
+    for (x,y,wd,ht,ln) in N93LAYOUT[fr]:
+        src=bl if ln==1 else body
+        cut=np.zeros((ht*8,wd*8),np.uint8)
+        for yy in range(ht*8):
+            for xx in range(wd*8):
+                py,pxx=y+yy+yo,x+xx+xo
+                if 0<=py<h and 0<=pxx<w: cut[yy,xx]=src[py,pxx]
+        b=b''.join(tilebytes(cut[r*8:r*8+8,c*8:c*8+8]) for c in range(wd) for r in range(ht))
+        out.append((x,y,pool.put(b),(0x2000 if ln==1 else 0x4000)|((wd-1)<<2)|(ht-1)))
+    return out
 def frame_entries(T,pool,fr):
     s=SRC[fr]
+    if fr in N93LAYOUT and s[0]=='pic': return n93_entries(T,pool,fr)
     if fr==353 and s[0]=='pic': return gloves_entries(T,pool)
     if s[0]=='pic' and LAY[s[1]] is not None:
         px,xo,yo=s[2]; gx,gy,sx,sy,Rc,nosh=LAY[s[1]][:6]; Rb=LAY[s[1]][6] if len(LAY[s[1]])>6 else []; idx=T['lut'][px]
