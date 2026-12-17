@@ -48,7 +48,9 @@ def source(fr):
         s,m=REUSE[fr]
         if s in XG: return ('pic',('xg',s,m),mirror(XG[s]) if m else XG[s])
     if fr in XG: return ('pic',('xg',fr,0),XG[fr])
+    if 641<=fr<=652 and fr in X94: return ('pic',('x94',fr),X94[fr])   # 94G's no-blood injury frames: their own art in PC colours (X94G.PPV), not 95 PC 632-643
     p=pc_frame(fr)
+    if fr==290: p=926                                                # 94G 290 matches 95 PC 926, not 289 (the slot's frame)
     if p>=0 and p in PF:
         rk=None if os.environ.get('PCS_RINKLAYER','1')=='0' else rinkkey(fr,PF[p])
         return ('pic',('pcr',p,rk) if rk else ('pc',p),(PF[p],)+XY[p])
