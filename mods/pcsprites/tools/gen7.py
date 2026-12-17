@@ -423,8 +423,90 @@ def n93_entries(T,pool,fr):
         b=b''.join(tilebytes(cut[r*8:r*8+8,c*8:c*8+8]) for c in range(wd) for r in range(ht))
         out.append((x,y,pool.put(b),(0x2000 if ln==1 else 0x4000)|((wd-1)<<2)|(ht-1)))
     return out
+# Original-game piece layouts (Abdul 2026-12-17: use 93/94's layouts wherever our frames stay the same and get leaner).
+# For each frame, the original's pieces (x, y, w, h tiles, palette line) in the original's order, placed by anchor, overlap
+# allowed. Each drawn pixel goes to the first (top) piece of its own palette line whose rectangle covers it; pieces that end
+# up empty are left out. Frames were kept only if the rebuilt output is pixel-identical to the previous layout in all
+# templates and uses no more pieces or tiles, with at least one lower. 93G for the 93-exclusive frames, 94G for the rest.
+ORIGLAY={
+  560:[(-10, -27, 1, 4, 2), (-2, -27, 1, 4, 2), (-18, -16, 1, 1, 2)],   # 94G 560: 3p/10t -> 3p/9t
+  562:[(-10, -27, 1, 4, 2), (-2, -27, 1, 4, 2), (-18, -17, 1, 1, 2)],   # 94G 562: 3p/10t -> 3p/9t
+  662:[(2, -26, 1, 1, 2), (-9, -18, 3, 3, 2)],   # 94G 662: 3p/10t -> 2p/10t
+  664:[(-3, -24, 1, 1, 2), (-11, -17, 3, 3, 2), (-19, -19, 1, 1, 2)],   # 94G 664: 3p/12t -> 3p/11t
+  675:[(-4, -30, 1, 1, 2), (-7, -22, 3, 3, 2), (11, -30, 1, 1, 2)],   # 94G 675: 4p/11t -> 3p/11t
+  677:[(-1, -29, 1, 1, 2), (-14, -21, 3, 3, 2), (10, -19, 1, 1, 2)],   # 94G 677: 3p/12t -> 3p/11t
+  691:[(-11, -21, 3, 3, 2), (-19, -13, 1, 3, 2)],   # 94G 691: 3p/12t -> 2p/12t
+  693:[(-3, -25, 1, 1, 2), (-9, -17, 3, 3, 2), (15, 0, 2, 1, 2)],   # 94G 693: 3p/13t -> 3p/12t
+  694:[(-11, -26, 1, 1, 2), (-14, -18, 3, 3, 2)],   # 94G 694: 2p/11t -> 2p/10t
+  702:[(-4, -32, 1, 1, 2), (-10, -24, 2, 4, 2), (6, -26, 1, 1, 2)],   # 94G 702: 3p/11t -> 3p/10t
+  706:[(-8, -28, 2, 4, 2), (8, -27, 1, 1, 2), (3, -43, 1, 2, 2)],   # 94G 706: 3p/12t -> 3p/11t
+  709:[(-7, -29, 2, 4, 2), (9, -20, 1, 1, 2), (-15, -23, 1, 1, 2)],   # 94G 709: 4p/11t -> 3p/10t
+  732:[(-6, -29, 1, 4, 2), (2, -22, 1, 4, 2)],   # 94G 732: 2p/9t -> 2p/8t
+  748:[(-13, -19, 3, 3, 2), (-16, -7, 1, 2, 2)],   # 94G 748: 3p/12t -> 2p/11t
+  749:[(-11, -10, 3, 3, 2), (4, 19, 1, 1, 2), (-4, 14, 1, 1, 2)],   # 94G 749: 3p/12t -> 3p/11t
+  764:[(-11, -20, 3, 3, 2), (1, 4, 1, 2, 2)],   # 94G 764: 3p/12t -> 2p/11t
+  765:[(-11, -15, 3, 3, 2), (4, 14, 1, 1, 2), (-4, 9, 1, 1, 2)],   # 94G 765: 3p/12t -> 3p/11t
+  769:[(-12, -20, 2, 3, 2), (-20, -17, 1, 3, 2), (-36, -18, 2, 1, 2)],   # 94G 769: 3p/12t -> 3p/11t
+  772:[(-9, -26, 2, 4, 2), (-17, -20, 1, 1, 2), (-17, -30, 1, 1, 2)],   # 94G 772: 4p/10t -> 3p/10t
+  779:[(-18, -25, 4, 1, 2), (-10, -17, 2, 3, 2), (-31, -11, 3, 1, 2)],   # 94G 779: 4p/15t -> 3p/13t
+  780:[(-13, -21, 3, 1, 2), (-8, -13, 2, 3, 2), (-32, -13, 3, 1, 2)],   # 94G 780: 4p/13t -> 3p/12t
+  781:[(-14, -14, 3, 3, 2), (-38, -2, 3, 1, 2)],   # 94G 781: 3p/14t -> 2p/12t
+  785:[(-11, -18, 3, 1, 2), (-12, -10, 4, 2, 2), (-36, -4, 3, 1, 2)],   # 94G 785: 4p/16t -> 3p/14t
+  791:[(-9, -34, 1, 1, 2), (-8, -26, 2, 4, 2), (3, -31, 2, 1, 2)],   # 94G 791: 3p/12t -> 3p/11t
+  796:[(-12, -20, 3, 3, 2), (0, 4, 1, 2, 2)],   # 94G 796: 3p/12t -> 2p/11t
+  797:[(-11, -15, 3, 3, 2), (4, 14, 1, 1, 2), (-4, 9, 1, 1, 2)],   # 94G 797: 3p/12t -> 3p/11t
+  801:[(-12, -19, 2, 3, 2), (-20, -16, 1, 3, 2), (-36, -17, 2, 1, 2)],   # 94G 801: 3p/12t -> 3p/11t
+  803:[(-25, -28, 3, 3, 2), (-13, -4, 3, 1, 2), (-1, -16, 1, 1, 2)],   # 94G 803: 3p/15t -> 3p/13t
+  808:[(-31, -11, 1, 1, 2), (-23, -24, 1, 2, 2), (-15, -25, 2, 2, 2), (-7, -12, 2, 2, 2)],   # 94G 808: 4p/13t -> 4p/11t
+  810:[(-25, -24, 4, 2, 2), (7, -22, 1, 1, 2), (-15, -8, 1, 1, 2)],   # 94G 810: 4p/11t -> 3p/10t
+  811:[(1, -25, 1, 1, 2), (-7, -30, 1, 4, 2), (-23, -19, 2, 3, 2)],   # 94G 811: 4p/12t -> 3p/11t
+  813:[(-15, -29, 1, 1, 2), (2, -28, 1, 1, 2), (-20, -21, 4, 2, 2)],   # 94G 813: 4p/11t -> 3p/10t
+  815:[(-22, -29, 3, 3, 2), (-10, -5, 3, 1, 2), (2, -17, 1, 1, 2)],   # 94G 815: 3p/15t -> 3p/13t
+  817:[(-1, -28, 3, 3, 2), (-13, -4, 3, 1, 2), (-9, -16, 1, 1, 2)],   # 94G 817: 3p/15t -> 3p/13t
+  822:[(18, -11, 1, 1, 2), (10, -24, 1, 2, 2), (-6, -25, 2, 2, 2), (-14, -12, 2, 2, 2)],   # 94G 822: 4p/13t -> 4p/11t
+  823:[(-6, -31, 3, 3, 2), (-18, -7, 3, 1, 2), (-14, -19, 1, 1, 2)],   # 94G 823: 3p/15t -> 3p/13t
+  826:[(7, -31, 3, 1, 2), (0, -23, 2, 2, 2), (-16, -29, 2, 2, 2)],   # 94G 826: 4p/12t -> 3p/11t
+  827:[(-14, -29, 1, 1, 2), (-6, -36, 1, 4, 2), (2, -21, 3, 2, 2)],   # 94G 827: 3p/12t -> 3p/11t
+  829:[(-17, -32, 1, 2, 2), (-9, -25, 3, 2, 2), (10, -33, 2, 1, 2)],   # 94G 829: 3p/11t -> 3p/10t
+  833:[(-4, -24, 4, 1, 2), (-11, -16, 4, 1, 2), (-13, -8, 3, 1, 2), (-2, 0, 3, 1, 2)],   # 94G 833: 4p/15t -> 4p/14t
+  847:[(3, 13, 1, 2, 2), (-11, 6, 3, 1, 1), (-2, 25, 1, 1, 2), (-12, -18, 3, 4, 2)],   # 93G 635: 5p/20t -> 4p/18t
+  853:[(-3, -16, 2, 1, 1), (-10, -30, 2, 1, 2), (-10, -22, 1, 1, 2), (-12, -14, 3, 4, 2)],   # 93G 641: 6p/20t -> 4p/17t
+}
+def origlay_entries(T,pool,fr):
+    s=SRC[fr]; px,xo,yo=s[2]
+    gx,gy,sx,sy,Rc,nosh=LAY[s[1]][:6]; Rb=LAY[s[1]][6] if len(LAY[s[1]])>6 else []; idx=T['lut'][px]
+    if nosh: idx=np.where(idx==15,0,idx)
+    bl=np.zeros(idx.shape,np.uint8); lmap,lpal=layer_of(s[1]) or (BLOOD,0x2000)
+    for v,q in lmap.items(): bl[px==v]=q
+    if Rb: idx=np.where(bl>0,0,idx)
+    h,w=idx.shape
+    lay={}
+    for yy in range(h):
+        for xx in range(w):
+            v=int(idx[yy,xx]); b=int(bl[yy,xx]) if Rb else 0
+            if b: val,ln=b,1
+            elif v: val,ln=v,2
+            else: continue
+            ax,ay=xx-xo,yy-yo
+            for k,(x,y,wd,ht,pl) in enumerate(ORIGLAY[fr]):
+                if pl==ln and x<=ax<x+wd*8 and y<=ay<y+ht*8: lay[(k,ay-y,ax-x)]=val; break
+    sp=stock_pieces(fr) if fr<845 else []
+    hi=(sp[0][3]&0x8000) if sp else 0
+    out=[]
+    cr=crest_of(fr)
+    if cr: out.append((cr[0],cr[1],0xC000|cr[2],hi|0x4000))
+    for k,(x,y,wd,ht,pl) in enumerate(ORIGLAY[fr]):
+        if not any(kk==k for kk,_,_ in lay): continue
+        cut=np.zeros((ht*8,wd*8),np.uint8)
+        for (kk,ry,rx),val in lay.items():
+            if kk==k: cut[ry,rx]=val
+        b=b''.join(tilebytes(cut[r*8:r*8+8,c*8:c*8+8]) for c in range(wd) for r in range(ht))
+        out.append((x,y,pool.put(b),hi|(0x2000 if pl==1 else 0x4000)|((wd-1)<<2)|(ht-1)))
+    return out
+
 def frame_entries(T,pool,fr):
     s=SRC[fr]
+    if fr in ORIGLAY and s[0]=='pic' and LAY[s[1]] is not None: return origlay_entries(T,pool,fr)
     if fr in N93LAYOUT and s[0]=='pic': return n93_entries(T,pool,fr)
     if fr==353 and s[0]=='pic': return gloves_entries(T,pool)
     if s[0]=='pic' and LAY[s[1]] is not None:
