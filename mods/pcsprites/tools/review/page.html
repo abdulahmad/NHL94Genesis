@@ -14,8 +14,8 @@ button:hover{border-color:var(--ac);cursor:pointer}button.on{background:var(--ac
 #thumbs canvas{border:2px solid var(--ln);background:#555;image-rendering:pixelated;cursor:pointer}#thumbs canvas.ok{border-color:var(--ok)}#thumbs canvas.fix{border-color:var(--fx)}#thumbs canvas.sel{outline:2px solid #fff}
 #centre{flex:1;overflow:auto;padding:10px}#views{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .view h3{margin:0 0 4px;font-size:12px;color:var(--mu);font-weight:600}canvas.big{image-rendering:pixelated;background:#5b5f66;cursor:crosshair}
-#right{width:300px;border-left:1px solid var(--ln);padding:10px;overflow:auto;display:flex;flex-direction:column;gap:8px}
-#cols{display:flex;flex-direction:column;gap:2px;max-height:38vh;overflow:auto}.col{display:flex;gap:6px;align-items:center;padding:2px 4px;border-radius:4px;cursor:pointer}
+#right{width:340px;border-left:1px solid var(--ln);padding:10px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#cols{display:flex;flex-direction:column;gap:3px;max-height:52vh;overflow:auto}.grow{display:grid;grid-template-columns:118px 1fr;gap:4px;align-items:center}.grow>span{font-size:12px;cursor:default}.grow.dim>span{color:#6b7180}.shs{display:flex;gap:3px}.sh{display:flex;flex-direction:column;align-items:center;cursor:pointer;padding:1px;border-radius:4px;border:1px solid transparent;min-width:42px}.sh.sel{border-color:var(--ac);background:#2b3240}.sh .sw{width:40px;height:18px}.sh small{font-size:10px;color:var(--mu);line-height:1.1}.sh.used small{color:var(--tx)}.glist{display:flex;flex-direction:column;gap:2px;margin-top:6px;max-width:360px}.glist div{display:flex;gap:6px;align-items:center;font-size:12px;cursor:default;padding:1px 3px;border-radius:3px}.glist div:hover{background:#2b3240}.col{display:flex;gap:6px;align-items:center;padding:2px 4px;border-radius:4px;cursor:pointer}
 .col.sel{background:#2b3240;outline:1px solid var(--ac)}.sw{width:22px;height:16px;border:1px solid #000;flex:none}
 #cur{display:flex;gap:8px;align-items:center}#cur .sw{width:40px;height:30px}#info{color:var(--mu);min-height:34px;white-space:pre-line}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#st-ok.on{background:var(--ok)}#st-fix.on{background:var(--fx)}
@@ -30,12 +30,12 @@ textarea{width:100%;height:60px}.muted{color:var(--mu)}label{display:flex;gap:4p
 <div id="centre"><div class="row" style="margin-bottom:8px">
 <b id="title"></b><span style="flex:1"></span>
 <label>Zoom <input id="zoom" type="range" min="4" max="20" value="10"></label>
-<label><input type="checkbox" id="grid" checked>Grid</label><label><input type="checkbox" id="flip">Flip</label>
+<label><input type="checkbox" id="grid" checked>Grid</label><label><input type="checkbox" id="flip">Flip</label><label title="pixels whose PC colour belongs to another cartridge zone (Sprite-Tagger colour zone map)"><input type="checkbox" id="badon" checked>Zone mismatches</label>
 <button id="prev">◀ Prev</button><button id="next">Next ▶</button><button id="nextun">Next unreviewed</button></div>
-<div id="about" class="muted" style="margin-bottom:6px"></div>
+<div id="about" class="muted" style="margin-bottom:6px"></div><div id="badn" style="margin-bottom:6px"></div>
 <div id="views">
 <div class="view"><h3>Now (click: paint · right-click: pick colour · shift+click: fill the zone)</h3><canvas id="cv" class="big"></canvas></div>
-<div class="view" id="vref"><h3>Cartridge</h3><canvas id="cr" class="big"></canvas></div>
+<div class="view" id="vref"><h3>Cartridge</h3><canvas id="cr" class="big"></canvas><div id="glist" class="glist"></div></div>
 <div class="view"><h3>Generated map (before any change)</h3><canvas id="co" class="big"></canvas></div>
 </div></div>
 <div id="right">
@@ -43,7 +43,7 @@ textarea{width:100%;height:60px}.muted{color:var(--mu)}label{display:flex;gap:4p
 <input id="palq" placeholder="filter palettes (team, set)" style="width:100%;margin-top:4px"></div>
 <div id="cur"><div class="sw" id="cursw"></div><div id="curn"></div></div>
 <div class="row"><button id="erase">Eraser (clear / back to generated)</button></div>
-<div><b>Colours</b> <span class="muted">(used in this picture first)</span><div id="cols"></div></div>
+<div><b>Colours</b> <span class="muted">(hover: outline in the picture; numbers = pixels used)</span><div id="cols"></div></div>
 <div id="info"></div>
 <div><b>This picture</b><div class="row" style="margin-top:4px">
 <button id="st-ok">✓ Correct (C)</button><button id="st-fix">Needs work (N)</button><button id="st-clr">Unmark</button></div>
@@ -55,12 +55,29 @@ textarea{width:100%;height:60px}.muted{color:var(--mu)}label{display:flex;gap:4p
 const D=/*DATA*/null;
 const KEY='pcs-review-v1';
 const H2=v=>v.toString(16).toUpperCase().padStart(2,'0');
+const Z=D.zones||{},PCN=Z.pcnames||{},GN=Z.gnames||{},P2G=Z.pc2g||{};
+// the colour list: one row a part, its shades side by side (Abdul 2026-12-15: stripes top / middle / bottom, shades light / medium / dark;
+// stripe 1 = top, 2 = middle, 3 = bottom, as the face-off close-up's arms: nearest the shoulder = 1)
+const GROUPS=[['Skin',[['light',0x85],['medium',0x86],['dark',0x87]]],['Stick, eyes',[['stick',0x88],['eyes',0x8C]]],
+ ['Forearm',[['light',0x92],['medium',0x91],['dark',0x90]]],['Arm stripe top',[['light',0x99],['medium',0x9A],['dark',0x9B]]],
+ ['Arm stripe middle',[['light',0x98],['medium',0x97],['dark',0x96]]],['Arm stripe bottom',[['light',0x93],['medium',0x94],['dark',0x95]]],
+ ['Upper arm',[['light',0x9C],['medium',0x9D],['dark',0x9E]]],['Yoke',[['1',0xA2],['2',0xA3],['3',0xA1]]],['Yoke corner, shoulder patch',[['corner',0x9F],['patch',0xA0]]],
+ ['Jersey',[['light',0xA5],['medium',0xA6],['dark',0xA7]]],['Waist stripe top',[['odd',0xA8],['even',0xA9]]],
+ ['Waist stripe middle',[['light',0xAB],['medium',0xAC],['dark',0xAD]]],['Waist stripe bottom',[['light',0xAE],['medium',0xAF],['dark',0xB0]]],
+ ['Pants',[['medium',0xB4],['dark',0xB1]]],['Pant side stripe',[['front',0xB3],['rear',0xB2]]],
+ ['Socks',[['light',0xB5],['medium',0xB6],['dark',0xB7]]],['Sock stripe top',[['light',0xB8],['medium',0xB9],['dark',0xBA]]],
+ ['Sock stripe bottom',[['light',0xBB],['medium',0xBC],['dark',0xBD]]],['Helmet',[['medium',0xBE],['dark',0xBF]]],
+ ['Goalie mask, pads',[['',0xA4]]],['Outline, blades, shadow',[['black',0x00],['blade dark',0x08],['blade light',0x1C],['ice shadow',0x58]]]];
+const GNAME={};for(const [g,sh] of GROUPS)for(const [n,v] of sh)GNAME[v]=g+(n?' '+n:'');
 function vname(v){if(v===255)return'clear';if(v===254)return'cartridge colour (kept)';
- const N=[[0,0,'black'],[8,8,'skate blade'],[0x85,0x85,'skin light'],[0x86,0x86,'skin mid'],[0x87,0x87,'skin dark'],[0x88,0x88,'stick'],
- [0x90,0x92,'forearm'],[0x93,0x9B,'arm stripes'],[0x9C,0x9E,'upper arm'],[0x9F,0xA0,'yoke'],[0xA1,0xA1,'yoke 3'],[0xA2,0xA2,'yoke 1'],[0xA3,0xA3,'yoke 2'],
- [0xA4,0xA4,'goalie mask'],[0xA5,0xA5,'jersey light'],[0xA6,0xA6,'jersey mid'],[0xA7,0xA7,'jersey dark'],[0xA8,0xB0,'waist stripes'],
- [0xB1,0xB1,'pants'],[0xB2,0xB3,'pants stripe'],[0xB4,0xB4,'pants dark'],[0xB5,0xBD,'socks'],[0xBE,0xBE,'helmet'],[0xBF,0xBF,'helmet dark'],[0xC0,0xFD,'crest cell']];
- for(const [a,b,n] of N)if(v>=a&&v<=b)return n+(a!==b?' '+(v-a+1):'')+'  ('+H2(v)+')';return'colour '+H2(v)}
+ return (GNAME[v]||PCN[v]||'colour')+'  ('+H2(v)+(PCN[v]&&GNAME[v]?' · '+PCN[v]:'')+')'}
+function gname(g){return g?(GN[g]||'cartridge colour '+g)+'  ('+g+')':'nothing'}
+// zone mismatch: the PC colour's cartridge zone (Sprite-Tagger's map) is not the cartridge's pixel there
+function bad(it,x,y,v){if(!it.ref||v>=254)return 0;const g=it.ref[y*it.w+x];if(!g)return 0;const e=P2G[v];
+ if(e===undefined||e===null)return (v>=0x90&&v<0xC0)?2:0;return GFAM[e]!==GFAM[g]?1:0}
+// cartridge zone families: a different shade of the same part is not a mismatch (Abdul: "mapping to something completely incorrect")
+const GFAM={1:'blade',2:'black',3:'pants',4:'pants',5:'pants',6:'skin',7:'skin',8:'stripe',9:'stripe',10:'stripe',11:'base',12:'base',13:'base',14:'stick',15:'shadow'};
+let hl=null,ghl=null;
 const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 for(const s of D.sets)for(const k in s.items){const it=s.items[k];it.px=dec(it.px);if(it.ref)it.ref=dec(it.ref)}
 const PALS=D.pals.map(p=>{const b=[];for(let i=0;i<256;i++)b.push([parseInt(p.c.substr(i*6,2),16),parseInt(p.c.substr(i*6+2,2),16),parseInt(p.c.substr(i*6+4,2),16)]);return{n:p.n,c:b}});
@@ -91,28 +108,47 @@ function drawPic(cv,it,mode,z,thumb){const W=it.w,Hh=it.h;cv.width=W*z;cv.height
 function zone(it,x0,y0){const v=valE(it,x0,y0),seen=new Set([x0+','+y0]),q=[[x0,y0]];
  while(q.length){const [x,y]=q.pop();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy,k=X+','+Y;
   if(X<0||Y<0||X>=it.w||Y>=it.h||seen.has(k)||valE(it,X,Y)!==v)continue;seen.add(k);q.push([X,Y])}}return seen}
-function overlay(cv,it,z){if(!hover)return;const c=cv.getContext('2d'),fl=document.getElementById('flip').checked,fx=x=>(fl?it.w-1-x:x)*z;
- const zs=zone(it,hover[0],hover[1]);c.strokeStyle='#ffe600';c.lineWidth=2;c.beginPath();
- for(const k of zs){const [x,y]=k.split(',').map(Number);
-  if(!zs.has((x)+','+(y-1))){c.moveTo(fx(x)+(fl?z:0),y*z);c.lineTo(fx(x)+(fl?0:z),y*z)}
-  if(!zs.has((x)+','+(y+1))){c.moveTo(fx(x)+(fl?z:0),(y+1)*z);c.lineTo(fx(x)+(fl?0:z),(y+1)*z)}
-  if(!zs.has((x-1)+','+y)){const X=fl?fx(x)+z:fx(x);c.moveTo(X,y*z);c.lineTo(X,(y+1)*z)}
-  if(!zs.has((x+1)+','+y)){const X=fl?fx(x):fx(x)+z;c.moveTo(X,y*z);c.lineTo(X,(y+1)*z)}}c.stroke();
+function edgeSet(c,it,z,inS,col,w){const fl=document.getElementById('flip').checked,fx=x=>(fl?it.w-1-x:x)*z;c.strokeStyle=col;c.lineWidth=w;c.beginPath();
+ for(let y=0;y<it.h;y++)for(let x=0;x<it.w;x++){if(!inS(x,y))continue;const X=fx(x),L=fl?X+z:X,R=fl?X:X+z;
+  if(y===0||!inS(x,y-1)){c.moveTo(L,y*z);c.lineTo(R,y*z)}if(y===it.h-1||!inS(x,y+1)){c.moveTo(L,(y+1)*z);c.lineTo(R,(y+1)*z)}
+  if(x===0||!inS(x-1,y)){c.moveTo(L,y*z);c.lineTo(L,(y+1)*z)}if(x===it.w-1||!inS(x+1,y)){c.moveTo(R,y*z);c.lineTo(R,(y+1)*z)}}c.stroke()}
+function overlay(cv,it,z){const c=cv.getContext('2d'),fl=document.getElementById('flip').checked,fx=x=>(fl?it.w-1-x:x)*z;
+ if(document.getElementById('badon').checked){for(let y=0;y<it.h;y++)for(let x=0;x<it.w;x++){const b=bad(it,x,y,valE(it,x,y));if(!b)continue;
+  c.strokeStyle=b===1?'#ff2a2a':'#ff9d00';c.lineWidth=Math.max(1,z/6);const X=fx(x),Y=y*z;c.beginPath();c.moveTo(X+2,Y+2);c.lineTo(X+z-2,Y+z-2);c.moveTo(X+z-2,Y+2);c.lineTo(X+2,Y+z-2);c.stroke()}}
+ if(hl)edgeSet(c,it,z,(x,y)=>hl.has(valE(it,x,y)),'#00e5ff',3);
+ if(ghl&&it.ref)edgeSet(c,it,z,(x,y)=>it.ref[y*it.w+x]===ghl,'#00e5ff',3);
+ if(!hover)return;
+ const zs=zone(it,hover[0],hover[1]);edgeSet(c,it,z,(x,y)=>zs.has(x+','+y),'#ffe600',2);
  c.strokeStyle='#ff00ff';c.lineWidth=2;c.strokeRect(fx(hover[0])+1,hover[1]*z+1,z-2,z-2)}
 function item(){return setOf(S).items[K]}
-function redraw(){const it=item(),z=+document.getElementById('zoom').value;
+function pics(){const it=item(),z=+document.getElementById('zoom').value;
  drawPic(document.getElementById('cv'),it,'now',z);overlay(document.getElementById('cv'),it,z);
  document.getElementById('vref').style.display=it.ref?'':'none';if(it.ref){drawPic(document.getElementById('cr'),it,'ref',z);overlay(document.getElementById('cr'),it,z)}
- drawPic(document.getElementById('co'),it,'orig',z);
+ drawPic(document.getElementById('co'),it,'orig',z)}
+function redraw(){const it=item();pics();
  const r=rec(S,K)||{status:'',note:'',edits:{}};document.getElementById('st-ok').classList.toggle('on',r.status==='ok');document.getElementById('st-fix').classList.toggle('on',r.status==='fix');
  document.getElementById('note').value=r.note||'';document.getElementById('ecount').textContent=Object.keys(r.edits||{}).length+' pixels changed';
+ {let n1=0,n2=0;for(let y=0;y<it.h;y++)for(let x=0;x<it.w;x++){const b=bad(it,x,y,valE(it,x,y));if(b===1)n1++;else if(b===2)n2++}
+  document.getElementById('badn').innerHTML=it.ref?(n1||n2?'<span style="color:#ff6b6b">✗ '+n1+' pixels in the wrong kind of cartridge zone (a shade of the same part is fine)</span>'+(n2?' · <span style="color:#ffb347">'+n2+' with no zone rule</span>':'')+' <span class="muted">(red / orange crosses; hover a pixel for why)</span>':'<span style="color:#3fb950">No zone mismatches</span>'):'<span class="muted">No cartridge picture to check against</span>'}
  document.getElementById('title').textContent=setOf(S).title+'  ·  '+it.n;document.getElementById('about').textContent=it.about||'';thumbOne(K);cols()}
 function cols(){const it=item(),used=new Map();for(let y=0;y<it.h;y++)for(let x=0;x<it.w;x++){const v=valE(it,x,y);if(v<254)used.set(v,(used.get(v)||0)+1)}
- const all=[0,8,0x85,0x86,0x87,0x88];for(let v=0x90;v<0xC0;v++)all.push(v);
- const list=[...[...used.keys()].sort((a,b)=>a-b),...all.filter(v=>!used.has(v))],el=document.getElementById('cols');el.innerHTML='';
- for(const v of list){const d=document.createElement('div');d.className='col'+(v===cur&&!erase?' sel':'');const c=PALS[pal].c[v];
-  d.innerHTML='<span class="sw" style="background:rgb('+c+')"></span><span>'+vname(v)+(used.has(v)?' · '+used.get(v)+' px':'')+'</span>';
-  d.onclick=()=>{cur=v;erase=false;curShow();cols()};el.appendChild(d)}curShow()}
+ const el=document.getElementById('cols');el.innerHTML='';const listed=new Set();
+ const row=(name,shades)=>{const r=document.createElement('div');r.className='grow'+(shades.some(([n,v])=>used.has(v))?'':' dim');
+  const lb=document.createElement('span');lb.textContent=name;lb.onmouseenter=()=>{hl=new Set(shades.map(a=>a[1]));pics()};lb.onmouseleave=()=>{hl=null;pics()};r.appendChild(lb);
+  const box=document.createElement('div');box.className='shs';
+  for(const [n,v] of shades){listed.add(v);const d=document.createElement('div');d.className='sh'+(used.has(v)?' used':'')+(v===cur&&!erase?' sel':'');
+   d.title=vname(v);d.innerHTML='<span class="sw" style="background:rgb('+PALS[pal].c[v]+')"></span><small>'+(n||H2(v))+(used.has(v)?' · '+used.get(v):'')+'</small>';
+   d.onclick=()=>{cur=v;erase=false;curShow();cols()};d.onmouseenter=()=>{hl=new Set([v]);pics()};d.onmouseleave=()=>{hl=null;pics()};box.appendChild(d)}
+  r.appendChild(box);el.appendChild(r)};
+ for(const [g,sh] of GROUPS)row(g,sh);
+ const other=[...used.keys()].filter(v=>!listed.has(v)).sort((a,b)=>a-b);if(other.length)row('Other colours',other.map(v=>[H2(v),v]));
+ glist();curShow()}
+function glist(){const it=item(),el=document.getElementById('glist');el.innerHTML='';if(!it.ref)return;const n=new Map();
+ for(const g of it.ref)if(g)n.set(g,(n.get(g)||0)+1);
+ const h=document.createElement('b');h.textContent='Cartridge colour zones';h.style.fontSize='12px';el.appendChild(h);
+ for(const g of [...n.keys()].sort((a,b)=>a-b)){const d=document.createElement('div');
+  d.innerHTML='<span class="sw" style="background:rgb('+D.genpal[g]+')"></span><span>'+gname(g)+' · '+n.get(g)+' px</span>';
+  d.onmouseenter=()=>{ghl=g;pics()};d.onmouseleave=()=>{ghl=null;pics()};el.appendChild(d)}}
 function curShow(){document.getElementById('cursw').style.background=erase?'repeating-conic-gradient(#666 0 25%,#888 0 50%) 0/10px 10px':'rgb('+PALS[pal].c[cur]+')';
  document.getElementById('curn').textContent=erase?'Eraser':vname(cur);document.getElementById('erase').classList.toggle('on',erase)}
 function cellAt(ev){const it=item(),z=+document.getElementById('zoom').value,r=ev.target.getBoundingClientRect();let x=Math.floor((ev.clientX-r.left)/z),y=Math.floor((ev.clientY-r.top)/z);
@@ -129,9 +165,9 @@ function paintEvent(ev){const p=cellAt(ev);if(!p)return;const it=item();
 for(const id of ['cv','cr']){const cv=document.getElementById(id);cv.oncontextmenu=e=>e.preventDefault();
  cv.onmousedown=e=>{if(id==='cv'||e.button===2)paintEvent(e)};
  cv.onmousemove=e=>{const p=cellAt(e);hover=p;if(p){const it=item(),v=valE(it,p[0],p[1]);const g=it.ref?it.ref[p[1]*it.w+p[0]]:null;
-   document.getElementById('info').textContent='x '+(S==='faceoff'?p[0]+it.x0:p[0])+', y '+(S==='faceoff'?p[1]+it.y0:p[1])+'\n'+vname(v)+(g!=null?'\ncartridge colour '+g:'');
-   if(e.buttons===1&&id==='cv'&&!e.shiftKey)setPx([p]);else redraw()}};
- cv.onmouseleave=()=>{hover=null;redraw()}}
+   const b=bad(it,p[0],p[1],v),e=P2G[v];document.getElementById('info').textContent='x '+(S==='faceoff'?p[0]+it.x0:p[0])+', y '+(S==='faceoff'?p[1]+it.y0:p[1])+'\nNow: '+vname(v)+(g!=null?'\nCartridge: '+gname(g):'')+(b===1?'\n✗ mismatch: this PC colour belongs to cartridge zone '+gname(e):b===2?'\n? no zone rule for this PC colour':'');
+   if(e.buttons===1&&id==='cv'&&!e.shiftKey)setPx([p]);else pics()}};
+ cv.onmouseleave=()=>{hover=null;pics()}}
 function thumbOne(k){const c=document.querySelector('#thumbs canvas[data-k="'+CSS.escape(k)+'"]');if(!c)return;const it=setOf(S).items[k],r=rec(S,k);
  const z=Math.max(1,Math.min(3,Math.floor(70/Math.max(it.w,it.h))));const K0=K;K=k;drawPic(c,it,'now',z,true);K=K0;
  c.className=(r&&r.status?r.status:'')+(k===K?' sel':'');c.title=it.n+(r&&r.note?'\n'+r.note:'')}
@@ -151,7 +187,7 @@ document.getElementById('note').oninput=e=>{rec(S,K,true).note=e.target.value;sa
 document.getElementById('undo').onclick=()=>{const u=undo.pop();if(!u)return;const [s,k,b]=u;const r=rec(s,k,true);for(const kk in b){if(b[kk]===undefined)delete r.edits[kk];else r.edits[kk]=b[kk]}S=s;K=k;save();thumbs();redraw()};
 document.getElementById('reset').onclick=()=>{const r=rec(S,K,true);if(Object.keys(r.edits).length&&!confirm('Drop every change to this picture?'))return;undo.push([S,K,{...r.edits}]);for(const k of Object.keys(r.edits))undo[undo.length-1][2][k]=r.edits[k];r.edits={};save();redraw()};
 document.getElementById('erase').onclick=()=>{erase=!erase;cols()};
-['zoom','grid','flip'].forEach(id=>document.getElementById(id).oninput=redraw);
+['zoom','grid','flip','badon'].forEach(id=>document.getElementById(id).oninput=redraw);
 document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);document.getElementById('nextun').onclick=()=>step(1,true);
 document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT')return;
  if(e.key==='c'||e.key==='C')mark('ok');else if(e.key==='n'||e.key==='N')mark('fix');else if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);
