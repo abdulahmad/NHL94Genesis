@@ -7,8 +7,10 @@ Run in rom.py after gen7.py (it needs TPL, OUT, tilebytes, np), or alone to look
   python3 benchup.py --json OUT.json        the pieces in PC colour numbers ({"tile:attr": rows}), for the mapping tool and previews
 
 Writes (PCS_OUT):
-  pcsbnup.bin   per template (TPL order) the 50 tiles of the cartridge's set ($ED1B0: NHLPALogo.map.jim + $32DA) in that template's
-                slots, in the cartridge's tile order (each tile is in one piece only)
+  pcsbnup.bin   per base template (TPL order) the 50 tiles of the cartridge's set ($ED1B0: NHLPALogo.map.jim + $32DA) in that
+                template's slots, in the cartridge's tile order (each tile is in one piece only). Each SSF2 template's 50 tiles go in
+                its own bank of pcsbanks.bin at BU_BANK_AT (read through the side's window: $300000 / $380000 + BU_BANK_AT, as the
+                players' tiles), so the main ROM below $300000 carries only the base templates' (a 32 MB ROM's 26 templates did not fit)
   pcsbnups.bin  the pieces, the same for every template, in the cartridge's sprite list format (AddArenaAnimSprite reads it in
                 place of the cartridge's): 12 word offsets from the table's start (frames 0-10, frame 0 none, and the end), then
                 8 byte entries x, y, tile = the char it is loaded to (from arenaanimchars), attribute (palette line 2 home, 3 visitors)
@@ -158,25 +160,40 @@ def frame_tables(frames):
         return b''.join(struct.pack('>H', v) for v in offs) + b''.join(parts)
     return table(spr_b), table(load_b)
 
-def build(TPL, OUT, tilebytes):
+BU_BANK_AT = 0x7D800     # in each SSF2 template's bank (pcs94.asm PcsBuBankAt), below the face-off block (fo7.py FO_BANK_AT $7E000)
+
+def build(TPL, OUT, tilebytes, nbase=None):
     tiles, frames = load()
     st = stock_tiles(pc_pieces(tiles, frames))
-    data = b''
+    per = []
     for T in TPL:
         lut = T['lut']
+        d = b''
         for t in range(NTILES):
             m = st.get(t)
-            if m is None: data += bytes(32); continue
+            if m is None: d += bytes(32); continue
             idx = np.where(m == 255, 0, lut[np.where(m == 255, 0, m)])
-            data += tilebytes(idx.astype(np.uint8))
+            d += tilebytes(idx.astype(np.uint8))
+        per.append(d)
+    nb = len(TPL) if nbase is None else nbase
+    data = b''.join(per[:nb])
     open(os.path.join(OUT, 'pcsbnup.bin'), 'wb').write(data)
+    bf = os.path.join(OUT, 'pcsbanks.bin')
+    if nb < len(TPL) and os.path.exists(bf):
+        bk = bytearray(open(bf, 'rb').read())
+        for k, d in enumerate(per[nb:]):
+            at = k * 0x80000 + BU_BANK_AT
+            if at + len(d) > len(bk): break                 # (a set made for fewer banks: its templates past them have none)
+            assert set(bk[at:at + len(d)]) <= {0xFF} or bytes(bk[at:at + len(d)]) == d, 'bank %d: no room at $%X for the stand-up bench men' % (8 + k, BU_BANK_AT)
+            bk[at:at + len(d)] = d
+        open(bf, 'wb').write(bytes(bk))
     sp, ld = frame_tables(frames)
     open(os.path.join(OUT, 'pcsbnups.bin'), 'wb').write(sp)
     open(os.path.join(OUT, 'pcsbnupl.bin'), 'wb').write(ld)
-    print('stand-up bench men: templates', len(TPL), 'tiles', NTILES, 'bytes', len(data))
+    print('stand-up bench men: templates', len(TPL), '(main ROM', nb, ') tiles', NTILES, 'bytes', len(data))
 
 if 'TPL' in globals() and 'tilebytes' in globals():   # (exec'd by rom.py after gen7.py)
-    build(TPL, OUT, tilebytes)
+    build(TPL, OUT, tilebytes, len(base))
 elif __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[1] == '--json':
         tiles, frames = load()
