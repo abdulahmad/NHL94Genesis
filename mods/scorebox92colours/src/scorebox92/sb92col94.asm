@@ -30,11 +30,11 @@ Sb92ColOn							;from Sb92Load: the home team's and the visitors' colours, the l
 	movem.l	d0/a0-a1,-(sp)
 	lea	(Sb92Swap).w,a1
 	move.w	(HomeTeam).w,d0
-	bsr.w	Sb92Team
+	jsr	(Sb92Team).l
 	move.l	Sb92Size-16(a0),(a1)+	;home: slots 5, 6
 	move.l	Sb92Size-12(a0),(a1)+	;8, 10
 	move.w	(VisTeam).w,d0
-	bsr.w	Sb92Team
+	jsr	(Sb92Team).l
 	move.l	Sb92Size-8(a0),(a1)+	;visitors: 11, 14
 	move.w	Sb92Size-4(a0),(a1)+	;15
 	cmpi.w	#Sb92KeyVal,(Sb92CMagic).w
