@@ -960,22 +960,28 @@ PcsBuLoad							;PcsArenaAnim: the frame's PC tiles onto the DMA list (a5) when 
 .x	movem.l	(sp)+,d0-d5/a0-a4
 .r	rts
 
-PcsBuOf								;d0 = team, d1 = 0 home / 1 away -> a0 = its template's stand-up men (PcsBnup, 50
-	movem.l	d0-d3/a1-a2,-(sp)		;tiles each; the same template as PcsBoxOf)
-	bsr.w	PcsPick
-	lea	PcsTeams,a1
+PcsBuOf								;d0 = team, d1 = 0 home / 1 away -> a0 = its template's stand-up men (50 tiles; the
+	movem.l	d0-d3/a1-a2,-(sp)		;same template as PcsBoxOf): an SSF2 template's are in its bank at PcsBuBankAt (the
+	bsr.w	PcsPick					;side's window, as its players' tiles), a base template's in PcsBnup
+	tst.w	d2
+	beq.s	.b
+	move.l	a2,d1
+	andi.l	#$380000,d1
+	addi.l	#PcsBuBankAt,d1
+	movea.l	d1,a0
+	bra.s	.x
+.b	lea	PcsTeams+34,a1				;the base template's word
 	move.w	d3,d1
 	mulu.w	#68,d1
 	adda.l	d1,a1
-	tst.w	d2
-	bne.s	.f
-	lea	34(a1),a1				;the base template's word
-.f	move.w	(a1),d1
+	move.w	(a1),d1
 	mulu.w	#50*32,d1
 	movea.l	#PcsBnup,a0
 	adda.l	d1,a0
-	movem.l	(sp)+,d0-d3/a1-a2
+.x	movem.l	(sp)+,d0-d3/a1-a2
 	rts
+
+PcsBuBankAt	equ	$7D800				;benchup.py BU_BANK_AT (below the face-off block, fo7.py FO_BANK_AT $7E000)
 
 PcsBnSend							;a0 = 32 bytes in RAM, d0 = char: onto the frame's DMA list (a5)
 	move.l	a0,(a5)+
