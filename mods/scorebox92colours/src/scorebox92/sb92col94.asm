@@ -19,7 +19,9 @@ Sb92CMagic	equ	PALflag+$9D0			;word: Sb92KeyVal once Sb92ColOn ran (RAM is not c
 Sb92Swap	equ	PALflag+$9D2			;7 words: the logos' colours for slots 5, 6, 8, 10 (home), 11, 14, 15 (visitors)
 Sb92Orig	equ	PALflag+$9E0			;7 words: the crowd's colours in those slots, read at line 90
 Sb92Out		equ	PALflag+$9EE			;7 words: the colours put in at line 181
-Sb92Done	equ	PALflag+$9FC			;word: nonzero from line 181 until the crowd's colours are back
+Sb92Done	equ	PALflag+$9FC			;byte: nonzero from line 181 until the crowd's colours are back
+Sb92Armed	equ	PALflag+$9FD			;byte: nonzero from a finished line 90 pass until line 181 (line 181 puts the
+									;logos' colours in only after this frame's line 90 read the crowd's)
 Sb92Ref		equ	PALflag+$9FE			;word: the crowd's slot 2 when no fade runs (the fade's reference)
 Sb92KeyVal	equ	$5342
 Sb92Line1	equ	90						;the first line interrupt (counter value)
@@ -63,6 +65,8 @@ Sb92HInt							;the line interrupt (vector $70)
 	cmpi.w	#Sb92KeyVal,(Sb92CMagic).w
 	bne.w	.other
 	movem.l	d0-d4/a0-a3,-(sp)
+	btst	#dfng,(disflags).w		;the main code is using the VDP (DoDMApro, a screen or the centre ice loading):
+	bne.w	.out					;leave it alone, as VBlank does (a DMA's command cut in two loses the DMA)
 	lea	(Vdata).l,a0
 	lea	(Sb92Slots).l,a2
 	moveq	#6,d1
@@ -73,9 +77,9 @@ Sb92HInt							;the line interrupt (vector $70)
 	cmpi.l	#VBlank,(VBint).w		;on the rink only
 	bne.w	.out
 	move.w	#VDPR_HINT+Sb92Line2,Vctrl-Vdata(a0)
-	tst.w	(Sb92Done).w			;last frame's line 207 did not come (Sb92ColOn set the counter between 90 and 181):
-	beq.s	.rd0					;the crowd's colours back first, so they are what is read
-	clr.w	(Sb92Done).w
+	tst.b	(Sb92Done).w			;last frame's line 207 did not come (Sb92ColOn set the counter between 90 and 181,
+	beq.s	.rd0					;or the VDP was busy): the crowd's colours back first, so they are what is read
+	clr.b	(Sb92Done).w
 	lea	(Sb92Orig).w,a1
 	bsr.w	Sb92Put
 	moveq	#6,d1
@@ -103,11 +107,15 @@ Sb92HInt							;the line interrupt (vector $70)
 	bsr.w	Sb92Fade
 .as	move.w	d0,Sb92Out-Sb92Orig-2(a1)
 	dbf	d1,.rd
+	st	(Sb92Armed).w
 	bra.s	.park
 .late
 	cmpi.b	#200,d0
 	bhs.s	.back
 ;	line 181: the logos' colours in
+	tst.b	(Sb92Armed).w			;line 90 skipped this frame (the VDP was busy): nothing (the counter stays 90)
+	beq.s	.out
+	clr.b	(Sb92Armed).w
 	move.w	#VDPR_HINT+Sb92Line1,Vctrl-Vdata(a0)
 	cmpi.l	#VBlank,(VBint).w
 	bne.s	.park
@@ -117,9 +125,9 @@ Sb92HInt							;the line interrupt (vector $70)
 	bra.s	.park
 ;	line 207: the crowd's back
 .back
-	tst.w	(Sb92Done).w
+	tst.b	(Sb92Done).w
 	beq.s	.out
-	clr.w	(Sb92Done).w
+	clr.b	(Sb92Done).w
 	lea	(Sb92Orig).w,a1
 	bsr.w	Sb92Put
 .park

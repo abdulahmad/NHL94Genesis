@@ -17,6 +17,11 @@ marker 9). This mod puts the logos' own colours in those slots while the logos a
 - **Safety:** the game writes the VDP outside vblank in play (the clock, the scores). If the interrupt comes between
   the main code's address and its data, those data words would land in CRAM, so every pass leaves the control port on
   VSRAM `$50` (past the VDP's 40 scroll words): the main code's words are lost, nothing is drawn in the wrong place.
+- **The game's own VDP work:** while `disflags` has `dfng` set (DoDMApro, a screen or the centre ice loading) the
+  interrupt touches nothing, the same rule VBlank follows; line 181 puts the logos' colours in only after that frame's
+  line 90 read the crowd's. Before this, a reload of the full-circle centre ice after a pause (ClrHor) could lose a
+  DMA cut in two by the interrupt and leave a dark block at centre ice (2026-12-19). The expansion mod's crest cell
+  writes (`XIcePut`) set `dfng` too.
 - **Fades** follow the crowd's slot 2: fading out, each component loses what slot 2 lost; fading in, none is above
   slot 2's.
 - With `deluxetitle` the vector is shared (`src-deluxe.patch`): off the rink the interrupt goes to `DeluxeHInt`.

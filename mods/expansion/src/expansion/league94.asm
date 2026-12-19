@@ -349,8 +349,11 @@ XIcePut	;one patch: d0 = romleague's vram address (the rink map's row), d1 = map
 		add.w	(VmMAP2).w,d0
 .abs
 		movem.l	d1/d3/a2,-(sp)
+		move.w	(disflags).w,-(sp)		;(dfng: a line interrupt that writes the VDP, as scorebox92colours'
+		bset	#dfng,(disflags).w		;Sb92HInt, waits until the cell is written)
 		jsr	(Vmaddr).l
 		move.w	d1,(a0)
+		move.w	(sp)+,(disflags).w
 		movem.l	(sp)+,d1/d3/a2
 		rts
 XIcePatchRow	;the patches of rink map row d5 only (d4 = 0 the forward rink, 1 the reverse-angle one), after the
