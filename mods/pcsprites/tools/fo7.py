@@ -23,6 +23,8 @@
 #                  y 8-15), a pixel a nibble = the rink colour's index in line 0 (1-15), 0 clear
 #   pcsforkxy.bin: the rink crest sprite's place on frames 1-3 (3 x word x, word y: the crest cell's top left, as a piece's seX/seY)
 #   pcsfocr0.bin : pcsfocr.bin drawn without the rink colours (as before 2026-12-14: the pcsfaceoff mod's rink colours off)
+#   pcsfocol.bin : per jersey (KEYS order) its NHL 95 PC colours $80-$BF (64 x r, g, b): the native port colours pcsfolog.bin's
+#                  pixels with them (the whole map in full colour; the cartridge uses the templates)
 # _CREST_ONLY (focrest.py): only the crest files again (pcsfocr, pcsforink, pcsfocrf), from the jersey tables already made
 # (pcsfojt.bin); no disc needed.
 import json as _json, os as _os, os
@@ -298,6 +300,9 @@ else:
         _JTN[k] = (_jt(j, TPL[r['full'] if r['full'] >= 0 else r['base']], r['pf'] if r['full'] >= 0 else r['pb'], True), _jt(j, TPL[r['base']], r['pb'], True))
     open(f'{OUT}/pcsfojt.bin', 'wb').write(b''.join(bytes(a) + bytes(b) for a, b in (_JT[k] for k in KEYS)))
     open(f'{OUT}/pcsfojtn.bin', 'wb').write(b''.join(bytes(a) + bytes(b) for a, b in (_JTN[k] for k in KEYS)))   # (crests only: the nearest-colour tables)
+    # pcsfocol.bin (Abdul 2026-12-19: the native port draws the close-up from his map itself, each pixel's colour number in
+    # its jersey's own NHL 95 PC colours, nothing made per template): per jersey (KEYS order) colour numbers $80-$BF, r g b each
+    open(f'{OUT}/pcsfocol.bin', 'wb').write(b''.join(bytes(int(c) for v in range(0x80, 0xC0) for c in by[f'{k[0]} {k[1]}']['col'][v][:3]) for k in KEYS))
 
 # How each crest is drawn (Abdul 2026-12-13): mods/pcsprites/crest-engine.js (the same engine Studio's previews use) makes
 # the 16 x 16 cell in the jersey's colours with the league's pick (default M6, point sample); a hand-made cell
