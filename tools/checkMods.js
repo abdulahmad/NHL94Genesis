@@ -111,8 +111,8 @@ for (const m of mods) {
 // (lib.recommendedEras), false or left out when none does
 for (const m of mods) {
     const eras = lib.recommendedEras(m.name);
-    const ok = eras.length ? m.recommended === true : m.recommended !== true;
-    if (!ok) say(false, `${m.name}: mod.json "recommended" is ${m.recommended}, but ${eras.length ? `Recommended ${eras.join(' and ')} ${eras.length > 1 ? 'tick' : 'ticks'} it: set it to true` : 'no Recommended preset ticks it: take it out (or false)'}`);
+    const ok = eras.length ? m.recommended === true : m.recommended !== true || lib.LEAGUE_RULE_MODS.includes(m.name);   // (a league rule mod: recommended where its league's format.ini ticks it)
+    if (!ok) say(false, `${m.name}: mod.json "recommended" is ${m.recommended}, but ${eras.length ? `Recommended ticks it (${eras[0] === 'all' ? 'every league' : eras[0]}): set it to true` : 'Recommended does not tick it: take it out (or false)'}`);
 }
 
 // 2. builds
@@ -120,12 +120,13 @@ for (const m of mods) {
 // with each league it may build with: a "classic" preset with the cartridge's and the Sega CD's rosters, a "modern" one
 // with a current league (expansion and the preset's modern extras)
 for (const p of lib.presets()) {
-    const cases = p.era === 'modern' ? ['modern'] : p.era === 'classic' ? ['', lib.SEGACD_LEAGUE] : [''];
+    const cases = p.name === 'recommended' ? ['', lib.SEGACD_LEAGUE, 'modern'] : p.era === 'modern' ? ['modern'] : p.era === 'classic' ? ['', lib.SEGACD_LEAGUE] : [''];
     for (const lg of cases) {
         const tag = `preset ${p.name}${lg === 'modern' ? ' (a current league)' : lg ? ' (Sega CD rosters)' : ''}`;
         try {
             const names = lg === 'modern'
-                ? [...new Set([...lib.presetMods(p.name, ''), ...((p.whenLeague || {}).modern || []), ...(p.whenModernLeague || []), 'expansion'])]
+                ? [...new Set([...(p.mods || []), ...((p.whenLeague || {}).modern || []), ...(p.whenModernLeague || []), 'expansion',
+                    ...(p.name === 'recommended' ? ['rink-modern', 'nose4webfodots', 'nose4webhybridicing', 'nose4webovertime'] : [])])]   // (Recommended: a current league's format.ini rule mods, as the Current set ticks them)
                 : lib.applyLeagueToPicks(lib.presetMods(p.name, lg), lg);
             const r = lib.resolve(names);
             lib.settingsEnv(r, p.settings || {}, {});

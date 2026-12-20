@@ -34,7 +34,7 @@ function state() {
     return {
         mods: Object.fromEntries(shown.map((m) => [m.name, {
             title: m.title || m.name, code: m.code || '', about: m.about || '', source: m.source || '', by: credits.byLabel(cred, m), section: m.section,
-            recommended: lib.recommendedEras(m.name).length ? 1 : m.recommended === false ? -1 : 0, recEra: lib.recommendedEras(m.name).length === 1 ? lib.recommendedEras(m.name)[0] : '', parent: !!m.parent, group: m.group || null,
+            recommended: lib.recommendedEras(m.name).length ? 1 : m.recommended === false ? -1 : 0, recEra: lib.recommendedEras(m.name)[0] === '1993-94 rosters' ? '1993-94 rosters' : '', parent: !!m.parent, group: m.group || null,
             needs: m.needs || [], conflicts: m.conflicts || [], cost: m.cost || null, previews: pics(m.name),
             settings: (m.settings || []).map((s) => ({ env: s.env, title: s.title, choices: s.choices.map((c) => ({ value: c.value, title: c.title })) })),
         }])),
