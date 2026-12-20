@@ -37,7 +37,9 @@ From `mods/pcsprites/tools`, with the pipeline's environment (docs/PIPELINE.md: 
     python3 editor/build_editor.py ../../../output/sprite-editor.html --base LOCK_REVIEW_DATA.json \
         --cut ../../../output/cut4.json --cut6 ../../../output/cut6.json
 
-The page holds the games' pictures, so it lives in `output/` and is never committed.
+The page holds the games' pictures, so it lives in `output/` and is never committed. `tools/cartgfx.py` draws the
+cartridge's frames and `.anim` files (FaceOff.anim, Crowd.anim) from `Extracted/` for this page and the colour review
+(`review_data.py`); it has no command of its own.
 
 ## Apply an export
 
