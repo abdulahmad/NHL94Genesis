@@ -96,11 +96,13 @@ function costTotal(picks) {
     return `Cost of the picks (about): ${lnText(ln)} raster lines a game loop, ${kb(code)} code and data${low ? `, ${kb(low)} in the first MB` : ''}${high ? `, ${kb(high)} data past the code` : ''}${miss ? ` (${miss} not measured)` : ''}`;
 }
 const c = { dim: sgr('2'), green: sgr('32'), yellow: sgr('33'), cyan: sgr('36'), bold: sgr('1'), inv: sgr('7') };
-// a badge after the title: "recommended" when a Recommended preset ticks the mod (with its era when only one does:
-// lib.recommendedEras), "not recommended" for mod.json "recommended": false (NOSE4Web's options it doesn't recommend)
+// a badge after the title: "recommended" when Recommended ticks the mod ("recommended (1993-94 rosters)" when only those
+// rosters bring it: lib.recommendedEras), "league rule" when a league's format.ini ticks it, "not recommended" for mod.json
+// "recommended": false (NOSE4Web's options it doesn't recommend)
 const recBadge = (m) => {
     const eras = lib.recommendedEras(m.name);
-    if (eras.length) return '  ' + c.green(eras.length === 1 ? `recommended (${eras[0]})` : 'recommended');
+    if (eras.length) return '  ' + c.green(eras[0] === 'all' ? 'recommended' : `recommended (${eras[0]})`);
+    if (lib.LEAGUE_RULE_MODS.includes(m.name)) return '  ' + c.cyan('league rule');
     return m.recommended === false ? '  ' + c.yellow('not recommended') : '';
 };
 
@@ -385,8 +387,7 @@ function keyMenu(ticked) {
             if (r.preset) {
                 const pt = lib.MENU_PRESETS.find((x) => x.name === r.preset);
                 const on = activePreset === lib.eraPreset(r.preset, leagueName) || activePreset === r.preset;
-                const era = r.preset === 'recommended' ? ` (${lib.leagueIsModern(leagueName) ? 'current' : '93/94'})` : '';
-                const row = `${mark}     Preset: ${pt ? pt.title : r.preset}${era}${on ? ' (active)' : ''}`;
+                const row = `${mark}     Preset: ${pt ? pt.title : r.preset}${on ? ' (active)' : ''}`;
                 return sel ? c.inv(cut(row)) : cut(row);
             }
             if (r.act) {
@@ -505,13 +506,13 @@ function keyMenu(ticked) {
         else if (k.name === 'down' || k.name === 'j') at = (at + 1) % list.length;
         else if (r.league && (k.name === 'space' || k.name === 'left' || k.name === 'right' || k.name === 'return' || k.name === 'enter')) {
             // (with a Recommended preset on, a league of the other era takes the other Recommended preset; else the picks become your own)
-            const rec = /^recommended-/.test(activePreset);
+            const rec = /^recommended/.test(activePreset);
             if (!rec) activePreset = 'custom';
             cycleLeague(ticked, k.name === 'left' ? -1 : 1);
-            if (rec) applyPreset(ticked, lib.leagueIsModern(leagueName) ? 'recommended-current' : 'recommended-classic', { league: false });
+            if (rec) applyPreset(ticked, 'recommended', { league: false });
         }
         else if (r.preset && (k.name === 'space' || k.name === 'return' || k.name === 'enter')) applyPreset(ticked, r.preset);
-        else if (k.name === 'r') applyPreset(ticked, lib.leagueIsModern(leagueName) ? 'recommended-current' : 'recommended-classic');
+        else if (k.name === 'r') applyPreset(ticked, 'recommended');
         else if (r.act && (k.name === 'space' || k.name === 'return' || k.name === 'enter')) pageAct(r.act);
         else if (r.node && (k.name === 'right' || k.name === 'return' || k.name === 'enter' || k.name === 'space')) open(r.node);
         else if (r.mod && (k.name === 'space' || k.name === 'return' || k.name === 'enter')) tick(r.mod);

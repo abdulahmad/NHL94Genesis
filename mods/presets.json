@@ -9,14 +9,23 @@
       "mods": []
     },
     {
-      "name": "recommended-classic",
-      "title": "Recommended 93/94",
+      "name": "recommended",
+      "title": "Recommended",
       "aliases": [
-        "recommended"
+        "recommended-classic",
+        "recommended-current"
       ],
-      "era": "classic",
-      "about": "Abdul's recommended play, look and fix mods for a 1993-94 ROM: the cartridge's rosters (or pick Sega CD rosters in the League row; the Sega CD's Ron Barr script comes with them). Arena rinks, colour photos, NOSE4Web's rocket pass fix with the drop pass, shot block and the smarter CPU opponent.",
-      "league": "",
+      "aliasLeague": {
+        "recommended-classic": {
+          "era": "classic",
+          "league": ""
+        },
+        "recommended-current": {
+          "era": "modern",
+          "league": "studio:current"
+        }
+      },
+      "about": "Abdul's recommended play, look and fix mods: one set for every league (Abdul 2026-12-14: no era presets, the league brings its era's mods). Colour photos, the PC sprites, NHL 95 PC's 4 lines, shot block, fake shot and drop pass with NOSE4Web's rocket pass fix, the smarter CPU opponent, the bench floor, the Sega CD EA SPORTS logo, corners and fixes. The league adds the rest: a league folder's format.ini [rules] ticks its rule mods (today's rink markings, faceoffs on the dots, hybrid icing, arena rinks, lines, overtime), and the cartridge's and the Sega CD's 1993-94 rosters bring arena rinks and the Sega CD's opening pages, team colours and player photos (the Sega CD rosters also the Ron Barr script). Builds with the league picked (the cartridge's when none is). The old names still build: recommended-classic (the cartridge's rosters unless 1993-94 rosters are picked) and recommended-current (the NHL9X Studio's Current set unless a current league is picked).",
       "mods": [
         "season",
         "fakeshot",
@@ -26,7 +35,6 @@
         "difficulty",
         "fourlines",
         "fight",
-        "arenas",
         "bench-floor",
         "ice-white",
         "rink-solid",
@@ -46,9 +54,6 @@
         "fadehold",
         "matchupsync",
         "segacd-ealogo",
-        "segacd-screens",
-        "segacd-colours",
-        "segacd-photos",
         "segacd-corners",
         "segacd-psbox",
         "segacd-fourway-play-fix",
@@ -76,74 +81,20 @@
         "puckshadow"
       ],
       "whenLeague": {
+        "cartridge": [
+          "arenas",
+          "segacd-screens",
+          "segacd-colours",
+          "segacd-photos"
+        ],
         "segacd": [
+          "arenas",
+          "segacd-screens",
+          "segacd-colours",
+          "segacd-photos",
           "segacd-script"
         ]
       }
-    },
-    {
-      "name": "recommended-current",
-      "title": "Recommended current",
-      "era": "modern",
-      "about": "Abdul's recommended mods for a ROM with today's teams: a current league (the NHL9X Studio's 2026-27 Current set, unless a current league is already picked), today's rink markings, faceoffs on the dots and hybrid icing, the league's photos in colour (art/photos/cart, in place of the grey ones), shot block, the drop pass, the smarter CPU opponent and the rocket pass fix. No Sega CD rosters, no arena rinks (both are 1993-94 things and can't be built with a league). The bench floor is in too (left out on 2026-12-10 for space before $100000; it fits since it shrank, 2026-12-14). The Sega CD EA SPORTS logo and voice are in (its data is read only at power-on, so it sits past $300000); the Sega CD title and licence pages are not (Abdul, 2026-12-10).",
-      "league": "studio:current",
-      "mods": [
-        "season",
-        "fakeshot",
-        "droppass",
-        "shotblock",
-        "cpu",
-        "difficulty",
-        "fourlines",
-        "fight",
-        "ice-white",
-        "rink-solid",
-        "bench-floor",
-        "rink-modern",
-        "colourcards",
-        "pcsprites",
-        "pcsfaceoff",
-        "benchstaff",
-        "scorebox92",
-        "scorebox92colours",
-        "pausebanners",
-        "ticker",
-        "penname",
-        "deluxetitle",
-        "msu",
-        "organ",
-        "loadmusic",
-        "fadehold",
-        "matchupsync",
-        "segacd-ealogo",
-        "segacd-corners",
-        "segacd-psbox",
-        "segacd-fourway-play-fix",
-        "segacd-settings-fix",
-        "packpics",
-        "speed",
-        "nose4webaggression",
-        "nose4webassist",
-        "nose4webawareness",
-        "nose4webbcheck",
-        "nose4webbenchhop",
-        "nose4webcomeback",
-        "nose4webgreenfan",
-        "nose4webonetimerassist",
-        "nose4weborgan",
-        "nose4webpenaltyshot",
-        "nose4webpowerplay",
-        "nose4webpstable",
-        "nose4webregainassist",
-        "nose4webrepeatcheck",
-        "nose4webshorthanded",
-        "nose4webstickshots",
-        "nose4webweightfix",
-        "nose4webrocketpass",
-        "nose4webfodots",
-        "nose4webhybridicing",
-        "puckshadow"
-      ]
     },
     {
       "name": "all-mods",

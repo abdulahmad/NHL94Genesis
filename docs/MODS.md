@@ -196,9 +196,10 @@ that do the same job another way: the menu unticks one when you tick the other, 
 from that file instead of `src.patch`. Two mods that need the same stock lines can then go together: nose4webrocketpass's
 `src.droppass.patch` takes the place of droppass's passtoa0 hooks, and its `N4WPassTime` does the drop pass's part
 (`IF DROPPASS`).
-`recommended`: `true` when Recommended 93/94 or Recommended current (`mods/presets.json`, its league extras too) ticks the
-mod, left out when neither does; `false` marks a NOSE4Web option NOSE4Web itself doesn't recommend (the "not recommended"
-badge). The menus' "recommended" badge (with its era when only one preset ticks it) and each page's Recommended action
+`recommended`: `true` when Recommended (`mods/presets.json`, its 1993-94 rosters' extras too) ticks the
+mod, left out when it doesn't (a league rule mod, ticked by a league's format.ini, may be either); `false` marks a NOSE4Web option NOSE4Web itself doesn't recommend (the "not recommended"
+badge). The menus' "recommended" badge ("recommended (1993-94 rosters)" when only those rosters bring it; "league rule"
+for the mods a league's format.ini ticks) and each page's Recommended action
 come from the presets themselves, and `check:mods` fails when a mod.json disagrees with them (the NHL9X Studio's ROM mods
 page reads the flag), so change a Recommended preset and the flags with it.
 `needsEnv` names environment variables the mod's build reads (expansion: `LEAGUE_SET`). `needsData` names files the mod's build reads that never come with the repo (`[{ "anyOf": [...] or "allOf": [...], "what", "how" }]`, paths from the repo folder or `$VAR`): pcsprites' `output/pcs/`, shotblock's NHL 95 PC disc, the Sega CD disc files, the colour faces. A preset build leaves such a mod out (and every mod that needs it) with a "Left out" line saying what is missing; picks of your own stop at the mod's prebuild instead. `settings` lists choices the build reads from the environment
@@ -215,9 +216,8 @@ every other mod's code; they may pass 2 MB (see below).
 first screen). Every mod.json names its page in `"section"`. `npm run mods` opens on the first screen (the league and
 the top sections); Enter or Right opens a section, Left or Esc goes back, and each section shows how many of its mods
 are on ("5 of 20"). A page with two or more mods in and under it starts with Tick all here / Recommended here / None
-here. `--list` prints the same tree. The first screen's one row of presets is Cartridge, Recommended (the league's era:
-Recommended 93/94 for the cartridge's or Sega CD rosters and 1993-94 leagues, Recommended current for today's), Sega CD,
-All mods and Custom.
+here. `--list` prints the same tree. The first screen's one row of presets is Cartridge, Recommended (one set for every league since
+2026-12-14), Sega CD, All mods and Custom.
 
 A page holds at most 9 mods: past that, add a sub-section (Abdul 2026-12-11, "One mod build flow" design). "Comes with
 the roster" (`rosterpack`) holds the mods a league's era and format.ini `[rules]` decide: faceoffs on the dots, hybrid
@@ -485,20 +485,20 @@ reads the same file and shows a picture of what the look mods change. Add a pres
 
 The menu's preset rows (Abdul, 2026-12-10):
 
-- **Recommended 93/94** (`recommended-classic`; `--preset recommended` still picks it): for a 1993-94 ROM. Keeps the
-  cartridge's or the Sega CD's rosters (any other league goes back to the cartridge's); arena rinks, colour photos, the Sega
-  CD's look and fixes, NOSE4Web's recommended fixes with the rocket pass fix (in place of the drop pass: they conflict),
-  shot block and the smarter CPU opponent. The Sega CD's Ron Barr script (it needs the Sega CD rosters) only with the Sega
-  CD rosters league (`whenLeague`).
-- **Recommended current** (`recommended-current`): for a ROM with today's teams. Keeps a current league, else picks the
-  NHL9X Studio's 2026-27 Current set (`"league": "studio:current"`; `git submodule update --init studio-leagues`). Adds
-  today's rink markings, faceoffs on the dots and hybrid icing; colour photos (the league's `art/photos/cart`, 2026-12-11); leaves out the bench floor (its 512 bytes before $100000 do not fit with a league and the rest: 398 bytes over) and the 1993-94 things (Sega CD rosters, script,
-  colours and photos, arena rinks).
-- Changing the league with a Recommended preset on keeps it on, and a league of the other era swaps to the other one.
-  R picks the Recommended preset for the league shown.
+- **Recommended** (`recommended`; Abdul 2026-12-14: one Recommended, the league brings its era's mods): the play, look and
+  fix mods for every league (colour photos, PC sprites, 4 lines, shot block, fake shot and drop pass with the rocket pass
+  fix, the smarter CPU opponent, the bench floor, the Sega CD logo, corners and fixes, NOSE4Web's recommended fixes). The
+  league adds the rest: a league folder's `format.ini` `[rules]` ticks its rule mods (today's rink markings, faceoffs on the
+  dots, hybrid icing, arena rinks, 4 lines, overtime: `ruleModsOf`), and the cartridge's and the Sega CD's 1993-94 rosters
+  bring arena rinks and the Sega CD's opening pages, team colours and photos, the Sega CD rosters also the Ron Barr script
+  (`whenLeague`). It builds with the league picked (the cartridge's when none is). The old names still build as before
+  (`aliasLeague`): `recommended-classic` keeps the cartridge's or the Sega CD's rosters (else the cartridge's),
+  `recommended-current` keeps a current league, else the NHL9X Studio's Current set (`git submodule update --init studio-leagues`).
+- Changing the league with Recommended on keeps it on. R picks Recommended.
 
 Preset keys: `mods`, `league` ('' the cartridge's, a league name, or `studio:ID`), `era` (`classic` / `modern`: a league
-of that era is kept), `whenLeague` ({ `segacd` | `modern`: [mods] } added with such a league), `aliases`, `settings`.
+of that era is kept), `whenLeague` ({ `cartridge` | `segacd` | `modern`: [mods] } added with such a league), `aliases`,
+`aliasLeague` ({ alias: { `era`, `league` } }: an old name built with its own league), `settings`.
 
 ## The all-mods ROM
 
