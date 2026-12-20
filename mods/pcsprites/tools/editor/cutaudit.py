@@ -1,0 +1,62 @@
+"""cutaudit.py OUT.json: which pixels the pcsprites mod leaves out of the cartridge's player frames, and why.
+
+Every frame gen7.py draws from a picture (NHL 95 PC, X94G, X93G, XGAP) is built again the way the ROM and the native port
+get it (gen7.py's own frame_entries: its layout, the 93/94 piece layouts, the blood and rink layers, the crest piece), drawn
+back from its pieces and compared with its source picture pixel for pixel. Reported per frame:
+  shadow_px_lost      ice shadow pixels left out (the layout did not fit 20 chars / MAXP pieces with them: 'noshadow')
+  body_px_lost        other pixels no piece covers (e.g. the PC's ice chips, colour 89, on the 93 injury layouts)
+  crest_not_drawn_px  the picture has crest pixels but the frame gets no crest piece (they show as plain jersey)
+Run it once per piece limit: MAXP=4 (the 1993-94 rosters) and MAXP=6 (league sets). Needs the pipeline's environment
+(PCS_WORK with pc95.pkl, PCS_ROSTERS, Extracted/ from your cartridge); writes no ROM data. A renderer that draws the PPV
+pictures whole loses nothing of this.
+"""
+import os, sys, json
+T = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, T)
+full = open(os.path.join(T, 'gen7.py')).read()
+top = full.split('# ---- templates')[0].replace("pickle.dump(LAY,open(LC,'wb'))", "")    # (layouts only: no template, no output)
+mid = 'SZ=lambda' + full.split('\nSZ=lambda', 1)[1].split('\ndef table(')[0]          # (Pool, crest_of, the layouts, frame_entries)
+g = {'__file__': os.path.join(T, 'gen7.py'), '__name__': 'gen7_cutaudit'}
+exec(compile(top, 'gen7.py', 'exec'), g)
+g['CV'] = [v for v in range(0xC0, 0xF5) if (v & 15) < 5]
+exec(compile(mid, 'gen7.py', 'exec'), g)
+np = g['np']; SRC = g['SRC']; SH = g['SH']; CV = g['CV']; SZ = g['SZ']
+lut = np.ones(256, np.uint8); lut[255] = 0
+for v in SH: lut[v] = 15                                   # (a stand-in template: drawn 1, shadow 15, clear 0)
+TPL = {'lut': lut, 'remap': list(range(16))}
+pool = g['Pool'](1)
+res = []
+for fr in range(1, g['NFX']):
+    s = SRC[fr]
+    if s[0] != 'pic': continue
+    px, xo, yo = s[2]; h, w = px.shape
+    ent = g['frame_entries'](TPL, pool, fr)
+    can = np.zeros((h + 64, w + 64), bool); crest = False; tiles = 0; pieces = 0
+    for (x, y, tile, attr) in ent:
+        if tile & 0xC000 == 0xC000: crest = True; tiles += 1; continue
+        wd, ht = SZ(attr & 0xff); tiles += wd * ht; pieces += 1
+        for c in range(wd):
+            for r in range(ht):
+                tb = pool.t[tile + c * ht + r]
+                for yy in range(8):
+                    for xx in range(8):
+                        b = tb[yy * 4 + xx // 2]; v = (b >> 4) if xx % 2 == 0 else (b & 15)
+                        if not v: continue
+                        sx = c * 8 + xx
+                        if attr & 0x800: sx = wd * 8 - 1 - sx
+                        sy = r * 8 + yy
+                        if attr & 0x1000: sy = ht * 8 - 1 - sy
+                        X, Y = x + sx + xo + 32, y + sy + yo + 32
+                        if 0 <= X < can.shape[1] and 0 <= Y < can.shape[0]: can[Y, X] = True
+    drawn = can[32:32 + h, 32:32 + w]
+    op = px != 255; shm = np.isin(px, list(SH)); cm = np.isin(px, CV); lost = op & ~drawn
+    r = {'frame': fr, 'src': '%s:%s' % (s[1][0], s[1][1]), 'pieces': pieces, 'tiles': tiles}
+    if (lost & shm).any(): r['shadow_px_lost'] = int((lost & shm).sum())
+    if (lost & ~shm).any():
+        r['body_px_lost'] = int((lost & ~shm).sum())
+        r['body_values'] = sorted({int(v) for v in px[lost & ~shm]})
+    if cm.any() and not crest: r['crest_not_drawn_px'] = int(cm.sum())
+    res.append(r)
+bad = [r for r in res if len(r) > 4]
+json.dump({'maxp': g['MAXP'], 'frames': res}, open(sys.argv[1], 'w'), indent=0)
+for r in bad: print(r)
+print('MAXP', g['MAXP'], 'frames', len(res), 'with pixels left out', len(bad))

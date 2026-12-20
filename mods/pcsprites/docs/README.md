@@ -2,6 +2,8 @@
 
 NHL 95 PC's player pictures on the cartridge, in shared jersey templates.
 
+[EDITOR.md](EDITOR.md): the sprite editor for every player sprite (expanded, face-off close-up, NHL 95 PC, backports, cartridge), and `cutaudit.py`, which frames the ROM draws with pixels left out.
+
 [REVIEW.md](REVIEW.md): the colour review page for every colour-expanded picture (mark correct, fix the map, export `pcs-review.json`).
 
 ## Data (never committed)
