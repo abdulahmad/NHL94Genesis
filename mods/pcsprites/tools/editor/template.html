@@ -627,7 +627,8 @@ const SW_MODES = {
     [['Sock Stripe 1', [184,185,186]]],
     [['Sock Stripe 2', [187,188,189]]],
     [['Helmet', [190,191]]],
-    [['Basics', [135,136,31,88,0,255]]],
+    [['Skin', [133,134,135,73]], ['Eyes', [140]]],
+    [['Basics', [136,31,88,0,255]]],
     [['Crest', [192,193,194,195,196,208,209,210,211,212,224,225,226,227,228,240,241,242,243,244]]],
   ],
   goalie: [
@@ -644,13 +645,14 @@ const SW_MODES = {
     [['Pants Stripe', [179,178]]],
     [['Forearm', [144,145,146]]],
     [['Socks', [181,182,183]]],
-    [['Basics', [135,136,31,88,0,255]]],
+    [['Skin', [133,134,135,73]], ['Eyes', [140]]],
+    [['Basics', [136,31,88,0,255]]],
     [['Crest', [192,193,194,195,196,208,209,210,211,212,224,225,226,227,228,240,241,242,243,244]]],
   ],
 };
 const GOALIE_CAT = {"note":"Verified from stock NHL 95 PC goalie pixels in SPRITES.PPV (1-based frames): all 8 G ready step-1 frames 407 N, 410 NE, 413 E, 416 SE, 419 S, 422 SW, 425 W, 428 NW, plus 408/409 (glove poses) and 418. Coordinates are (x,y) within the stock frame. Cross-checked with Abdul's confirmed goalie part labels (goalie_pc_snes_map.json, 2 Dec 2026): glove 144-152, blocker 147/144/146 (partial), mask 189/185/186/184/187/164/0/188, pads 164.","roles":{"0":"Black: horizontal pad straps, outlines, eye holes in mask, skate outline","144":"Blocker face/interior; Trapper pocket/interior","145":"Blocker shading stripe; Trapper shading; pad upper/inside shading (knee area)","146":"Pad front shading; Blocker shading; Trapper shading","147":"Blocker outline/edge; Trapper outline","148":"Blocker outline/edge; Trapper outline/back edge","149":"Glove/Trapper edge shading (Abdul-confirmed glove colour); also on the top edge of the right-hand equipment in front/side views (uncertain: blocker or trapper cuff)","150":"Glove/Trapper cuff / back edge (Abdul-confirmed glove colour); also beside the blocker in side views (uncertain)","151":"Pad outer vertical trim (side stripe); Trapper back/cuff","152":"Pad outer vertical trim (side stripe); Trapper back/cuff","155":"Rear/side pad (pad sides and back)","164":"Pad front face; Mask white base (face around eyes)","177":"Mask back of head (rear and three-quarter rear views)","184":"Mask trim / cage (team colour)","185":"Mask trim / cage (team colour); mask back","186":"Mask trim / cage (team colour); mask back","187":"Mask shading / trim; mask back","188":"Mask shading / trim; chin/jaw","189":"Mask top (crown)","30":"Small detail pixels (mask side / pad edge), rare - uncertain","31":"Skates (not goalie equipment)","135":"Skin / neck under mask in rear views (not equipment)","136":"Stick (shaft and blade; not goalie equipment)","88":"Ice shadow (not goalie equipment)"},"uncertain":["149 on blocker","150 on blocker","145 pad role wording (upper/inside pad shading vs knee roll)","30"],"rows":[["Pads",[[164,"Front face"],[146,"Front shading"],[145,"Upper/inside shading"],[151,"Outer vertical trim / side stripe"],[152,"Outer vertical trim / side stripe"],[155,"Rear/side pad"],[0,"Horizontal straps (black)"]]],["Blocker",[[144,"Face / interior"],[145,"Shading stripe"],[146,"Shading"],[147,"Outline / edge"],[148,"Outline / edge"]]],["Glove / Trapper",[[144,"Pocket / interior"],[145,"Shading"],[146,"Shading"],[147,"Outline"],[148,"Outline / back edge"],[149,"Edge shading"],[150,"Cuff / back edge"],[151,"Back / cuff"],[152,"Back / cuff"]]],["Mask",[[164,"White base (face)"],[189,"Top (crown)"],[187,"Shading / trim"],[188,"Shading / trim, chin"],[184,"Trim / cage (team colour)"],[185,"Trim / cage (team colour)"],[186,"Trim / cage (team colour)"],[177,"Back of head (rear views)"],[0,"Eye holes"]]]]};
 function goalieRole(v){ return GOALIE_CAT.roles[String(v)] || null; }
-const SW_NAMES = {135:'Skin', 136:'Stick', 31:'Skates', 88:'Ice Shadow', 0:'Black', 255:'Transp', 164:'Front Pad White', 146:'Pad Shading', 155:'Rear/Side Pad'};
+const SW_NAMES = {133:'Skin Light', 134:'Skin Medium', 135:'Skin Dark', 73:'Neck Shade', 140:'Eyes', 136:'Stick', 31:'Skates', 88:'Ice Shadow', 0:'Black', 255:'Transp', 164:'Front Pad White', 146:'Pad Shading', 155:'Rear/Side Pad'};
 function swMode(){ const it = BYID[ED.id]; if(prefs.swMode === 'goalie' || prefs.swMode === 'skater') return prefs.swMode; return it && it.kind === 'goalie' ? 'goalie' : 'skater'; }
 function syncSwMode(){ const m = swMode(); document.querySelectorAll('#swMode button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); }
 document.querySelectorAll('#swMode button').forEach(b => b.onclick = () => { prefs.swMode = b.dataset.m; savePrefs(); buildSwatches(); });

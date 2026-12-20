@@ -214,6 +214,9 @@ SETS = [dict(k='expanded', n='Expanded (X94G / X93G / XGAP)'), dict(k='ours', n=
         dict(k='pc', n="NHL 95 PC (EA's)"), dict(k='backport', n='Backports (PC poses in cartridge colours)'),
         dict(k='genesis', n='Cartridge frames')]
 DATA = {k: v for k, v in BASE.items() if k not in ('items', 'banks', 'counts')}
+# the skin's names (Abdul 2026-12-20: a Skin section; 140 is the eyes: 1-2 px a frame on the face in NHL 95 PC's pictures, 385
+# frames, never a shadow; 73 is the neck's shade, 88h's colour, 932 px)
+DATA['zones'] = dict(DATA['zones'], **{'133': 'Skin Light', '134': 'Skin Medium', '135': 'Skin Dark', '73': 'Skin Neck Shade', '140': 'Eyes'})
 DATA.update(items=items, banks=banks_meta, sets=SETS, counts={s['k']: sum(1 for i in items if i['set'] == s['k']) for s in SETS},
             tool='sprite-editor', defaultApproved=BASE.get('defaultApproved', []))
 page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'template.html')).read()
