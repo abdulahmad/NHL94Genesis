@@ -58,7 +58,7 @@ if 'FACEOFF' in BY:
     ff = os.path.join(T, 'faceoff-face.json'); FF = json.load(open(ff))
     for e in BY['FACEOFF']:
         fr = str(e['frame']); L = {(x, y): v for x, y, v in M['frames'][fr]}
-        FK = {(x, y): k for x, y, k in FF['frames'][fr]}
+        FK = {(x, y): k for x, y, k in FF['frames'][fr]}; FK0 = dict(FK)
         for x, y, o, v in e['changes']:
             q = (x + e['frame_x0'], y + e['frame_y0'])
             if q in FK:                                # a face pixel (faceoff-face.json): a face shade stays one
@@ -70,9 +70,9 @@ if 'FACEOFF' in BY:
             if q not in L or L[q] == o: L[q] = v; tot[0] += 1
             else: tot[1] += 1
         M['frames'][fr] = [[x, y, v] for (x, y), v in sorted(L.items())]
-        FF['frames'][fr] = [[x, y, k] for (x, y), k in sorted(FK.items())]
+        if FK != FK0: FF['frames'][fr] = [[x, y, k] for (x, y), k in sorted(FK.items())]; FF['_changed'] = 1
     report.append(f'FACEOFF: {len(BY["FACEOFF"])} frames, {tot[0]} pixels changed, {tot[1]} not matching -> {mf}')
-    if A.write: json.dump(M, open(mf, 'w'), separators=(',', ':')); json.dump(FF, open(ff, 'w'), separators=(',', ':'))
+    if A.write: json.dump(M, open(mf, 'w'), separators=(',', ':')); FF.pop('_changed', 0) and json.dump(FF, open(ff, 'w'), separators=(',', ':'))
 
 rv = {'BENCHUP': 'benchup', 'GOALIE': 'goalie', 'PC95': 'PC95'}
 if any(k in BY for k in rv):
