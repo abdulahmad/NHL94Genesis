@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprite Editor</title>
+<style>
+:root{--bg:#1a1e24;--panel:#232932;--hdr:#242a33;--tile:#6e7781;--txt:#e8ebf0;--mut:#a4adba;--line:#343c48;--ok:#2fbf5f;--warn:#f0a030;--acc:#4f8cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+#bar{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+#bar .grp{display:flex;gap:4px;align-items:center}
+#counts{font-weight:600;white-space:nowrap}
+#counts .ok{color:var(--ok)} #counts .warn{color:var(--warn)} #counts .un{color:var(--mut)}
+button,select,input[type=search],input[type=text]{font:inherit}
+button{background:#2d3440;color:var(--txt);border:1px solid #414b5a;border-radius:5px;padding:4px 9px;cursor:pointer}
+button:hover{background:#38414f}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.pill{border-radius:14px;padding:3px 10px}
+select,input[type=search]{background:#1b2027;color:var(--txt);border:1px solid #414b5a;border-radius:5px;padding:4px 7px}
+input[type=search]{width:210px}
+label.chk{display:flex;gap:5px;align-items:center;cursor:pointer;user-select:none}
+.sep{width:1px;height:20px;background:var(--line)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cardw,150px),1fr));gap:10px;padding:12px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:7px;display:flex;flex-direction:column;overflow:hidden}
+.card.approved{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok) inset}
+.card.needs_work{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn) inset}
+.card .hd{background:var(--hdr);padding:4px 7px;font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;justify-content:space-between;gap:6px}
+.card .hd .st{font-weight:500;font-size:11px}
+.card.approved .hd .st{color:var(--ok)} .card.needs_work .hd .st{color:var(--warn)}
+.card .hd .k{display:none}
+.art{display:flex;align-items:flex-end;justify-content:center;gap:6px;padding:6px;background:var(--tile);min-height:40px}
+.art .col{display:flex;flex-direction:column;align-items:center}
+.art .cap{font-size:10px;color:#1d2228;opacity:.8;line-height:1;margin-bottom:2px}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.btns{display:flex;gap:5px;padding:6px 6px 4px}
+.btns button{flex:1;padding:4px 2px;font-size:12px;font-weight:600;white-space:nowrap;min-width:0}
+.btns .nw{flex:1.35}
+.btns .ed{flex:0 0 auto;padding:3px 7px;font-weight:400}
+.badge{background:#7b4fd6;color:#fff;font-size:10px;font-weight:700;border-radius:3px;padding:0 4px;margin-left:4px}
+.art{cursor:zoom-in}
+.btns .ap.on{background:var(--ok);border-color:var(--ok);color:#06210f}
+.btns .nw.on{background:var(--warn);border-color:var(--warn);color:#2a1a00}
+.btns .ni{flex:0 0 auto;padding:3px 7px;font-weight:400}
+.note{margin:0 6px 6px;width:calc(100% - 12px);background:#1b2027;color:var(--txt);border:1px solid #414b5a;border-radius:4px;padding:3px 6px;font-size:12px}
+.card.needs_work .note{border-color:var(--warn)}
+.hidden{display:none!important}
+#empty{padding:30px;text-align:center;color:var(--mut)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#11161c;border:1px solid var(--line);padding:7px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+#foot{padding:8px 12px 20px;color:var(--mut);font-size:11px}
+#saveStat{font-size:11px;color:var(--mut);white-space:nowrap;opacity:.9}
+#saveStat.err{color:#ff6b6b}
+#edViewReset{font-size:12px;padding:3px 8px}
+#edStage{align-items:stretch}
+.stagecol{flex:1 1 0;min-width:0;align-self:stretch}
+#edStage canvas.pane{background:var(--tile);display:block;touch-action:none}
+#edStage canvas.pane{max-width:100%}
+/* reserve three caption lines in every pane so all 4 pane viewports are the same size and their centres line up */
+#edStage .stagecol .cap{min-height:3.45em}
+#edStage canvas.panning{cursor:grabbing!important}
+
+/* editor modal */
+#ed{position:fixed;inset:0;background:rgba(8,10,14,.78);z-index:50;display:flex;align-items:stretch;justify-content:center;padding:14px}
+#edBox{background:var(--panel);border:1px solid var(--line);border-radius:9px;display:flex;flex-direction:column;width:min(1840px,100%);overflow:hidden}
+@media (max-height:820px){#ed{padding:8px}}
+@media (max-width:1500px){#edSide{width:300px}}
+.stagecol .cap{max-width:100%;text-align:center;line-height:1.15}
+#edStage.compact{gap:6px;padding:8px}
+#edTop{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--hdr)}
+#edTitle{font-weight:700;font-size:14px;margin-right:6px}
+#edPrev{display:flex;gap:10px;align-items:stretch;padding:8px 12px;border-bottom:1px solid var(--line);background:#1f242c}
+#pvCtl{display:flex;flex-direction:column;gap:6px;justify-content:center;flex:0 0 auto;padding-right:10px;border-right:1px solid var(--line)}
+.seg{display:flex;border:1px solid #414b5a;border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:3px 8px;font-size:12px;background:#2d3440}
+.seg button.on{background:var(--acc);color:#fff}
+#pvScroll{display:flex;gap:8px;align-items:flex-end;overflow-x:auto;flex:1;min-width:0;padding:2px 2px 6px}
+.pv{display:flex;flex-direction:column;align-items:center;gap:3px;flex:0 0 auto;cursor:pointer;border:2px solid transparent;border-radius:7px;padding:3px 5px 4px;position:relative;user-select:none}
+.pv:hover{background:#2a313b}
+.pv.active{border-color:var(--acc);background:#26344a;box-shadow:0 0 0 1px var(--acc)}
+.pv .cap{font-size:11px;color:var(--mut);white-space:nowrap}
+.pv.active .cap{color:#fff;font-weight:600}
+.pv canvas{background:var(--tile);pointer-events:none}
+.pv .star{position:absolute;top:0;right:3px;color:#ffd24a;font-size:12px;text-shadow:0 0 2px #000}
+.pvdiv{flex:0 0 auto;width:2px;align-self:stretch;background:#4a5566;margin:4px 4px;border-radius:1px}
+#ctx{position:fixed;z-index:100;background:#1b2027;border:1px solid #414b5a;border-radius:6px;box-shadow:0 6px 20px #000a;padding:4px;min-width:170px}
+#ctx button{display:block;width:100%;text-align:left;background:transparent;border:0;padding:6px 10px;border-radius:4px}
+#ctx button:hover{background:#2d3440}
+#swHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 4px}
+#swHead .t{font-size:12px;color:var(--mut);font-weight:600}
+.swrow{display:flex;align-items:center;gap:8px;margin:3px 0}
+.swrow .rl{flex:0 0 92px;font-size:11px;color:var(--mut);font-weight:600;text-align:right;line-height:1.15}
+.swrow .sws{flex:1}
+.swgrp2{display:flex;flex-direction:column;gap:0}
+.swsub{border-top:1px solid var(--line);margin-top:6px;padding-top:4px}
+.pv{display:flex;flex-direction:column;align-items:center;gap:3px}
+.pv .cap{font-size:11px;color:var(--mut)}
+.pv canvas{background:var(--tile)}
+#edMain{display:flex;flex:1;min-height:0}
+#edStage{flex:1;overflow:auto;padding:12px;display:flex;gap:10px;align-items:flex-start;background:#1b2027}
+.stagecol{display:flex;flex-direction:column;align-items:center;gap:4px}
+.stagecol .cap{font-size:11px;color:var(--mut)}
+#edCanvas{background:var(--tile);cursor:crosshair;touch-action:none}
+#edGen{background:var(--tile)}
+#edStage{justify-content:safe center}
+.stagecol.refcol canvas{background:var(--tile);cursor:default}
+#refPcCv{cursor:crosshair}
+.stagecol.refcol .cap{max-width:200px;text-align:center;line-height:1.15}
+#refBar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:5px 12px;border-bottom:1px solid var(--line);background:var(--hdr);font-size:12px}
+#refBar .lbl{color:var(--mut)}
+#refBar .ttl{font-weight:600}
+#refDirs{display:flex;gap:2px}
+#refDirs button{padding:2px 6px;font-size:11px;min-width:26px}
+#refDirs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#refBar .nav{padding:2px 8px}
+#refNote{color:var(--mut);font-size:11px}
+#edHover .gl{color:#ffd479}
+.eqrow{align-items:flex-start}
+.eqrow .rl{padding-top:6px}
+.eqfirst{border-top:1px solid var(--line);padding-top:4px}
+.sws.eq{gap:4px 5px}
+.eqsw{display:flex;flex-direction:column;align-items:center;width:46px}
+.eqsw .eql{font-size:9px;color:var(--mut);text-align:center;line-height:1.05;margin-top:2px}
+.eqsep{font-size:11px;color:var(--mut);font-weight:600;border-top:1px solid var(--line);margin-top:6px;padding-top:4px}
+#edSide{width:330px;border-left:1px solid var(--line);padding:0;background:var(--panel);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#edSidePin{flex:0 0 auto;padding:10px 12px 8px;background:var(--panel);border-bottom:1px solid var(--line);position:relative;z-index:2}
+#edSideScroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 12px 10px}
+#edHover{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#1b2027;border:1px solid var(--line);border-radius:5px;padding:5px 8px;margin-bottom:8px;min-height:44px}
+#edHover .sw{display:inline-block;width:12px;height:12px;border:1px solid #0008;vertical-align:-2px;margin-right:4px}
+.swgrp{margin:6px 0 2px}
+.swgrp .gl{font-size:11px;color:var(--mut);margin-bottom:3px;font-weight:600}
+.sws{display:flex;flex-wrap:wrap;gap:3px}
+/* Crest: the palette's own 5-column x 4-row grid (192-196 / 208-212 / 224-228 / 240-244), never wraps */
+.sws.crestgrid{display:grid;grid-template-columns:repeat(5,26px);grid-template-rows:repeat(4,26px);gap:3px;flex:0 0 auto;width:max-content}
+.swrow.crestrow{align-items:flex-start}
+.swrow.crestrow .rl{padding-top:6px}
+.sws button{width:26px;height:26px;padding:0;border-radius:4px;border:1px solid #0009;position:relative;font-size:9px;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+.sws button.sel{outline:2px solid #fff;outline-offset:1px;border-color:#fff}
+.sws button.tr{background:repeating-conic-gradient(#9aa3ad 0 25%,#6e7781 0 50%) 0 0/10px 10px}
+#edTools{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+#edBottom{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 12px;border-top:1px solid var(--line);background:var(--hdr)}
+#edActive{display:flex;align-items:center;gap:6px;font-size:12px}
+#edActive .sw{width:18px;height:18px;border:1px solid #0008;border-radius:3px;display:inline-block}
+#edInfo{color:var(--mut);font-size:12px}
+.okbtn{background:#1f7a3e;border-color:#2fbf5f}
+.card .cutb{background:#7a2e1f;color:#ffd9cc;border-radius:3px;padding:0 4px;font-size:10px;margin-left:4px}
+#edView{font-size:12px}
+#edSink{color:var(--mut);font-size:11px;max-width:520px}
+#edCut{color:#ffb199;font-size:11px}
+#edBox.viewing #edCanvas{outline:2px dashed #f0a030;outline-offset:-2px}
+</style>
+</head>
+<body>
+<div id="bar">
+  <div id="counts"></div>
+  <div class="sep"></div>
+  <div class="grp" id="setf" title="Which sprites to show"></div>
+  <div class="sep"></div>
+  <div class="grp" id="kindf">
+    <button class="pill on" data-k="all">All</button>
+    <button class="pill" data-k="goalie">Goalies</button>
+    <button class="pill" data-k="player">Players</button>
+    <button class="pill" data-k="other">Other</button>
+  </div>
+  <div class="grp"><span style="color:var(--mut)">Status</span>
+    <select id="statusf">
+      <option value="any">Any</option>
+      <option value="unreviewed">Unreviewed</option>
+      <option value="approved">Approved</option>
+      <option value="needs_work">Needs Work</option>
+      <option value="edited">Edited</option>
+      <option value="cut">Pixels left out in ROM</option>
+    </select>
+  </div>
+  <input type="search" id="search" placeholder="Search frame, bank, animation…">
+  <div class="grp" id="zoom"><span style="color:var(--mut)">Zoom</span>
+    <button data-z="2" class="on">2×</button><button data-z="3">3×</button><button data-z="4">4×</button>
+  </div>
+  <div class="grp"><span style="color:var(--mut)">Palette</span><select id="pal"></select></div>
+  <label class="chk"><input type="checkbox" id="genshow"> Show counterpart</label>
+  <div class="sep"></div>
+  <div class="grp">
+    <button id="apprVis" title="Approve every currently visible unreviewed/needs-work card">Approve Visible</button>
+    <button id="clearF">Clear Filter</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <button id="dl">Download JSON</button>
+    <button id="cp">Copy JSON</button>
+    <button id="imp">Import JSON</button>
+    <span id="saveStat" title="Statuses, notes, pixel edits and favourites autosave in this browser">Saved to browser</span>
+    <input type="file" id="impf" accept="application/json,.json" class="hidden">
+  </div>
+  <span id="shown" style="color:var(--mut)"></span>
+</div>
+<div id="grid"></div>
+<div id="empty" class="hidden">No sprites match the current filters.</div>
+<div id="toast"></div>
+<div id="ed" class="hidden">
+ <div id="edBox">
+  <div id="edTop">
+    <span id="edTitle"></span>
+    <button id="edPrevBtn" title="Previous sprite (Left arrow)">◀ Prev</button>
+    <button id="edNextBtn" title="Next sprite (Right arrow)">Next ▶</button>
+    <span class="sep"></span>
+    <span style="color:var(--mut)">Tools</span>
+    <span id="edTools" style="margin:0"></span>
+    <span class="sep"></span>
+    <span style="color:var(--mut)">Zoom</span>
+    <select id="edZoom"><option>10</option><option>11</option><option selected>12</option><option>13</option><option>14</option></select>
+    <label class="chk"><input type="checkbox" id="edGrid"> Faint pixel grid</label>
+    <label class="chk"><input type="checkbox" id="edGenShow" checked> Counterpart</label>
+    <span class="sep"></span>
+    <span style="color:var(--mut)" title="O cycles: what the editing pane shows (painting works on Edited only)">Show</span>
+    <select id="edView" title="O cycles. Original = the sprite as the bank / file holds it now, before your edits here. Counterpart = the other platform's picture of it (non-expanded or expanded).">
+      <option value="edit">Edited</option><option value="orig">Original (unedited)</option><option value="alt">Counterpart</option>
+    </select>
+    <span style="flex:1"></span>
+    <button id="edClose" title="Close (Esc)">✕ Close</button>
+  </div>
+  <div id="edPrev">
+    <div id="pvCtl">
+      <div class="seg" id="pvPlat" title="Which palettes the scrolling strip shows"><button data-p="pc" class="on">95 PC</button><button data-p="gen">94G</button></div>
+      <div class="seg" id="pvSide" title="Home or Away colours"><button data-s="home" class="on">Home</button><button data-s="away">Away</button></div>
+    </div>
+    <div id="pvScroll"></div>
+  </div>
+  <div id="refBar">
+    <span class="ttl" id="refTitle">Stock reference</span>
+    <div class="seg" id="refPose" title="Reference pose"><button data-r="anthem">Anthem</button><button data-r="celebrate" class="on">Celebrate</button><button data-r="gready">G ready</button></div>
+    <span class="lbl" id="refDirLbl">Direction</span>
+    <button class="nav" id="refPrev" title="Rotate reference left">◀</button>
+    <div id="refDirs"></div>
+    <button class="nav" id="refNext" title="Rotate reference right">▶</button>
+    <span id="refNote"></span>
+  </div>
+  <div id="edMain">
+    <div id="edStage">
+      <div class="stagecol refcol" id="refPcCol"><div class="cap" id="refPcCap">Stock 95 PC reference</div><canvas id="refPcCv"></canvas></div>
+      <div class="stagecol"><div class="cap" id="edPcCap">Expanded PC (editing)</div><canvas id="edCanvas"></canvas></div>
+      <div class="stagecol" id="edGenCol"><div class="cap" id="edGenCap">Genesis source</div><canvas id="edGen"></canvas></div>
+      <div class="stagecol refcol" id="refGenCol"><div class="cap" id="refGenCap">Stock 94G reference</div><canvas id="refGenCv"></canvas></div>
+    </div>
+    <div id="edSide">
+      <div id="edSidePin">
+        <div id="edHover">Hover a pixel…</div>
+        <div id="edActive"></div>
+      </div>
+      <div id="edSideScroll">
+      <div id="swHead"><span class="t">Colour zones</span><div class="seg" id="swMode" title="Swatch layout"><button data-m="goalie">Goalie</button><button data-m="skater">Skater</button></div></div>
+      <div id="edSwatches"></div>
+      </div>
+    </div>
+  </div>
+  <div id="edBottom">
+    <button id="edUndo" title="Ctrl+Z">↶ Undo</button>
+    <button id="edRedo" title="Ctrl+Y">↷ Redo</button>
+    <button id="edReset" title="Restore this sprite to the bank pixels">Reset Sprite to Original</button>
+    <span id="edInfo"></span>
+    <span id="edCut"></span>
+    <span id="edSink"></span>
+    <button id="edViewReset" title="Reset zoom and pan on all 4 panes (double-middle-click a pane resets that pane and the panes synced with it)">⟲ Reset View</button>
+    <label class="chk" title="On: wheel zoom and middle-drag pan move all 4 panes together. Off: Expanded PC and the Genesis source stay synced with each other, and each stock reference pane zooms and pans on its own."><input type="checkbox" id="edSyncRefs" checked> Sync references</label>
+    <span style="flex:1"></span>
+    <button id="edApprove">✓ Approve</button>
+    <button id="edApproveNext" class="okbtn" title="Approve this sprite and go to the next one (Enter)">✓ Approve &amp; Next</button>
+  </div>
+ </div>
+</div>
+<div id="foot"></div>
+<div id="ctx" class="hidden"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function(){
+'use strict';
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const ITEMS_ALL = DATA.items;
+let ITEMS = ITEMS_ALL;
+const BYID = {}; ITEMS_ALL.forEach(it => BYID[it.id] = it);
+const SETS = DATA.sets || [{k:'expanded', n:'Expanded'}];
+const LS_KEY = 'sprite-editor-v1'; const GEO_LS_KEY = 'geo78-sprite-lock-review-v16'; const PREV_LS_KEY = 'geo78-sprite-lock-review-v15'; const PREV2_LS_KEY = 'geo78-sprite-lock-review-v14'; const PREV3_LS_KEY = 'geo78-sprite-lock-review-v13'; const PREV4_LS_KEY = 'geo78-sprite-lock-review-v12'; const PREV5_LS_KEY = 'geo78-sprite-lock-review-v11'; const PREV6_LS_KEY = 'geo78-sprite-lock-review-v9'; const PREV7_LS_KEY = 'geo78-sprite-lock-review-v1';
+let state = {};           // id -> {status, note}
+let edits = {};           // id -> base64 of edited pixel bytes
+const cur = {};           // id -> Uint8Array current pixels
+let ui = {set:'expanded', kind:'all', status:'any', q:'', zoom:2, pal:'EDM_home', gen:false, noteOpen:{}};
+const PREF_KEY = 'sprite-editor-prefs-v1'; const GEO_PREF_KEY = 'geo78-sprite-lock-review-prefs-v2';
+let prefs = {favPc:['EDM','BOS','TOR','UNIQUE'], favGen:['EDM','BOS','TOR','UNIQUE'], genPal:null, swMode:null, plat:'pc', syncRefs:true};
+function loadPrefs(){ try{ const p = JSON.parse(localStorage.getItem(PREF_KEY) || localStorage.getItem(GEO_PREF_KEY) || 'null'); if(p) Object.assign(prefs, p); }catch(e){} }
+function savePrefs(){ try{ localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); markSaved(true); }catch(e){ markSaved(false); } }
+let saveStatTimer = null;
+function markSaved(ok){
+  const el = document.getElementById('saveStat'); if(!el) return;
+  el.classList.toggle('err', !ok);
+  if(!ok){ el.textContent = 'Browser save failed'; return; }
+  const d = new Date(); const pad = x => String(x).padStart(2,'0');
+  el.textContent = 'Saved to browser ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+
+// ---------- storage ----------
+function loadState(){
+  loadPrefs();
+  try{
+    const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if(s && s.state){
+      state = s.state;
+      if(s.edits) edits = s.edits;
+      if(s.ui) Object.assign(ui, s.ui, {noteOpen:{}});
+    } else {
+      let prev = JSON.parse(localStorage.getItem(GEO_LS_KEY) || 'null');
+      if(!(prev && prev.state)) prev = JSON.parse(localStorage.getItem(PREV_LS_KEY) || 'null');
+      if(!(prev && prev.state)) prev = JSON.parse(localStorage.getItem(PREV2_LS_KEY) || 'null');
+      if(!(prev && prev.state)) prev = JSON.parse(localStorage.getItem(PREV3_LS_KEY) || 'null');
+      if(!(prev && prev.state)) prev = JSON.parse(localStorage.getItem(PREV4_LS_KEY) || 'null');
+      if(!(prev && prev.state)) prev = JSON.parse(localStorage.getItem(PREV5_LS_KEY) || 'null');
+      if(!(prev && prev.state)) prev = JSON.parse(localStorage.getItem(PREV6_LS_KEY) || 'null');
+      if(!(prev && prev.state)) prev = JSON.parse(localStorage.getItem(PREV7_LS_KEY) || 'null');
+      if(prev && prev.state){ state = prev.state; if(prev.ui) Object.assign(ui, prev.ui, {noteOpen:{}}); }
+      (DATA.defaultApproved || []).forEach(id => { if(!state[id] || !state[id].status) state[id] = Object.assign({}, state[id], {status:'approved'}); });
+    }
+  }catch(e){}
+}
+function saveState(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify({state:state, edits:edits, ui:{set:ui.set,kind:ui.kind,status:ui.status,q:ui.q,zoom:ui.zoom,pal:ui.pal,gen:ui.gen}})); markSaved(true); }catch(e){ markSaved(false); }
+}
+const st = id => (state[id] && state[id].status) || 'unreviewed';
+const note = id => (state[id] && state[id].note) || '';
+function setStatus(id, s){ const n = note(id); state[id] = {status:s, note:n}; if(s==='unreviewed' && !n) delete state[id]; saveState(); }
+function setNote(id, n){ const s = st(id); if(s==='unreviewed' && !n) delete state[id]; else state[id] = {status:s, note:n}; saveState(); }
+
+// ---------- pixels ----------
+const cache = {};
+function bytes(b64){ if(cache[b64]) return cache[b64]; const s = atob(b64); const a = new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i); cache[b64]=a; return a; }
+function palById(id){ return DATA.pcPals.find(p=>p.id===id) || DATA.pcPals[0]; }
+function pcSide(){ const p = palById(ui.pal); return p.side === 'away' ? 'away' : 'home'; }
+function genSel(){
+  if(prefs.genPal && (prefs.genPal.team === 'UNIQUE' || DATA.genTeams.some(t => t.code === prefs.genPal.team))) return prefs.genPal;
+  const p = palById(ui.pal);
+  return {team: p.team === 'UNIQUE' ? 'UNIQUE' : p.team, side: pcSide()};
+}
+function genPalFor(it){
+  const g = genSel(); const key = g.team === 'UNIQUE' ? 'UNIQUE' : g.team + '_' + (g.side === 'away' ? 'away' : 'home');
+  const m = DATA.genTeamPals[(it && it.src) || '94G'] || DATA.genTeamPals['94G'];
+  return m[key] || m['EDM_home'];
+}
+function genPalLabel(){ const g = genSel(); if(g.team === 'UNIQUE') return 'Unique 94G'; const t = DATA.genTeams.find(x => x.code === g.team); return (t ? t.name : g.team) + ' ' + (g.side === 'away' ? 'Away' : 'Home'); }
+// sprites in NHL 95 PC colour numbers (plat 'pc') or in the cartridge's palette numbers, line x 16 + colour (plat 'gen')
+function mainPal(it){ return it.plat === 'gen' ? genPalFor(it) : palById(ui.pal).pal; }
+function altPal(it){ return it.genPlat === 'pc' ? palById(ui.pal).pal : genPalFor(it); }
+const GEN_SLOT = {0:'clear / ice',1:'black outline',2:'gloves / skates',3:'pants dark',4:'pants mid',5:'pants light',6:'skin light',7:'skin shade',8:'stripe 2',9:'stripe 1',10:'stripe 3 / yoke',11:'jersey dark',12:'jersey white',13:'jersey mid',14:'stick',15:'shadow'};
+function genZoneName(v){ if(v === 255) return 'Transparent'; const l = v >> 4, c = v & 15; return 'Line ' + l + ' colour ' + c + (l === 2 ? ' · ' + GEN_SLOT[c] : l === 0 ? ' · rink' : ''); }
+function zoneOf(it, v){ return it && it.plat === 'gen' ? genZoneName(v) : zoneName(v); }
+function setLabel(k){ const s = SETS.find(x => x.k === k); return s ? s.n : k; }
+function editLabel(it){ return ({expanded:'Expanded PC', ours:'PC colours (ours)', pc:"NHL 95 PC (EA's)", backport:'Backport (cartridge colours)', genesis:'Cartridge frame'})[it.set] || 'Editing'; }
+function b64enc(a){ let s=''; for(let i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); }
+function origPx(it){ return bytes(it.d); }
+function curPx(it){
+  if(cur[it.id]) return cur[it.id];
+  if(edits[it.id]){ try{ const a = bytes(edits[it.id]); if(a.length===it.w*it.h){ cur[it.id] = new Uint8Array(a); return cur[it.id]; } }catch(e){} }
+  cur[it.id] = new Uint8Array(origPx(it)); return cur[it.id];
+}
+function isEdited(it){ const c = curPx(it), o = origPx(it); for(let i=0;i<c.length;i++) if(c[i]!==o[i]) return true; return false; }
+function commitEdit(it){ if(isEdited(it)) edits[it.id] = b64enc(curPx(it)); else delete edits[it.id]; saveState(); }
+function zoneName(v){ return DATA.zones[String(v)] || 'Index ' + v; }
+function drawPC(cv, it, pal, z){
+  const px = curPx(it); cv.width = it.w*z; cv.height = it.h*z;
+  const ctx = cv.getContext('2d'); const img = ctx.createImageData(it.w, it.h);
+  for(let i=0;i<px.length;i++){ const v = px[i]; const o=i*4; if(v===255){ img.data[o+3]=0; continue; } const c = pal[v] || [255,0,255]; img.data[o]=c[0]; img.data[o+1]=c[1]; img.data[o+2]=c[2]; img.data[o+3]=255; }
+  blit(cv, img, it.w, it.h, z);
+}
+function drawGen(cv, it, z){
+  const g = it.gen; const px = bytes(g.d); cv.width = g.w*z; cv.height = g.h*z;
+  const gp = altPal(it);
+  const img = cv.getContext('2d').createImageData(g.w, g.h);
+  for(let i=0;i<px.length;i++){ const v = px[i]; const o=i*4; if(v===255){ img.data[o+3]=0; continue; } const c = gp[v] || [255,0,255]; img.data[o]=c[0]; img.data[o+1]=c[1]; img.data[o+2]=c[2]; img.data[o+3]=255; }
+  blit(cv, img, g.w, g.h, z);
+}
+const tmp = document.createElement('canvas');
+function blit(cv, img, w, h, z){
+  tmp.width = w; tmp.height = h; tmp.getContext('2d').putImageData(img, 0, 0);
+  const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.clearRect(0,0,cv.width,cv.height); ctx.drawImage(tmp, 0, 0, w*z, h*z);
+}
+
+// ---------- build cards ----------
+const grid = document.getElementById('grid');
+const cards = {};
+function mk(tag, cls, txt){ const e = document.createElement(tag); if(cls) e.className = cls; if(txt!=null) e.textContent = txt; return e; }
+function build(){
+  const frag = document.createDocumentFragment();
+  ITEMS.forEach(it => {
+    if(cards[it.id]){ frag.appendChild(cards[it.id].card); return; }
+    const card = mk('div','card'); card.dataset.id = it.id;
+    const hd = mk('div','hd'); hd.title = it.bank + ' #' + it.frame + (it.spa ? ' · ' + it.spa : '');
+    hd.appendChild(mk('span','', it.bank + ' #' + it.frame + (it.anim ? ' · ' + it.anim : '')));
+    const right = mk('span','k', it.kind); hd.appendChild(right);
+    if(it.cut){ const cb = mk('span','cutb','cut in ROM'); cb.title = it.cut.join('\n'); hd.appendChild(cb); }
+    const badge = mk('span','badge hidden', 'Edited'); hd.appendChild(badge);
+    const stEl = mk('span','st'); hd.appendChild(stEl);
+    card.appendChild(hd);
+    const art = mk('div','art');
+    const gcol = mk('div','col gen'); gcol.appendChild(mk('div','cap', it.genPlat === 'pc' ? 'PC' : (it.src === '93G' ? '93G' : 'Cart')));
+    const gc = document.createElement('canvas'); gcol.appendChild(gc); art.appendChild(gcol);
+    const pcol = mk('div','col'); const pcap = mk('div','cap', it.plat === 'gen' ? 'Cart' : 'PC'); pcol.appendChild(pcap);
+    const pc = document.createElement('canvas'); pcol.appendChild(pc); art.appendChild(pcol);
+    card.appendChild(art);
+    const btns = mk('div','btns');
+    const ap = mk('button','ap','✓ Approve'); const nw = mk('button','nw','✗ Needs Work'); const ni = mk('button','ni','✎'); ni.title='Add / edit note';
+    const eb = mk('button','ed','🖌'); eb.title='Open Colour-Zone Editor';
+    btns.appendChild(ap); btns.appendChild(nw); btns.appendChild(ni); btns.appendChild(eb); card.appendChild(btns);
+    eb.onclick = () => openEditor(it.id);
+    art.title = 'Click to open the Colour-Zone Editor';
+    art.addEventListener('click', () => openEditor(it.id));
+    const nt = mk('input','note hidden'); nt.type='text'; nt.placeholder='note (e.g. waist stripe, pad straps)'; nt.maxLength=300;
+    card.appendChild(nt);
+    ap.onclick = () => { setStatus(it.id, st(it.id)==='approved' ? 'unreviewed' : 'approved'); refreshCard(it.id); updateCounts(); maybeRefilter(); };
+    nw.onclick = () => { setStatus(it.id, st(it.id)==='needs_work' ? 'unreviewed' : 'needs_work'); refreshCard(it.id); updateCounts(); maybeRefilter(); };
+    ni.onclick = () => { ui.noteOpen[it.id] = !ui.noteOpen[it.id]; refreshCard(it.id); if(!nt.classList.contains('hidden')) nt.focus(); };
+    nt.addEventListener('input', () => setNote(it.id, nt.value));
+    cards[it.id] = {card, pc, gc, gcol, pcap, ap, nw, nt, stEl, badge};
+    frag.appendChild(card);
+  });
+  grid.innerHTML = ''; grid.appendChild(frag);
+}
+function renderArt(id){
+  const c = cards[id], it = BYID[id], pal = mainPal(it), z = ui.zoom; if(!c) return;
+  drawPC(c.pc, it, pal, z);
+  const showG = ui.gen && !!it.gen;
+  c.gcol.classList.toggle('hidden', !showG); c.pcap.classList.toggle('hidden', !showG);
+  if(showG) drawGen(c.gc, it, z);
+}
+function refreshCard(id){
+  const c = cards[id], s = st(id), n = note(id); if(!c) return;
+  c.card.classList.toggle('approved', s==='approved'); c.card.classList.toggle('needs_work', s==='needs_work');
+  c.ap.classList.toggle('on', s==='approved'); c.nw.classList.toggle('on', s==='needs_work');
+  c.stEl.textContent = s==='approved' ? '✓ approved' : s==='needs_work' ? '✗ needs work' : '';
+  const show = s==='needs_work' || !!ui.noteOpen[id] || !!n;
+  c.nt.classList.toggle('hidden', !show);
+  if(c.nt.value !== n && document.activeElement !== c.nt) c.nt.value = n;
+  c.badge.classList.toggle('hidden', !isEdited(BYID[id]));
+}
+
+// ---------- filters ----------
+function matches(it){
+  if(ui.kind !== 'all' && it.kind !== ui.kind) return false;
+  if(ui.status === 'edited'){ if(!isEdited(it)) return false; }
+  else if(ui.status === 'cut'){ if(!it.cut) return false; }
+  else if(ui.status !== 'any' && st(it.id) !== ui.status) return false;
+  const q = ui.q.trim().toLowerCase();
+  if(q){ const hay = (it.bank + ' ' + it.frame + ' #' + it.frame + ' ' + it.anim + ' ' + it.spa + ' ' + it.src + ' ' + it.kind + ' ' + (it.category||'') + ' ' + note(it.id)).toLowerCase();
+    const toks = q.split(/\s+/); const words = hay.split(/[^a-z0-9]+/);
+    if(!toks.every(t => /^\d+$/.test(t) ? String(it.frame)===t : (t.length===1 ? words.includes(t) : hay.includes(t)))) return false; }
+  return true;
+}
+let visible = [];
+function applyFilter(){
+  visible = [];
+  ITEMS.forEach(it => { const ok = matches(it); cards[it.id].card.classList.toggle('hidden', !ok); if(ok) visible.push(it); });
+  document.getElementById('empty').classList.toggle('hidden', visible.length>0);
+  document.getElementById('shown').textContent = 'Showing ' + visible.length + ' of ' + ITEMS.length;
+  saveState();
+}
+function maybeRefilter(){ if(ui.status !== 'any') applyFilter(); }
+function updateCounts(){
+  let a=0,n=0,u=0; ITEMS.forEach(it => { const s=st(it.id); if(s==='approved') a++; else if(s==='needs_work') n++; else u++; });
+  document.getElementById('counts').innerHTML = '<span class="ok">Approved: '+a+'</span> | <span class="warn">Needs Work: '+n+'</span> | <span class="un">Unreviewed: '+u+'</span> (Total: '+ITEMS.length+')';
+  const g = ITEMS.filter(i=>i.kind==='goalie').length, p = ITEMS.filter(i=>i.kind==='player').length, o = ITEMS.length-g-p;
+  const kb = document.querySelectorAll('#kindf button'); kb[0].textContent='All ('+ITEMS.length+')'; kb[1].textContent='Goalies ('+g+')'; kb[2].textContent='Players ('+p+')'; kb[3].textContent='Other ('+o+')'; kb[3].classList.toggle('hidden', !o);
+  document.querySelectorAll('#setf button').forEach(b => { const n = ITEMS_ALL.filter(i => i.set === b.dataset.s).length; b.textContent = setLabel(b.dataset.s) + ' (' + n + ')'; });
+}
+function setCardWidth(){
+  // aim for compact cards like the contact sheets; wider when Genesis is shown beside
+  const base = ui.zoom===2 ? 232 : ui.zoom===3 ? 240 : 262;
+  document.documentElement.style.setProperty('--cardw', (ui.gen ? Math.max(Math.round(base*1.45), 300) : base) + 'px');
+}
+function syncControls(){
+  document.querySelectorAll('#kindf button').forEach(b => b.classList.toggle('on', b.dataset.k===ui.kind));
+  document.querySelectorAll('#zoom button').forEach(b => b.classList.toggle('on', +b.dataset.z===ui.zoom));
+  document.getElementById('statusf').value = ui.status;
+  document.getElementById('search').value = ui.q;
+  document.getElementById('pal').value = ui.pal;
+  document.getElementById('genshow').checked = ui.gen;
+}
+function rerenderAll(){ ITEMS.forEach(it => { renderArt(it.id); refreshCard(it.id); }); setCardWidth(); }
+
+// ---------- export / import ----------
+function exportObj(){
+  const approved=[], needs_work=[], unreviewed=[];
+  const cnt = {approved:0, needs_work:0, unreviewed:0, total:ITEMS_ALL.length, goalies:0, players:0,
+               goalies_approved:0, players_approved:0};
+  ITEMS_ALL.forEach(it => {
+    const e = {set: it.set, bank: it.bank, frame: it.frame, anim: it.anim}; const s = st(it.id);
+    if(it.kind==='goalie') cnt.goalies++; else cnt.players++;
+    if(s==='approved'){ approved.push(e); cnt.approved++; if(it.kind==='goalie') cnt.goalies_approved++; else cnt.players_approved++; }
+    else if(s==='needs_work'){ needs_work.push(Object.assign({}, e, {note: note(it.id)})); cnt.needs_work++; }
+    else { if(note(it.id)) e.note = note(it.id); unreviewed.push(e); cnt.unreviewed++; }
+  });
+  const ed = [];
+  ITEMS_ALL.forEach(it => { if(!edits[it.id] && !cur[it.id]) return; const c = curPx(it), o = origPx(it); const ch = [];
+    for(let i=0;i<c.length;i++) if(c[i]!==o[i]) ch.push([i % it.w, Math.floor(i / it.w), o[i], c[i]]);
+    if(ch.length){ const e = {set: it.set, bank: it.bank, frame: it.frame, anim: it.anim, plat: it.plat || 'pc', changes: ch};
+      if(it.fx0 != null){ e.frame_x0 = it.fx0; e.frame_y0 = it.fy0; } ed.push(e); } });
+  cnt.edited_sprites = ed.length; cnt.edited_pixels = ed.reduce((a,e)=>a+e.changes.length,0);
+  return {version:1, tool:'sprite-editor', exported_at:new Date().toISOString(),
+    banks: DATA.banks.map(b => ({bank:b.bank, file:b.file, path:b.path, sha256:b.sha256, pictures:b.pictures})),
+    counts: cnt, approved, needs_work, unreviewed, edits: ed,
+    edits_format: 'changes: [x, y, oldIdx, newIdx]; x,y are pixels within the picture (top-left origin; the face-off close-up adds frame_x0/frame_y0 for frame coordinates); plat pc = NHL 95 PC colour numbers, gen = cartridge palette line x 16 + colour; apply newIdx where the pixel equals oldIdx (tools/editor/apply_edits.py)',
+    prefs: {favPc: prefs.favPc.slice(), favGen: prefs.favGen.slice(), genPal: prefs.genPal, swMode: prefs.swMode, plat: prefs.plat, pcPal: ui.pal, syncRefs: prefs.syncRefs !== false}};
+}
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'), 1600); }
+function importObj(obj){
+  if(!obj || typeof obj!=='object') throw new Error('not an object');
+  const warn = [];
+  if(Array.isArray(obj.banks)){
+    obj.banks.forEach(b => { const cur = DATA.banks.find(x => x.bank===b.bank); if(cur && b.sha256 && cur.sha256 !== b.sha256) warn.push(b.bank + ' bank bytes differ from this tool'); });
+  }
+  const ns = {}; let n=0, unknown=0;
+  const put = (arr, s) => (arr||[]).forEach(e => { const id = e.bank + ':' + e.frame; if(!BYID[id]){ unknown++; return; } ns[id] = {status:s, note: e.note || ''}; n++; });
+  put(obj.approved, 'approved'); put(obj.needs_work, 'needs_work');
+  (obj.unreviewed||[]).forEach(e => { const id = e.bank + ':' + e.frame; if(!BYID[id]){ unknown++; return; } if(e.note) ns[id] = {status:'unreviewed', note:e.note}; });
+  if(!Array.isArray(obj.approved) && !Array.isArray(obj.needs_work)) throw new Error('missing approved/needs_work arrays');
+  state = ns; Object.keys(state).forEach(k => { if(state[k].status==='unreviewed' && !state[k].note) delete state[k]; });
+  let nedits = 0, nchg = 0, badchg = 0;
+  if(Array.isArray(obj.edits)){
+    edits = {}; Object.keys(cur).forEach(k => delete cur[k]);
+    obj.edits.forEach(e => { const id = e.bank + ':' + e.frame; const it = BYID[id]; if(!it){ unknown++; return; }
+      const a = new Uint8Array(origPx(it));
+      (e.changes||[]).forEach(ch => { const x=+ch[0], y=+ch[1], nw=+ch[3];
+        if(!(x>=0 && y>=0 && x<it.w && y<it.h) || !(nw>=0 && nw<=255)){ badchg++; return; }
+        a[y*it.w + x] = nw; nchg++; });
+      cur[id] = a; if(isEdited(it)){ edits[id] = b64enc(a); nedits++; } });
+  }
+  if(obj.prefs && typeof obj.prefs === 'object'){
+    const P = obj.prefs;
+    if(Array.isArray(P.favPc)) prefs.favPc = P.favPc.filter(t => typeof t === 'string');
+    if(Array.isArray(P.favGen)) prefs.favGen = P.favGen.filter(t => typeof t === 'string');
+    if(P.plat === 'pc' || P.plat === 'gen') prefs.plat = P.plat;
+    if(P.genPal === null || (P.genPal && typeof P.genPal === 'object')) prefs.genPal = P.genPal;
+    if(P.swMode === null || P.swMode === 'goalie' || P.swMode === 'skater') prefs.swMode = P.swMode;
+    if(typeof P.syncRefs === 'boolean') prefs.syncRefs = P.syncRefs;
+    savePrefs(); syncSyncRefsCtl();
+    if(typeof P.pcPal === 'string' && DATA.pcPals.some(p => p.id === P.pcPal)){ ui.pal = P.pcPal; palSel.value = ui.pal; }
+  }
+  saveState(); rerenderAll(); updateCounts(); applyFilter();
+  return {n, unknown, warn, nedits, nchg, badchg};
+}
+
+// ---------- wire up ----------
+loadState();
+if(!SETS.some(x => x.k === ui.set)) ui.set = SETS[0].k;
+(function(){ const box = document.getElementById('setf'); SETS.forEach(x => { const b = mk('button','pill',x.n); b.dataset.s = x.k; b.onclick = () => setSet(x.k); box.appendChild(b); }); })();
+function useSet(k){ ui.set = k; ITEMS = ITEMS_ALL.filter(i => i.set === k); document.querySelectorAll('#setf button').forEach(b => b.classList.toggle('on', b.dataset.s === k)); }
+function setSet(k){ useSet(k); build(); rerenderAll(); updateCounts(); applyFilter(); saveState(); }
+useSet(ui.set);
+build();
+const palSel = document.getElementById('pal');
+[['home','95 PC · Home'],['away','95 PC · Away']].forEach(([side,lab]) => { const og = document.createElement('optgroup'); og.label = lab;
+  DATA.pcPals.filter(p => p.side === side).forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.label; og.appendChild(o); }); palSel.appendChild(og); });
+DATA.pcPals.filter(p => p.id === 'UNIQUE').forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.label; palSel.appendChild(o); });
+if(!DATA.pcPals.some(p => p.id===ui.pal)) ui.pal = 'EDM_home';
+syncControls(); rerenderAll(); updateCounts(); applyFilter();
+
+document.querySelectorAll('#kindf button').forEach(b => b.onclick = () => { ui.kind = b.dataset.k; syncControls(); applyFilter(); });
+document.getElementById('statusf').onchange = e => { ui.status = e.target.value; applyFilter(); };
+document.getElementById('search').oninput = e => { ui.q = e.target.value; applyFilter(); };
+document.querySelectorAll('#zoom button').forEach(b => b.onclick = () => { ui.zoom = +b.dataset.z; syncControls(); rerenderAll(); saveState(); });
+function setPcPal(id){ ui.pal = id; palSel.value = id; rerenderAll(); saveState(); if(ED.id){ buildSwatches(); buildPreviews(); drawEditor(); } }
+palSel.onchange = e => { setPcPal(e.target.value); };
+document.getElementById('genshow').onchange = e => { ui.gen = e.target.checked; rerenderAll(); saveState(); };
+document.getElementById('clearF').onclick = () => { ui.kind='all'; ui.status='any'; ui.q=''; syncControls(); applyFilter(); };
+document.getElementById('apprVis').onclick = () => {
+  const todo = visible.filter(it => st(it.id)!=='approved');
+  if(!todo.length){ toast('All visible sprites are already approved'); return; }
+  if(!confirm('Approve ' + todo.length + ' visible sprite' + (todo.length===1?'':'s') + '?')) return;
+  todo.forEach(it => setStatus(it.id, 'approved'));
+  visible.forEach(it => refreshCard(it.id)); updateCounts(); maybeRefilter(); toast('Approved ' + todo.length);
+};
+document.getElementById('dl').onclick = () => {
+  const blob = new Blob([JSON.stringify(exportObj(), null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  const d = new Date(); const pad = x => String(x).padStart(2,'0');
+  a.download = 'sprite-editor-' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+};
+document.getElementById('cp').onclick = async () => {
+  const txt = JSON.stringify(exportObj(), null, 2); const btn = document.getElementById('cp');
+  let ok = false;
+  try{ await navigator.clipboard.writeText(txt); ok = true; }catch(e){}
+  if(!ok){ const ta = document.createElement('textarea'); ta.value = txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{ ok = document.execCommand('copy'); }catch(e){} ta.remove(); }
+  btn.textContent = ok ? 'Copied!' : 'Copy failed'; setTimeout(() => btn.textContent = 'Copy JSON', 1500);
+};
+document.getElementById('imp').onclick = () => document.getElementById('impf').click();
+document.getElementById('impf').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => { try{ const res = importObj(JSON.parse(r.result));
+      alert('Imported review: ' + res.n + ' marked sprites loaded.' + (res.nedits ? ' Pixel edits on ' + res.nedits + ' sprites (' + res.nchg + ' pixels).' : '') + (res.badchg ? ' ' + res.badchg + ' invalid edit entries skipped.' : '') + (res.unknown ? ' ' + res.unknown + ' unknown entries skipped.' : '') + (res.warn.length ? '\nWarning: ' + res.warn.join('; ') : '')); }
+    catch(err){ alert('Could not import: ' + err.message); } e.target.value=''; };
+  r.readAsText(f);
+};
+document.getElementById('foot').textContent = 'Sprite editor (built on the GEO-78 sprite lock review). Banks: ' + DATA.banks.map(b => b.bank + ' ' + b.file + ' (' + b.pictures + ' pics, sha256 ' + b.sha256.slice(0,12) + ')').join(' · ') +
+  ' · Progress autosaves in this browser (localStorage). Use Download/Copy JSON to hand the review back.';
+
+// ======================= Colour-Zone Editor =======================
+const ED = {id:null, view:'edit', tool:'paint', zoom:12, grid:false, gen:true, away:false, active:0, undo:[], redo:[], stroke:null, painting:false, hover:null, list:[]};
+const edEl = document.getElementById('ed');
+const edCv = document.getElementById('edCanvas');
+const TOOLS = [['paint','Paint','1-px brush: click & drag (P)'],['fill','Bucket Fill','Fill connected pixels of the same index (F)'],
+               ['swap','Swap Index','Replace every pixel of the clicked index with the active swatch (S)'],['pick','Eyedropper','Pick the index of the clicked pixel (E). Right-click or Alt-click also picks.']];
+(function(){ const t = document.getElementById('edTools'); TOOLS.forEach(([k,l,ti]) => { const b = mk('button','',l); b.dataset.t=k; b.title=ti; b.onclick=()=>{ED.tool=k; syncTools();}; t.appendChild(b); }); })();
+function syncTools(){ document.querySelectorAll('#edTools button').forEach(b => b.classList.toggle('on', b.dataset.t===ED.tool)); }
+
+const SW_MODES = {
+  skater: [
+    [['Jersey', [165,166,167]]],
+    [['Shoulder Yoke', [162,163]], ['Yoke Trim', [161]], ['Patch', [159,160]]],
+    [['Waist Top', [168,169,170]]],
+    [['Waist Mid', [171,172,173]]],
+    [['Waist Bot', [174,175,176]]],
+    [['Arm Upper', [156,157,158]]],
+    [['Arm Top', [153,154,155]]],
+    [['Arm Mid', [150,151,152]]],
+    [['Arm Bot', [147,148,149]]],
+    [['Forearm', [144,145,146]]],
+    [['Pants', [177,180]]],
+    [['Pants Stripe', [179,178]]],
+    [['Socks', [181,182,183]]],
+    [['Sock Stripe 1', [184,185,186]]],
+    [['Sock Stripe 2', [187,188,189]]],
+    [['Helmet', [190,191]]],
+    [['Basics', [135,136,31,88,0,255]]],
+    [['Crest', [192,193,194,195,196,208,209,210,211,212,224,225,226,227,228,240,241,242,243,244]]],
+  ],
+  goalie: [
+    [['Jersey', [165,166,167]]],
+    [['Shoulder Yoke', [162,163]], ['Yoke Trim', [161]], ['Patch', [159,160]]],
+    [['Waist Top', [168,169,170]]],
+    [['Waist Mid', [171,172,173]]],
+    [['Waist Bot', [174,175,176]]],
+    [['Arm Upper', [156,157,158]]],
+    [['Arm Top', [153,154,155]]],
+    [['Arm Mid', [150,151,152]]],
+    [['Arm Bot', [147,148,149]]],
+    [['Pants', [177,180]]],
+    [['Pants Stripe', [179,178]]],
+    [['Forearm', [144,145,146]]],
+    [['Socks', [181,182,183]]],
+    [['Basics', [135,136,31,88,0,255]]],
+    [['Crest', [192,193,194,195,196,208,209,210,211,212,224,225,226,227,228,240,241,242,243,244]]],
+  ],
+};
+const GOALIE_CAT = {"note":"Verified from stock NHL 95 PC goalie pixels in SPRITES.PPV (1-based frames): all 8 G ready step-1 frames 407 N, 410 NE, 413 E, 416 SE, 419 S, 422 SW, 425 W, 428 NW, plus 408/409 (glove poses) and 418. Coordinates are (x,y) within the stock frame. Cross-checked with Abdul's confirmed goalie part labels (goalie_pc_snes_map.json, 2 Dec 2026): glove 144-152, blocker 147/144/146 (partial), mask 189/185/186/184/187/164/0/188, pads 164.","roles":{"0":"Black: horizontal pad straps, outlines, eye holes in mask, skate outline","144":"Blocker face/interior; Trapper pocket/interior","145":"Blocker shading stripe; Trapper shading; pad upper/inside shading (knee area)","146":"Pad front shading; Blocker shading; Trapper shading","147":"Blocker outline/edge; Trapper outline","148":"Blocker outline/edge; Trapper outline/back edge","149":"Glove/Trapper edge shading (Abdul-confirmed glove colour); also on the top edge of the right-hand equipment in front/side views (uncertain: blocker or trapper cuff)","150":"Glove/Trapper cuff / back edge (Abdul-confirmed glove colour); also beside the blocker in side views (uncertain)","151":"Pad outer vertical trim (side stripe); Trapper back/cuff","152":"Pad outer vertical trim (side stripe); Trapper back/cuff","155":"Rear/side pad (pad sides and back)","164":"Pad front face; Mask white base (face around eyes)","177":"Mask back of head (rear and three-quarter rear views)","184":"Mask trim / cage (team colour)","185":"Mask trim / cage (team colour); mask back","186":"Mask trim / cage (team colour); mask back","187":"Mask shading / trim; mask back","188":"Mask shading / trim; chin/jaw","189":"Mask top (crown)","30":"Small detail pixels (mask side / pad edge), rare - uncertain","31":"Skates (not goalie equipment)","135":"Skin / neck under mask in rear views (not equipment)","136":"Stick (shaft and blade; not goalie equipment)","88":"Ice shadow (not goalie equipment)"},"uncertain":["149 on blocker","150 on blocker","145 pad role wording (upper/inside pad shading vs knee roll)","30"],"rows":[["Pads",[[164,"Front face"],[146,"Front shading"],[145,"Upper/inside shading"],[151,"Outer vertical trim / side stripe"],[152,"Outer vertical trim / side stripe"],[155,"Rear/side pad"],[0,"Horizontal straps (black)"]]],["Blocker",[[144,"Face / interior"],[145,"Shading stripe"],[146,"Shading"],[147,"Outline / edge"],[148,"Outline / edge"]]],["Glove / Trapper",[[144,"Pocket / interior"],[145,"Shading"],[146,"Shading"],[147,"Outline"],[148,"Outline / back edge"],[149,"Edge shading"],[150,"Cuff / back edge"],[151,"Back / cuff"],[152,"Back / cuff"]]],["Mask",[[164,"White base (face)"],[189,"Top (crown)"],[187,"Shading / trim"],[188,"Shading / trim, chin"],[184,"Trim / cage (team colour)"],[185,"Trim / cage (team colour)"],[186,"Trim / cage (team colour)"],[177,"Back of head (rear views)"],[0,"Eye holes"]]]]};
+function goalieRole(v){ return GOALIE_CAT.roles[String(v)] || null; }
+const SW_NAMES = {135:'Skin', 136:'Stick', 31:'Skates', 88:'Ice Shadow', 0:'Black', 255:'Transp', 164:'Front Pad White', 146:'Pad Shading', 155:'Rear/Side Pad'};
+function swMode(){ const it = BYID[ED.id]; if(prefs.swMode === 'goalie' || prefs.swMode === 'skater') return prefs.swMode; return it && it.kind === 'goalie' ? 'goalie' : 'skater'; }
+function syncSwMode(){ const m = swMode(); document.querySelectorAll('#swMode button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); }
+document.querySelectorAll('#swMode button').forEach(b => b.onclick = () => { prefs.swMode = b.dataset.m; savePrefs(); buildSwatches(); });
+function rgbCss(p, v){ if(v===255) return null; const c = p[v] || [255,0,255]; return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
+function swatchBtn(v, pal, mode){
+  const b = mk('button', v===255 ? 'tr' : '', String(v));
+  if(v!==255) b.style.background = rgbCss(pal, v);
+  let nm = mode === 'gen' ? genZoneName(v) : zoneName(v);
+  if(mode === 'goalie' && SW_NAMES[v]) nm = SW_NAMES[v];
+  if(mode === 'skater' && v === 164) nm = zoneName(v);
+  b.title = v + ' · ' + nm;
+  if(mode === 'goalie'){ const gr = goalieRole(v); b.title += gr ? ' | Goalie: ' + gr : ' | not used on goalie equipment'; if(b.dataset.gl) b.title = v + ' · ' + b.dataset.gl + ' | ' + nm; }
+  b.dataset.n = nm;
+  b.dataset.v = v;
+  b.classList.toggle('sel', v===ED.active);
+  b.onclick = () => { ED.active = v; refreshSwatches(); };
+  return b;
+}
+function buildSwatches(){
+  const box = document.getElementById('edSwatches'); box.innerHTML = '';
+  const it = BYID[ED.id]; const pal = mainPal(it); const mode = swMode(); syncSwMode();
+  const used = new Set(curPx(it)); origPx(it).forEach(v => used.add(v));
+  if(it.plat === 'gen'){
+    document.getElementById('swMode').classList.add('hidden');
+    const grow = (label, idx) => { const r = mk('div','swrow'); r.appendChild(mk('div','rl', label)); const w = mk('div','sws'); idx.forEach(v => { const b = swatchBtn(v, pal, 'gen'); w.appendChild(b); }); r.appendChild(w); box.appendChild(r); };
+    grow('Used in sprite', Array.from(used).sort((a,b)=>a-b));
+    const rg = (a) => Array.from({length:16}, (_, i) => a + i);
+    grow('Team (line 2)', rg(32).filter(v => v !== 32)); grow('Rink (line 0)', rg(0).filter(v => v !== 0)); grow('Line 1', rg(16).filter(v => v !== 16)); grow('Clear', [255]);
+    refreshActive(); return;
+  }
+  document.getElementById('swMode').classList.remove('hidden');
+  const row = (label, idx, cls) => { const r = mk('div','swrow' + (cls ? ' ' + cls : '')); r.dataset.row = label; r.appendChild(mk('div','rl', label));
+    const w = mk('div','sws'); idx.forEach(v => w.appendChild(swatchBtn(v, pal, mode))); r.appendChild(w); box.appendChild(r); return r; };
+  row('Used in sprite', Array.from(used).sort((a,b)=>a-b));
+  const listed = new Set();
+  if(mode === 'goalie'){
+    GOALIE_CAT.rows.forEach(([label, items], gi) => {
+      const r = mk('div','swrow eqrow' + (gi===0 ? ' eqfirst' : '')); r.dataset.row = 'Goalie ' + label;
+      r.appendChild(mk('div','rl', label));
+      const w = mk('div','sws eq');
+      items.forEach(([v, role]) => { const b = swatchBtn(v, pal, mode); b.dataset.gl = label + ': ' + role; b.title = v + ' · ' + label + ': ' + role + ' | ' + zoneName(v);
+        const c = mk('div','eqsw'); c.appendChild(b); c.appendChild(mk('div','eql', role)); w.appendChild(c); });
+      r.appendChild(w); box.appendChild(r);
+    });
+    const sep = mk('div','eqsep','Jersey / uniform zones'); box.appendChild(sep);
+  }
+  SW_MODES[mode].forEach((groups, gi) => {
+    groups.forEach(([label, idx], k) => { idx.forEach(v => listed.add(v)); const r = row(label, idx, gi === SW_MODES[mode].length-1 ? 'swsub' : ''); if(k>0) r.style.marginTop = '0';
+      if(label === 'Crest'){ r.classList.add('crestrow'); r.querySelector('.sws').classList.add('crestgrid'); } });
+  });
+  const extra = Array.from(used).filter(v => !listed.has(v)).sort((a,b)=>a-b);
+  if(extra.length) row('Other used', extra);
+  refreshActive();
+}
+function refreshSwatches(){ document.querySelectorAll('#edSwatches button').forEach(b => b.classList.toggle('sel', +b.dataset.v===ED.active)); refreshActive(); }
+function refreshActive(){
+  const it = BYID[ED.id]; const a = document.getElementById('edActive'); const pal = mainPal(it);
+  a.innerHTML = ''; a.appendChild(mk('span','', 'Active:'));
+  const sw = mk('span','sw'); sw.style.background = ED.active===255 ? 'repeating-conic-gradient(#9aa3ad 0 25%,#6e7781 0 50%) 0 0/8px 8px' : rgbCss(pal, ED.active); a.appendChild(sw);
+  a.appendChild(mk('span','', ED.active + ' · ' + zoneOf(it, ED.active) + '  (' + (it.plat === 'gen' ? genPalLabel() : palById(ui.pal).label) + ')'));
+  a.style.marginBottom = '4px';
+}
+
+function edList(){ const v = visible.length ? visible : ITEMS; return v.map(i => i.id); }
+function openEditor(id){
+  ED.list = edList(); if(!ED.list.includes(id)) ED.list = ITEMS.map(i=>i.id);
+  ED.id = id; ED.undo = []; ED.redo = []; ED.stroke = null; prefs.swMode = null;
+  resetPaneViews();
+  edEl.classList.remove('hidden'); document.body.style.overflow = 'hidden';
+  editorRefreshAll();
+}
+function closeEditor(){ edEl.classList.add('hidden'); document.body.style.overflow = ''; ED.id = null; }
+function edNav(step){
+  const i = ED.list.indexOf(ED.id); const j = i + step;
+  if(j < 0 || j >= ED.list.length){ toast(step>0 ? 'Last sprite in this view' : 'First sprite in this view'); return false; }
+  ED.id = ED.list[j]; ED.undo = []; ED.redo = []; ED.stroke = null; prefs.swMode = null; resetPaneViews(); editorRefreshAll();
+  const c = cards[ED.id]; if(c) c.card.scrollIntoView({block:'nearest'});
+  return true;
+}
+function editorRefreshAll(){
+  const it = BYID[ED.id];
+  const pos = ED.list.indexOf(ED.id) + 1;
+  document.getElementById('edTitle').textContent = it.bank + ' #' + it.frame + (it.anim ? ' · ' + it.anim : '') + '  (' + it.kind + ', ' + it.w + '×' + it.h + ')  ·  ' + pos + '/' + ED.list.length;
+  if(it.plat === 'gen' && ED.active !== 255 && (ED.active > 63 || (ED.active & 15) === 0)) ED.active = 33;
+  if(it.plat !== 'gen' && ED.active < 64 && ED.active !== 0) ED.active = 0;
+  document.getElementById('edView').value = ED.view;
+  document.getElementById('edSink').textContent = it.sink ? 'Edits go to: ' + it.sink : '';
+  document.getElementById('edCut').textContent = it.cut ? '⚠ ' + it.cut.join(' · ') : '';
+  document.getElementById('edGenShow').checked = ED.gen;
+  document.getElementById('edGrid').checked = ED.grid;
+  document.getElementById('edZoom').value = String(ED.zoom);
+  syncStripCtl();
+  syncTools(); buildSwatches(); buildPreviews(); drawEditor(); updateEdInfo();
+}
+function syncStripCtl(){
+  document.querySelectorAll('#pvPlat button').forEach(b => b.classList.toggle('on', b.dataset.p === prefs.plat));
+  const side = prefs.plat === 'gen' ? genSel().side : pcSide();
+  document.querySelectorAll('#pvSide button').forEach(b => b.classList.toggle('on', b.dataset.s === side));
+}
+function stripEntries(){
+  // returns ordered list of {team, fav} with favourites first
+  const gen = prefs.plat === 'gen';
+  const teams = (gen ? DATA.genTeams : DATA.pcTeams).map(t => t.code).concat(['UNIQUE']);
+  const favs = (gen ? prefs.favGen : prefs.favPc).filter(t => teams.includes(t));
+  return {favs, rest: teams.filter(t => !favs.includes(t)), gen};
+}
+function teamName(code, gen){ if(code === 'UNIQUE') return gen ? 'Unique 94G' : 'Unique'; const t = (gen ? DATA.genTeams : DATA.pcTeams).find(x => x.code === code); return t ? t.name : code; }
+function buildPreviews(){
+  const strip = document.getElementById('pvScroll'); strip.innerHTML = '';
+  const {favs, rest, gen} = stripEntries();
+  const side = gen ? genSel().side : pcSide();
+  const add = (code, fav) => {
+    const d = mk('div','pv'); d.dataset.team = code; d.dataset.plat = gen ? 'gen' : 'pc';
+    d.appendChild(mk('div','cap', teamName(code, gen) + (code === 'UNIQUE' ? '' : ' ' + (side === 'away' ? 'Away' : 'Home'))));
+    d.appendChild(document.createElement('canvas'));
+    if(fav) d.appendChild(mk('span','star','★'));
+    d.title = 'Click to use this palette · Right-click to favourite';
+    d.onclick = () => pickStrip(code);
+    d.oncontextmenu = e => { e.preventDefault(); openCtx(e.clientX, e.clientY, code, gen); };
+    strip.appendChild(d);
+  };
+  favs.forEach(c => add(c, true));
+  if(favs.length && rest.length) strip.appendChild(mk('div','pvdiv'));
+  rest.forEach(c => add(c, false));
+  syncStripCtl(); drawPreviews();
+}
+function pickStrip(code){
+  const gen = prefs.plat === 'gen';
+  if(gen){
+    const side = genSel().side;
+    prefs.genPal = {team: code, side}; savePrefs(); buildPreviews(); drawEditor(); rerenderAll();
+  } else {
+    const side = pcSide();
+    setPcPal(code === 'UNIQUE' ? 'UNIQUE' : code + '_' + side);
+  }
+}
+function drawPreviews(){
+  const it = BYID[ED.id]; const z = Math.max(2, Math.min(3, Math.floor(110 / Math.max(it.w, it.h)) || 2));
+  const gen = prefs.plat === 'gen';
+  const side = gen ? genSel().side : pcSide();
+  const gs = genSel();
+  document.querySelectorAll('#pvScroll .pv').forEach(d => {
+    const code = d.dataset.team; const cv = d.querySelector('canvas');
+    if(gen){
+      const key = code === 'UNIQUE' ? 'UNIQUE' : code + '_' + side;
+      const m = DATA.genTeamPals[it.src] || DATA.genTeamPals['94G'];
+      if(it.plat === 'gen') drawIdx(cv, curPx(it), it.w, it.h, m[key] || m['EDM_home'], z);
+      else if(it.genPlat === 'pc'){ cv.width = 8; cv.height = 8; }
+      else drawGenWith(cv, it, m[key] || m['EDM_home'], z);
+      d.classList.toggle('active', gs.team === code && (code === 'UNIQUE' || gs.side === side));
+    } else {
+      const pid = code === 'UNIQUE' ? 'UNIQUE' : code + '_' + side;
+      if(it.plat !== 'gen') drawPC(cv, it, palById(pid).pal, z);
+      else if(it.gen && it.genPlat === 'pc') drawIdx(cv, bytes(it.gen.d), it.gen.w, it.gen.h, palById(pid).pal, z);
+      else { cv.width = 8; cv.height = 8; }
+      d.classList.toggle('active', ui.pal === pid);
+    }
+    cv.style.opacity = '1';
+  });
+}
+function drawGenWith(cv, it, gp, z){
+  if(!it.gen){ cv.width = 8; cv.height = 8; return; }
+  const g = it.gen; const px = bytes(g.d); cv.width = g.w*z; cv.height = g.h*z;
+  const img = cv.getContext('2d').createImageData(g.w, g.h);
+  for(let i=0;i<px.length;i++){ const v = px[i]; const o=i*4; if(v===255){ img.data[o+3]=0; continue; } const c = gp[v] || [255,0,255]; img.data[o]=c[0]; img.data[o+1]=c[1]; img.data[o+2]=c[2]; img.data[o+3]=255; }
+  blit(cv, img, g.w, g.h, z);
+}
+// context menu for favourites
+const ctxEl = document.getElementById('ctx');
+function openCtx(x, y, code, gen){
+  const list = gen ? prefs.favGen : prefs.favPc; const isFav = list.includes(code);
+  ctxEl.innerHTML = '';
+  const b = mk('button','', isFav ? '☆ Remove Favorite' : '★ Set as Favorite');
+  b.onclick = () => { if(isFav) list.splice(list.indexOf(code), 1); else list.push(code); savePrefs(); closeCtx(); buildPreviews(); };
+  ctxEl.appendChild(b); ctxEl.classList.remove('hidden');
+  const w = ctxEl.offsetWidth, h = ctxEl.offsetHeight;
+  ctxEl.style.left = Math.min(x, window.innerWidth - w - 4) + 'px'; ctxEl.style.top = Math.min(y, window.innerHeight - h - 4) + 'px';
+}
+function closeCtx(){ ctxEl.classList.add('hidden'); }
+document.addEventListener('mousedown', e => { if(!ctxEl.contains(e.target)) closeCtx(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeCtx(); });
+document.getElementById('pvScroll').addEventListener('wheel', closeCtx, {passive:true});
+function drawIdx(cv, px, w, h, pal, z){
+  cv.width = w*z; cv.height = h*z;
+  const img = cv.getContext('2d').createImageData(w, h);
+  for(let i=0;i<px.length;i++){ const v = px[i]; const o=i*4; if(v===255){ img.data[o+3]=0; continue; } const c = pal[v] || [255,0,255]; img.data[o]=c[0]; img.data[o+1]=c[1]; img.data[o+2]=c[2]; img.data[o+3]=255; }
+  blit(cv, img, w, h, z);
+}
+// Responsive fit: choose the largest main zoom (<= chosen zoom) and reference zoom (<= 6, and smaller than
+// the main zoom when possible) so both stock references, both main canvases and the full sprite height fit in #edStage.
+function fitEditorStage(){
+  const it = BYID[ED.id]; if(!it) return;
+  const stage = document.getElementById('edStage');
+  if(!stage.clientWidth || !stage.clientHeight) return;
+  refSetupFor(it); updateRefBar();
+  const showG = ED.gen && !!it.gen;
+  stage.classList.toggle('compact', stage.clientWidth < 1200);
+  // each pane is an equal-width viewport: choose the largest default zoom at which the whole sprite
+  // (plus a small margin for the hover outline) fits inside its own pane
+  const paneFit = (k, want) => {
+    const cv = paneCanvas(k); const L = paneLayer(k);
+    if(!cv || !L || !paneVisible(k)) return want;
+    sizePaneCanvas(k);
+    let z = want;
+    while(z > 1 && (L.w * z > cv.width - 10 || L.h * z > cv.height - 10)) z--;
+    return Math.max(1, z);
+  };
+  const want = ED.zoom || 12;
+  let z = Math.min(paneFit('pc', want), showG ? paneFit('gen', want) : want);
+  let rz = Math.min(6, z);
+  rz = Math.min(paneFit('refpc', rz), paneFit('refgen', rz));
+  ED.effZoom = z; REF_Z = Math.max(1, rz);
+}
+window.addEventListener('resize', () => { if(ED.id) drawEditor(); });
+function drawEditor(){
+  const it = BYID[ED.id]; if(!it) return;
+  fitEditorStage();
+  const z = ED.effZoom || ED.zoom;
+  const gc = document.getElementById('edGenCol');
+  const showG = ED.gen && !!it.gen;
+  gc.classList.toggle('hidden', !showG);
+  updatePaneCaptions();
+  renderAllPanes();
+  // captions can wrap to a second line once their text (zoom etc.) is known; if a pane changed size, lay out once more
+  const before = PANE_KEYS.map(k => paneCanvas(k).width + 'x' + paneCanvas(k).height).join(',');
+  updatePaneCaptions();
+  PANE_KEYS.forEach(sizePaneCanvas);
+  const after = PANE_KEYS.map(k => paneCanvas(k).width + 'x' + paneCanvas(k).height).join(',');
+  if(before !== after){ fitEditorStage(); updatePaneCaptions(); renderAllPanes(); }
+}
+function updatePaneCaptions(){
+  const it = BYID[ED.id]; if(!it) return;
+  const z = ED.effZoom || ED.zoom;
+  const vw = ED.view === 'orig' ? ' · ORIGINAL (unedited, painting off)' : ED.view === 'alt' ? ' · showing the COUNTERPART (painting off)' : '';
+  document.getElementById('edPcCap').textContent = editLabel(it) + vw + ' · ' + (it.plat === 'gen' || (ED.view === 'alt' && it.genPlat !== 'pc') ? genPalLabel() : palById(ui.pal).label) + ' · ' + paneZoom('pc') + '×' + (z !== ED.zoom && PV.pc.z == null ? ' (fitted from ' + ED.zoom + '×)' : '');
+  document.getElementById('edGenCap').textContent = (it.genLabel || 'Counterpart') + ' · ' + (it.genPlat === 'pc' ? palById(ui.pal).label : genPalLabel()) + ' · ' + paneZoom('gen') + '×';
+  document.getElementById('edBox').classList.toggle('viewing', ED.view !== 'edit');
+  if(DATA.stockRefs){
+    const cur = refCurrent(); const pcPal = palById(ui.pal);
+    document.getElementById('refPcCap').textContent = 'Stock 95 PC · ' + cur.pc.label + ' · #' + cur.pc.frame + ' · ' + pcPal.label + ' · ' + paneZoom('refpc') + '×';
+    document.getElementById('refGenCap').textContent = 'Stock 94G · ' + cur.gen.label + ' · #' + cur.gen.frame + ' · ' + genPalLabel() + ' · ' + paneZoom('refgen') + '×';
+  }
+}
+function afterEdit(){ const it = BYID[ED.id]; commitEdit(it); renderArt(it.id); refreshCard(it.id); drawEditor(); drawPreviews(); buildSwatches(); updateEdInfo(); }
+function updateEdInfo(){
+  const it = BYID[ED.id]; const c = curPx(it), o = origPx(it); let n=0; for(let i=0;i<c.length;i++) if(c[i]!==o[i]) n++;
+  document.getElementById('edInfo').textContent = (n ? n + ' pixel' + (n===1?'':'s') + ' changed from bank' : 'unchanged from bank') + ' · undo ' + ED.undo.length + ' · status: ' + st(it.id).replace('_',' ');
+  document.getElementById('edUndo').disabled = !ED.undo.length; document.getElementById('edRedo').disabled = !ED.redo.length;
+  document.getElementById('edApprove').classList.toggle('on', st(it.id)==='approved');
+}
+function pushUndo(changes){ if(!changes.length) return; ED.undo.push(changes); ED.redo = []; }
+
+// stroke helpers
+function beginStroke(){ ED.stroke = {map:new Map(), order:[]}; }
+function setPix(it, x, y, v){
+  const c = curPx(it); const i = y*it.w + x; const before = c[i];
+  if(before === v) return;
+  if(!ED.stroke.map.has(i)){ ED.stroke.map.set(i, before); ED.stroke.order.push(i); }
+  c[i] = v;
+}
+function endStroke(){
+  if(!ED.stroke) return;
+  const it = BYID[ED.id]; const c = curPx(it); const ch = [];
+  ED.stroke.order.forEach(i => { const b = ED.stroke.map.get(i); if(b !== c[i]) ch.push([i, b, c[i]]); });
+  ED.stroke = null; pushUndo(ch); afterEdit();
+}
+function paintAt(it, x, y){ setPix(it, x, y, ED.active); drawEditor(); drawPreviews(); }
+function flood(it, x, y){
+  const c = curPx(it); const target = c[y*it.w + x]; if(target === ED.active) return;
+  const stack = [[x,y]]; const seen = new Set();
+  while(stack.length){ const [cx,cy] = stack.pop(); if(cx<0||cy<0||cx>=it.w||cy>=it.h) continue; const k = cy*it.w+cx; if(seen.has(k)) continue; seen.add(k);
+    if(c[k] !== target) continue; setPix(it, cx, cy, ED.active);
+    stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]); }
+}
+function swapIdx(it, x, y){
+  const c = curPx(it); const target = c[y*it.w + x]; if(target === ED.active) return;
+  for(let yy=0; yy<it.h; yy++) for(let xx=0; xx<it.w; xx++) if(c[yy*it.w+xx] === target) setPix(it, xx, yy, ED.active);
+}
+function pickAt(it, x, y){ ED.active = curPx(it)[y*it.w + x]; refreshSwatches(); }
+function evXY(e){ return paneEventXY('pc', e); }
+edCv.addEventListener('contextmenu', e => e.preventDefault());
+edCv.addEventListener('pointerdown', e => {
+  if(!ED.id || e.button === 1) return; const p = evXY(e); if(!p) return; const it = BYID[ED.id];
+  if(ED.view !== 'edit'){ toast('Showing the ' + (ED.view === 'orig' ? 'original' : 'counterpart') + ': press O (or Show: Edited) to paint'); return; }
+  e.preventDefault(); edCv.setPointerCapture(e.pointerId);
+  if(e.button === 2 || e.altKey || ED.tool === 'pick'){ pickAt(it, p[0], p[1]); return; }
+  if(e.button !== 0) return;
+  beginStroke();
+  if(ED.tool === 'paint'){ ED.painting = true; ED.last = p; paintAt(it, p[0], p[1]); }
+  else if(ED.tool === 'fill'){ flood(it, p[0], p[1]); endStroke(); }
+  else if(ED.tool === 'swap'){ swapIdx(it, p[0], p[1]); endStroke(); }
+});
+function linePts(a, b){ const pts=[]; let [x0,y0]=a; const [x1,y1]=b; const dx=Math.abs(x1-x0), dy=Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1; let err=dx-dy;
+  for(;;){ pts.push([x0,y0]); if(x0===x1 && y0===y1) break; const e2=2*err; if(e2>-dy){ err-=dy; x0+=sx; } if(e2<dx){ err+=dx; y0+=sy; } } return pts; }
+edCv.addEventListener('pointermove', e => {
+  if(!ED.id || PAN.key || (e.buttons & 4)) return; const it = BYID[ED.id]; const p = evXY(e);
+  if(ED.painting && p){ const c = curPx(it); linePts(ED.last, p).forEach(([x,y]) => { if(c[y*it.w+x] !== ED.active) setPix(it, x, y, ED.active); }); ED.last = p; drawPreviews(); }
+});
+edCv.addEventListener('pointerup', e => { if(ED.painting){ ED.painting = false; endStroke(); } });
+edCv.addEventListener('pointercancel', e => { if(ED.painting){ ED.painting = false; endStroke(); } });
+// hover highlight + inspector are handled by the shared pane hover handlers
+function updateHover(p){
+  const h = document.getElementById('edHover'); const it = BYID[ED.id];
+  if(!p){ h.textContent = 'Hover a pixel…'; return; }
+  if(ED.view === 'alt'){ refreshHoverInspector('gen', null); h.textContent = 'Counterpart shown (pick O for edited)'; return; }
+  const v = (ED.view === 'orig' ? origPx(it) : curPx(it))[p[1]*it.w + p[0]], o = origPx(it)[p[1]*it.w + p[0]]; const pal = mainPal(it);
+  h.innerHTML = '';
+  const sw = mk('span','sw'); sw.style.background = v===255 ? 'repeating-conic-gradient(#9aa3ad 0 25%,#6e7781 0 50%) 0 0/6px 6px' : rgbCss(pal, v); h.appendChild(sw);
+  h.appendChild(document.createTextNode('(' + p[0] + ', ' + p[1] + ')  ' + v + ' · ' + zoneOf(it, v)));
+  if(it.kind === 'goalie' || swMode() === 'goalie'){ h.appendChild(document.createElement('br')); const gr = goalieRole(v); h.appendChild(mk('span','gl', gr ? 'Goalie: ' + gr : 'not used on goalie equipment')); }
+  if(o !== v){ h.appendChild(document.createElement('br')); h.appendChild(mk('span','', 'original was ' + o + ' · ' + zoneOf(it, o))); }
+}
+function edUndo(){ if(!ED.undo.length) return; const it = BYID[ED.id]; const ch = ED.undo.pop(); const c = curPx(it); ch.forEach(([i,b]) => c[i] = b); ED.redo.push(ch); afterEdit(); }
+function edRedo(){ if(!ED.redo.length) return; const it = BYID[ED.id]; const ch = ED.redo.pop(); const c = curPx(it); ch.forEach(([i,,a]) => c[i] = a); ED.undo.push(ch); afterEdit(); }
+function edReset(){
+  const it = BYID[ED.id]; if(!isEdited(it)){ toast('Sprite already matches the bank'); return; }
+  const c = curPx(it), o = origPx(it); beginStroke();
+  for(let y=0;y<it.h;y++) for(let x=0;x<it.w;x++) setPix(it, x, y, o[y*it.w+x]);
+  endStroke(); toast('Sprite reset to bank pixels (Undo restores your edits)');
+}
+document.getElementById('edUndo').onclick = edUndo;
+document.getElementById('edRedo').onclick = edRedo;
+document.getElementById('edReset').onclick = edReset;
+document.getElementById('edClose').onclick = closeEditor;
+document.getElementById('edPrevBtn').onclick = () => edNav(-1);
+document.getElementById('edNextBtn').onclick = () => edNav(1);
+document.getElementById('edZoom').onchange = e => { ED.zoom = +e.target.value; PV.pc.z = null; PV.gen.z = null; drawEditor(); };
+document.getElementById('edGrid').onchange = e => { ED.grid = e.target.checked; drawEditor(); };
+document.getElementById('edGenShow').onchange = e => { ED.gen = e.target.checked; drawEditor(); };
+document.getElementById('edView').onchange = e => { ED.view = e.target.value; SYNC.src = null; drawEditor(); };
+function cycleView(){ const o = ['edit','orig','alt'].filter(v => v !== 'alt' || BYID[ED.id].gen); ED.view = o[(o.indexOf(ED.view) + 1) % o.length]; document.getElementById('edView').value = ED.view; SYNC.src = null; drawEditor(); }
+document.querySelectorAll('#pvPlat button').forEach(b => b.onclick = () => { prefs.plat = b.dataset.p; savePrefs(); buildPreviews(); });
+document.querySelectorAll('#pvSide button').forEach(b => b.onclick = () => {
+  const side = b.dataset.s;
+  if(prefs.plat === 'gen'){ const g = genSel(); prefs.genPal = {team: g.team, side}; savePrefs(); buildPreviews(); drawEditor(); rerenderAll(); }
+  else {
+    const p = palById(ui.pal);
+    if(p.team !== 'UNIQUE') setPcPal(p.team + '_' + side); else { buildPreviews(); }
+  }
+});
+document.getElementById('edApprove').onclick = () => { const id = ED.id; setStatus(id, st(id)==='approved' ? 'unreviewed' : 'approved'); refreshCard(id); updateCounts(); maybeRefilter(); updateEdInfo(); };
+document.getElementById('edApproveNext').onclick = () => { const id = ED.id; setStatus(id, 'approved'); refreshCard(id); updateCounts(); edNav(1); updateEdInfo(); };
+edEl.addEventListener('mousedown', e => { if(e.target === edEl) closeEditor(); });
+document.addEventListener('keydown', e => {
+  if(!ED.id) return;
+  const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
+  const k = e.key.toLowerCase();
+  if((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey){ e.preventDefault(); edUndo(); return; }
+  if((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))){ e.preventDefault(); edRedo(); return; }
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key === 'Escape'){ closeEditor(); return; }
+  if(typing) return;
+  if(e.key === 'ArrowLeft'){ e.preventDefault(); edNav(-1); }
+  else if(e.key === 'ArrowRight'){ e.preventDefault(); edNav(1); }
+  else if(e.key === 'Enter'){ e.preventDefault(); document.getElementById('edApproveNext').click(); }
+  else if(k === 'p'){ ED.tool='paint'; syncTools(); }
+  else if(k === 'f'){ ED.tool='fill'; syncTools(); }
+  else if(k === 's'){ ED.tool='swap'; syncTools(); }
+  else if(k === 'e'){ ED.tool='pick'; syncTools(); }
+  else if(k === 'o'){ cycleView(); }
+});
+
+
+// ======================= Detail panes: sprite-centred view, synced hover, wheel zoom, middle-drag pan =======================
+// Each of the 4 detail canvases is a fixed-size viewport. The sprite is drawn inside it so that the centre of its
+// opaque bounding box sits at the viewport centre (+ pan). Pane pixels are drawn at integer zoom with nearest-neighbour
+// sampling. Pixel correspondence between panes uses each sprite's own game origin (anchor ax, ay): the 95 PC PPV
+// header xoff/yoff and the Genesis piece origin, which is the same point on the player in every pane.
+const PANE_KEYS = ['refpc', 'pc', 'gen', 'refgen'];
+const PANE_IDS = {refpc:'refPcCv', pc:'edCanvas', gen:'edGen', refgen:'refGenCv'};
+const PV = {}; PANE_KEYS.forEach(k => PV[k] = {z:null, px:0, py:0, L:null});
+const SYNC = {src:null, dx:0, dy:0};
+const PAN = {key:null, x:0, y:0, px:0, py:0, moved:false, group:null, start:{}};
+let lastMiddle = {key:null, t:0};
+const Z_MIN = 1, Z_MAX = 48;
+const paneCanvas = k => document.getElementById(PANE_IDS[k]);
+const paneVisible = k => { const c = paneCanvas(k); return !!c && !!c.offsetParent; };
+function resetPaneViews(){ PANE_KEYS.forEach(k => { PV[k].z = null; PV[k].px = 0; PV[k].py = 0; }); SYNC.src = null; }
+function bboxCentre(px, w, h){
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ if(px[y*w+x] === 255) continue; if(x<x0) x0=x; if(x>x1) x1=x; if(y<y0) y0=y; if(y>y1) y1=y; }
+  if(x1 < 0) return [w/2, h/2];
+  return [(x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2];
+}
+const bcCache = {};
+function cachedCentre(key, px, w, h){ let c = bcCache[key]; if(!c){ c = bboxCentre(px, w, h); bcCache[key] = c; } return c; }
+function paneLayer(k){
+  // returns {w, h, px, pal, ax, ay, cx, cy} for the sprite shown in pane k
+  const it = BYID[ED.id]; if(!it) return null;
+  if(k === 'pc'){
+    if(ED.view === 'alt' && it.gen){ const g = it.gen, px = bytes(g.d);
+      return {w:g.w, h:g.h, px, pal:altPal(it), ax: g.ax != null ? g.ax : g.w/2, ay: g.ay != null ? g.ay : g.h/2, c: cachedCentre('gen:' + it.id, px, g.w, g.h)}; }
+    const o = origPx(it);
+    return {w:it.w, h:it.h, px: ED.view === 'orig' ? o : curPx(it), pal:mainPal(it), ax: it.ax != null ? it.ax : it.w/2, ay: it.ay != null ? it.ay : it.h/2,
+            c: cachedCentre('pc:' + it.id, o, it.w, it.h)};
+  }
+  if(k === 'gen'){
+    if(!(ED.gen && it.gen)) return null;
+    const g = it.gen, px = bytes(g.d);
+    return {w:g.w, h:g.h, px, pal:altPal(it), ax: g.ax != null ? g.ax : g.w/2, ay: g.ay != null ? g.ay : g.h/2, c: cachedCentre('gen:' + it.id, px, g.w, g.h)};
+  }
+  if(!DATA.stockRefs) return null;
+  const cur = refCurrent();
+  if(k === 'refpc'){ const e = cur.pc, px = bytes(e.d); return {w:e.w, h:e.h, px, pal:palById(ui.pal).pal, ax:e.xoff, ay:e.yoff, c: cachedCentre('rpc:' + e.sha, px, e.w, e.h), e}; }
+  const e = cur.gen, px = bytes(e.d); return {w:e.w, h:e.h, px, pal:refGenPal(), ax:e.xoff, ay:e.yoff, c: cachedCentre('rgen:' + e.sha, px, e.w, e.h), e};
+}
+function paneZoom(k){ const v = PV[k]; if(v.z != null) return v.z; return (k === 'refpc' || k === 'refgen') ? REF_Z : (ED.effZoom || ED.zoom); }
+function sizePaneCanvas(k){
+  const cv = paneCanvas(k); if(!cv || !paneVisible(k)) return;
+  const col = cv.parentElement, stage = document.getElementById('edStage');
+  const cap = col.querySelector('.cap');
+  const cs = getComputedStyle(stage);
+  const gap = parseFloat(getComputedStyle(col).rowGap) || 4;
+  const h = Math.floor(stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (cap ? cap.offsetHeight : 0) - gap - 2);
+  const w = Math.floor(col.clientWidth);
+  if(w > 10 && cv.width !== w) cv.width = w;
+  if(h > 10 && cv.height !== h) cv.height = h;
+}
+function paneOrigin(k, L, z){
+  const cv = paneCanvas(k), v = PV[k];
+  return [Math.round(cv.width / 2 - L.c[0] * z + v.px), Math.round(cv.height / 2 - L.c[1] * z + v.py)];
+}
+function renderPane(k){
+  const cv = paneCanvas(k); if(!cv || !paneVisible(k)){ PV[k].L = null; return; }
+  sizePaneCanvas(k);
+  const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const L = paneLayer(k); PV[k].L = L; if(!L) return;
+  const z = paneZoom(k); const [ox, oy] = paneOrigin(k, L, z);
+  PV[k].ox = ox; PV[k].oy = oy; PV[k].dz = z;
+  const img = ctx.createImageData(L.w, L.h);
+  for(let i=0;i<L.px.length;i++){ const v = L.px[i]; const o = i*4; if(v===255){ img.data[o+3]=0; continue; } const c = L.pal[v] || [255,0,255]; img.data[o]=c[0]; img.data[o+1]=c[1]; img.data[o+2]=c[2]; img.data[o+3]=255; }
+  tmp.width = L.w; tmp.height = L.h; tmp.getContext('2d').putImageData(img, 0, 0);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, cv.width, cv.height); ctx.clip();
+  ctx.drawImage(tmp, 0, 0, L.w, L.h, ox, oy, L.w * z, L.h * z);
+  if(k === 'pc' && ED.grid && z >= 4){
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1; ctx.beginPath();
+    for(let x=1;x<L.w;x++){ ctx.moveTo(ox + x*z + 0.5, oy); ctx.lineTo(ox + x*z + 0.5, oy + L.h*z); }
+    for(let y=1;y<L.h;y++){ ctx.moveTo(ox, oy + y*z + 0.5); ctx.lineTo(ox + L.w*z, oy + y*z + 0.5); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawSyncHighlight(k){
+  if(!SYNC.src) return;
+  const cv = paneCanvas(k), L = PV[k].L; if(!cv || !L || !paneVisible(k)) return;
+  const tx = L.ax + SYNC.dx, ty = L.ay + SYNC.dy;
+  if(!(tx >= 0 && ty >= 0 && tx < L.w && ty < L.h)) return;
+  const z = PV[k].dz, X = PV[k].ox + tx * z, Y = PV[k].oy + ty * z;
+  const ctx = cv.getContext('2d');
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, cv.width, cv.height); ctx.clip();
+  // contrasting double stroke hugging the pixel edges: never fills or hides the pixel colour
+  ctx.lineWidth = 2; ctx.strokeStyle = '#00f0ff'; ctx.strokeRect(X - 1, Y - 1, z + 2, z + 2);
+  ctx.lineWidth = 1; ctx.strokeStyle = '#000000'; ctx.strokeRect(X - 2.5, Y - 2.5, z + 5, z + 5);
+  ctx.strokeStyle = '#ffffff'; ctx.strokeRect(X + 0.5, Y + 0.5, Math.max(0, z - 1), Math.max(0, z - 1));
+  if(SYNC.src === k){ ctx.fillStyle = '#ff2bd6'; const m = Math.max(2, Math.round(z/4)); ctx.fillRect(X - 3 - m, Y - 3, m, 2); ctx.fillRect(X - 3, Y - 3 - m, 2, m); }
+  ctx.restore();
+}
+function renderAllPanes(){
+  PANE_KEYS.forEach(renderPane);
+  PANE_KEYS.forEach(drawSyncHighlight);
+}
+function paneEventXY(k, e){
+  // sprite pixel under the pointer, inverting the pane's current zoom and pan; null outside the sprite rectangle
+  const cv = paneCanvas(k), L = PV[k].L; if(!L) return null;
+  const r = cv.getBoundingClientRect();
+  const sx = (e.clientX - r.left) * (cv.width / (r.width || cv.width));
+  const sy = (e.clientY - r.top) * (cv.height / (r.height || cv.height));
+  const z = PV[k].dz;
+  const x = Math.floor((sx - PV[k].ox) / z), y = Math.floor((sy - PV[k].oy) / z);
+  if(x < 0 || y < 0 || x >= L.w || y >= L.h) return null;
+  return [x, y];
+}
+function setSyncFrom(k, p){
+  const L = PV[k].L;
+  if(!p || !L){ SYNC.src = null; return; }
+  SYNC.src = k; SYNC.dx = p[0] - L.ax; SYNC.dy = p[1] - L.ay;
+}
+function refreshHoverInspector(k, p){
+  if(k === 'pc'){ ED.hover = p; updateHover(p); return; }
+  if(k === 'refpc'){
+    REF.hover = p;
+    const h = document.getElementById('edHover');
+    if(!p){ h.textContent = 'Hover a pixel…'; return; }
+    const cur = refCurrent().pc; const v = bytes(cur.d)[p[1]*cur.w + p[0]]; const pal = palById(ui.pal).pal;
+    h.innerHTML = '';
+    const sw = mk('span','sw'); sw.style.background = v===255 ? 'repeating-conic-gradient(#9aa3ad 0 25%,#6e7781 0 50%) 0 0/6px 6px' : rgbCss(pal, v); h.appendChild(sw);
+    h.appendChild(document.createTextNode('Stock 95 PC #' + cur.frame + '  (' + p[0] + ', ' + p[1] + ')  ' + v + ' · ' + zoneName(v)));
+    if(refIsGoalie() || swMode() === 'goalie'){ h.appendChild(document.createElement('br')); const gr = goalieRole(v); h.appendChild(mk('span','gl', gr ? 'Goalie: ' + gr : 'not used on goalie equipment')); }
+    h.appendChild(document.createElement('br')); h.appendChild(mk('span','', 'click / right-click / Alt-click to pick'));
+    return;
+  }
+  const h = document.getElementById('edHover');
+  if(!p){ h.textContent = 'Hover a pixel…'; return; }
+  const L = PV[k].L; if(!L) return;
+  const v = L.px[p[1]*L.w + p[0]];
+  h.innerHTML = '';
+  const sw = mk('span','sw'); sw.style.background = v===255 ? 'repeating-conic-gradient(#9aa3ad 0 25%,#6e7781 0 50%) 0 0/6px 6px' : rgbCss(L.pal, v); h.appendChild(sw);
+  const it = BYID[ED.id];
+  const label = k === 'gen' ? (it.genLabel || 'Counterpart') : 'Stock 94G #' + (L.e ? L.e.frame : '');
+  h.appendChild(document.createTextNode(label + '  (' + p[0] + ', ' + p[1] + ')  ' + v + (v === 255 ? ' · transparent' : ' · ' + (k === 'gen' && it.genPlat === 'pc' ? zoneName(v) : genZoneName(v)))));
+}
+function paneHover(k, e){
+  if(!ED.id || PAN.key) return;
+  const p = paneEventXY(k, e);
+  setSyncFrom(k, p);
+  refreshHoverInspector(k, p);
+  renderAllPanes();
+}
+function paneLeave(k){
+  if(!ED.id) return;
+  if(SYNC.src === k) SYNC.src = null;
+  ED.hover = null; REF.hover = null;
+  document.getElementById('edHover').textContent = 'Hover a pixel…';
+  renderAllPanes();
+}
+function updateAfterPointer(k, e){
+  // recompute hover after zoom/pan so the highlight follows the pixel now under the pointer
+  const p = e ? paneEventXY(k, e) : null;
+  setSyncFrom(k, p);
+  if(e) refreshHoverInspector(k, p);
+}
+let lastPointer = null;
+function syncRefsOn(){ return prefs.syncRefs !== false; }
+function syncGroup(k){
+  // panes that zoom/pan together with pane k
+  const isRef = k === 'refpc' || k === 'refgen';
+  let g;
+  if(isRef && !syncRefsOn()) g = [k];
+  else g = syncRefsOn() ? ['refpc', 'pc', 'gen', 'refgen'] : ['pc', 'gen'];
+  g = g.filter(x => PV[x].L && paneVisible(x));
+  if(!g.includes(k)) g.push(k);
+  return g;
+}
+function zoomPane(k, dir, e){
+  const L = PV[k].L; if(!L) return;
+  const z0 = paneZoom(k);
+  const z1 = Math.max(Z_MIN, Math.min(Z_MAX, z0 + dir));
+  if(z1 === z0) return;
+  const step = z1 - z0; // actual integer step (may be clipped at min/max)
+  const cv = paneCanvas(k), r = cv.getBoundingClientRect();
+  const mx = (e.clientX - r.left) * (cv.width / (r.width || cv.width));
+  const my = (e.clientY - r.top) * (cv.height / (r.height || cv.height));
+  // sprite point under the cursor in the hovered pane (sprite pixel units, continuous)
+  const sx = (mx - PV[k].ox) / z0, sy = (my - PV[k].oy) / z0;
+  const group = syncGroup(k);
+  group.forEach(j => {
+    const Lj = PV[j].L, cvj = paneCanvas(j), v = PV[j];
+    const zj0 = paneZoom(j);
+    const zj1 = Math.max(Z_MIN, Math.min(Z_MAX, zj0 + step));
+    if(zj1 === zj0) return;
+    let px, py, scrX, scrY;
+    if(j === k){ px = sx; py = sy; scrX = mx; scrY = my; }
+    else {
+      // corresponding point: same offset from the game origin (same anchor used by the synced hover)
+      px = Lj.ax + (sx - L.ax); py = Lj.ay + (sy - L.ay);
+      scrX = v.ox + px * zj0; scrY = v.oy + py * zj0;
+    }
+    // keep that sprite point at the same screen position in this pane
+    v.px = scrX - px * zj1 - cvj.width / 2 + Lj.c[0] * zj1;
+    v.py = scrY - py * zj1 - cvj.height / 2 + Lj.c[1] * zj1;
+    v.z = zj1;
+  });
+  drawEditor();
+  updateAfterPointer(k, e);
+  renderAllPanes();
+}
+function resetPane(k){ syncGroup(k).forEach(j => { PV[j].z = null; PV[j].px = 0; PV[j].py = 0; }); drawEditor(); }
+function syncSyncRefsCtl(){ const el = document.getElementById('edSyncRefs'); if(el) el.checked = syncRefsOn(); }
+syncSyncRefsCtl();
+document.getElementById('edSyncRefs').onchange = e => { prefs.syncRefs = e.target.checked; savePrefs(); };
+PANE_KEYS.forEach(k => {
+  const cv = paneCanvas(k); if(!cv) return;
+  cv.classList.add('pane');
+  cv.addEventListener('wheel', e => {
+    if(!ED.id) return;
+    e.preventDefault();
+    const d = e.deltaY !== 0 ? e.deltaY : e.deltaX;
+    if(!d) return;
+    zoomPane(k, d < 0 ? 1 : -1, e);
+  }, {passive:false});
+  cv.addEventListener('mousedown', e => {
+    if(e.button !== 1) return;
+    e.preventDefault(); // suppress browser autoscroll
+    if(!ED.id) return;
+    const now = Date.now();
+    if(lastMiddle.key === k && now - lastMiddle.t < 400){ lastMiddle = {key:null, t:0}; resetPane(k); return; }
+    lastMiddle = {key:k, t:now};
+    PAN.key = k; PAN.x = e.clientX; PAN.y = e.clientY; PAN.moved = false;
+    PAN.group = syncGroup(k); PAN.start = {}; PAN.group.forEach(j => PAN.start[j] = [PV[j].px, PV[j].py]);
+    cv.classList.add('panning');
+  });
+  cv.addEventListener('auxclick', e => { if(e.button === 1) e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { lastPointer = {k, e:{clientX:e.clientX, clientY:e.clientY}}; if(e.buttons & 4) return; paneHover(k, e); });
+  cv.addEventListener('pointerleave', () => { if(PAN.key === k) return; paneLeave(k); });
+});
+window.addEventListener('mousemove', e => {
+  if(!PAN.key) return;
+  const k = PAN.key, cv = paneCanvas(k), r = cv.getBoundingClientRect();
+  const scale = cv.width / (r.width || cv.width);
+  const dx = (e.clientX - PAN.x) * scale, dy = (e.clientY - PAN.y) * scale;
+  (PAN.group || [k]).forEach(j => { PV[j].px = PAN.start[j][0] + dx; PV[j].py = PAN.start[j][1] + dy; });
+  renderAllPanes();
+});
+function endPan(e){
+  if(!PAN.key) return;
+  const k = PAN.key; PAN.key = null;
+  paneCanvas(k).classList.remove('panning');
+  if(e && e.clientX != null){ updateAfterPointer(k, e); }
+  renderAllPanes();
+}
+window.addEventListener('mouseup', e => { if(e.button === 1) endPan(e); });
+window.addEventListener('blur', () => endPan(null));
+document.getElementById('edStage').addEventListener('mousedown', e => { if(e.button === 1) e.preventDefault(); });
+document.getElementById('edViewReset').onclick = () => { resetPaneViews(); drawEditor(); };
+
+// ======================= Stock reference panels (left: stock 95 PC, right: stock 94G) =======================
+const REF = {dir:0, pose:'celebrate', astep:0, hover:null, autoFor:null, picked:false};
+const REF_DIRS = DATA.stockRefs.dirs;
+let REF_Z = 6; // fitted to the available stage space by fitEditorStage()
+(function(){ const box = document.getElementById('refDirs');
+  REF_DIRS.forEach((d,i) => { const b = mk('button','',d); b.dataset.i = i; b.onclick = () => { if(refIsAnthem()) REF.astep = i % DATA.stockRefs.anthem.pc.length; else REF.dir = i; drawEditor(); }; box.appendChild(b); });
+})();
+function refIsGoalie(){ return REF.pose === 'gready'; }
+function refIsAnthem(){ return REF.pose === 'anthem'; }
+function refAutoDir(it){
+  const m = /^gready (N|NE|E|SE|S|SW|W|NW)\b/.exec(it.anim || '');
+  return m ? REF_DIRS.indexOf(m[1]) : -1;
+}
+function refSetupFor(it){
+  if(REF.autoFor === it.id) return;
+  REF.autoFor = it.id;
+  if(!REF.picked){ if(it.kind === 'goalie') REF.pose = 'gready'; else if(REF.pose === 'gready') REF.pose = 'celebrate'; }
+  const d = refAutoDir(it); if(d >= 0) REF.dir = d;
+  REF.hover = null;
+}
+function refCurrent(){
+  // returns {pc: entry, gen: entry, pcPal, genPal}
+  const R = DATA.stockRefs;
+  if(refIsGoalie()) return {pc: R.gready.pc[REF_DIRS[REF.dir]], gen: R.gready.gen[REF_DIRS[REF.dir]]};
+  if(REF.pose === 'anthem') return {pc: R.anthem.pc[REF.astep % R.anthem.pc.length], gen: R.anthem.gen[0]};
+  return {pc: R.celebrate.pc[REF_DIRS[REF.dir]], gen: R.celebrate.gen[REF_DIRS[REF.dir]]};
+}
+function refGenPal(){
+  const g = genSel(); const key = g.team === 'UNIQUE' ? 'UNIQUE' : g.team + '_' + (g.side === 'away' ? 'away' : 'home');
+  const m = DATA.genTeamPals['94G']; return m[key] || m['EDM_home'];
+}
+function drawRefCanvas(cv, e, pal, z){
+  drawIdx(cv, bytes(e.d), e.w, e.h, pal, z);
+}
+function updateRefBar(){
+  if(!ED.id || !DATA.stockRefs) return;
+  const it = BYID[ED.id]; refSetupFor(it);
+  const goalie = refIsGoalie(), anthem = refIsAnthem();
+  document.getElementById('refPose').classList.remove('hidden');
+  document.querySelectorAll('#refPose button').forEach(b => b.classList.toggle('on', b.dataset.r === REF.pose));
+  document.getElementById('refTitle').textContent = goalie ? 'Stock reference · G ready step 1' : 'Stock reference · ' + (anthem ? 'Anthem' : 'Celebrate (arms up)');
+  const R = DATA.stockRefs;
+  const btns = Array.from(document.querySelectorAll('#refDirs button'));
+  if(anthem){
+    const n = R.anthem.pc.length;
+    btns.forEach((b,i) => { b.classList.toggle('hidden', i >= n); b.textContent = String(i+1); b.classList.toggle('on', i === REF.astep % n); b.title = i < n ? 'Anthem frame ' + R.anthem.pc[i].frame : ''; });
+    document.getElementById('refDirLbl').textContent = 'Frame';
+    document.getElementById('refNote').textContent = '95 PC Anthem is front-facing only (frames ' + R.anthem.pc.map(e => e.frame).join(', ') + '). ' + R.anthem.note;
+  } else {
+    btns.forEach((b,i) => { b.classList.remove('hidden'); b.textContent = REF_DIRS[i]; b.classList.toggle('on', i === REF.dir); b.title = 'Face ' + REF_DIRS[i]; });
+    document.getElementById('refDirLbl').textContent = 'Direction';
+    const d = refAutoDir(it);
+    document.getElementById('refNote').textContent = (d >= 0 ? 'Opened facing ' + REF_DIRS[d] + '. ' : '') + 'Rotates both stock references together.';
+  }
+}
+function drawRefs(){
+  if(!ED.id || !DATA.stockRefs) return;
+  updateRefBar();
+  renderAllPanes();
+  const cur = refCurrent();
+  const pcPal = palById(ui.pal);
+  document.getElementById('refPcCap').textContent = 'Stock 95 PC · ' + cur.pc.label + ' · #' + cur.pc.frame + ' · ' + pcPal.label + ' · ' + paneZoom('refpc') + '×';
+  document.getElementById('refGenCap').textContent = 'Stock 94G · ' + cur.gen.label + ' · #' + cur.gen.frame + ' · ' + genPalLabel() + ' · ' + paneZoom('refgen') + '×';
+}
+function refStep(k){
+  if(refIsAnthem()){ const n = DATA.stockRefs.anthem.pc.length; REF.astep = (REF.astep + k + n) % n; }
+  else REF.dir = (REF.dir + k + 8) % 8;
+  REF.hover = null; SYNC.src = null; drawEditor();
+}
+document.getElementById('refPrev').onclick = () => { refStep(-1); drawEditor(); };
+document.getElementById('refNext').onclick = () => { refStep(1); drawEditor(); };
+document.querySelectorAll('#refPose button').forEach(b => b.onclick = () => { REF.pose = b.dataset.r; REF.picked = true; REF.astep = 0; REF.hover = null; drawEditor(); });
+const refPcCv = document.getElementById('refPcCv');
+function refPcXY(e){ return paneEventXY('refpc', e); }
+refPcCv.addEventListener('contextmenu', e => e.preventDefault());
+refPcCv.addEventListener('pointerdown', e => {
+  // left-click or right-click picks that pixel's colour as Active; middle-click is reserved for panning
+  if(!ED.id || (e.button !== 0 && e.button !== 2)) return; const p = refPcXY(e); if(!p) return;
+  e.preventDefault();
+  const cur = refCurrent().pc; const v = bytes(cur.d)[p[1]*cur.w + p[0]];
+  ED.active = v; refreshSwatches();
+  toast('Picked ' + v + ' · ' + zoneName(v) + ' from stock 95 PC #' + cur.frame);
+});
+// hover highlight + inspector are handled by the shared pane hover handlers
+
+window.__spriteEditor = {setSet, ITEMS_ALL, cycleView};
+window.__lockReview = {exportObj, importObj, state: () => state, edits: () => edits, curPx, BYID, openEditor, ED, REF, refCurrent, PV, SYNC, paneLayer, paneEventXY, paneZoom, prefs: () => prefs};
+})();
+</script>
+</body>
+</html>
