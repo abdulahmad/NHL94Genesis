@@ -60,7 +60,7 @@ def anim_of(names):
     return (n[0][3:] if n and n[0][:3] in ('SPA', 'SPF') else (n[0] if n else '')), ' '.join(n)
 
 # ---- NHL 95 PC (your disc) and the cartridge
-D = pickle.load(open(paths.work('pc95.pkl'), 'rb'))
+import common; D = common.D                                  # (with pcs-review.json's PC95 edits: common.py)
 PCF = D['frames']                                           # PC number (from 0) -> (picture, xoff, yoff)
 def pc_frame(fr):                                           # (gen.py: the PC picture the ROM draws for cartridge frame fr)
     if fr < 1 or fr > 657 or 353 <= fr < 377 or fr in (381, 382): return -1

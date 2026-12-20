@@ -1,6 +1,17 @@
 import paths
 import pickle, numpy as np, csv, re, os, glob
 D = pickle.load(open(paths.work('pc95.pkl'),'rb'))
+# Abdul's pixel edits to NHL 95 PC's own pictures (the sprite editor, pcs-review.json set PC95: {"x,y": PC colour number,
+# or null = clear}, x, y in the picture), on everything made from them (2026-12-20)
+def _pc95_edits():
+    import review
+    for n, f in D['frames'].items():
+        e = review.edits('PC95', n)
+        if not e: continue
+        px = f[0].copy()
+        for x, y, v in e: px[y, x] = 0xFF if v is None else v
+        D['frames'][n] = (px,) + tuple(f[1:])
+_pc95_edits()
 PCN='BOS BUF CGY CHI DET EDM HFD LA DAL MTL NJ NYI NYR OTW PHI PIT QUE STL SJ TB TOR VAN WSH WPG ANH FLA ASW ASE'.split()
 SHADOW=0x63
 def fixed(side, recs):
