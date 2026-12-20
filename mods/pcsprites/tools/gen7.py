@@ -17,9 +17,12 @@ def mirror(p):
 # NHLPA 93's blood (its fights and bleeding, X93G): PC 76 and 78, which the teams' templates have no red for (they went to
 # the stick's colour: Abdul 2026-12-14). They are the reds of palette line 1 (slots 13 and 12, as in NHLPA 93 and the
 # cartridge's own line 1), so the blood is pieces of its own in line 1, laid out with the rest in the player's 20 chars
-BLOOD={0x4C:13,0x4E:12}
+BLOOD={0x4C:13,0x4E:12,0x59:1}
+# (+ the PC's ice chips, 89, a light grey the teams' templates have no colour for (tiles.item_of leaves it clear): in line 1
+# slot 1, the cartridge's light grey (216), with the blood: Abdul 2026-12-17 "map 89 to a real colour"; 2026-12-20)
 MAXPB=6                       # most pieces with the blood's (VRoffs: 8 bytes)
 def x93key(k): return 'x93b' if np.isin(X93[k][0],list(BLOOD)).any() else 'x93'
+CHIPS_OK=os.environ.get('PCS_CHIPS','1')!='0'
 # The ice spray and the Stanley Cup (Abdul 2026-12-15: the spray was in the jersey's colours). The cartridge draws them as
 # pieces of their own in palette line 0, the rink's (frameSprData: the scrape stops 145-160, the goalie's glove saves
 # 535-538, the Cup 217-224); NHL 95 PC paints them in its fixed greys (spray 20-22, Cup 16-22), never a team colour. So
@@ -98,7 +101,17 @@ def layout_px(px,xo,yo,noshadow=False):
     if best is None: return None
     sx,sy,Rc=best[1]
     return (-xo-sx,-yo-sy,sx,sy,Rc,noshadow)
-LC=os.environ.get("LC",paths.work("layout3_%s.pkl"%MAXP))
+def lost_px(px,L,chips):
+    """pixels a layout leaves out of picture px: shadow outside its pieces, the chips (if not in its layer), the crest
+    (no room when the pieces take all 20 chars)"""
+    gx,gy,sx,sy,Rc,nosh=L[:6]; R=Rc+(L[6] if len(L)>6 else [])
+    cov=set((tx+i,ty+j) for tx,ty,w,h in R for i in range(w) for j in range(h)); n=0
+    if nosh:
+        ys,xs=np.nonzero(np.isin(px,list(SH))); n+=sum((( x+sx)//8,(y+sy)//8) not in cov for y,x in zip(ys,xs))
+    if not chips: n+=int((px==0x59).sum())
+    if sum(r[2]*r[3] for r in R)>=20: n+=int(np.isin(px,[v for v in range(0xC0,0xF5) if (v&15)<5]).sum())
+    return n
+LC=os.environ.get("LC",paths.work("layout4_%s.pkl"%MAXP))   # (layout4: the chips in the blood layer, 2026-12-20)
 LAY=pickle.load(open(LC,'rb')) if os.path.exists(LC) else {}
 SRC={}
 for fr in range(1,NFX):
@@ -107,6 +120,12 @@ for fr in range(1,NFX):
         px,xo,yo=s[2]; ly=layer_of(s[1])
         lay=(lambda *a: layout_blood(*a,layer=ly[0])) if ly else layout_px
         LAY[s[1]]=lay(px,xo,yo) or lay(px,xo,yo,True)
+        if ly and 0x59 in ly[0] and (px==0x59).any():
+            # the chips cost room: lay the picture out without them too (chips clear, as before 2026-12-20) and keep the
+            # layout that leaves the fewest pixels out (shadow outside the pieces, chips, a crest with no room)
+            nb={k:v for k,v in ly[0].items() if k!=0x59}; p0=np.where(px==0x59,0xFF,px).astype(np.uint8)
+            alt=layout_blood(p0,xo,yo,layer=nb) or layout_blood(p0,xo,yo,True,layer=nb)
+            if LAY[s[1]] is None or (alt is not None and lost_px(px,alt,False)<lost_px(px,LAY[s[1]],True)): LAY[s[1]]=alt
     if s[0]=='pic' and s[1][0]=='pcr' and LAY[s[1]] is None:   # no room for the layer: the picture as one layer
         print('frame',fr,'rink layer does not fit: one layer'); s=SRC[fr]=('pic',('pc',s[1][1]),s[2])
         if s[1] not in LAY: LAY[s[1]]=layout_px(*s[2]) or layout_px(*s[2],True)
@@ -381,7 +400,12 @@ def crest_of(fr):
     if s_[0]=='pic' and LAY[s_[1]] is not None:
         px,xo,yo=s_[2]; gx,gy,sx,sy,Rc,nosh=LAY[s_[1]][:6]; Rc=Rc+(LAY[s_[1]][6] if len(LAY[s_[1]])>6 else [])
         m=np.isin(px,CV)
-        if m.any() and sum(q[2]*q[3] for q in Rc)<20:
+        # (the room left in the player's 20 chars by the pieces the frame is drawn with: its own layout, or the 93/94
+        # layout it is drawn with since 2026-12-17, which can be leaner: before 2026-12-20 those frames were checked
+        # against their own layout and lost the crest though it fitted)
+        lay=FIXLAY.get(fr)
+        nt=sum(q[2]*q[3] for q in lay) if lay is not None else sum(q[2]*q[3] for q in Rc)
+        if m.any() and nt<20 and (lay is None or len(lay)<6):
             ys,xs=np.nonzero(m); r0,c0=ys.min(),xs.min()
             cm=bytearray(64)
             for y_,x_ in zip(ys,xs):
@@ -405,6 +429,13 @@ def gloves_entries(T,pool):
 # and dropped them; 93's line 2 pieces cover every one of those pixels. Pieces (x, y, w, h tiles, palette line), anchor coords.
 N93LAYOUT={852:[(-3,-16,2,1,1),(-10,-30,2,1,2),(-10,-22,1,1,2),(-12,-14,3,4,2)],
            855:[(-3,-19,2,2,1),(-10,-30,2,1,2),(-10,-22,1,1,2),(-12,-14,3,4,2)]}
+def fixed_layout(fr):
+    """the 93/94 piece layout frame fr is drawn with (N93LAYOUT, ORIGLAY), else None"""
+    return N93LAYOUT.get(fr) if fr in N93LAYOUT else (ORIGLAY.get(fr) if fr in ORIGLAY else None)
+def layer_left(fr,lay):
+    """the frame's layer pixels (blood, chips) that no line 1 piece of lay covers, in anchor coordinates"""
+    px,xo,yo=SRC[fr][2]; ys,xs=np.nonzero(np.isin(px,list(BLOOD)))
+    return [(x-xo,y-yo) for y,x in zip(ys,xs) if not any(pl==1 and X<=x-xo<X+w*8 and Y<=y-yo<Y+h*8 for X,Y,w,h,pl in lay)]
 def n93_entries(T,pool,fr):
     px,xo,yo=SRC[fr][2]; idx=T['lut'][px]
     bl=np.zeros(idx.shape,np.uint8)
@@ -413,7 +444,7 @@ def n93_entries(T,pool,fr):
     h,w=idx.shape; out=[]
     cr=crest_of(fr)
     if cr: out.append((cr[0],cr[1],0xC000|cr[2],0x4000))
-    for (x,y,wd,ht,ln) in N93LAYOUT[fr]:
+    for (x,y,wd,ht,ln) in FIXLAY.get(fr,N93LAYOUT[fr]):
         src=bl if ln==1 else body
         cut=np.zeros((ht*8,wd*8),np.uint8)
         for yy in range(ht*8):
@@ -472,10 +503,25 @@ ORIGLAY={
   847:[(3, 13, 1, 2, 2), (-11, 6, 3, 1, 1), (-2, 25, 1, 1, 2), (-12, -18, 3, 4, 2)],   # 93G 635: 5p/20t -> 4p/18t
   853:[(-3, -16, 2, 1, 1), (-10, -30, 2, 1, 2), (-10, -22, 1, 1, 2), (-12, -14, 3, 4, 2)],   # 93G 641: 6p/20t -> 4p/17t
 }
+# The chips (and any blood) the 93/94 layouts leave out get line 1 pieces of their own, 1 x 1 tiles on the grid from the
+# first such pixel, when they fit the 20 chars and 6 pieces with the crest (the crest goes first).
+FIXLAY={}
+for _fr in list(N93LAYOUT)+list(ORIGLAY):
+    _s=SRC.get(_fr)
+    if not _s or _s[0]!='pic' or _s[1][0]!='x93b' or LAY.get(_s[1]) is None: continue
+    _lay=list(fixed_layout(_fr)); FIXLAY[_fr]=_lay
+    _left=layer_left(_fr,_lay)
+    if not _left or not CHIPS_OK: continue
+    _x0=min(p[0] for p in _left); _y0=min(p[1] for p in _left)
+    _add=sorted({(_x0+(x-_x0)//8*8,_y0+(y-_y0)//8*8,1,1,1) for x,y in _left})
+    _cr=1 if np.isin(_s[2][0],CV).any() and crest_of(_fr) else 0
+    _nt=sum(q[2]*q[3] for q in _lay)+len(_add)+_cr; _np=len(_lay)+len(_add)+_cr
+    if _nt<=20 and _np<=6: _lay+=_add
+    else: print('frame',_fr,'no room for its %d chip tiles (%d tiles, %d pieces with them)'%(len(_add),_nt,_np))
 def origlay_entries(T,pool,fr):
     s=SRC[fr]; px,xo,yo=s[2]
     gx,gy,sx,sy,Rc,nosh=LAY[s[1]][:6]; Rb=LAY[s[1]][6] if len(LAY[s[1]])>6 else []; idx=T['lut'][px]
-    if nosh: idx=np.where(idx==15,0,idx)
+    # (nosh: the layout was found without the shadow; its pixels inside the pieces are still drawn, 2026-12-20)
     bl=np.zeros(idx.shape,np.uint8); lmap,lpal=layer_of(s[1]) or (BLOOD,0x2000)
     for v,q in lmap.items(): bl[px==v]=q
     if Rb: idx=np.where(bl>0,0,idx)
@@ -488,14 +534,14 @@ def origlay_entries(T,pool,fr):
             elif v: val,ln=v,2
             else: continue
             ax,ay=xx-xo,yy-yo
-            for k,(x,y,wd,ht,pl) in enumerate(ORIGLAY[fr]):
+            for k,(x,y,wd,ht,pl) in enumerate(FIXLAY.get(fr,ORIGLAY[fr])):
                 if pl==ln and x<=ax<x+wd*8 and y<=ay<y+ht*8: lay[(k,ay-y,ax-x)]=val; break
     sp=stock_pieces(fr) if fr<845 else []
     hi=(sp[0][3]&0x8000) if sp else 0
     out=[]
     cr=crest_of(fr)
     if cr: out.append((cr[0],cr[1],0xC000|cr[2],hi|0x4000))
-    for k,(x,y,wd,ht,pl) in enumerate(ORIGLAY[fr]):
+    for k,(x,y,wd,ht,pl) in enumerate(FIXLAY.get(fr,ORIGLAY[fr])):
         if not any(kk==k for kk,_,_ in lay): continue
         cut=np.zeros((ht*8,wd*8),np.uint8)
         for (kk,ry,rx),val in lay.items():
@@ -511,7 +557,7 @@ def frame_entries(T,pool,fr):
     if fr==353 and s[0]=='pic': return gloves_entries(T,pool)
     if s[0]=='pic' and LAY[s[1]] is not None:
         px,xo,yo=s[2]; gx,gy,sx,sy,Rc,nosh=LAY[s[1]][:6]; Rb=LAY[s[1]][6] if len(LAY[s[1]])>6 else []; idx=T['lut'][px]
-        if nosh: idx=np.where(idx==15,0,idx)
+        # (nosh: the layout was found without the shadow; its pixels inside the pieces are still drawn, 2026-12-20)
         bl=np.zeros(idx.shape,np.uint8); lmap,lpal=layer_of(s[1]) or (BLOOD,0x2000)
         for v,q in lmap.items(): bl[px==v]=q
         if Rb: idx=np.where(bl>0,0,idx)
