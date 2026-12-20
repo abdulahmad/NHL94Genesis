@@ -52,8 +52,15 @@ banks at build time).
 
 ## What the ROM leaves out (`cutaudit.py`)
 
-Every frame `gen7.py` draws from a picture is built again with gen7's own layout code (20 chars and 4 or 6 pieces a
-frame), drawn back from its pieces and compared with its picture pixel for pixel. 2026-12-20, 93-94 rosters (MAXP 4):
-ice shadow left out on frames 197, 330, 626, 743, 747, 751 (league sets, MAXP 6: 330, 747); the NHLPA 93 bleeding frames
-846-848, 850, 853, 855, 856 never get their crest piece; 847, 852, 853, 855 lose the PC's ice chips (colour 89). The
-face-off close-up, the bench men, the anthem skater and the box men stop the build rather than drop pixels.
+Every frame `gen7.py` draws from a picture is built again with gen7's own layout code (the player's 20 chars, at most 8
+pieces: VRoffs), drawn back from its pieces and compared with its picture pixel for pixel. It also flags `over_original`:
+a frame with more pieces or tiles than the original game's frame (NHL 94's; NHLPA 93's for its own frames, v1.0 / Rev A,
+the revision X93G is drawn from).
+
+Abdul's rule (2026-12-20): a frame that has more pieces or tiles than the original, or leaves pixels out, is cut with the
+original game's own split (`gen7.py` `ORIGLAY`, `orig_layout()`), wherever that split holds the whole picture; NHLPA 93's
+ice chips go in its own line 0 piece (the rink's light grey). Since then (93-94 rosters and league sets): no frame leaves
+out a shadow or chip pixel; 344 frames use the original split; 96 stay over the original because their picture is bigger
+than the original's pieces (the original split would cut pixels); frame 856 has no room for its crest (the original
+split fills all 20 chars). Before: ice shadow cut on 197, 330, 626, 743, 747, 751; chips cut on 373, 376, 846-856.
+The face-off close-up, the bench men, the anthem skater and the box men stop the build rather than drop pixels.

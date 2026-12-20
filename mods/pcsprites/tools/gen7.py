@@ -403,9 +403,11 @@ def crest_of(fr):
         # (the room left in the player's 20 chars by the pieces the frame is drawn with: its own layout, or the 93/94
         # layout it is drawn with since 2026-12-17, which can be leaner: before 2026-12-20 those frames were checked
         # against their own layout and lost the crest though it fitted)
-        lay=FIXLAY.get(fr)
+        lay=ORIGLAY.get(fr)
+        if lay is not None: used={k for _,_,k,*_ in split_px(fr,lay)[0]}; lay=[q for k,q in enumerate(lay) if k in used]
         nt=sum(q[2]*q[3] for q in lay) if lay is not None else sum(q[2]*q[3] for q in Rc)
-        if m.any() and nt<20 and (lay is None or len(lay)<6):
+        np_=len(lay) if lay is not None else len(Rc)
+        if m.any() and nt<20 and np_<8:
             ys,xs=np.nonzero(m); r0,c0=ys.min(),xs.min()
             cm=bytearray(64)
             for y_,x_ in zip(ys,xs):
@@ -423,42 +425,82 @@ def gloves_entries(T,pool):
     cut=lambda x,y,w:idx[y+yo:y+yo+8,x+xo:x+xo+w*8]   # (the unflipped glove at -33,-9 and stick at -45,6)
     pieces=[(pool.put(tilebytes(cut(-33,-9,1))),0),(pool.put(b''.join(tilebytes(cut(-45,6,4)[:,c*8:c*8+8]) for c in range(4))),0xC)]
     return [(x,y,pieces[k][0],0x4000|f|pieces[k][1]) for x,y,k,f in GLOVES93]
-# NHLPA 93's injury frames 640 and 643 (ROM frames 852 and 855): 93 lays them out as overlapping pieces off one grid:
-# the blood in a line 1 piece on top, the body, stick and shadow in line 2 pieces (93 also has a line 0 effect piece,
-# not used here). Our one-grid, no-overlap search could not keep the stick and shadow (PC 88) within 20 chars / 6 pieces
-# and dropped them; 93's line 2 pieces cover every one of those pixels. Pieces (x, y, w, h tiles, palette line), anchor coords.
-N93LAYOUT={852:[(-3,-16,2,1,1),(-10,-30,2,1,2),(-10,-22,1,1,2),(-12,-14,3,4,2)],
-           855:[(-3,-19,2,2,1),(-10,-30,2,1,2),(-10,-22,1,1,2),(-12,-14,3,4,2)]}
-def fixed_layout(fr):
-    """the 93/94 piece layout frame fr is drawn with (N93LAYOUT, ORIGLAY), else None"""
-    return N93LAYOUT.get(fr) if fr in N93LAYOUT else (ORIGLAY.get(fr) if fr in ORIGLAY else None)
-def layer_left(fr,lay):
-    """the frame's layer pixels (blood, chips) that no line 1 piece of lay covers, in anchor coordinates"""
-    px,xo,yo=SRC[fr][2]; ys,xs=np.nonzero(np.isin(px,list(BLOOD)))
-    return [(x-xo,y-yo) for y,x in zip(ys,xs) if not any(pl==1 and X<=x-xo<X+w*8 and Y<=y-yo<Y+h*8 for X,Y,w,h,pl in lay)]
-def n93_entries(T,pool,fr):
-    px,xo,yo=SRC[fr][2]; idx=T['lut'][px]
-    bl=np.zeros(idx.shape,np.uint8)
-    for v,q in BLOOD.items(): bl[px==v]=q
-    body=np.where(bl>0,0,idx)
-    h,w=idx.shape; out=[]
-    cr=crest_of(fr)
-    if cr: out.append((cr[0],cr[1],0xC000|cr[2],0x4000))
-    for (x,y,wd,ht,ln) in FIXLAY.get(fr,N93LAYOUT[fr]):
-        src=bl if ln==1 else body
-        cut=np.zeros((ht*8,wd*8),np.uint8)
-        for yy in range(ht*8):
-            for xx in range(wd*8):
-                py,pxx=y+yy+yo,x+xx+xo
-                if 0<=py<h and 0<=pxx<w: cut[yy,xx]=src[py,pxx]
-        b=b''.join(tilebytes(cut[r*8:r*8+8,c*8:c*8+8]) for c in range(wd) for r in range(ht))
-        out.append((x,y,pool.put(b),(0x2000 if ln==1 else 0x4000)|((wd-1)<<2)|(ht-1)))
-    return out
-# Original-game piece layouts (Abdul 2026-12-17: use 93/94's layouts wherever our frames stay the same and get leaner).
-# For each frame, the original's pieces (x, y, w, h tiles, palette line) in the original's order, placed by anchor, overlap
-# allowed. Each drawn pixel goes to the first (top) piece of its own palette line whose rectangle covers it; pieces that end
-# up empty are left out. Frames were kept only if the rebuilt output is pixel-identical to the previous layout in all
-# templates and uses no more pieces or tiles, with at least one lower. 93G for the 93-exclusive frames, 94G for the rest.
+# The original games' own piece split (Abdul 2026-12-20: "if what we're putting out there has more sprites or more tiles
+# per frame than what's in the original ROM, we need to go back and ... split up the tiles and sprites like the original
+# ROM"; and a frame must lose no pixel: no shadow, no ice chips). Pieces (x, y, w, h tiles, palette line), anchor coords.
+# NHLPA 93's frames (fights 353-376, bleeding 845-856 = 93's 633-644), from NHLPA 93 v1.0 / Rev A, the revision X93G.PPV
+# is drawn from (Rev B's frames 633 on are one frame later). 93 draws the ice chips as a line 0 piece (the rink's light
+# grey); before 2026-12-20 those were left out, and two layouts (847, 853, and N93LAYOUT 852/855) were taken from Rev B.
+ORIG93={
+  353:[(-33, -9, 1, 1, 2), (-37, 0, 1, 1, 2), (47, -1, 1, 1, 2), (32, 5, 1, 1, 2), (-45, 6, 4, 1, 2), (13, 0, 4, 1, 2)],
+  354:[(-9, -30, 2, 4, 2), (7, -30, 1, 1, 2), (-17, -6, 1, 1, 2), (-6, 2, 1, 1, 2)],
+  355:[(-11, -22, 2, 4, 2), (5, 3, 1, 1, 2), (13, 1, 1, 1, 2), (-19, -11, 1, 1, 2), (-3, -30, 1, 1, 2)],
+  356:[(-8, -31, 2, 4, 2), (-8, 1, 2, 1, 2)],
+  357:[(-10, -29, 2, 4, 2), (6, -5, 1, 1, 2), (6, -23, 1, 1, 2), (-7, 3, 1, 1, 2)],
+  358:[(-8, -29, 2, 4, 2), (-16, -5, 1, 1, 2), (8, -5, 1, 1, 2), (8, -23, 1, 1, 2)],
+  359:[(-12, -3, 3, 1, 2), (-12, -27, 2, 3, 2), (-4, -35, 1, 1, 2), (4, -24, 2, 1, 2)],
+  360:[(-8, -4, 3, 1, 2), (-9, -28, 2, 3, 2), (7, -28, 1, 1, 2), (-1, -36, 1, 1, 2)],
+  361:[(-5, -30, 2, 4, 2), (-13, -6, 1, 1, 2), (-7, 2, 2, 1, 2)],
+  362:[(-5, -24, 2, 4, 2), (-2, -32, 1, 1, 2), (-13, -8, 1, 2, 2)],
+  363:[(-10, 0, 3, 1, 2), (-10, -16, 2, 2, 2), (-9, -24, 3, 1, 2), (-1, -32, 1, 1, 2)],
+  364:[(-8, -27, 2, 4, 2), (-16, -3, 1, 1, 2), (8, -3, 1, 1, 2), (-16, -27, 1, 1, 2), (0, -35, 1, 1, 2), (8, -21, 1, 1, 2)],
+  365:[(7, -3, 1, 1, 2), (-9, -11, 2, 2, 2), (-2, -26, 2, 2, 2), (14, -26, 1, 1, 2), (4, -34, 2, 1, 2)],
+  366:[(-9, -9, 2, 2, 2), (7, -1, 1, 1, 2), (-2, -25, 2, 2, 2), (3, -33, 1, 1, 2)],
+  367:[(-6, -30, 2, 3, 2), (-10, -6, 2, 1, 2)],
+  368:[(-9, -29, 2, 4, 2), (7, -23, 1, 1, 2), (7, -7, 1, 1, 2)],
+  369:[(-11, -5, 3, 1, 2), (6, -13, 1, 1, 2), (-10, -29, 2, 3, 2), (-18, -27, 1, 1, 2)],
+  370:[(-14, -12, 4, 2, 2), (-13, -20, 2, 1, 2), (-13, -28, 1, 1, 2)],
+  371:[(-23, -9, 1, 1, 1), (-20, -12, 4, 2, 2), (12, -12, 1, 1, 2), (-20, -20, 1, 1, 2)],
+  372:[(-26, -8, 2, 1, 1), (6, 0, 1, 1, 0), (-17, -11, 4, 2, 2), (-25, -11, 1, 1, 2), (-17, -19, 1, 1, 2)],
+  373:[(-25, -8, 2, 1, 1), (14, -12, 1, 1, 0), (-17, -12, 4, 2, 2), (-25, -12, 1, 1, 2), (-25, -20, 2, 1, 2)],
+  374:[(-25, -8, 2, 1, 1), (-20, -13, 4, 2, 2), (12, -13, 1, 1, 2), (-20, -21, 1, 1, 2)],
+  375:[(-25, -8, 2, 1, 1), (6, -1, 1, 1, 0), (-17, -12, 4, 2, 2), (-25, -12, 1, 1, 2), (-17, -20, 1, 1, 2)],
+  376:[(-25, -8, 2, 1, 1), (14, -12, 1, 1, 0), (-17, -12, 4, 2, 2), (-25, -12, 1, 1, 2), (-25, -20, 2, 1, 2)],
+  845:[(0, 3, 1, 1, 1), (3, 13, 1, 2, 2), (-2, 25, 1, 1, 2), (-12, -18, 3, 4, 2)],
+  846:[(-8, 5, 2, 1, 1), (8, -18, 1, 1, 0), (-11, -17, 3, 4, 2), (3, 13, 1, 2, 2), (-13, 5, 1, 1, 1), (-2, 25, 1, 1, 2)],
+  847:[(-17, -22, 1, 1, 0), (-11, 6, 3, 1, 1), (3, 13, 1, 2, 2), (-10, -18, 3, 4, 2), (-2, 25, 1, 1, 2), (-18, 5, 1, 1, 2)],
+  848:[(-17, -22, 1, 1, 0), (3, 13, 1, 2, 2), (-11, 6, 3, 1, 1), (-2, 25, 1, 1, 2), (-12, -18, 3, 4, 2)],
+  849:[(8, -18, 1, 1, 0), (-2, 25, 1, 1, 2), (-11, 6, 3, 1, 1), (-11, -17, 3, 4, 2), (-13, 5, 1, 1, 1), (3, 13, 1, 2, 2)],
+  850:[(-17, -22, 1, 1, 0), (-11, 6, 3, 1, 1), (-10, -18, 3, 4, 2), (-18, 5, 1, 1, 2), (3, 13, 1, 2, 2), (-2, 25, 1, 1, 2)],
+  851:[(-2, -16, 1, 1, 1), (-10, -30, 2, 1, 2), (-10, -22, 1, 1, 2), (-12, -14, 3, 4, 2)],
+  852:[(-6, -16, 2, 1, 1), (-18, 3, 1, 1, 0), (-10, -30, 2, 1, 2), (-10, -22, 1, 1, 2), (-12, -14, 3, 4, 2)],
+  853:[(-3, -16, 2, 1, 1), (10, 6, 1, 1, 0), (-10, -30, 2, 1, 2), (-10, -22, 1, 1, 2), (-12, -14, 3, 4, 2)],
+  854:[(-3, -16, 2, 1, 1), (-10, -30, 2, 1, 2), (-10, -22, 1, 1, 2), (-12, -14, 3, 4, 2)],
+  855:[(-3, -16, 2, 1, 1), (-18, 3, 1, 1, 0), (-10, -30, 2, 1, 2), (-10, -22, 1, 1, 2), (-12, -14, 3, 4, 2)],
+  856:[(-3, -19, 2, 2, 1), (10, 6, 1, 1, 0), (-10, -30, 2, 1, 2), (-10, -22, 1, 1, 2), (-12, -14, 3, 4, 2)],
+}
+def orig_layout(fr):
+    """the original game's pieces for frame fr: NHLPA 93's for its exclusive frames, else NHL 94's (frameSprData)"""
+    if fr in ORIG93: return ORIG93[fr]
+    if fr>=845: return None
+    return [(x,y)+SZ(a&0xff)+((a>>13)&3,) for x,y,t,a in stock_pieces(fr)]
+def px_lines(fr,v):
+    """palette line(s) a picture value is drawn in, first choice first, with its colour slot: ice chips (89) in line 0
+    light grey (the rink's, as 93 draws them), else line 1 light grey; blood line 1; the rink layer (spray, Cup) line 0;
+    the rest (shadow too) the template's line 2. [] = clear"""
+    k=SRC[fr][1]
+    if v==0x59: return [(0,3),(1,1)]
+    if k[0]=='x93b' and v in BLOOD: return [(1,BLOOD[v])]
+    if k[0]=='pcr' and v in RINKL[k[2]]: return [(0,RINKL[k[2]][v])]
+    if tiles.LUTI[v] is None: return []
+    # (a black or light grey pixel no line 2 piece covers, inside one of the original's line 1 pieces: that line's black
+    # (slot 7) or light grey (slot 1), as 93's own pieces draw them; 846 and 849's 5 px edge, 2026-12-20)
+    if v in (0x00,0x0F): return [(2,None),(1,7)]
+    if v in (0x14,0x15,0x16): return [(2,None),(1,1)]
+    return [(2,None)]
+def split_px(fr,lay):
+    """each drawn pixel of frame fr's picture -> (piece index in lay, line, slot or None, anchor x, y); and the pixels no
+    piece of the right line covers. A pixel goes to the first (top) piece of its line whose rectangle covers it."""
+    px,xo,yo=SRC[fr][2]; ys,xs=np.nonzero(px!=0xFF); got=[]; left=[]
+    for y,x in zip(ys,xs):
+        ax,ay=int(x)-xo,int(y)-yo; hit=None
+        for ln,slot in px_lines(fr,int(px[y,x])):
+            for k,(X,Y,w,h,pl) in enumerate(lay):
+                if pl==ln and X<=ax<X+w*8 and Y<=ay<Y+h*8: hit=(k,ln,slot,ax,ay); break
+            if hit: break
+        if hit: got.append((int(y),int(x))+hit)
+        elif px_lines(fr,int(px[y,x])): left.append((ax,ay))
+    return got,left
 ORIGLAY={
   560:[(-10, -27, 1, 4, 2), (-2, -27, 1, 4, 2), (-18, -16, 1, 1, 2)],   # 94G 560: 3p/10t -> 3p/9t
   562:[(-10, -27, 1, 4, 2), (-2, -27, 1, 4, 2), (-18, -17, 1, 1, 2)],   # 94G 562: 3p/10t -> 3p/9t
@@ -500,60 +542,119 @@ ORIGLAY={
   827:[(-14, -29, 1, 1, 2), (-6, -36, 1, 4, 2), (2, -21, 3, 2, 2)],   # 94G 827: 3p/12t -> 3p/11t
   829:[(-17, -32, 1, 2, 2), (-9, -25, 3, 2, 2), (10, -33, 2, 1, 2)],   # 94G 829: 3p/11t -> 3p/10t
   833:[(-4, -24, 4, 1, 2), (-11, -16, 4, 1, 2), (-13, -8, 3, 1, 2), (-2, 0, 3, 1, 2)],   # 94G 833: 4p/15t -> 4p/14t
-  847:[(3, 13, 1, 2, 2), (-11, 6, 3, 1, 1), (-2, 25, 1, 1, 2), (-12, -18, 3, 4, 2)],   # 93G 635: 5p/20t -> 4p/18t
-  853:[(-3, -16, 2, 1, 1), (-10, -30, 2, 1, 2), (-10, -22, 1, 1, 2), (-12, -14, 3, 4, 2)],   # 93G 641: 6p/20t -> 4p/17t
 }
-# The chips (and any blood) the 93/94 layouts leave out get line 1 pieces of their own, 1 x 1 tiles on the grid from the
-# first such pixel, when they fit the 20 chars and 6 pieces with the crest (the crest goes first).
-FIXLAY={}
-for _fr in list(N93LAYOUT)+list(ORIGLAY):
+# Every other frame drawn from a picture: the original's split wherever our layout has more pieces or tiles than the
+# original frame, or leaves pixels out, and the original's split draws every pixel of the picture (2026-12-20). A frame
+# whose picture is bigger than the original's pieces keeps its own layout (cutaudit.py lists them: over_original).
+def ours_lost(fr):
+    """pixels frame fr's own layout leaves out: no piece of its layer (blood, chips, rink colours: Rb) or of the body
+    (Rc) covers them, or the templates have no colour for them"""
+    s=SRC[fr]; px,xo,yo=s[2]; L=LAY[s[1]]; gx,gy,sx,sy,Rc,nosh=L[:6]; Rb=L[6] if len(L)>6 else []
+    ly=layer_of(s[1]); lm=ly[0] if (ly and Rb) else {}
+    cc=set((tx+i,ty+j) for tx,ty,w,h in Rc for i in range(w) for j in range(h))
+    cb=set((tx+i,ty+j) for tx,ty,w,h in Rb for i in range(w) for j in range(h))
+    n=0
+    for y,x in zip(*np.nonzero(px!=0xFF)):
+        v=int(px[y,x]); t=((x+sx)//8,(y+sy)//8)
+        if v in lm: n+=t not in cb
+        elif tiles.LUTI[v] is None: n+=v==0x59
+        else: n+=t not in cc
+    return n
+ORIGLAY_AUTO=set()
+for _fr in range(1,857):
     _s=SRC.get(_fr)
-    if not _s or _s[0]!='pic' or _s[1][0]!='x93b' or LAY.get(_s[1]) is None: continue
-    _lay=list(fixed_layout(_fr)); FIXLAY[_fr]=_lay
-    _left=layer_left(_fr,_lay)
-    if not _left or not CHIPS_OK: continue
-    _x0=min(p[0] for p in _left); _y0=min(p[1] for p in _left)
-    _add=sorted({(_x0+(x-_x0)//8*8,_y0+(y-_y0)//8*8,1,1,1) for x,y in _left})
-    _cr=1 if np.isin(_s[2][0],CV).any() and crest_of(_fr) else 0
-    _nt=sum(q[2]*q[3] for q in _lay)+len(_add)+_cr; _np=len(_lay)+len(_add)+_cr
-    if _nt<=20 and _np<=6: _lay+=_add
-    else: print('frame',_fr,'no room for its %d chip tiles (%d tiles, %d pieces with them)'%(len(_add),_nt,_np))
+    if _fr==353 or _fr in ORIGLAY or not _s or _s[0]!='pic' or LAY.get(_s[1]) is None: continue
+    _o=orig_layout(_fr)
+    if not _o: continue
+    _L=LAY[_s[1]]; _R=_L[4]+(_L[6] if len(_L)>6 else [])
+    _over=len(_R)>len(_o) or sum(r[2]*r[3] for r in _R)>sum(q[2]*q[3] for q in _o)
+    _lost=ours_lost(_fr)
+    if not (_over or _lost): continue
+    if split_px(_fr,_o)[1]: continue
+    ORIGLAY[_fr]=_o; ORIGLAY_AUTO.add(_fr)
+def trim_layout(fr,lay):
+    """lay with each piece cut down to the 8 x 8 tiles its pixels use (the original's pieces can hold empty rows or
+    columns of tiles for our picture) and empty pieces left out: the same split, never more tiles, room for the crest"""
+    got,_=split_px(fr,lay); out=[]
+    for k,(X,Y,w,h,pl) in enumerate(lay):
+        pts=[(ax,ay) for _,_,kk,_,_,ax,ay in got if kk==k]
+        if not pts: continue
+        c0=min((ax-X)//8 for ax,_ in pts); c1=max((ax-X)//8 for ax,_ in pts); r0=min((ay-Y)//8 for _,ay in pts); r1=max((ay-Y)//8 for _,ay in pts)
+        out.append((X+c0*8,Y+r0*8,c1-c0+1,r1-r0+1,pl))
+    return out
+for _fr in list(ORIGLAY):
+    if SRC.get(_fr,('',))[0]=='pic' and LAY.get(SRC[_fr][1]) is not None:
+        _t=trim_layout(_fr,ORIGLAY[_fr])
+        if not split_px(_fr,_t)[1] and len(split_px(_fr,_t)[0])==len(split_px(_fr,ORIGLAY[_fr])[0]): ORIGLAY[_fr]=_t
+def full_layout(fr,maxt,maxp):
+    """our own layout of frame fr's whole picture (shadow and layer kept) in at most maxt tiles and maxp pieces, or None"""
+    s=SRC[fr]; px,xo,yo=s[2]; ly=layer_of(s[1]); lm=ly[0] if ly else {}
+    b=np.isin(px,list(lm)) if lm else np.zeros(px.shape,bool)
+    m=(px!=0xFF)&~b&np.array([tiles.LUTI[int(v)] is not None for v in px.flat]).reshape(px.shape); h,w=m.shape; best=None
+    for sy in range(8):
+        for sx in range(8):
+            H=(h+sy+7)//8; W=(w+sx+7)//8
+            gm=np.zeros((H*8,W*8),bool); gm[sy:sy+h,sx:sx+w]=m; gb=np.zeros_like(gm); gb[sy:sy+h,sx:sx+w]=b
+            tm=gm.reshape(H,8,W,8).any(axis=(1,3)); tb=gb.reshape(H,8,W,8).any(axis=(1,3))
+            for lam in (0.1,0.25,0.5,1.0,2.0,4.0,8.0):
+                for lb in ((0.25,1.0,4.0) if b.any() else (None,)):
+                    Rc=cover(tm,lam); Rb=cover(tb,lb) if lb else []
+                    k=(sum(r[2]*r[3] for r in Rc+Rb),len(Rc)+len(Rb))
+                    if k[0]<=maxt and k[1]<=maxp and (best is None or k<best[0]): best=(k,(sx,sy,Rc,Rb))
+    if best is None: return None
+    sx,sy,Rc,Rb=best[1]
+    return (-xo-sx,-yo-sy,sx,sy,Rc,False,Rb) if ly else (-xo-sx,-yo-sy,sx,sy,Rc,False)
+# The crest (our own piece, one more piece and one more char) where the original's split leaves it no room: two pieces
+# of one line that make an exact rectangle become one piece (same tiles); else our own layout of the whole picture with
+# no more pieces or tiles than the original's, if one leaves the crest room (2026-12-20)
+def merge_once(lay):
+    for i in range(len(lay)):
+        for j in range(i+1,len(lay)):
+            a,b=lay[i],lay[j]
+            if a[4]!=b[4]: continue
+            x0=min(a[0],b[0]); y0=min(a[1],b[1]); x1=max(a[0]+a[2]*8,b[0]+b[2]*8); y1=max(a[1]+a[3]*8,b[1]+b[3]*8)
+            if (x1-x0)%8 or (y1-y0)%8: continue
+            W,H=(x1-x0)//8,(y1-y0)//8
+            if W<=4 and H<=4 and W*H==a[2]*a[3]+b[2]*b[3]:
+                return [q for k,q in enumerate(lay) if k not in (i,j)]+[(x0,y0,W,H,a[4])]
+    return None
+CREST_OWN=set()
+for _fr in sorted(ORIGLAY):
+    _s=SRC.get(_fr)
+    if not _s or _s[0]!='pic' or LAY.get(_s[1]) is None or not np.isin(_s[2][0],CV).any(): continue
+    _lay=ORIGLAY[_fr]; _nt=sum(q[2]*q[3] for q in _lay)
+    if _nt<20 and len(_lay)<8: continue
+    if _nt<20:
+        _m=merge_once(_lay)
+        if _m and not split_px(_fr,_m)[1]: ORIGLAY[_fr]=_m; continue
+    _own=full_layout(_fr,min(19,_nt),min(7,len(_lay)))
+    if _own is not None and _fr not in REUSE:
+        LAY[_s[1]]=_own; del ORIGLAY[_fr]; ORIGLAY_AUTO.discard(_fr); CREST_OWN.add(_fr)
+    else: print('frame',_fr,'the original split uses all %d chars / %d pieces: no room for the crest'%(_nt,len(_lay)))
+FIXLAY={fr:ORIGLAY[fr] for fr in ORIGLAY}
 def origlay_entries(T,pool,fr):
-    s=SRC[fr]; px,xo,yo=s[2]
-    gx,gy,sx,sy,Rc,nosh=LAY[s[1]][:6]; Rb=LAY[s[1]][6] if len(LAY[s[1]])>6 else []; idx=T['lut'][px]
-    # (nosh: the layout was found without the shadow; its pixels inside the pieces are still drawn, 2026-12-20)
-    bl=np.zeros(idx.shape,np.uint8); lmap,lpal=layer_of(s[1]) or (BLOOD,0x2000)
-    for v,q in lmap.items(): bl[px==v]=q
-    if Rb: idx=np.where(bl>0,0,idx)
-    h,w=idx.shape
-    lay={}
-    for yy in range(h):
-        for xx in range(w):
-            v=int(idx[yy,xx]); b=int(bl[yy,xx]) if Rb else 0
-            if b: val,ln=b,1
-            elif v: val,ln=v,2
-            else: continue
-            ax,ay=xx-xo,yy-yo
-            for k,(x,y,wd,ht,pl) in enumerate(FIXLAY.get(fr,ORIGLAY[fr])):
-                if pl==ln and x<=ax<x+wd*8 and y<=ay<y+ht*8: lay[(k,ay-y,ax-x)]=val; break
+    """frame fr cut into its ORIGLAY pieces (the original's split): each piece a rectangle of the picture's pixels of its
+    palette line; pieces that end up empty are left out"""
+    s=SRC[fr]; px,xo,yo=s[2]; idx=T['lut'][px]; lay=ORIGLAY[fr]
+    got,_=split_px(fr,lay); cuts={}
+    for y,x,k,ln,slot,ax,ay in got:
+        X,Y,w,h,pl=lay[k]
+        c=cuts.setdefault(k,np.zeros((h*8,w*8),np.uint8)); c[ay-Y,ax-X]=slot if slot is not None else idx[y,x]
     sp=stock_pieces(fr) if fr<845 else []
     hi=(sp[0][3]&0x8000) if sp else 0
     out=[]
     cr=crest_of(fr)
     if cr: out.append((cr[0],cr[1],0xC000|cr[2],hi|0x4000))
-    for k,(x,y,wd,ht,pl) in enumerate(FIXLAY.get(fr,ORIGLAY[fr])):
-        if not any(kk==k for kk,_,_ in lay): continue
-        cut=np.zeros((ht*8,wd*8),np.uint8)
-        for (kk,ry,rx),val in lay.items():
-            if kk==k: cut[ry,rx]=val
+    for k,(x,y,wd,ht,pl) in enumerate(lay):
+        if k not in cuts or not cuts[k].any(): continue
+        cut=cuts[k]
         b=b''.join(tilebytes(cut[r*8:r*8+8,c*8:c*8+8]) for c in range(wd) for r in range(ht))
-        out.append((x,y,pool.put(b),hi|(0x2000 if pl==1 else 0x4000)|((wd-1)<<2)|(ht-1)))
+        out.append((x,y,pool.put(b),hi|(pl<<13)|((wd-1)<<2)|(ht-1)))
     return out
 
 def frame_entries(T,pool,fr):
     s=SRC[fr]
     if fr in ORIGLAY and s[0]=='pic' and LAY[s[1]] is not None: return origlay_entries(T,pool,fr)
-    if fr in N93LAYOUT and s[0]=='pic': return n93_entries(T,pool,fr)
     if fr==353 and s[0]=='pic': return gloves_entries(T,pool)
     if s[0]=='pic' and LAY[s[1]] is not None:
         px,xo,yo=s[2]; gx,gy,sx,sy,Rc,nosh=LAY[s[1]][:6]; Rb=LAY[s[1]][6] if len(LAY[s[1]])>6 else []; idx=T['lut'][px]

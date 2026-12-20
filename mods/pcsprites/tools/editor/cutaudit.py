@@ -7,6 +7,10 @@ back from its pieces and compared with its source picture pixel for pixel. Repor
   body_px_lost        other pixels the frame does not draw: no piece covers them, or the templates have no colour for
                       them (tiles.item_of: the PC's ice chips, colour 89)
   crest_not_drawn_px  the picture has crest pixels but the frame gets no crest piece (they show as plain jersey)
+  over_original       the frame has more pieces or more tiles than the original game's frame (NHL 94's, NHLPA 93's
+                      for its own frames; the crest piece not counted), with orig_pieces / orig_tiles: Abdul's rule is
+                      the original's split wherever it holds the whole picture (gen7.py ORIGLAY), so these are frames
+                      whose picture is bigger than the original's pieces
 Run it once per piece limit: MAXP=4 (the 1993-94 rosters) and MAXP=6 (league sets). Needs the pipeline's environment
 (PCS_WORK with pc95.pkl, PCS_ROSTERS, Extracted/ from your cartridge); writes no ROM data. A renderer that draws the PPV
 pictures whole loses nothing of this.
@@ -59,11 +63,16 @@ for fr in range(1, g['NFX']):
         r['body_px_lost'] = int((lost & ~shm).sum())
         r['body_values'] = sorted({int(v) for v in px[lost & ~shm]})
     if cm.any() and not crest: r['crest_not_drawn_px'] = int(cm.sum())
+    ol = g['orig_layout'](fr)
+    if ol:
+        op_, ot_ = len(ol), sum(q[2] * q[3] for q in ol)
+        r['orig_pieces'], r['orig_tiles'] = op_, ot_
+        if pieces > op_ or tiles - crest > ot_: r['over_original'] = True
     res.append(r)
     MASKS[fr] = (px, drawn, crest)
-bad = [r for r in res if len(r) > 4]
+bad = [r for r in res if any(k in r for k in ('shadow_px_lost', 'body_px_lost', 'crest_not_drawn_px'))]
 if os.environ.get('CUT_MASKS'):
     import pickle; pickle.dump(MASKS, open(os.environ['CUT_MASKS'], 'wb'))
 json.dump({'maxp': g['MAXP'], 'frames': res}, open(sys.argv[1], 'w'), indent=0)
 for r in bad: print(r)
-print('MAXP', g['MAXP'], 'frames', len(res), 'with pixels left out', len(bad))
+print('MAXP', g['MAXP'], 'frames', len(res), 'with pixels left out', len(bad), 'over the original', sum('over_original' in r for r in res))
