@@ -35,7 +35,7 @@ function catalog() {
         groups: mods.filter((m) => m.parent).map((m) => ({ name: m.name, title: m.title, section: m.section, mods: m.needs || [] })),
         hidden: mods.filter((m) => m.hidden).map((m) => m.name),
         credits: require('./credits.js').table(require('./credits.js').load()),   // (the Deluxe Edition title's pages for a build that knows its mods when it runs)
-        presets: lib.presets().map((p) => ({ name: p.name, title: p.title, ...(p.era ? { era: p.era } : {}), mods: p.mods || [], settings: p.settings || {} })),
+        presets: lib.presets().map((p) => ({ name: p.name, title: p.title, ...(p.era ? { era: p.era } : {}), mods: p.mods || [], ...(p.whenLeague ? { whenLeague: p.whenLeague } : {}), settings: p.settings || {} })),
     };
 }
 const text = () => JSON.stringify(catalog(), null, 2) + '\n';
