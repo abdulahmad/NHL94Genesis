@@ -27,6 +27,8 @@ listed pixel holds its `from` index (or black already; the build stops otherwise
 `output/obj/eyefix/Spritetiles.bin` and points `modsrc/graphics94.asm` at it. With `pcsprites` the players come from its
 templates (their eyes are the PC's own), so nothing changes there. Data only: no code, no ROM space, no VRAM, no CPU.
 
+In the Recommended preset (Abdul 2026-12-21: on by default; the Cartridge preset stays stock). With the PC sprites it shows only where the cartridge's frames are drawn.
+
 Build: `npm run mods -- eyefix` (with others: `npm run build -- --mods eyefix,glovefix ...`).
 
 The native port has the same row (Black eyes, NHL94Genesis-C-Port `mods/eyefix`), from this list.

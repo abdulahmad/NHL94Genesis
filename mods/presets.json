@@ -78,7 +78,8 @@
         "nose4webstickshots",
         "nose4webweightfix",
         "nose4webrocketpass",
-        "puckshadow"
+        "puckshadow",
+        "eyefix"
       ],
       "whenLeague": {
         "cartridge": [
