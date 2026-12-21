@@ -33,6 +33,12 @@ function fingerprint(set) {
     if (iso) full.update('iso ' + fs.statSync(iso).size + '\0');
     add(full, palfix);
     if (set !== '93-94' && rosters) for (const f of ['pcjerseys.csv', 'colours.csv', 'teams.csv', 'pcsprites.csv']) add(full, path.join(rosters, 'sets', set, f));
+    // the Genesis-only crests (base.py _romcrests) and the sizes that keep yoke line 1 medium (makeData.js: the line alone, so
+    // other rosters.ini changes don't remake the data)
+    if (rosters) add(full, path.join(rosters, 'romcrests.txt'));
+    const ini = set !== '93-94' && rosters ? path.join(rosters, 'sets', set, 'rosters.ini') : null;
+    full.update('yoke1 medium ' + (process.env.PCS_YOKE1_MEDIUM != null ? process.env.PCS_YOKE1_MEDIUM
+        : ini && fs.existsSync(ini) ? ((fs.readFileSync(ini, 'latin1').match(/^\s*rom_yoke1_medium\s*=\s*(.*)$/m) || [])[1] || '').trim() : '') + '\0');
     const others = anySeason(set) ? otherSets(rosters, set) : [];   // (other seasons' jerseys: base.py other_seasons reads these)
     full.update('any season ' + others.length + '\0');
     for (const o of others) for (const f of ['pcjerseys.csv', 'colours.csv', 'rosters.ini']) add(full, path.join(rosters, 'sets', o, f));

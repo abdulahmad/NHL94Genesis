@@ -86,20 +86,49 @@ for (const set of sets) {
         run(['group3.py'], env);
         run(['fallback2.py', '1.6'], env);
     }
-    if (!done || step5 || !fs.existsSync(path.join(out, 'pcsbanks.bin'))) env.PCS_NBASE = String(runRom(env, set));
+    // Yoke line 1 is light (tools/tdef.json) unless the league keeps it medium for a ROM size: rosters.ini rom_yoke1_medium,
+    // the sizes in MB (999 = unlimited; Studio's Fallbacks page writes it), PCS_YOKE1_MEDIUM for the 93-94 set. Those sizes
+    // are made from steps 2-3 run again with PCS_YOKE1=medium, in a work folder of their own (Abdul 2026-12-21)
+    const iniLeague = env.PCS_LEAGUE && path.join(env.PCS_LEAGUE, 'rosters.ini');
+    const medTxt = process.env.PCS_YOKE1_MEDIUM != null ? process.env.PCS_YOKE1_MEDIUM
+        : iniLeague && fs.existsSync(iniLeague) ? ((fs.readFileSync(iniLeague, 'latin1').match(/^\s*rom_yoke1_medium\s*=\s*(.*)$/m) || [])[1] || '') : '';
+    const medium = new Set(medTxt.split(/[\s,]+/).filter(Boolean).map(Number));
+    let workMed = null;
+    const envFor = (mb) => {
+        if (!medium.has(mb)) return env;
+        const wm = `${work}-yoke1medium`, menv = { ...env, PCS_WORK: wm, PCS_YOKE1: 'medium' };
+        if (!workMed) {
+            fs.mkdirSync(wm, { recursive: true });
+            if (!(done && ['groups4.pkl', 'fallback2_1.6.pkl'].every((f) => fs.existsSync(path.join(wm, f))))) {
+                // (the frames, the league's palettes and the layout caches as they are: only the groups change)
+                for (const f of fs.readdirSync(work)) {
+                    if (/^(groups4|fallback2_.*)\.pkl$/.test(f) || !fs.statSync(path.join(work, f)).isFile()) continue;
+                    fs.copyFileSync(path.join(work, f), path.join(wm, f));
+                }
+                run(['group3.py'], menv);
+                run(['fallback2.py', '1.6'], menv);
+            }
+            workMed = wm;
+        }
+        return menv;
+    };
+    if (medium.size) console.log(`pcs:data ${set}: yoke line 1 medium at ${[...medium].map((m) => (m === 999 ? 'unlimited' : m + ' MB')).join(', ')}`);
+    const mainMb = 4 + Number(env.PCS_EXTRA || process.env.PCS_EXTRA || 12) / 2;
+    if (!done || step5 || !fs.existsSync(path.join(out, 'pcsbanks.bin'))) env.PCS_NBASE = String(runRom({ ...envFor(mainMb), PCS_NBASE: env.PCS_NBASE }, set));
     writeStamp(out, set, base4 ? { base4 } : {});
     console.log(`pcs:data ${set}: output/pcs-${set}/`);
     if (base4) {
         // (the 4 MB file's base templates leave room under the pool limit: minsplit spends exactly that room on fewer
         // hardware sprites, docs/SPRITE-LAYOUT.md; a league set's 4 MB file is also near the 4 MB end: no extra tiles yet)
-        const nb4 = runRom({ ...env, PCS_NBASE: String(base4), PCS_EXTRA: '0', PCS_OUT: path.join(out, 'base4'),
+        const nb4 = runRom({ ...envFor(4), PCS_NBASE: String(base4), PCS_EXTRA: '0', PCS_OUT: path.join(out, 'base4'),
             PCS_MINSPLIT_TILES: process.env.PCS_MINSPLIT_TILES || (set === '93-94' ? 'auto' : '0') }, `${set} 4 MB file`);
         writeStamp(path.join(out, 'base4'), set, { base4: nb4 });
         console.log(`pcs:data ${set}: output/pcs-${set}/base4/ (${nb4} base templates, the 4 MB file)`);
     }
     for (const n of banks) {
         const o = path.join(out, `ssf${n}`);
-        run(['rom.py'], { ...env, PCS_EXTRA: n === 'max' ? '999' : String(n), PCS_OUT: o });
+        const benv = envFor(n === 'max' ? 999 : 4 + n / 2);
+        run(['rom.py'], { ...benv, PCS_EXTRA: n === 'max' ? '999' : String(n), PCS_OUT: o });
         writeStamp(o, set);
         console.log(`pcs:data ${set}: output/pcs-${set}/ssf${n}/ (${n === 'max' ? 'every template, the unlimited ROM' : `${n} SSF2 banks, a ${4 + n / 2} MB ROM`})`);
     }
