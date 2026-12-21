@@ -1,0 +1,8 @@
+{
+  "title": "Black eyes and mouths",
+  "code": "EYEFIX",
+  "section": "rink-players",
+  "source": "Our own (Abdul 2026-12-21: the stock sprites' eyes should be black)",
+  "about": "The cartridge paints its rink sprites' eyes and mouths in whatever colour the team's palette has there: the helmet or jersey's darkest shade (light grey or white on a white team, dark red on Chicago's away), and black on a few frames. This puts all of them in black: 355 pixels in 242 sprite tiles on 234 frames (pixels.txt). Only those pixels change, each checked to hold the cartridge's colour first; no tile pixel it changes is shown as anything else by another frame. Data only: no code, no ROM space, no VRAM, no CPU. With pcsprites it changes nothing (the players come from its templates).",
+  "prebuild": "eyeFix.js"
+}
