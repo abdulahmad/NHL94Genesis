@@ -711,9 +711,34 @@ if os.environ.get('PCS_MINSPLIT','1')!='0':
             lay=[tuple(q) for q in lay]
             if not split_px(fr,lay)[1]: ORIGLAY[fr]=lay; MINSPLIT.add(fr)
         return spent
+    def sprites_per_frame():
+        """hardware sprites per player frame drawn from a picture, the crest piece too (the average the cap is on)"""
+        n=k=0
+        for fr in range(1,857):
+            s_=SRC.get(fr)
+            if not s_ or s_[0]!='pic' or LAY.get(s_[1]) is None: continue
+            if fr==353: p_=len(GLOVES93)
+            elif fr in ORIGLAY: p_=len({kk for _,_,kk,*_ in split_px(fr,ORIGLAY[fr])[0]})
+            else: L=LAY[s_[1]]; p_=len(L[4])+len(L[6] if len(L)>6 else [])
+            n+=p_+(1 if crest_of(fr) else 0); k+=1
+        return n/k
     MINSPLIT_MAX=sum(max((t for k,t,_ in o),default=0)-_CUR0[fr][2] for fr,o in _opts.items())   # (more buys nothing)
-    _spent=apply_minsplit(0 if _BUDGET=='auto' else int(_BUDGET))
-    print('minsplit: %d frames get fewer pieces (%d extra tiles of %s)'%(len(MINSPLIT),_spent,_BUDGET))
+    # CEILING (Abdul 2026-12-21: "there should be a threshold on sprites per frame"): never more hardware sprites per frame
+    # on average than the original game (3.50, NHL 94's and NHLPA 93's own frames). A budget below what the ceiling needs
+    # is raised to it; if the base templates then do not fit the pool, rom.py stops with exit 3 and makeData makes the data
+    # again with one base template fewer. PCS_MAXSPF sets another ceiling.
+    MAXSPF=float(os.environ.get('PCS_MAXSPF','3.50'))
+    _floor=0
+    if (apply_minsplit(0),sprites_per_frame())[1]>MAXSPF:
+        lo,hi=1,MINSPLIT_MAX
+        while lo<hi:
+            mid=(lo+hi)//2; apply_minsplit(mid)
+            if sprites_per_frame()<=MAXSPF: hi=mid
+            else: lo=mid+1
+        _floor=lo
+    _spent=apply_minsplit(_floor if _BUDGET=='auto' else max(_floor,int(_BUDGET)))
+    print('minsplit: %d frames get fewer pieces (%d extra tiles of %s; the %.2f sprites a frame ceiling needs %d): %.2f sprites a frame'%(
+        len(MINSPLIT),_spent,_BUDGET,MAXSPF,_floor,sprites_per_frame()))
 def origlay_entries(T,pool,fr):
     """frame fr cut into its ORIGLAY pieces (the original's split): each piece a rectangle of the picture's pixels of its
     palette line; pieces that end up empty are left out"""
@@ -782,9 +807,9 @@ bp,btab=_base_pool()
 if 'apply_minsplit' in globals() and _BUDGET=='auto':
     # the most extra tiles that keep these base templates under the pool limit (bisection: each try lays the frames out
     # and builds the base tables again); the templates were picked first and are never dropped for it (Abdul 2026-12-21)
-    if len(bp.t)*32>POOLMAX: print('minsplit auto: %d base templates do not fit %.3f MB even with no extra tiles'%(len(base),POOLMAX/2**20))
+    if len(bp.t)*32>POOLMAX: pass
     else:
-        lo,hi,best=0,MINSPLIT_MAX,(0,bp,btab)
+        lo,hi,best=_floor,MINSPLIT_MAX,(_floor,bp,btab)
         while lo<hi and hi-lo>8:
             mid=(lo+hi+1)//2; apply_minsplit(mid)
             try: p_,t_=_base_pool()
@@ -794,6 +819,10 @@ if 'apply_minsplit' in globals() and _BUDGET=='auto':
         _spent=apply_minsplit(best[0]); bp,btab=_base_pool()
         print('minsplit auto: %d base templates, %d extra tiles (%d frames get fewer pieces), pool %.3f of %.3f MB'%(
             len(base),_spent,len(MINSPLIT),len(bp.t)*32/2**20,POOLMAX/2**20))
+if 'apply_minsplit' in globals() and len(bp.t)*32>POOLMAX:
+    # (the base templates do not fit with the extra tiles the sprites-per-frame ceiling needs: one template fewer)
+    print('minsplit: %d base templates need %.3f MB at %.2f sprites a frame (limit %.3f MB): make the data with one base '
+          'template fewer (makeData does that by itself)'%(len(base),len(bp.t)*32/2**20,MAXSPF,POOLMAX/2**20)); sys.exit(3)
 print('base pool %.3f MB (limit %.3f)'%(len(bp.t)*32/2**20,POOLMAX/2**20),'tables',len(btab[0]))
 open(f'{OUT}/pcspool.bin','wb').write(b''.join(bp.t)); open(f'{OUT}/pcsnum.inc','w').write(f'PcsNumBase\tequ\t{len(base)}\t\t\t\t\t;base templates (made by the data scripts)\nPcsNumTeams\tequ\t{len(TEAMS)}\t\t\t\t\t;teams in the jersey tables\nPcsTabHigh\tequ\t{int(os.environ.get("PCS_TABHIGH","0"))}\t\t\t\t\t;1 = the jersey tables past 2 MB with the pool (a league cartridge)\n')
 for k,t in enumerate(btab): open(f'{OUT}/pcstbl{k}.bin','wb').write(t)

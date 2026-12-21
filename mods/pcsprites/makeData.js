@@ -48,6 +48,18 @@ const run = (args, env) => {
     const r = spawnSync(py, args, { cwd: TOOLS, stdio: 'inherit', env: { ...process.env, ...env } });
     if (r.status !== 0) die(`${args[0]} failed (${r.error ? r.error.message : 'exit ' + r.status})`);
 };
+// rom.py exits 3 when its base templates do not fit the pool at the sprites-per-frame ceiling (docs/SPRITE-LAYOUT.md):
+// the data is made again with one base template fewer, never with more sprites per frame
+const runRom = (env, label) => {
+    for (let n = Number(env.PCS_NBASE); n >= 1; n--) {
+        console.log(`  ${py} rom.py (${label}: ${n} base templates)`);
+        const r = spawnSync(py, ['rom.py'], { cwd: TOOLS, stdio: 'inherit', env: { ...process.env, ...env, PCS_NBASE: String(n) } });
+        if (r.status === 0) return n;
+        if (r.status !== 3) die(`rom.py failed (${r.error ? r.error.message : 'exit ' + r.status})`);
+        console.log(`pcs:data: ${n} base templates do not fit at the sprites-per-frame ceiling: trying ${n - 1}`);
+    }
+    die('rom.py: not even one base template fits');
+};
 for (const set of sets) {
     const work = path.join(ROOT, 'output', `pcs-work-${set}`), out = path.join(ROOT, 'output', `pcs-${set}`);
     const env = { PCS_ROSTERS: rosters, ...(palfix ? { PCS_PALFIX: palfix } : {}), PCS_SET: set === '93-94' ? '93-94' : 'current', PCS_WORK: work, PCS_OUT: out };
@@ -74,16 +86,16 @@ for (const set of sets) {
         run(['group3.py'], env);
         run(['fallback2.py', '1.6'], env);
     }
-    if (!done || step5 || !fs.existsSync(path.join(out, 'pcsbanks.bin'))) run(['rom.py'], env);
+    if (!done || step5 || !fs.existsSync(path.join(out, 'pcsbanks.bin'))) env.PCS_NBASE = String(runRom(env, set));
     writeStamp(out, set, base4 ? { base4 } : {});
     console.log(`pcs:data ${set}: output/pcs-${set}/`);
     if (base4) {
         // (the 4 MB file's base templates leave room under the pool limit: minsplit spends exactly that room on fewer
         // hardware sprites, docs/SPRITE-LAYOUT.md; a league set's 4 MB file is also near the 4 MB end: no extra tiles yet)
-        run(['rom.py'], { ...env, PCS_NBASE: String(base4), PCS_EXTRA: '0', PCS_OUT: path.join(out, 'base4'),
-            PCS_MINSPLIT_TILES: process.env.PCS_MINSPLIT_TILES || (set === '93-94' ? 'auto' : '0') });
-        writeStamp(path.join(out, 'base4'), set, { base4 });
-        console.log(`pcs:data ${set}: output/pcs-${set}/base4/ (${base4} base templates, the 4 MB file)`);
+        const nb4 = runRom({ ...env, PCS_NBASE: String(base4), PCS_EXTRA: '0', PCS_OUT: path.join(out, 'base4'),
+            PCS_MINSPLIT_TILES: process.env.PCS_MINSPLIT_TILES || (set === '93-94' ? 'auto' : '0') }, `${set} 4 MB file`);
+        writeStamp(path.join(out, 'base4'), set, { base4: nb4 });
+        console.log(`pcs:data ${set}: output/pcs-${set}/base4/ (${nb4} base templates, the 4 MB file)`);
     }
     for (const n of banks) {
         const o = path.join(out, `ssf${n}`);
