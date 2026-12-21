@@ -78,7 +78,10 @@ for (const set of sets) {
     writeStamp(out, set, base4 ? { base4 } : {});
     console.log(`pcs:data ${set}: output/pcs-${set}/`);
     if (base4) {
-        run(['rom.py'], { ...env, PCS_NBASE: String(base4), PCS_EXTRA: '0', PCS_OUT: path.join(out, 'base4') });
+        // (the 4 MB file's base templates leave room under the pool limit: minsplit spends exactly that room on fewer
+        // hardware sprites, docs/SPRITE-LAYOUT.md; a league set's 4 MB file is also near the 4 MB end: no extra tiles yet)
+        run(['rom.py'], { ...env, PCS_NBASE: String(base4), PCS_EXTRA: '0', PCS_OUT: path.join(out, 'base4'),
+            PCS_MINSPLIT_TILES: process.env.PCS_MINSPLIT_TILES || (set === '93-94' ? 'auto' : '0') });
         writeStamp(path.join(out, 'base4'), set, { base4 });
         console.log(`pcs:data ${set}: output/pcs-${set}/base4/ (${base4} base templates, the 4 MB file)`);
     }

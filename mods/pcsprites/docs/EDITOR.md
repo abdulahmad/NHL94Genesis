@@ -67,12 +67,6 @@ The face-off close-up, the bench men, the anthem skater and the box men stop the
 
 ## Fewest hardware sprites (`minsplit.py`, 2026-12-21)
 
-Abdul 2026-12-20: optimize for hardware sprites, even unlike the original game, as long as no frame information is
-dropped. After the layouts above, gen7.py looks up each picture frame's exact fewest-pieces splits (every pixel in a piece
-of its own palette line, 20 chars, 8 pieces with the crest). Fewer pieces means bigger pieces holding empty tiles, and the
-base pool must stay under 1.875 MB, so a frame takes a split with fewer pieces and no more tiles for free, then the splits
-that save the most pieces per extra tile are taken until `PCS_MINSPLIT_TILES` extra tiles are spent (default 1000 for
-93-94; 0 for a league set, whose pool ends about 16 KB short of $300000). `PCS_MINSPLIT=0` turns it off.
-
-1993-94 rosters (cutaudit, one template's table): 2651 pieces / 9365 tiles before; 1778 / 10293 with 1000 (base pool
-1.56 -> 1.80 MB); the fewest possible is 1368 / 11544 (pool over 2 MB: does not fit). 0 pixels lost either way.
+The rules and how the pipeline keeps them: [SPRITE-LAYOUT.md](SPRITE-LAYOUT.md). In short: no pixel is ever dropped,
+the base templates' count comes first, and the pool room they leave buys splits with fewer pieces
+(`PCS_MINSPLIT_TILES=auto` for the 1993-94 4 MB file; 0 = only the free splits elsewhere; `PCS_MINSPLIT=0` = off).

@@ -637,14 +637,20 @@ for _fr in sorted(ORIGLAY):
 # has a crest. Fewer pieces usually means bigger pieces with empty tiles, and the base pool must stay under its limit
 # (1.875 MB, 16-bit tile numbers), so: every frame takes any split with fewer pieces and no more tiles (or room for a
 # crest it had none for); then the splits that save the most pieces per extra tile, until PCS_MINSPLIT_TILES extra tiles
-# (summed over the frames, one template's table) are spent. PCS_MINSPLIT=0 = off.
+# (summed over the frames, one template's table) are spent.
+# RULE (Abdul 2026-12-21, docs/SPRITE-LAYOUT.md): the number of base templates comes first, then fewest sprites. The
+# budget is not a fixed number: PCS_MINSPLIT_TILES=auto (the default for the 4 MB file's data, makeData --base4) spends
+# exactly the pool room the base templates leave under the pool limit (PCS_POOLMAX, default 1.875 MB) -- if a change makes
+# the templates bigger the budget shrinks by itself, and if one fewer template is chosen the freed room goes to fewer
+# sprites. Never drop a base template to buy fewer sprites. A number = that many extra tiles; 0 = only the free splits.
+# PCS_MINSPLIT=0 = off.
 MINSPLIT=set()
 if os.environ.get('PCS_MINSPLIT','1')!='0':
     import minsplit, hashlib, heapq
     _MC=paths.work('minsplit_v2.pkl'); _mcache=pickle.load(open(_MC,'rb')) if os.path.exists(_MC) else {}
-    # (default: 1000 for the 1993-94 rosters: base pool 1.56 -> 1.80 MB; a league set's pool ends ~16 KB short of $300000,
-    # so it takes only the splits that cost no tiles; 2026-12-21)
-    _BUDGET=int(os.environ.get('PCS_MINSPLIT_TILES','1000' if os.environ.get('PCS_SET','93-94')=='93-94' else '0'))
+    # (the data for builds with SSF2 banks and the league sets: 0, their pool must end below $300000 whatever mods the
+    # build has, and a league set's ends ~16 KB short of it; 2026-12-21)
+    _BUDGET=os.environ.get('PCS_MINSPLIT_TILES','0')
     def _cur_split(fr):
         s=SRC[fr]
         if fr in ORIGLAY:
@@ -681,25 +687,33 @@ if os.environ.get('PCS_MINSPLIT','1')!='0':
             sv=cp-k; c=t-ct; r=(c/sv if sv else -1e9+c)
             if best is None or (r,k)<best[:2]: best=(r,k,t,lay)
         return best
-    _spent=0; _h=[]
-    for _fr in _opts:
-        _b=_best_step(_fr)
-        if _b: heapq.heappush(_h,(_b[0],_fr))
-    while _h:
-        _r,_fr=heapq.heappop(_h); _b=_best_step(_fr)
-        if not _b: continue
-        if _b[0]!=_r: heapq.heappush(_h,(_b[0],_fr)); continue
-        _c=_b[2]-_cur[_fr][2]
-        if _c>0 and _spent+_c>_BUDGET: continue
-        _spent+=max(0,_c); _cur[_fr]=[_b[3],_b[1],_b[2]]
-        _n=_best_step(_fr)
-        if _n: heapq.heappush(_h,(_n[0],_fr))
-    for _fr,(_lay,_,_) in _cur.items():
-        if _lay is None: continue
-        _lay=[tuple(q) for q in _lay]
-        if not split_px(_fr,_lay)[1]: ORIGLAY[_fr]=_lay; MINSPLIT.add(_fr)
-    print('minsplit: %d frames get fewer pieces (%d extra tiles of %d)'%(len(MINSPLIT),_spent,_BUDGET))
-FIXLAY={fr:ORIGLAY[fr] for fr in ORIGLAY}
+    _CUR0={fr:list(v) for fr,v in _cur.items()}; _ORIG0=dict(ORIGLAY)
+    def apply_minsplit(budget):
+        """the splits for a budget of extra tiles (from the layouts before any minsplit): sets ORIGLAY, MINSPLIT; -> tiles spent"""
+        global _cur
+        _cur={fr:list(v) for fr,v in _CUR0.items()}; ORIGLAY.clear(); ORIGLAY.update(_ORIG0); MINSPLIT.clear()
+        CREST.clear(); del CMAPS[:]
+        spent=0; h=[]
+        for fr in _opts:
+            b_=_best_step(fr)
+            if b_: heapq.heappush(h,(b_[0],fr))
+        while h:
+            r,fr=heapq.heappop(h); b_=_best_step(fr)
+            if not b_: continue
+            if b_[0]!=r: heapq.heappush(h,(b_[0],fr)); continue
+            c=b_[2]-_cur[fr][2]
+            if c>0 and spent+c>budget: continue
+            spent+=max(0,c); _cur[fr]=[b_[3],b_[1],b_[2]]
+            n_=_best_step(fr)
+            if n_: heapq.heappush(h,(n_[0],fr))
+        for fr,(lay,_,_) in _cur.items():
+            if lay is None: continue
+            lay=[tuple(q) for q in lay]
+            if not split_px(fr,lay)[1]: ORIGLAY[fr]=lay; MINSPLIT.add(fr)
+        return spent
+    MINSPLIT_MAX=sum(max((t for k,t,_ in o),default=0)-_CUR0[fr][2] for fr,o in _opts.items())   # (more buys nothing)
+    _spent=apply_minsplit(0 if _BUDGET=='auto' else int(_BUDGET))
+    print('minsplit: %d frames get fewer pieces (%d extra tiles of %s)'%(len(MINSPLIT),_spent,_BUDGET))
 def origlay_entries(T,pool,fr):
     """frame fr cut into its ORIGLAY pieces (the original's split): each piece a rectangle of the picture's pixels of its
     palette line; pieces that end up empty are left out"""
@@ -761,8 +775,26 @@ def table(T,pool):
     off.append(b0+len(data))
     return b''.join(struct.pack('>H',o) for o in off[:NFX+1])+data
 # base: linear pool
-bp=Pool(1); btab=[table(T,bp) for T in TPL[:len(base)]]
-print('base pool %.3f MB (limit 1.875)'%(len(bp.t)*32/2**20),'tables',len(btab[0]))
+POOLMAX=float(os.environ.get('PCS_POOLMAX','1.875'))*2**20
+def _base_pool():
+    bp=Pool(1); return bp,[table(T,bp) for T in TPL[:len(base)]]
+bp,btab=_base_pool()
+if 'apply_minsplit' in globals() and _BUDGET=='auto':
+    # the most extra tiles that keep these base templates under the pool limit (bisection: each try lays the frames out
+    # and builds the base tables again); the templates were picked first and are never dropped for it (Abdul 2026-12-21)
+    if len(bp.t)*32>POOLMAX: print('minsplit auto: %d base templates do not fit %.3f MB even with no extra tiles'%(len(base),POOLMAX/2**20))
+    else:
+        lo,hi,best=0,MINSPLIT_MAX,(0,bp,btab)
+        while lo<hi and hi-lo>8:
+            mid=(lo+hi+1)//2; apply_minsplit(mid)
+            try: p_,t_=_base_pool()
+            except struct.error: p_=None                 # (past 64K tiles: the tile numbers overflow)
+            if p_ is not None and len(p_.t)*32<=POOLMAX: lo=mid; best=(mid,p_,t_)
+            else: hi=mid-1
+        _spent=apply_minsplit(best[0]); bp,btab=_base_pool()
+        print('minsplit auto: %d base templates, %d extra tiles (%d frames get fewer pieces), pool %.3f of %.3f MB'%(
+            len(base),_spent,len(MINSPLIT),len(bp.t)*32/2**20,POOLMAX/2**20))
+print('base pool %.3f MB (limit %.3f)'%(len(bp.t)*32/2**20,POOLMAX/2**20),'tables',len(btab[0]))
 open(f'{OUT}/pcspool.bin','wb').write(b''.join(bp.t)); open(f'{OUT}/pcsnum.inc','w').write(f'PcsNumBase\tequ\t{len(base)}\t\t\t\t\t;base templates (made by the data scripts)\nPcsNumTeams\tequ\t{len(TEAMS)}\t\t\t\t\t;teams in the jersey tables\nPcsTabHigh\tequ\t{int(os.environ.get("PCS_TABHIGH","0"))}\t\t\t\t\t;1 = the jersey tables past 2 MB with the pool (a league cartridge)\n')
 for k,t in enumerate(btab): open(f'{OUT}/pcstbl{k}.bin','wb').write(t)
 # ssf2 banks: "PCSB", bank word, table offset word (8), table, tiles (indices from the bank's start)
