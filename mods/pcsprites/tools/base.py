@@ -21,11 +21,12 @@ def unshade(c,k):
     return np.clip(c/k,0,255)
 def bases(j): return {v:unshade(j['col'][v],K[v]) for v in ZZ}
 d=json.load(open(paths.here('tdef.json')))
-# Yoke line 1 (0xA2) in the light shade (Abdul 2026-12-21: "yoke 1 should be the light color", NHL 95 PC paints it lit).
-# tdef.json gives every yoke line the medium so shared templates stay close; with every jersey on its own template (the
-# unlimited ROM, makeData.js --banks max) the light costs nothing (132 current jerseys: no level or colour count changes).
-# PCS_YOKE1=light turns it on; makeData.js sets it for the max data, in its own work folder.
-if os.environ.get('PCS_YOKE1') == 'light': d['M']['yolk1'][1] = ['light']
+# Yoke line 1 (0xA2) is the light shade, as NHL 95 PC paints it (tdef.json; Abdul 2026-12-21: "yoke 1 should be the light
+# color", every ROM size). On its own template a jersey pays nothing for it (132 current jerseys keep their level and colour
+# count); jerseys sharing a template match it a little worse (current set, 6 templates: mean fallback dE 5.65 -> 6.03).
+# PCS_YOKE1=medium gives it the medium again (as the other yoke lines): makeData.js sets it for the sizes a league's
+# rosters.ini rom_yoke1_medium names (Studio's Fallbacks page), in a work folder of their own.
+if os.environ.get('PCS_YOKE1') == 'medium': d['M']['yolk1'][1] = ['medium']
 LAY={tn:{p:[v for v in d['M'][p][0] if v in ZZ] for p in comps} for tn,comps in d['T']}
 _RC={}
 def _setdir(name):
