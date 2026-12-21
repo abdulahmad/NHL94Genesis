@@ -6,8 +6,9 @@
   BENCHUP      pcs-review.json, set benchup (benchup.py reads it; the piece key is the frame with '-' for ':')
   GOALIE       pcs-review.json, set goalie (benchGoalie.js reads it)
   BACKPORT     EA-NHL-Tools NHL-exclusive-sprites-PC-colors/pc_to_genesis_backport/idx/pc_<n>_g94idx.png
-  PC95, G94    not written: NHL 95 PC's own pictures and the cartridge's frames have no edit layer yet; their edits are
-               listed so they can be turned into a mod
+  PC95         pcs-review.json, set PC95 (common.py applies it to NHL 95 PC's pictures for everything made from them)
+  G94          not written: the cartridge's frames have no edit layer yet; their edits are listed so they can be turned
+               into a mod
 
 Each change [x, y, old, new] is applied only where the pixel still holds old (a file changed since the page was built
 is reported, not overwritten). Without --write nothing is written: it says what would change. Paths as in paths.py
@@ -51,20 +52,29 @@ for bank, f in BANKF.items():
     report.append(f'{bank}: {len(BY[bank])} pictures, {tot[0]} pixels changed, {tot[1]} not matching -> {f}')
     if A.write: open(f, 'wb').write(new)
 
+FACEK = (0x85, 0x86, 0x49, 0x87, 0x8C)                 # (the face's shades in the page: build_editor.py FACEK)
 if 'FACEOFF' in BY:
     mf = os.path.join(T, 'faceoff-map.json'); M = json.load(open(mf)); tot = [0, 0]
+    ff = os.path.join(T, 'faceoff-face.json'); FF = json.load(open(ff))
     for e in BY['FACEOFF']:
         fr = str(e['frame']); L = {(x, y): v for x, y, v in M['frames'][fr]}
+        FK = {(x, y): k for x, y, k in FF['frames'][fr]}; FK0 = dict(FK)
         for x, y, o, v in e['changes']:
             q = (x + e['frame_x0'], y + e['frame_y0'])
+            if q in FK:                                # a face pixel (faceoff-face.json): a face shade stays one
+                if FACEK[FK[q]] != o: tot[1] += 1; continue
+                if v in FACEK: FK[q] = FACEK.index(v); tot[0] += 1; continue
+                del FK[q]                              # (another colour: the map's, and the native face leaves it)
+                o = L.get(q, o)
             # (a pixel the map leaves out shows its cartridge colour's PC number in the page: old matches then too)
             if q not in L or L[q] == o: L[q] = v; tot[0] += 1
             else: tot[1] += 1
         M['frames'][fr] = [[x, y, v] for (x, y), v in sorted(L.items())]
+        if FK != FK0: FF['frames'][fr] = [[x, y, k] for (x, y), k in sorted(FK.items())]; FF['_changed'] = 1
     report.append(f'FACEOFF: {len(BY["FACEOFF"])} frames, {tot[0]} pixels changed, {tot[1]} not matching -> {mf}')
-    if A.write: json.dump(M, open(mf, 'w'), separators=(',', ':'))
+    if A.write: json.dump(M, open(mf, 'w'), separators=(',', ':')); FF.pop('_changed', 0) and json.dump(FF, open(ff, 'w'), separators=(',', ':'))
 
-rv = {'BENCHUP': 'benchup', 'GOALIE': 'goalie'}
+rv = {'BENCHUP': 'benchup', 'GOALIE': 'goalie', 'PC95': 'PC95'}
 if any(k in BY for k in rv):
     import review
     rf = review.FILE; R = json.load(open(rf)) if os.path.exists(rf) else {'format': 'pcs-review', 'version': 1, 'sets': {}}
@@ -72,7 +82,7 @@ if any(k in BY for k in rv):
         for e in BY.get(bank, []):
             key = str(e['frame']).replace('-', ':') if bank == 'BENCHUP' else str(e['frame'])
             it = R['sets'].setdefault(sk, {}).setdefault(key, {'status': '', 'note': '', 'edits': {}})
-            for x, y, o, v in e['changes']: it['edits']['%d,%d' % (x, y)] = None if v == 255 and bank == 'GOALIE' else v
+            for x, y, o, v in e['changes']: it['edits']['%d,%d' % (x, y)] = None if v == 255 and bank in ('GOALIE', 'PC95') else v
         if BY.get(bank): report.append(f'{bank}: {len(BY[bank])} pictures -> {rf} (set {sk})')
     if A.write: json.dump(R, open(rf, 'w'), indent=1)
 
@@ -86,7 +96,7 @@ if 'BACKPORT' in BY:
         if A.write: n = Image.fromarray(out, 'P'); n.putpalette(im.getpalette()); n.save(f)
     report.append(f'BACKPORT: {len(BY["BACKPORT"])} pictures, {tot[0]} pixels changed, {tot[1]} not matching -> {d}')
 
-for bank in ('PC95', 'G94'):
+for bank in ('G94',):
     if bank in BY:
         report.append(f'{bank}: {len(BY[bank])} pictures edited ({sum(len(e["changes"]) for e in BY[bank])} pixels): not written, no edit layer yet: '
                       + ', '.join(str(e['frame']) for e in BY[bank]))

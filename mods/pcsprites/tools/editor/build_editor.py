@@ -60,7 +60,7 @@ def anim_of(names):
     return (n[0][3:] if n and n[0][:3] in ('SPA', 'SPF') else (n[0] if n else '')), ' '.join(n)
 
 # ---- NHL 95 PC (your disc) and the cartridge
-D = pickle.load(open(paths.work('pc95.pkl'), 'rb'))
+import common; D = common.D                                  # (with pcs-review.json's PC95 edits: common.py)
 PCF = D['frames']                                           # PC number (from 0) -> (picture, xoff, yoff)
 def pc_frame(fr):                                           # (gen.py: the PC picture the ROM draws for cartridge frame fr)
     if fr < 1 or fr > 657 or 353 <= fr < 377 or fr in (381, 382): return -1
@@ -129,6 +129,10 @@ for it in BASE['items']:
 TB, FR = cartgfx.anim('FaceOff.anim')
 MAP = json.load(open(os.path.join(T, 'faceoff-map.json')))['frames']
 _SKIN = {6: 0x85, 7: 0x87}
+# the face as the native port draws it (version D, faceoff-face.json: NHL 95 PC's own face shading, Abdul 2026-12-13; the
+# cartridge keeps its two shades): k 0 light 85h, 1 mid 86h, 2 neck 49h (88h's colour; 88h is the stick here), 3 jaw 87h, 4 eye 8Ch
+FACEK = (0x85, 0x86, 0x49, 0x87, 0x8C)
+FACE = json.load(open(os.path.join(T, 'faceoff-face.json')))['frames']
 for f in range(1, 7):
     cart = cartgfx.draw(FR[f], TB); lbl = {(x, y): v for x, y, v in MAP[str(f)]}
     blade = [(x, y) for (x, y), v in cart.items() if v == 14]; yb = max(y for x, y in blade)
@@ -143,18 +147,19 @@ for f in range(1, 7):
         elif v == 15: c = 88
         else: c = 0x00
         px[y - y0, x - x0] = c
+    for x, y, k in FACE[str(f)]: px[y - y0, x - x0] = FACEK[k]
     g = {(x, y): 32 + v for (x, y), v in cart.items()}
     add(set='ours', bank='FACEOFF', frame=f, kind='player', category='face-off', anim='face-off close-up %d (%s)' % (f, 'front' if f <= 3 else 'back'),
         w=int(px.shape[1]), h=int(px.shape[0]), d=b64(px), ax=-x0, ay=-y0, gen=cart_pic(g), genPlat='gen', genLabel='Cartridge close-up frame %d' % f,
-        fx0=int(x0), fy0=int(y0), sink='faceoff-map.json (fo7.py: ROM pcsfaceoff + native port)')
+        fx0=int(x0), fy0=int(y0), sink='faceoff-map.json + faceoff-face.json (the face, version D: native port; the cartridge keeps its 2 face shades)')
 CROWD = cartgfx.anim('Crowd.anim')
-for num, (px, xo, yo) in sorted(ppv.load(os.path.join(paths.GAPS, 'XBOX.PPV'), review=False).items()):
+for num, (px, xo, yo) in sorted(ppv.load(os.path.join(paths.GAPS, 'XBOX.PPV'), review=True).items()):
     g = None
     if num in CROWD[1]: g = cart_pic({k: 32 + v for k, v in cartgfx.draw(CROWD[1][num], CROWD[0]).items()})
     add(set='ours', bank='XBOX', frame=num, kind='player', category='penalty box', anim='box man %d' % num, w=int(px.shape[1]), h=int(px.shape[0]),
         d=b64(px), ax=int(xo), ay=int(yo), gen=g, genPlat='gen', genLabel='Cartridge crowd frame %d' % num, sink='XBOX.PPV (C port mods/pc-sprite-gaps)')
 import benchup
-tiles, frames = benchup.load(); pcp = benchup.pc_pieces(tiles, frames, review=False)
+tiles, frames = benchup.load(); pcp = benchup.pc_pieces(tiles, frames, review=True)   # (as the files hold them now: pcs-review.json's changes in)
 for k, m in pcp.items():
     t, at = map(int, k.split(':')); ref = benchup.piece_img(tiles, t, at)
     g = np.where(ref > 0, 32 + ref, 255).astype(np.uint8)
@@ -167,6 +172,8 @@ rows = re.findall(r"'([^']*)'", gs); gp = np.full((len(rows), 16), 255, np.uint8
 for y, r in enumerate(rows):
     for x, v in enumerate(r.split()):
         if v != '..': gp[y, x] = int(v, 16)
+import review                                               # (benchGoalie.js applies pcs-review.json set goalie A the same way)
+for x, y, v in review.edits('goalie', 'A'): gp[y, x] = 255 if v is None else v
 add(set='ours', bank='GOALIE', frame='A', kind='goalie', category='bench', anim='backup goalie on the bench, pose A', w=16, h=len(rows),
     d=b64(gp), ax=8, ay=len(rows) - 1, sink='pcs-review.json set goalie (mods/benchstaff/benchGoalie.js)')
 
@@ -207,6 +214,9 @@ SETS = [dict(k='expanded', n='Expanded (X94G / X93G / XGAP)'), dict(k='ours', n=
         dict(k='pc', n="NHL 95 PC (EA's)"), dict(k='backport', n='Backports (PC poses in cartridge colours)'),
         dict(k='genesis', n='Cartridge frames')]
 DATA = {k: v for k, v in BASE.items() if k not in ('items', 'banks', 'counts')}
+# the skin's names (Abdul 2026-12-20: a Skin section; 140 is the eyes: 1-2 px a frame on the face in NHL 95 PC's pictures, 385
+# frames, never a shadow; 73 is the neck's shade, 88h's colour, 932 px)
+DATA['zones'] = dict(DATA['zones'], **{'133': 'Skin Light', '134': 'Skin Medium', '135': 'Skin Dark', '73': 'Skin Neck Shade', '140': 'Eyes'})
 DATA.update(items=items, banks=banks_meta, sets=SETS, counts={s['k']: sum(1 for i in items if i['set'] == s['k']) for s in SETS},
             tool='sprite-editor', defaultApproved=BASE.get('defaultApproved', []))
 page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'template.html')).read()

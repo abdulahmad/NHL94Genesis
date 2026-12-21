@@ -4,14 +4,21 @@ Every frame gen7.py draws from a picture (NHL 95 PC, X94G, X93G, XGAP) is built 
 get it (gen7.py's own frame_entries: its layout, the 93/94 piece layouts, the blood and rink layers, the crest piece), drawn
 back from its pieces and compared with its source picture pixel for pixel. Reported per frame:
   shadow_px_lost      ice shadow pixels left out (the layout did not fit 20 chars / MAXP pieces with them: 'noshadow')
-  body_px_lost        other pixels no piece covers (e.g. the PC's ice chips, colour 89, on the 93 injury layouts)
+  body_px_lost        other pixels the frame does not draw: no piece covers them, or the templates have no colour for
+                      them (tiles.item_of: the PC's ice chips, colour 89)
   crest_not_drawn_px  the picture has crest pixels but the frame gets no crest piece (they show as plain jersey)
+  over_original       the frame has more pieces or more tiles than the original game's frame (NHL 94's, NHLPA 93's
+                      for its own frames; the crest piece not counted), with orig_pieces / orig_tiles: Abdul's rule is
+                      the original's split wherever it holds the whole picture (gen7.py ORIGLAY), so these are frames
+                      whose picture is bigger than the original's pieces
 Run it once per piece limit: MAXP=4 (the 1993-94 rosters) and MAXP=6 (league sets). Needs the pipeline's environment
 (PCS_WORK with pc95.pkl, PCS_ROSTERS, Extracted/ from your cartridge); writes no ROM data. A renderer that draws the PPV
 pictures whole loses nothing of this.
 """
 import os, sys, json
-T = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, T)
+T = os.environ.get('CUT_TOOLS') or os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, T)
+# (CUT_TOOLS: another checkout's tools folder, to audit its gen7.py; CUT_MASKS: also pickle each frame's picture, drawn
+# pixels and crest for contact sheets)
 full = open(os.path.join(T, 'gen7.py')).read()
 top = full.split('# ---- templates')[0].replace("pickle.dump(LAY,open(LC,'wb'))", "")    # (layouts only: no template, no output)
 mid = 'SZ=lambda' + full.split('\nSZ=lambda', 1)[1].split('\ndef table(')[0]          # (Pool, crest_of, the layouts, frame_entries)
@@ -20,11 +27,12 @@ exec(compile(top, 'gen7.py', 'exec'), g)
 g['CV'] = [v for v in range(0xC0, 0xF5) if (v & 15) < 5]
 exec(compile(mid, 'gen7.py', 'exec'), g)
 np = g['np']; SRC = g['SRC']; SH = g['SH']; CV = g['CV']; SZ = g['SZ']
-lut = np.ones(256, np.uint8); lut[255] = 0
+import tiles                                               # (which colour numbers the templates leave clear: tiles.item_of)
+lut = np.array([0 if tiles.LUTI[v] is None else 1 for v in range(256)], np.uint8)
 for v in SH: lut[v] = 15                                   # (a stand-in template: drawn 1, shadow 15, clear 0)
 TPL = {'lut': lut, 'remap': list(range(16))}
 pool = g['Pool'](1)
-res = []
+res = []; MASKS = {}
 for fr in range(1, g['NFX']):
     s = SRC[fr]
     if s[0] != 'pic': continue
@@ -55,8 +63,16 @@ for fr in range(1, g['NFX']):
         r['body_px_lost'] = int((lost & ~shm).sum())
         r['body_values'] = sorted({int(v) for v in px[lost & ~shm]})
     if cm.any() and not crest: r['crest_not_drawn_px'] = int(cm.sum())
+    ol = g['orig_layout'](fr)
+    if ol:
+        op_, ot_ = len(ol), sum(q[2] * q[3] for q in ol)
+        r['orig_pieces'], r['orig_tiles'] = op_, ot_
+        if pieces > op_ or tiles - crest > ot_: r['over_original'] = True
     res.append(r)
-bad = [r for r in res if len(r) > 4]
+    MASKS[fr] = (px, drawn, crest)
+bad = [r for r in res if any(k in r for k in ('shadow_px_lost', 'body_px_lost', 'crest_not_drawn_px'))]
+if os.environ.get('CUT_MASKS'):
+    import pickle; pickle.dump(MASKS, open(os.environ['CUT_MASKS'], 'wb'))
 json.dump({'maxp': g['MAXP'], 'frames': res}, open(sys.argv[1], 'w'), indent=0)
 for r in bad: print(r)
-print('MAXP', g['MAXP'], 'frames', len(res), 'with pixels left out', len(bad))
+print('MAXP', g['MAXP'], 'frames', len(res), 'with pixels left out', len(bad), 'over the original', sum('over_original' in r for r in res))
