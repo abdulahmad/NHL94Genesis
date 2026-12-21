@@ -631,6 +631,74 @@ for _fr in sorted(ORIGLAY):
     if _own is not None and _fr not in REUSE:
         LAY[_s[1]]=_own; del ORIGLAY[_fr]; ORIGLAY_AUTO.discard(_fr); CREST_OWN.add(_fr)
     else: print('frame',_fr,'the original split uses all %d chars / %d pieces: no room for the crest'%(_nt,len(_lay)))
+# Fewest hardware sprites (Abdul 2026-12-20: "optimize for the hardware sprites... as long as we aren't dropping any frame
+# information"): a frame drawn from a picture can get a split with fewer pieces that still draws every pixel in a piece
+# of its own palette line (minsplit.py, exact search), in 20 chars and 8 pieces with the crest piece where the picture
+# has a crest. Fewer pieces usually means bigger pieces with empty tiles, and the base pool must stay under its limit
+# (1.875 MB, 16-bit tile numbers), so: every frame takes any split with fewer pieces and no more tiles (or room for a
+# crest it had none for); then the splits that save the most pieces per extra tile, until PCS_MINSPLIT_TILES extra tiles
+# (summed over the frames, one template's table) are spent. PCS_MINSPLIT=0 = off.
+MINSPLIT=set()
+if os.environ.get('PCS_MINSPLIT','1')!='0':
+    import minsplit, hashlib, heapq
+    _MC=paths.work('minsplit_v2.pkl'); _mcache=pickle.load(open(_MC,'rb')) if os.path.exists(_MC) else {}
+    # (default: 1000 for the 1993-94 rosters: base pool 1.56 -> 1.80 MB; a league set's pool ends ~16 KB short of $300000,
+    # so it takes only the splits that cost no tiles; 2026-12-21)
+    _BUDGET=int(os.environ.get('PCS_MINSPLIT_TILES','1000' if os.environ.get('PCS_SET','93-94')=='93-94' else '0'))
+    def _cur_split(fr):
+        s=SRC[fr]
+        if fr in ORIGLAY:
+            used={k for _,_,k,*_ in split_px(fr,ORIGLAY[fr])[0]}; lay=[q for k,q in enumerate(ORIGLAY[fr]) if k in used]
+            return len(lay),sum(q[2]*q[3] for q in lay)
+        L=LAY[s[1]]; R=L[4]+(L[6] if len(L)>6 else [])
+        return len(R),sum(r[2]*r[3] for r in R)
+    _opts={}; _cur={}
+    for _fr in range(1,NFX):
+        _s=SRC.get(_fr)
+        if _fr==353 or not _s or _s[0]!='pic' or LAY.get(_s[1]) is None: continue
+        _px,_xo,_yo=_s[2]; _pts={}
+        for _y,_x in zip(*np.nonzero(_px!=0xFF)):
+            _l=px_lines(_fr,int(_px[_y,_x]))
+            if _l: _pts.setdefault(_l[0][0],[]).append((int(_x)-_xo,int(_y)-_yo))
+        _hasc=bool(np.isin(_px,CV).any()); _cp,_ct=_cur_split(_fr); _curc=_hasc and _ct<20 and _cp<8
+        _key=hashlib.sha1(repr(sorted((k,sorted(v)) for k,v in _pts.items())).encode()+bytes([_hasc])).hexdigest()
+        if _key not in _mcache:
+            _f=minsplit.min_front(_pts,19,7) if _hasc else {}
+            _mcache[_key]=(_f,True) if _f else (minsplit.min_front(_pts,20,8),False)
+        _f,_crest=_mcache[_key]
+        if _crest and not _curc and _f:        # room for the crest: the fewest tiles first (pieces after)
+            _k=min(_f,key=lambda k:(_f[k][0],k)); _f={k:v for k,v in _f.items() if k<=_k}
+            _cp,_ct=_k,_f[_k][0]; _cur[_fr]=[_f[_k][1]]
+        elif _crest!=_curc: continue
+        _o=sorted((k,t,lay) for k,(t,lay) in _f.items() if k<_cp or (k==_cp and t<_ct))
+        if _o: _opts[_fr]=_o
+        _cur.setdefault(_fr,[None]); _cur[_fr]=[_cur[_fr][0],_cp,_ct]
+    pickle.dump(_mcache,open(_MC,'wb'))
+    def _best_step(fr):
+        _,cp,ct=_cur[fr]; best=None
+        for k,t,lay in _opts.get(fr,()):
+            if k>cp or (k==cp and t>=ct): continue
+            sv=cp-k; c=t-ct; r=(c/sv if sv else -1e9+c)
+            if best is None or (r,k)<best[:2]: best=(r,k,t,lay)
+        return best
+    _spent=0; _h=[]
+    for _fr in _opts:
+        _b=_best_step(_fr)
+        if _b: heapq.heappush(_h,(_b[0],_fr))
+    while _h:
+        _r,_fr=heapq.heappop(_h); _b=_best_step(_fr)
+        if not _b: continue
+        if _b[0]!=_r: heapq.heappush(_h,(_b[0],_fr)); continue
+        _c=_b[2]-_cur[_fr][2]
+        if _c>0 and _spent+_c>_BUDGET: continue
+        _spent+=max(0,_c); _cur[_fr]=[_b[3],_b[1],_b[2]]
+        _n=_best_step(_fr)
+        if _n: heapq.heappush(_h,(_n[0],_fr))
+    for _fr,(_lay,_,_) in _cur.items():
+        if _lay is None: continue
+        _lay=[tuple(q) for q in _lay]
+        if not split_px(_fr,_lay)[1]: ORIGLAY[_fr]=_lay; MINSPLIT.add(_fr)
+    print('minsplit: %d frames get fewer pieces (%d extra tiles of %d)'%(len(MINSPLIT),_spent,_BUDGET))
 FIXLAY={fr:ORIGLAY[fr] for fr in ORIGLAY}
 def origlay_entries(T,pool,fr):
     """frame fr cut into its ORIGLAY pieces (the original's split): each piece a rectangle of the picture's pixels of its
