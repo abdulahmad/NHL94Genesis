@@ -826,6 +826,22 @@ if 'apply_minsplit' in globals() and len(bp.t)*32>POOLMAX:
 print('base pool %.3f MB (limit %.3f)'%(len(bp.t)*32/2**20,POOLMAX/2**20),'tables',len(btab[0]))
 open(f'{OUT}/pcspool.bin','wb').write(b''.join(bp.t)); open(f'{OUT}/pcsnum.inc','w').write(f'PcsNumBase\tequ\t{len(base)}\t\t\t\t\t;base templates (made by the data scripts)\nPcsNumTeams\tequ\t{len(TEAMS)}\t\t\t\t\t;teams in the jersey tables\nPcsTabHigh\tequ\t{int(os.environ.get("PCS_TABHIGH","0"))}\t\t\t\t\t;1 = the jersey tables past 2 MB with the pool (a league cartridge)\n')
 for k,t in enumerate(btab): open(f'{OUT}/pcstbl{k}.bin','wb').write(t)
+# pcsfrpc.bin (native port and NHL Classic only, never in a ROM: Abdul 2026-12-21 "native port should definitely default to full
+# color rendering for everything"): each frame's NHL 95 PC picture as the templates were cut from it, so the native port can draw
+# every jersey pixel in the jersey's own NHL 95 PC colour (pcsfocol.bin) where the template merged it into one of its 16 slots.
+# 'PCFR', word frames (NFX), then NFX+1 longs: each frame's record from the file's start (frame 0 none), each record: word xo,
+# word yo (the picture's pixel at the frame's hotspot), word w, word h, w*h bytes NHL 95 PC colour numbers (0xFF clear);
+# w = h = 0 for a frame the templates keep stock (the referee, the crowd's men)
+_fr=[b'']
+for _f in range(1,NFX):
+    _s=SRC.get(_f,('stock',))
+    if _s[0]!='pic': _fr.append(struct.pack('>hhHH',0,0,0,0)); continue
+    _px,_xo,_yo=_s[2]; _px=np.asarray(_px,np.uint8); _h,_w=_px.shape
+    _fr.append(struct.pack('>hhHH',int(_xo),int(_yo),_w,_h)+_px.tobytes())
+_b0=6+(NFX+1)*4; _off=[]; _o=_b0
+for _r in _fr: _off.append(_o); _o+=len(_r)
+_off.append(_o)
+open(f'{OUT}/pcsfrpc.bin','wb').write(b'PCFR'+struct.pack('>H',NFX)+b''.join(struct.pack('>I',o) for o in _off)+b''.join(_fr))
 # ssf2 banks: "PCSB", bank word, table offset word (8), table, tiles (indices from the bank's start)
 banks=[]
 for n,T in enumerate(TPL[len(base):]):
