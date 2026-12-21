@@ -1,5 +1,7 @@
 # pcsprites data pipeline: from NHL 95 PC's pictures to `output/pcs/`
 
+The frame layouts follow [SPRITE-LAYOUT.md](SPRITE-LAYOUT.md) (the owner's rules: no pixel dropped, base templates first, then the fewest hardware sprites with the room left; `--base4` data uses `PCS_MINSPLIT_TILES=auto`).
+
 The `pcsprites` mod draws the players with NHL 95 PC's pictures on a real Genesis. Its build reads the data in
 `output/pcs/`, which the scripts in [../tools/](../tools/) make. This page gives each step in order, with its command,
 what it reads and what it writes, so anyone (or their agent) can make the data again or change how it is made. The

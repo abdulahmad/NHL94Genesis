@@ -64,3 +64,9 @@ out a shadow or chip pixel; 344 frames use the original split; 96 stay over the 
 than the original's pieces (the original split would cut pixels); frame 856 has no room for its crest (the original
 split fills all 20 chars). Before: ice shadow cut on 197, 330, 626, 743, 747, 751; chips cut on 373, 376, 846-856.
 The face-off close-up, the bench men, the anthem skater and the box men stop the build rather than drop pixels.
+
+## Fewest hardware sprites (`minsplit.py`, 2026-12-21)
+
+The rules and how the pipeline keeps them: [SPRITE-LAYOUT.md](SPRITE-LAYOUT.md). In short: no pixel is ever dropped,
+the base templates' count comes first, and the pool room they leave buys splits with fewer pieces
+(`PCS_MINSPLIT_TILES=auto` for the 1993-94 4 MB file; 0 = only the free splits elsewhere; `PCS_MINSPLIT=0` = off).

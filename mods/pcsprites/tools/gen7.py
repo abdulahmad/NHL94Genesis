@@ -631,7 +631,114 @@ for _fr in sorted(ORIGLAY):
     if _own is not None and _fr not in REUSE:
         LAY[_s[1]]=_own; del ORIGLAY[_fr]; ORIGLAY_AUTO.discard(_fr); CREST_OWN.add(_fr)
     else: print('frame',_fr,'the original split uses all %d chars / %d pieces: no room for the crest'%(_nt,len(_lay)))
-FIXLAY={fr:ORIGLAY[fr] for fr in ORIGLAY}
+# Fewest hardware sprites (Abdul 2026-12-20: "optimize for the hardware sprites... as long as we aren't dropping any frame
+# information"): a frame drawn from a picture can get a split with fewer pieces that still draws every pixel in a piece
+# of its own palette line (minsplit.py, exact search), in 20 chars and 8 pieces with the crest piece where the picture
+# has a crest. Fewer pieces usually means bigger pieces with empty tiles, and the base pool must stay under its limit
+# (1.875 MB, 16-bit tile numbers), so: every frame takes any split with fewer pieces and no more tiles (or room for a
+# crest it had none for); then the splits that save the most pieces per extra tile, until PCS_MINSPLIT_TILES extra tiles
+# (summed over the frames, one template's table) are spent.
+# RULE (Abdul 2026-12-21, docs/SPRITE-LAYOUT.md): the number of base templates comes first, then fewest sprites. The
+# budget is not a fixed number: PCS_MINSPLIT_TILES=auto (the default for the 4 MB file's data, makeData --base4) spends
+# exactly the pool room the base templates leave under the pool limit (PCS_POOLMAX, default 1.875 MB) -- if a change makes
+# the templates bigger the budget shrinks by itself, and if one fewer template is chosen the freed room goes to fewer
+# sprites. Never drop a base template to buy fewer sprites. A number = that many extra tiles; 0 = only the free splits.
+# PCS_MINSPLIT=0 = off.
+MINSPLIT=set()
+if os.environ.get('PCS_MINSPLIT','1')!='0':
+    import minsplit, hashlib, heapq
+    _MC=paths.work('minsplit_v2.pkl'); _mcache=pickle.load(open(_MC,'rb')) if os.path.exists(_MC) else {}
+    # (the data for builds with SSF2 banks and the league sets: 0, their pool must end below $300000 whatever mods the
+    # build has, and a league set's ends ~16 KB short of it; 2026-12-21)
+    _BUDGET=os.environ.get('PCS_MINSPLIT_TILES','0')
+    def _cur_split(fr):
+        s=SRC[fr]
+        if fr in ORIGLAY:
+            used={k for _,_,k,*_ in split_px(fr,ORIGLAY[fr])[0]}; lay=[q for k,q in enumerate(ORIGLAY[fr]) if k in used]
+            return len(lay),sum(q[2]*q[3] for q in lay)
+        L=LAY[s[1]]; R=L[4]+(L[6] if len(L)>6 else [])
+        return len(R),sum(r[2]*r[3] for r in R)
+    _opts={}; _cur={}
+    for _fr in range(1,NFX):
+        _s=SRC.get(_fr)
+        if _fr==353 or not _s or _s[0]!='pic' or LAY.get(_s[1]) is None: continue
+        _px,_xo,_yo=_s[2]; _pts={}
+        for _y,_x in zip(*np.nonzero(_px!=0xFF)):
+            _l=px_lines(_fr,int(_px[_y,_x]))
+            if _l: _pts.setdefault(_l[0][0],[]).append((int(_x)-_xo,int(_y)-_yo))
+        _hasc=bool(np.isin(_px,CV).any()); _cp,_ct=_cur_split(_fr); _curc=_hasc and _ct<20 and _cp<8
+        _key=hashlib.sha1(repr(sorted((k,sorted(v)) for k,v in _pts.items())).encode()+bytes([_hasc])).hexdigest()
+        if _key not in _mcache:
+            _f=minsplit.min_front(_pts,19,7) if _hasc else {}
+            _mcache[_key]=(_f,True) if _f else (minsplit.min_front(_pts,20,8),False)
+        _f,_crest=_mcache[_key]
+        if _crest and not _curc and _f:        # room for the crest: the fewest tiles first (pieces after)
+            _k=min(_f,key=lambda k:(_f[k][0],k)); _f={k:v for k,v in _f.items() if k<=_k}
+            _cp,_ct=_k,_f[_k][0]; _cur[_fr]=[_f[_k][1]]
+        elif _crest!=_curc: continue
+        _o=sorted((k,t,lay) for k,(t,lay) in _f.items() if k<_cp or (k==_cp and t<_ct))
+        if _o: _opts[_fr]=_o
+        _cur.setdefault(_fr,[None]); _cur[_fr]=[_cur[_fr][0],_cp,_ct]
+    pickle.dump(_mcache,open(_MC,'wb'))
+    def _best_step(fr):
+        _,cp,ct=_cur[fr]; best=None
+        for k,t,lay in _opts.get(fr,()):
+            if k>cp or (k==cp and t>=ct): continue
+            sv=cp-k; c=t-ct; r=(c/sv if sv else -1e9+c)
+            if best is None or (r,k)<best[:2]: best=(r,k,t,lay)
+        return best
+    _CUR0={fr:list(v) for fr,v in _cur.items()}; _ORIG0=dict(ORIGLAY)
+    def apply_minsplit(budget):
+        """the splits for a budget of extra tiles (from the layouts before any minsplit): sets ORIGLAY, MINSPLIT; -> tiles spent"""
+        global _cur
+        _cur={fr:list(v) for fr,v in _CUR0.items()}; ORIGLAY.clear(); ORIGLAY.update(_ORIG0); MINSPLIT.clear()
+        CREST.clear(); del CMAPS[:]
+        spent=0; h=[]
+        for fr in _opts:
+            b_=_best_step(fr)
+            if b_: heapq.heappush(h,(b_[0],fr))
+        while h:
+            r,fr=heapq.heappop(h); b_=_best_step(fr)
+            if not b_: continue
+            if b_[0]!=r: heapq.heappush(h,(b_[0],fr)); continue
+            c=b_[2]-_cur[fr][2]
+            if c>0 and spent+c>budget: continue
+            spent+=max(0,c); _cur[fr]=[b_[3],b_[1],b_[2]]
+            n_=_best_step(fr)
+            if n_: heapq.heappush(h,(n_[0],fr))
+        for fr,(lay,_,_) in _cur.items():
+            if lay is None: continue
+            lay=[tuple(q) for q in lay]
+            if not split_px(fr,lay)[1]: ORIGLAY[fr]=lay; MINSPLIT.add(fr)
+        return spent
+    def sprites_per_frame():
+        """hardware sprites per player frame drawn from a picture, the crest piece too (the average the cap is on)"""
+        n=k=0
+        for fr in range(1,857):
+            s_=SRC.get(fr)
+            if not s_ or s_[0]!='pic' or LAY.get(s_[1]) is None: continue
+            if fr==353: p_=len(GLOVES93)
+            elif fr in ORIGLAY: p_=len({kk for _,_,kk,*_ in split_px(fr,ORIGLAY[fr])[0]})
+            else: L=LAY[s_[1]]; p_=len(L[4])+len(L[6] if len(L)>6 else [])
+            n+=p_+(1 if crest_of(fr) else 0); k+=1
+        return n/k
+    MINSPLIT_MAX=sum(max((t for k,t,_ in o),default=0)-_CUR0[fr][2] for fr,o in _opts.items())   # (more buys nothing)
+    # CEILING (Abdul 2026-12-21: "there should be a threshold on sprites per frame"): never more hardware sprites per frame
+    # on average than the original game (3.50, NHL 94's and NHLPA 93's own frames). A budget below what the ceiling needs
+    # is raised to it; if the base templates then do not fit the pool, rom.py stops with exit 3 and makeData makes the data
+    # again with one base template fewer. PCS_MAXSPF sets another ceiling.
+    MAXSPF=float(os.environ.get('PCS_MAXSPF','3.50'))
+    _floor=0
+    if (apply_minsplit(0),sprites_per_frame())[1]>MAXSPF:
+        lo,hi=1,MINSPLIT_MAX
+        while lo<hi:
+            mid=(lo+hi)//2; apply_minsplit(mid)
+            if sprites_per_frame()<=MAXSPF: hi=mid
+            else: lo=mid+1
+        _floor=lo
+    _spent=apply_minsplit(_floor if _BUDGET=='auto' else max(_floor,int(_BUDGET)))
+    print('minsplit: %d frames get fewer pieces (%d extra tiles of %s; the %.2f sprites a frame ceiling needs %d): %.2f sprites a frame'%(
+        len(MINSPLIT),_spent,_BUDGET,MAXSPF,_floor,sprites_per_frame()))
 def origlay_entries(T,pool,fr):
     """frame fr cut into its ORIGLAY pieces (the original's split): each piece a rectangle of the picture's pixels of its
     palette line; pieces that end up empty are left out"""
@@ -693,8 +800,30 @@ def table(T,pool):
     off.append(b0+len(data))
     return b''.join(struct.pack('>H',o) for o in off[:NFX+1])+data
 # base: linear pool
-bp=Pool(1); btab=[table(T,bp) for T in TPL[:len(base)]]
-print('base pool %.3f MB (limit 1.875)'%(len(bp.t)*32/2**20),'tables',len(btab[0]))
+POOLMAX=float(os.environ.get('PCS_POOLMAX','1.875'))*2**20
+def _base_pool():
+    bp=Pool(1); return bp,[table(T,bp) for T in TPL[:len(base)]]
+bp,btab=_base_pool()
+if 'apply_minsplit' in globals() and _BUDGET=='auto':
+    # the most extra tiles that keep these base templates under the pool limit (bisection: each try lays the frames out
+    # and builds the base tables again); the templates were picked first and are never dropped for it (Abdul 2026-12-21)
+    if len(bp.t)*32>POOLMAX: pass
+    else:
+        lo,hi,best=_floor,MINSPLIT_MAX,(_floor,bp,btab)
+        while lo<hi and hi-lo>8:
+            mid=(lo+hi+1)//2; apply_minsplit(mid)
+            try: p_,t_=_base_pool()
+            except struct.error: p_=None                 # (past 64K tiles: the tile numbers overflow)
+            if p_ is not None and len(p_.t)*32<=POOLMAX: lo=mid; best=(mid,p_,t_)
+            else: hi=mid-1
+        _spent=apply_minsplit(best[0]); bp,btab=_base_pool()
+        print('minsplit auto: %d base templates, %d extra tiles (%d frames get fewer pieces), pool %.3f of %.3f MB'%(
+            len(base),_spent,len(MINSPLIT),len(bp.t)*32/2**20,POOLMAX/2**20))
+if 'apply_minsplit' in globals() and len(bp.t)*32>POOLMAX:
+    # (the base templates do not fit with the extra tiles the sprites-per-frame ceiling needs: one template fewer)
+    print('minsplit: %d base templates need %.3f MB at %.2f sprites a frame (limit %.3f MB): make the data with one base '
+          'template fewer (makeData does that by itself)'%(len(base),len(bp.t)*32/2**20,MAXSPF,POOLMAX/2**20)); sys.exit(3)
+print('base pool %.3f MB (limit %.3f)'%(len(bp.t)*32/2**20,POOLMAX/2**20),'tables',len(btab[0]))
 open(f'{OUT}/pcspool.bin','wb').write(b''.join(bp.t)); open(f'{OUT}/pcsnum.inc','w').write(f'PcsNumBase\tequ\t{len(base)}\t\t\t\t\t;base templates (made by the data scripts)\nPcsNumTeams\tequ\t{len(TEAMS)}\t\t\t\t\t;teams in the jersey tables\nPcsTabHigh\tequ\t{int(os.environ.get("PCS_TABHIGH","0"))}\t\t\t\t\t;1 = the jersey tables past 2 MB with the pool (a league cartridge)\n')
 for k,t in enumerate(btab): open(f'{OUT}/pcstbl{k}.bin','wb').write(t)
 # ssf2 banks: "PCSB", bank word, table offset word (8), table, tiles (indices from the bank's start)
