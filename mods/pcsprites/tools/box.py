@@ -48,6 +48,12 @@ for T in TPL:
     assert len(a)==8*32 and len(b)==6*32
     _box+=a+b
 open(f'{OUT}/pcsbox.bin','wb').write(_box); open(f'{OUT}/pcsboxc.bin','wb').write(cmap)
+# pcsboxpc.bin (native port and NHL Classic only: the Colours row's full colour, Abdul 2026-12-21): the box men's 14 chars in
+# pcsbox.bin's order (side view 2x4, then front view 2x3, each column top to bottom) as NHL 95 PC colour numbers, 64 a char
+# (0xFF clear): the native port gives each jersey pixel the jersey's own NHL 95 PC colour (pcsfocol.bin)
+def _pcv(px):
+    h,w=px.shape; return b''.join(bytes(np.asarray(px[r*8:r*8+8,c*8:c*8+8],np.uint8).flatten()) for c in range(w//8) for r in range(h//8))
+open(f'{OUT}/pcsboxpc.bin','wb').write(_pcv(_SV)+_pcv(_XB[57][0]))
 _A=open(paths.G94+'/Crowd.anim','rb').read()
 _fo=struct.unpack('>I',_A[4:8])[0]; _FT=_A[_fo:]
 _off=lambda k: struct.unpack('>H',_FT[k*2:k*2+2])[0]

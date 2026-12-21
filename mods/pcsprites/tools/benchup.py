@@ -178,6 +178,10 @@ def build(TPL, OUT, tilebytes, nbase=None):
     nb = len(TPL) if nbase is None else nbase
     data = b''.join(per[:nb])
     open(os.path.join(OUT, 'pcsbnup.bin'), 'wb').write(data)
+    # pcsbnuppc.bin (native port and NHL Classic only: the Colours row's full colour, Abdul 2026-12-21): the same NTILES chars as
+    # NHL 95 PC colour numbers, 64 a char (0xFF clear), template independent
+    open(os.path.join(OUT, 'pcsbnuppc.bin'), 'wb').write(b''.join(
+        bytes(64 * [255]) if st.get(t) is None else bytes(np.asarray(st[t], np.uint8).flatten()) for t in range(NTILES)))
     bf = os.path.join(OUT, 'pcsbanks.bin')
     if nb < len(TPL) and os.path.exists(bf):
         bk = bytearray(open(bf, 'rb').read())
