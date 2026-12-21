@@ -99,7 +99,24 @@ for (const set of sets) {
     }
     for (const n of banks) {
         const o = path.join(out, `ssf${n}`);
-        run(['rom.py'], { ...env, PCS_EXTRA: n === 'max' ? '999' : String(n), PCS_OUT: o });
+        let benv = env;
+        if (n === 'max') {
+            // the unlimited ROM: every jersey on its own template, so yoke line 1 takes its light shade (base.py PCS_YOKE1).
+            // That changes the templates, so steps 2-3 run again in a work folder of their own
+            const wmax = `${work}-max`;
+            benv = { ...env, PCS_WORK: wmax, PCS_YOKE1: 'light' };
+            fs.mkdirSync(wmax, { recursive: true });
+            if (!(reuse && ['groups4.pkl', 'fallback2_1.6.pkl'].every((f) => fs.existsSync(path.join(wmax, f))))) {
+                // (the frames, the league's palettes and the layout caches as they are: only the groups change)
+                for (const f of fs.readdirSync(work)) {
+                    if (/^(groups4|fallback2_.*)\.pkl$/.test(f) || !fs.statSync(path.join(work, f)).isFile()) continue;
+                    fs.copyFileSync(path.join(work, f), path.join(wmax, f));
+                }
+                run(['group3.py'], benv);
+                run(['fallback2.py', '1.6'], benv);
+            }
+        }
+        run(['rom.py'], { ...benv, PCS_EXTRA: n === 'max' ? '999' : String(n), PCS_OUT: o });
         writeStamp(o, set);
         console.log(`pcs:data ${set}: output/pcs-${set}/ssf${n}/ (${n === 'max' ? 'every template, the unlimited ROM' : `${n} SSF2 banks, a ${4 + n / 2} MB ROM`})`);
     }

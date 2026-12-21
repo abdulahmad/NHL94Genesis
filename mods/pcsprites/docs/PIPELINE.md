@@ -114,6 +114,7 @@ Step 5 runs `gen7.py`, `box.py`, `benchup.py`, `anthem7.py` and `fo7.py` in one 
 | `MAXP` | `6` | most sprite pieces in a frame's layout |
 | `PCS_CHOICES` | a picks file (`picks.json`) | optional: `{"set", "base": [two jerseys], "choices": {"TEAM side": "template jersey"}}`; without it the base is the first `PCS_NBASE` of step 3's and each fallback is the lowest dE |
 | (league) `pcsprites.csv` | in the `PCS_ROSTERS` folder | optional: `team,jersey,base_template,ssf2_template` (Studio's Cartridge jerseys tab writes it). Each jersey's fallback on a plain cartridge (a base template) and with the SSF2 banks (any of the base and SSF2 templates); wins over `PCS_CHOICES`; a name that is not one of the ROM's templates is ignored (lowest dE) |
+| `PCS_YOKE1` | unset; `light` for the unlimited ROM's data (`--banks max`, which runs steps 2-3 again in `output/pcs-work-<set>-max/`) | yoke line 1 (0xA2) in its colour's light shade, as NHL 95 PC paints it (Abdul 2026-12-21). `tdef.json` keeps every yoke line medium so the shared templates stay close; on its own template a jersey pays nothing for it (all 132 current jerseys keep their level and colour count) |
 | `PCS_ALIGN`, `PCS_GREYS`, `PCS_RW`, `PCS_FIT` | `1`, `1`, `80`, `1` (defaults) | template palettes in the cartridge's slot order; greys as team colours; role weight; fit on |
 
 Option B in full:

@@ -21,6 +21,11 @@ def unshade(c,k):
     return np.clip(c/k,0,255)
 def bases(j): return {v:unshade(j['col'][v],K[v]) for v in ZZ}
 d=json.load(open(paths.here('tdef.json')))
+# Yoke line 1 (0xA2) in the light shade (Abdul 2026-12-21: "yoke 1 should be the light color", NHL 95 PC paints it lit).
+# tdef.json gives every yoke line the medium so shared templates stay close; with every jersey on its own template (the
+# unlimited ROM, makeData.js --banks max) the light costs nothing (132 current jerseys: no level or colour count changes).
+# PCS_YOKE1=light turns it on; makeData.js sets it for the max data, in its own work folder.
+if os.environ.get('PCS_YOKE1') == 'light': d['M']['yolk1'][1] = ['light']
 LAY={tn:{p:[v for v in d['M'][p][0] if v in ZZ] for p in comps} for tn,comps in d['T']}
 _RC={}
 def _setdir(name):
